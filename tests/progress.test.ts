@@ -33,8 +33,8 @@ function advance(room: Room, ms: number) {
   }
 }
 
-test('campagne : dix bâtiments, tous les plans tout prêts sauf l’entraînement', () => {
-  assert.equal(CAMPAIGN.length, 10);
+test('campagne : treize bâtiments, tous les plans tout prêts sauf l’entraînement', () => {
+  assert.equal(CAMPAIGN.length, 13);
   assert.deepEqual([...CAMPAIGN, TUTORIAL].sort(), Object.keys(PRESET_SPECS).sort());
 });
 

@@ -139,7 +139,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   const hA = room.heist!;
   assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
   assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
-  assert.equal(hA.levelName, 'Bijouterie Lumière', 'premier bâtiment de la campagne');
+  assert.equal(hA.levelName, 'Boutique Souvenirs', 'premier bâtiment de la campagne');
   const runner = all.find((x) => hA.players.has(x.p.id))!;
   assert.equal(runner, a, 'le Coureur est le joueur à ce poste');
   const op = all.find((x) => x !== runner)!;

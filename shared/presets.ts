@@ -375,6 +375,115 @@ PRESET_SPECS.entrainement = {
   ],
 };
 
+// Premiers pas : trois petits bâtiments très peu gardés, avant la Bijouterie.
+PRESET_SPECS.boutique = {
+  name: 'Boutique Souvenirs',
+  // Une petite boutique au milieu d'un parking : une caméra lente et un laser.
+  rows: [
+    '                            ',
+    '                            ',
+    '                            ',
+    '                            ',
+    '        ############        ',
+    '        #1...VV...2#        ',
+    '        #....VV....#        ',
+    '        #..........#        ',
+    '        ####D#######        ',
+    '        #..........#        ',
+    '        #.v......v.#        ',
+    '        #..........C        ',
+    '        #..L.......#        ',
+    '        #.......3..#        ',
+    '        #p........p#        ',
+    '        #####E######        ',
+  ],
+  paint: [
+    [9, 5, 18, 7, 1],
+    [9, 9, 18, 14, 0],
+  ],
+  cameras: [{ dir: 4, sweep: 1, speed: 0 }],
+  lasers: [{ mode: 1, phase: 0 }],
+};
+
+PRESET_SPECS.pharmacie = {
+  name: 'Pharmacie du Port',
+  // En escalier : l'officine, la réserve, puis le coffre tout en haut.
+  rows: [
+    '          ############      ',
+    '          #e.VV.....e#      ',
+    '          #..VV....3.#      ',
+    '          #..........#      ',
+    '          #.L........#      ',
+    '     ##########D######      ',
+    '     #...............#      ',
+    '     #...........G...#      ',
+    '     #...1...........#      ',
+    '     #..............e#      ',
+    '########D#############      ',
+    '#....................#      ',
+    '#...2.........b......C      ',
+    '#....................#      ',
+    '#.p..................#      ',
+    '##########E###########      ',
+  ],
+  paint: [
+    [11, 1, 20, 4, 1],
+    [6, 6, 20, 9, 3],
+    [1, 11, 20, 14, 0],
+  ],
+  guards: [{ route: [[7, 7]], loop: false, speed: 0, wait: 2 }],
+  cameras: [{ dir: 4, sweep: 2, speed: 0 }],
+  lasers: [{ mode: 1, phase: 0 }],
+};
+
+PRESET_SPECS.poste = {
+  name: 'Bureau de Poste',
+  // En U ouvert sur un jardin : le coffre dans l'aile gauche, les colis dans l'aile droite.
+  rows: [
+    '                            ',
+    '                            ',
+    '  ########        ########  ',
+    '  #..VV.e#        #......#  ',
+    '  #..VV..#        #...2..#  ',
+    '  C......#        #......#  ',
+    '  #......#        #......#  ',
+    '  #..L...##########....L.#  ',
+    '  #......#.b.1..b.#......#  ',
+    '  #......D........D......#  ',
+    '  ###D################D###  ',
+    '  #......................#  ',
+    '  #..........G...........#  ',
+    '  #.................3....C  ',
+    '  #p....................p#  ',
+    '  ###########E############  ',
+  ],
+  paint: [
+    [3, 3, 8, 9, 2],
+    [19, 3, 24, 9, 2],
+    [10, 8, 17, 9, 0],
+    [3, 11, 24, 14, 1],
+  ],
+  guards: [
+    {
+      route: [
+        [4, 12],
+        [23, 12],
+      ],
+      loop: false,
+      speed: 0,
+      wait: 2,
+    },
+  ],
+  cameras: [
+    { dir: 0, sweep: 1, speed: 0 },
+    { dir: 4, sweep: 2, speed: 0 },
+  ],
+  lasers: [
+    { mode: 1, phase: 0 },
+    { mode: 1, phase: 2 },
+  ],
+};
+
 PRESET_SPECS.bijouterie = {
   name: 'Bijouterie Lumière',
   // En L : l'atelier et le coffre à l'étage de gauche, le magasin sur toute la largeur.
@@ -824,7 +933,7 @@ PRESET_SPECS.forteresse = {
 export const TUTORIAL = 'entrainement';
 
 /** Ordre de la campagne : difficulté croissante (voir REQUIREMENTS pour les spécialistes exigés). */
-export const CAMPAIGN = ['bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
+export const CAMPAIGN = ['boutique', 'pharmacie', 'poste', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
 
 /** Spécialistes exigés dans l'équipe pour chaque bâtiment de la campagne. */
 export const REQUIREMENTS: Record<string, Requirement> = {
