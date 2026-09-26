@@ -1605,6 +1605,19 @@
   justify-content: center;
   gap: 12px;
   align-items: center;
+  /* Toujours visibles, même quand la page défile */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 -26px -40px;
+  padding: 16px 26px 20px;
+  background: linear-gradient(to top, var(--bg) 60%, transparent);
+}
+
+/* Choix du prochain bâtiment : la liste défile dans sa carte */
+.r-card .level-list {
+  max-height: 320px;
+  padding-right: 4px;
 }
 
 .final-hero {

@@ -197,12 +197,19 @@ export class ResultsScreen implements Screen {
     if (this.next) {
       clear(this.next);
       if (last) this.next.append(h('div', { class: 'kicker' }, 'Dernière manche'), h('div', { class: 'muted' }, 'Place au bilan de la soirée.'));
-      else
+      else {
+        const list = levelList();
         this.next.append(
           h('div', { class: 'kicker' }, `Manche ${room.round + 1} : le bâtiment`),
           h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, store.isHost ? 'Choisissez la prochaine cible. Les rôles vont tourner.' : `Choisi par l’hôte : ${room.levelName}. Les rôles vont tourner.`),
-          levelList(),
+          list,
         );
+        // La liste est reconstruite à chaque mise à jour : on y garde le bâtiment choisi en vue.
+        requestAnimationFrame(() => {
+          const on = list.querySelector<HTMLElement>('.on');
+          if (on) list.scrollTop = on.offsetTop - (list.clientHeight - on.offsetHeight) / 2;
+        });
+      }
     }
     const me = store.player;
     const online = room.players.filter((p) => p.online);
