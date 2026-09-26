@@ -31,7 +31,6 @@ import {
   INTERACT_RANGE,
   JAM_TIME,
   JAMS,
-  OFF_POST_SLOW,
   RESPAWN_TIME,
   SERVICE_PICK,
   TERMINAL_ACTIVE,
@@ -550,9 +549,6 @@ export class HeistInstance {
   }
 
   /** Durée d'une étape : son responsable va plus vite que les autres. */
-  private stageTime(p: HP, st: StageKey, base: number): number {
-    return p.info.post === STAGE_OWNER[st] ? base : base * OFF_POST_SLOW;
-  }
 
   private ctCount(c: ContractPost): number {
     return c === 'guard' ? this.pockets.size : c === 'hacker' ? this.files : this.techCuts;
@@ -581,6 +577,7 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p || !p.plug || p.st !== 0 || !this.running()) return;
     const t = this.t;
+    if ((k === 'jam' || k === 'alarm') && p.info.post !== 'hacker') return this.deny(p, 'C’est le travail du Hacker : laissez-le faire');
     if (k === 'jam') {
       if (!this.escapeUntil || this.jams <= 0) return;
       this.jams--;
@@ -687,13 +684,15 @@ export class HeistInstance {
     const guard = this.world.guards.find((g) => g.o.id === target);
     if (guard) {
       if (this.dyn.ko[target]) return;
-      // Par derrière : on l'assomme. De face : seul le Leurre peut l'approcher… pour le baratiner.
+      // Par derrière : le Guetteur l'assomme (en équipe, c'est son métier). De face : seul le Leurre peut l'approcher… pour le baratiner.
       const pose = this.world.guardPose(guard, t, this.dyn);
+      const striker = !this.crew || p.info.post === 'guard';
       if (behindGuard(pose, p.x, p.y) && !this.baratins[target]) {
+        if (!striker) return this.deny(p, 'Seul le Guetteur peut assommer un garde');
         p.act = { target: 'ko:' + target, p: 0 };
         return;
       }
-      if (!(p.dg > 0)) return this.deny(p, 'Il vous voit ! Passez dans son dos pour l’assommer');
+      if (!(p.dg > 0)) return this.deny(p, striker ? 'Il vous voit ! Passez dans son dos pour l’assommer' : 'Seul le Guetteur peut assommer un garde');
       if (this.baratins[target]) return;
       if ((this.baratinCd[target] ?? 0) > t) return this.deny(p, 'Ce garde se méfie de vous maintenant… essayez-en un autre');
       p.act = { target, p: 0 };
@@ -718,7 +717,9 @@ export class HeistInstance {
       return;
     }
     if (target === '@service') {
-      if (this.todo.has('service')) p.act = { target, p: 0 };
+      if (!this.todo.has('service')) return;
+      if (p.info.post !== STAGE_OWNER.service) return this.deny(p, 'Seul le Technicien peut crocheter la porte de service');
+      p.act = { target, p: 0 };
       return;
     }
     if (target === 'vault') {
@@ -995,7 +996,7 @@ export class HeistInstance {
             p.act = null;
             continue;
           }
-          p.act.p += dt / this.stageTime(p, 'service', SERVICE_PICK);
+          p.act.p += dt / SERVICE_PICK;
           if (p.act.p >= 1) {
             p.act = null;
             this.clearStage('service', p.info.id);
@@ -1098,7 +1099,7 @@ export class HeistInstance {
           p.job = null;
           continue;
         }
-        p.job.p += dt / (p.job.k === 'alarm' ? this.stageTime(p, 'alarm', ALARM_CUT) : FILES_TIME);
+        p.job.p += dt / (p.job.k === 'alarm' ? ALARM_CUT : FILES_TIME);
         if (p.job.p < 1) continue;
         const k = p.job.k;
         p.job = null;

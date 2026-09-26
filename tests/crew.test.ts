@@ -307,9 +307,9 @@ test('radio : indicatifs distincts et carnet complet', () => {
   for (const id of ['a', 'b', 'c']) assert.ok(radioAnswer(r, id));
 });
 
-test('assommer : par derrière seulement ; le corps se porte et se dépose', () =>
+test('assommer : le Guetteur seulement, par derrière ; le corps se porte et se dépose', () =>
   withClock(() => {
-    const { h, advance, events } = heist();
+    const { h, advance, enter, events } = heist();
     const run = h.players.get('run')!;
     const g = h.world.guards[0];
     advance(1);
@@ -330,7 +330,19 @@ test('assommer : par derrière seulement ; le corps se porte et se dépose', () 
     run.x = pose.x - Math.cos(pose.a) * 0.9;
     run.y = pose.y - Math.sin(pose.a) * 0.9;
     h.onAct('run', g.o.id);
-    assert.equal(h.players.get('run')!.act?.target, 'ko:' + g.o.id, 'par derrière : on l’assomme');
+    assert.equal(run.act, null, 'le Coureur n’assomme pas');
+    for (const id of ['ha', 'te']) {
+      const op = enter(id);
+      op.x = run.x;
+      op.y = run.y;
+      h.onAct(id, g.o.id);
+      assert.equal(op.act, null, `${id} n’assomme pas`);
+    }
+    const gu = enter('gu');
+    gu.x = run.x;
+    gu.y = run.y;
+    h.onAct('gu', g.o.id);
+    assert.equal(gu.act?.target, 'ko:' + g.o.id, 'par derrière : le Guetteur l’assomme');
     advance(1.2);
     assert.ok(h.dyn.ko[g.o.id], 'garde assommé');
     assert.ok(events.some((e) => e.k === 'takedown'));
@@ -377,11 +389,11 @@ test('radio : assommer le garde qui appelle la centrale libère l’interpellé 
     advance(2);
     h.onCaught('run', g.o.id);
     assert.equal(run.st, 2);
-    const te = enter('te');
+    const gu = enter('gu');
     const pose = h.world.guardPose(g, h.t, h.dyn);
-    te.x = pose.x - Math.cos(pose.a) * 0.9;
-    te.y = pose.y - Math.sin(pose.a) * 0.9;
-    h.onAct('te', g.o.id);
+    gu.x = pose.x - Math.cos(pose.a) * 0.9;
+    gu.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('gu', g.o.id);
     advance(1.2);
     assert.ok(h.dyn.ko[g.o.id]);
     assert.equal(run.st, 0, 'libéré');

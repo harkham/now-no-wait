@@ -79,16 +79,16 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 - **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Un mauvais nombre déclenche l'alarme.
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
-- **Assommer** : dans le dos d'un garde, on l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
+- **Assommer** : c'est le métier du Guetteur : dans le dos d'un garde, il l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console.
 
 ### Le casse en chaîne
 
-Chaque étape a son responsable. Les autres peuvent la faire aussi, mais plus lentement ou avec plus de risques. Une étape n'existe que si son poste est dans l'équipe :
+Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe que si son poste est dans l'équipe :
 
-1. **Porte de service** (🔧 Technicien) : l'entrée est verrouillée, il la crochète en 4 s (12 s pour un autre).
-2. **Alarme du coffre** (📡 Hacker) : elle se coupe depuis la console du local technique (5 s, 15 s pour un autre).
-3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou quelqu'un l'assomme.
+1. **Porte de service** (🔧 Technicien) : l'entrée est verrouillée, il la crochète en 4 s.
+2. **Alarme du coffre** (📡 Hacker) : elle se coupe depuis la console du local technique (5 s).
+3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, le Coureur la ramasse.
 4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
 
 Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur au van doit répondre à sa place avec le carnet de codes, sinon les gardes sont en alerte. Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.

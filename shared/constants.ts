@@ -92,11 +92,9 @@ export const TAKEDOWN_TIME = 1;
 export const TAKEDOWN_RANGE = 1.3;
 export const SPEED_WITH_BODY = 2.1;
 export const BODY_SPOT_TIME = 0.4;
-/** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s, pour le responsable de l'étape). */
+/** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). */
 export const SERVICE_PICK = 4;
 export const ALARM_CUT = 5;
-/** Hors de son poste, une étape prend ce multiple du temps. */
-export const OFF_POST_SLOW = 3;
 /** Contrat du Hacker : copier les fichiers du serveur à la console (s). */
 export const FILES_TIME = 10;
 /** Fuite : brouiller l'appel à la police depuis la console (s gagnées, nombre par casse). */

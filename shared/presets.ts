@@ -461,12 +461,12 @@ PRESET_SPECS.initiation = {
     [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Clic sur une caméra pour la couper, clic droit pour l’orienter. Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
-    [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑 et vous tourne le dos. Le Guetteur déguisé peut la lui subtiliser… ou maintenez E dans son dos pour l’assommer : la clé tombe, ramassez-la, puis cachez le corps. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
-    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout et elle est à vous. S’il est assommé, la centrale l’appellera 20 s plus tard : quelqu’un au van doit répondre à sa place.', 'guard'],
+    [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. Le Guetteur déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
+    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, le Coureur la ramasse. Assommé, la centrale l’appellera 20 s plus tard : quelqu’un au van doit répondre à sa place.', 'guard'],
     [20, 11, 26, 14, '📡 Réserve : coupez sa caméra depuis la console (clic), le temps de s’occuper du garde à la clé.', 'hacker'],
     // Bureau
-    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos. Ramassez le badge en silence… ou maintenez E dans son dos pour l’assommer. Cachez alors le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
-    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches. Assommé, la centrale l’appellera 20 s plus tard : répondez à sa place depuis le van !', 'guard'],
+    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si le Guetteur l’assomme, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
+    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches, ou assommez-le (vous seul le pouvez). Assommé, la centrale l’appellera 20 s plus tard : répondez à sa place depuis le van !', 'guard'],
     // Archives
     [1, 1, 7, 6, '🏃 Les archives : un objet de valeur (bonus). Portez-le jusqu’au van, puis revenez chercher le diamant.', 'runner'],
     // Couloir ouest : terminal et premier laser

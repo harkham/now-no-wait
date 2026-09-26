@@ -36,7 +36,7 @@ export const RUNNER_INFO: RoleInfo = {
 /** Ce que fait un opérateur entré dans le bâtiment. */
 const FIELD_PERK: Record<Post, string> = {
   runner: RUNNER_INFO.perk,
-  guard: 'Déguisé : maintenez E près d’un garde pour le baratiner.',
+  guard: 'Déguisé : maintenez E face à un garde pour le baratiner, dans son dos pour l’assommer.',
   hacker: 'Branchez-vous à la console du local technique pour piloter les caméras.',
   tech: 'Maintenez E près d’un laser pour le couper à la pince.',
 };

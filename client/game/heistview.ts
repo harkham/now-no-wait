@@ -499,14 +499,14 @@ export class HeistView {
     const lines: string[] = [];
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
     if (f.radio && this.crew) lines.push('📻 Radio : repéré par un garde, le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.');
-    lines.push('💫 Dans le dos d’un garde, maintenez E pour l’assommer… puis cachez le corps : s’il est découvert, le casse est raté.');
+    lines.push(this.crew ? '💫 Seul le Guetteur assomme : dans le dos d’un garde, il maintient E… puis cachez le corps : s’il est découvert, le casse est raté.' : '💫 Dans le dos d’un garde, maintenez E pour l’assommer… puis cachez le corps : s’il est découvert, le casse est raté.');
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe les lasers à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et s’orientent depuis la console du local technique.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
       if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète.');
       if (st.includes('alarm')) lines.push('📡 Coffre sous alarme : le Hacker la coupe à la console (et brouille la police pendant la fuite).');
-      if (st.includes('key')) lines.push('👁 Clé du coffre sur un garde 🔑, mais lequel ? Le Guetteur déguisé fait les poches… ou on assomme : la clé tombe par terre.');
+      if (st.includes('key')) lines.push('👁 Clé du coffre sur un garde 🔑, mais lequel ? Le Guetteur déguisé fait les poches… ou l’assomme : la clé tombe par terre.');
       if (f.radio) lines.push('📻 Garde assommé = pointage radio 20 s plus tard : le Guetteur au van répond à sa place.');
       lines.push(`🚐 Tout le monde dehors avant le départ du van : ${fmtMoney(ARREST_FEE)} par complice abandonné.`);
     }
@@ -540,7 +540,7 @@ export class HeistView {
       keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater, assommer…)'));
       keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps)'));
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
-      keys.push(line(['Dans le dos d’un garde, ', k('E')], 'L’assommer (cachez le corps !)'));
+      if (!this.crew || post === 'guard') keys.push(line(['Dans le dos d’un garde, ', k('E')], 'L’assommer (cachez le corps !)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
       if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince'));
       if (this.features.console) keys.push(line(['À la console, ', k('E')], 'Se brancher : clic pour couper une caméra, clic droit pour l’orienter'));
@@ -808,10 +808,11 @@ export class HeistView {
   private updateConsole(s: HeistSnap | null) {
     const mine = this.mine;
     const on = !!mine?.pl && !this.ended && !!s;
-    const alarm = on && !!s!.todo?.includes('alarm');
+    const hacker = this.myPost() === 'hacker';
+    const alarm = on && hacker && !!s!.todo?.includes('alarm');
     const hk = s?.ct?.hacker;
-    const files = on && this.myPost() === 'hacker' && !!hk && hk[0] < hk[1];
-    const jam = on && (s!.esc ?? 0) > 0 && (s!.jam ?? 0) > 0;
+    const files = on && hacker && !!hk && hk[0] < hk[1];
+    const jam = on && hacker && (s!.esc ?? 0) > 0 && (s!.jam ?? 0) > 0;
     const job = mine?.jb?.k ?? '';
     const show = alarm || files || jam;
     const key = [show, alarm, files, jam, job].join('|');
@@ -824,7 +825,7 @@ export class HeistView {
       if (show)
         this.consoleEl.append(
           h('div', { class: 'kicker' }, '🖥 Console du local technique'),
-          ...(alarm ? [btn('alarm', this.myPost() === 'hacker' ? 'Couper l’alarme du coffre' : 'Couper l’alarme du coffre (lent : c’est le métier du Hacker)')] : []),
+          ...(alarm ? [btn('alarm', 'Couper l’alarme du coffre')] : []),
           ...(files ? [btn('files', `Copier les fichiers du serveur (contrat · ${fmtMoney(SCORE.contract)})`)] : []),
           ...(jam ? [btn('jam', `🚨 Brouiller l’appel à la police (+${JAM_TIME} s)`)] : []),
           ...(job ? [h('div', { class: 'console-bar' }, h('span'))] : []),
@@ -1783,7 +1784,7 @@ export class HeistView {
     if (s.sealed) {
       const e = w.entry;
       const tech = this.postOf(store.me) === 'tech';
-      cands.push({ id: '@service', x: e.x + 0.5, y: e.y + 0.5, r: INTERACT_RANGE + 0.3, label: tech ? 'Crocheter la porte de service' : 'Crocheter la porte (lent : c’est le métier du Technicien)', hold: true });
+      cands.push({ id: '@service', x: e.x + 0.5, y: e.y + 0.5, r: INTERACT_RANGE + 0.3, label: tech ? 'Crocheter la porte de service' : 'Porte verrouillée : seul le Technicien peut la crocheter', hold: tech, deny: !tech });
     }
     const t = s.t;
     if (this.crew) {
@@ -1826,12 +1827,13 @@ export class HeistView {
       });
     }
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
-    // Assommer un garde : seulement dans son dos.
-    for (const g of w.guards) {
-      if (this.dyn.ko[g.o.id]) continue;
-      const p = w.guardPose(g, s.t, this.dyn);
-      if (behindGuard(p, me.x, me.y)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label: 'Assommer le garde', hold: true });
-    }
+    // Assommer un garde : seulement dans son dos, et en équipe seulement le Guetteur.
+    if (!this.crew || this.postOf(store.me) === 'guard')
+      for (const g of w.guards) {
+        if (this.dyn.ko[g.o.id]) continue;
+        const p = w.guardPose(g, s.t, this.dyn);
+        if (behindGuard(p, me.x, me.y)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label: 'Assommer le garde', hold: true });
+      }
     let best: Cand | null = null,
       bd = Infinity;
     for (const c of cands) {

@@ -1,7 +1,7 @@
 // Casse en chaîne : étapes tenues chacune par un poste, pointage radio, fuite et contrats d'opérateurs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALARM_CUT, CHECKIN_DELAY, CHECKIN_TIME, ESCAPE_TIME, FILES_TIME, JAM_TIME, OFF_POST_SLOW, SCORE, SERVICE_PICK } from '../shared/constants';
+import { ALARM_CUT, CHECKIN_DELAY, CHECKIN_TIME, ESCAPE_TIME, FILES_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
 import { chainStages, crewContracts, radioAnswer } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
@@ -69,8 +69,9 @@ function heist(posts: Post[] = ['guard', 'hacker', 'tech']) {
     h.onAct(id, con);
     assert.equal(h.players.get(id)!.plug, con);
   };
-  /** Assomme un garde (figé pour le test) avec le joueur donné. */
+  /** Assomme un garde (figé pour le test) avec le joueur donné, entré dans le bâtiment s'il le faut. */
   const knockOut = (id: string, gid: string) => {
+    if (!h.players.has(id)) enter(id);
     const g = h.world.guards.find((x) => x.o.id === gid)!;
     (h.dyn.stops[gid] ??= []).push([h.t, h.t + 30, 0, 0]);
     advance(0.1);
@@ -95,7 +96,7 @@ test('étapes et contrats : seulement ceux des postes présents dans l’équipe
   assert.deepEqual(crewContracts(['tech'], { ...lv, lasers: 1 }), { tech: 1 });
 });
 
-test('porte de service : fermée au départ ; le Technicien la crochète vite, les autres lentement', () =>
+test('porte de service : fermée au départ ; seul le Technicien la crochète', () =>
   withClock(() => {
     const { h, advance, at, enter, events } = heist();
     const e = h.world.entry;
@@ -103,10 +104,8 @@ test('porte de service : fermée au départ ; le Technicien la crochète vite, l
     assert.ok(h.world.solidAt(e.x, e.y, h.dyn), 'on ne passe pas');
     at('run', '@service');
     h.onAct('run', '@service');
-    advance(SERVICE_PICK + 0.5);
-    assert.equal(h.dyn.sealed, true, 'le Coureur est trop lent');
-    assert.ok(h.players.get('run')!.act, 'mais il avance');
-    h.onAct('run', null);
+    assert.equal(h.players.get('run')!.act, null, 'le Coureur ne peut pas');
+    assert.ok(events.some((ev) => ev.k === 'deny' && ev.id === 'run'));
     enter('te');
     at('te', '@service');
     h.onAct('te', '@service');
@@ -171,27 +170,31 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     assert.equal(h.dialV, 42, 'le cadran tourne enfin');
   }));
 
-test('alarme du coffre : hors du Hacker, c’est plus long ; se débrancher interrompt', () =>
+test('alarme du coffre : seul le Hacker la coupe ; se débrancher interrompt', () =>
   withClock(() => {
     const { h, advance, enter, plug } = heist();
     const te = enter('te');
     plug('te');
     h.onConsole('te', 'alarm');
-    advance(ALARM_CUT + 0.5);
+    assert.equal(te.job, null, 'le Technicien ne peut pas');
+    const ha = enter('ha');
+    plug('ha');
+    h.onConsole('ha', 'alarm');
+    advance(ALARM_CUT - 1);
     assert.ok(h.todo.has('alarm'));
-    assert.ok(te.job);
-    h.onPos('te', te.x + 2, te.y, 0, 1, 0);
-    assert.equal(te.job, null, 'débranché : travail perdu');
-    plug('te');
-    h.onConsole('te', 'alarm');
-    advance(ALARM_CUT * OFF_POST_SLOW + 0.3);
+    assert.ok(ha.job);
+    h.onPos('ha', ha.x + 2, ha.y, 0, 1, 0);
+    assert.equal(ha.job, null, 'débranché : travail perdu');
+    plug('ha');
+    h.onConsole('ha', 'alarm');
+    advance(ALARM_CUT + 0.3);
     assert.ok(!h.todo.has('alarm'));
   }));
 
 test('clé du coffre : assommer son porteur la fait tomber par terre ; la centrale l’appelle ensuite au pointage', () =>
   withClock(() => {
     const { h, advance, knockOut, events } = heist();
-    knockOut('run', h.keyGuard);
+    knockOut('gu', h.keyGuard);
     assert.ok(h.todo.has('key'), 'la clé est au sol, pas encore ramassée');
     const key = h.items.find((i) => i.k === 'vaultkey')!;
     assert.ok(key, 'la clé tombe par terre');
@@ -201,16 +204,20 @@ test('clé du coffre : assommer son porteur la fait tomber par terre ; la centra
     h.onAct('run', key.id);
     assert.ok(!h.todo.has('key'), 'ramassée');
     assert.equal(run.carry, null, 'sans occuper les mains');
+    // Corps caché hors de vue (sinon un autre garde peut le découvrir pendant l'attente, selon le porteur tiré).
+    const body = h.items.find((i) => i.id === 'body:' + h.keyGuard)!;
+    body.x = 1.5;
+    body.y = 1.5;
     advance(CHECKIN_DELAY + 0.2);
     const c = h.snapshot().checkin!;
     assert.equal(c.guard, h.keyGuard);
     const alarms = h.dyn.alarms.length;
-    // Réponse à l'appel d'un garde (pas au pointage) : ignorée.
-    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard));
+    // Le Guetteur est entré : un opérateur resté au van répond à sa place. Réponse à l'appel d'un garde (pas au pointage) : ignorée.
+    h.onRadio('ha', radioAnswer(h.radioBook!, h.keyGuard));
     assert.ok(h.checkin, 'pointage toujours en cours');
-    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard), true);
+    h.onRadio('ha', radioAnswer(h.radioBook!, h.keyGuard), true);
     assert.equal(h.checkin, null);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
+    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'ha'));
     assert.equal(h.dyn.alarms.length, alarms, 'bonne réponse : pas d’alarme');
   }));
 
@@ -218,7 +225,7 @@ test('pointage : sans réponse à temps, alarme', () =>
   withClock(() => {
     const { h, advance, knockOut, events } = heist();
     const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
-    knockOut('run', other);
+    knockOut('gu', other);
     advance(CHECKIN_DELAY + CHECKIN_TIME + 0.5);
     assert.ok(events.some((e) => e.k === 'checkinend' && !e.ok));
     const last = h.dyn.alarms[h.dyn.alarms.length - 1];
@@ -270,7 +277,7 @@ test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; 
     }
     assert.ok(events.some((e) => e.k === 'contract' && e.post === 'tech'));
     // Assommer n'est pas faire les poches.
-    knockOut('run', h.world.guards[1].o.id);
+    knockOut('gu', h.world.guards[1].o.id);
     assert.equal(h.pockets.size, 0);
     assert.deepEqual(h.snapshot().ct, { guard: [0, 2], hacker: [1, 1], tech: [2, 2] });
     const res = h.result();
@@ -299,7 +306,7 @@ test('clé du coffre : un garde tiré au hasard ; les autres n’ont rien sur eu
     assert.ok(seen.size > 1, 'pas toujours le même porteur');
     const { h, knockOut, events } = heist();
     const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
-    knockOut('run', other);
+    knockOut('gu', other);
     assert.ok(!h.items.some((i) => i.k === 'vaultkey'), 'pas de clé sur lui');
     assert.ok(events.some((e) => e.k === 'takedown' && !e.key));
   }));

@@ -35,7 +35,7 @@ export const STAGE_TEXT: Record<StageKey, string> = {
 
 /**
  * Étapes d'un casse : seulement celles dont le responsable est dans l'équipe (et qui ont un sens sur ce
- * bâtiment). Les autres peuvent les faire aussi, mais plus lentement ou avec plus de risques.
+ * bâtiment). Seul le responsable peut la faire.
  */
 export function chainStages(posts: (Post | undefined)[], level: { guards: number; consoles: number }): StageKey[] {
   const out: StageKey[] = [];
