@@ -18,7 +18,7 @@ export interface Award {
   desc: string;
 }
 
-type Agg = { arrests: number; frees: number; secured: number; emps: number; dist: number; hacks: number; blind: number };
+type Agg = { arrests: number; frees: number; secured: number; emps: number; dist: number; hacks: number; blind: number; powers: number };
 
 export function computeAwards(rounds: RoundResult[]): Award[] {
   const agg = new Map<string, Agg>();
@@ -26,7 +26,7 @@ export function computeAwards(rounds: RoundResult[]): Award[] {
   for (const r of rounds) {
     for (const [id, n] of Object.entries(r.names)) names.set(id, n.name);
     for (const [id, s] of Object.entries(r.heist.stats)) {
-      const a = agg.get(id) ?? { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0 };
+      const a = agg.get(id) ?? { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0, powers: 0 };
       a.arrests += s.arrests;
       a.frees += s.frees;
       a.secured += s.secured;
@@ -34,6 +34,7 @@ export function computeAwards(rounds: RoundResult[]): Award[] {
       a.dist += s.dist;
       a.hacks += s.hacks;
       a.blind += s.blind ?? 0;
+      a.powers += s.powers ?? 0;
       agg.set(id, a);
     }
   }
@@ -47,6 +48,8 @@ export function computeAwards(rounds: RoundResult[]): Award[] {
   if (mover) out.push({ icon: '💰', title: 'Le Déménageur', who: names.get(mover[0]) ?? '?', desc: `${mover[1].secured} objet${mover[1].secured > 1 ? 's' : ''} ramené${mover[1].secured > 1 ? 's' : ''} au van` });
   const angel = top('frees');
   if (angel) out.push({ icon: '😇', title: 'L’Ange gardien', who: names.get(angel[0]) ?? '?', desc: `${angel[1].frees} coéquipier${angel[1].frees > 1 ? 's' : ''} libéré${angel[1].frees > 1 ? 's' : ''}` });
+  const puppeteer = top('powers');
+  if (puppeteer) out.push({ icon: '🎧', title: 'Le Marionnettiste', who: names.get(puppeteer[0]) ?? '?', desc: `${puppeteer[1].powers} dispositif${puppeteer[1].powers > 1 ? 's' : ''} neutralisé${puppeteer[1].powers > 1 ? 's' : ''} depuis le van` });
   const blind = top('blind');
   if (blind) out.push({ icon: '🙈', title: '« On m’a rien dit ! »', who: names.get(blind[0]) ?? '?', desc: `${blind[1].blind} arrestation${blind[1].blind > 1 ? 's' : ''} par une menace invisible à ses yeux` });
   const clumsy = top('arrests');
@@ -172,8 +175,9 @@ export class ResultsScreen implements Screen {
     if (!r.lines.length) lines.append(h('div', { class: 'muted' }, 'Rien du tout. Même pas un trombone.'));
     card.append(lines);
     // Rôles de la manche
+    const team = Object.keys(r.layers).length > 1;
     const roles = Object.entries(r.layers)
-      .map(([id, m]) => ({ n: r.names[id]?.name ?? '?', ri: roleInfo(m ?? ALL_LAYERS) }))
+      .map(([id, m]) => ({ n: r.names[id]?.name ?? '?', ri: roleInfo(m ?? ALL_LAYERS, team) }))
       .filter((x) => x.ri);
     if (roles.length)
       card.append(

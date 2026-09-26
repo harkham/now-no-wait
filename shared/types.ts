@@ -102,8 +102,10 @@ export interface Dyn {
   emps: Emp[];
   alarms: [number, number][];
   vaultOpen: boolean;
+  /** dispositifs neutralisés par un opérateur (caméra ou laser coupé, grille ouverte, garde retourné) */
+  ovr: Record<string, true>;
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {} };
 }

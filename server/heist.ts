@@ -14,7 +14,7 @@ import {
   VAULT_TIME,
 } from '../shared/constants';
 import { cloneLevel } from '../shared/level';
-import { ALL_LAYERS, deviceLayer, empCharges, workSpeed } from '../shared/roles';
+import { ALL_LAYERS, deviceLayer, empCharges, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { World } from '../shared/world';
@@ -55,8 +55,10 @@ export interface HeistOpts {
   startAt: number;
   duration: number;
   players: HeistPlayerInfo[];
+  /** opérateurs restés au van (ils guident et utilisent leurs pouvoirs) */
+  operators?: HeistPlayerInfo[];
   version: number;
-  /** couches de sécurité visibles par cambrioleur (rôles) ; par défaut, tout est visible */
+  /** couches de sécurité visibles par joueur (rôles) ; par défaut, tout est visible */
   layers?: Record<string, number>;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
@@ -87,8 +89,11 @@ export class HeistInstance {
   endT = 0;
   vaultOpened = false;
   diamondTouched = false;
-  /** couches de sécurité visibles par cambrioleur (rôles, vrais casses uniquement) */
+  /** couches de sécurité visibles par joueur (rôles, vrais casses uniquement) */
   layers: Record<string, number> = {};
+  operators = new Map<string, { info: HeistPlayerInfo; cd: number; stats: PlayerStats }>();
+  /** pouvoirs actifs : dispositif → fin de l'effet */
+  powers: Record<string, number> = {};
   private send: HeistOpts['send'];
   private onEnd: HeistOpts['onEnd'];
   private lastT = 0;
@@ -119,6 +124,7 @@ export class HeistInstance {
     for (const d of this.world.lockdoors) if (!colors.has(d.color)) this.dyn.unlocked[d.id] = true;
     for (const l of this.world.levers) this.levers[l.o.id] = false;
     this.layers = { ...o.layers };
+    for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
     for (const p of o.players) this.addPlayer(p);
   }
 
@@ -153,7 +159,7 @@ export class HeistInstance {
       emp: empCharges(this.layers[info.id], EMP_CHARGES),
       act: null,
       immuneUntil: 0,
-      stats: { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0 },
+      stats: newStats(),
     });
     if (!this.replayIds.includes(info.id)) this.replayIds.push(info.id);
   }
@@ -182,7 +188,7 @@ export class HeistInstance {
     this.departed.set(id, p);
   }
 
-  info(role: 'robber' | 'spectator'): HeistInfo {
+  info(role: 'robber' | 'operator' | 'spectator'): HeistInfo {
     return {
       id: this.id,
       mode: this.mode,
@@ -192,6 +198,7 @@ export class HeistInstance {
       startAt: this.startAt,
       duration: this.duration,
       players: [...this.players.values()].map((p) => p.info),
+      operators: [...this.operators.values()].map((o) => o.info),
       role,
       version: this.version,
       layers: this.layers,
@@ -199,7 +206,7 @@ export class HeistInstance {
   }
 
   audience(): string[] {
-    return [...this.players.keys(), ...this.spectators];
+    return [...this.players.keys(), ...this.operators.keys(), ...this.spectators];
   }
 
   private emit(ev: HeistEvent) {
@@ -314,6 +321,31 @@ export class HeistInstance {
     this.emit({ k: 'emp', id, x: p.x, y: p.y });
   }
 
+  /** Pouvoir d'opérateur sur un dispositif de sa couche (caméra, laser, grille, garde). */
+  onPower(id: string, target: string) {
+    const op = this.operators.get(id);
+    if (!op || !this.running()) return;
+    const t = this.t;
+    if (t < op.cd) return;
+    const o = this.level.objects.find((x) => x.id === target);
+    const layer = deviceLayer(o?.kind);
+    if (!o || !layer || !(this.layers[id] & layer)) return;
+    this.powers[o.id] = t + POWER_TIME[o.kind];
+    op.cd = t + POWER_COOLDOWN;
+    op.stats.powers++;
+    this.updatePowers(t);
+    this.emit({ k: 'power', id, target: o.id, kind: o.kind, until: this.powers[o.id] });
+  }
+
+  private updatePowers(t: number) {
+    const ovr: Record<string, true> = {};
+    for (const [k, until] of Object.entries(this.powers)) {
+      if (until > t) ovr[k] = true;
+      else delete this.powers[k];
+    }
+    this.dyn.ovr = ovr;
+  }
+
   onCaught(id: string, by: string) {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0) return;
@@ -412,9 +444,9 @@ export class HeistInstance {
     this.lastT = t;
     if (this.running()) {
       this.updateChannels(t);
+      this.updatePowers(t);
       // Coffre : progression partagée.
-      let drillers = 0,
-        drillSpeed = 1;
+      let drillers = 0;
       for (const p of this.players.values()) {
         if (p.st !== 0 || !p.act) continue;
         const pt = this.targetPoint(p.act.target);
@@ -422,13 +454,10 @@ export class HeistInstance {
           p.act = null;
           continue;
         }
-        if (p.act.target === 'vault') {
-          drillers++;
-          drillSpeed = Math.max(drillSpeed, workSpeed(this.layers[p.info.id]));
-        }
+        if (p.act.target === 'vault') drillers++;
       }
       if (drillers > 0 && !this.dyn.vaultOpen) {
-        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * Math.max(drillers >= 2 ? 1.8 : 1, drillSpeed));
+        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1));
         if (this.vaultProgress >= 1) {
           this.dyn.vaultOpen = true;
           this.vaultOpened = true;
@@ -445,7 +474,7 @@ export class HeistInstance {
         }
         const term = this.world.terminals.find((tm) => tm.id === p.act!.target);
         if (term) {
-          p.act.p += (dt / TERMINAL_HACK) * workSpeed(this.layers[p.info.id]);
+          p.act.p += dt / TERMINAL_HACK;
           if (p.act.p >= 1) {
             this.terms[term.id] = t + TERMINAL_ACTIVE;
             p.act = null;
@@ -549,12 +578,15 @@ export class HeistInstance {
       alarms: this.dyn.alarms,
       loot: { d: this.items.some((i) => i.k === 'diamond' && i.sec), v: this.items.filter((i) => i.k === 'valuable' && i.sec).length },
       done: this.done,
+      pw: this.powers,
+      cd: Object.fromEntries([...this.operators.entries()].map(([id, o]) => [id, o.cd])),
     };
   }
 
   result(): HeistResult {
     const stats: Record<string, PlayerStats> = {};
     for (const p of this.players.values()) stats[p.info.id] = p.stats;
+    for (const [id, o] of this.operators) stats[id] = o.stats;
     return {
       success: this.done === 1,
       time: this.done ? this.endT : this.duration,
@@ -567,4 +599,8 @@ export class HeistInstance {
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },
     };
   }
+}
+
+function newStats(): PlayerStats {
+  return { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0, powers: 0 };
 }

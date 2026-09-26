@@ -18,9 +18,8 @@ export function logo(size = 120): HTMLElement {
   return h(
     'div',
     { class: 'logo', style: { fontSize: size + 'px' } },
-    h('span', { class: 'casse' }, 'CASSE'),
-    h('span', { class: 'dash' }, '-'),
-    h('span', { class: 'tete' }, 'TÊTE'),
+    h('span', { class: 'blind' }, 'BLIND'),
+    h('span', { class: 'heist' }, 'HEIST'),
   );
 }
 

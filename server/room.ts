@@ -6,7 +6,7 @@ import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
-import { assignRoles } from '../shared/roles';
+import { assignRoles, RUNNER } from '../shared/roles';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
@@ -78,7 +78,7 @@ export class Room {
   history: RoundResult[] = [];
   score = 0;
   emptySince = 0;
-  /** Ordre des joueurs pour la rotation des rôles (tiré au début de la partie). */
+  /** Ordre des joueurs pour la rotation du Coureur et des postes (tiré au début de la partie). */
   private order: string[] = [];
   private hid = 0;
   private roundEndAt = 0;
@@ -135,7 +135,7 @@ export class Room {
     }
     if (this.phase === 'heist' && this.heist) {
       const h = this.heist;
-      this.send(p.id, { t: 'heist', info: h.info(h.players.has(p.id) ? 'robber' : 'spectator') });
+      this.send(p.id, { t: 'heist', info: h.info(h.players.has(p.id) ? 'robber' : h.operators.has(p.id) ? 'operator' : 'spectator') });
       if (h.done) this.send(p.id, { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
     }
     if (this.phase === 'results' || this.phase === 'final') {
@@ -301,6 +301,9 @@ export class Room {
       case 'emp':
         this.instanceOf(p.id)?.onEmp(p.id);
         return;
+      case 'power':
+        this.heist?.onPower(p.id, String(m.target ?? ''));
+        return;
       case 'caught':
         this.instanceOf(p.id)?.onCaught(p.id, String(m.by ?? ''));
         return;
@@ -376,7 +379,17 @@ export class Room {
   private startHeist() {
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + BRIEFING_MS;
-    const robbers = this.order.map((id) => this.players.get(id)).filter((p): p is SPlayer => !!p);
+    const all = this.order.map((id) => this.players.get(id)).filter((p): p is SPlayer => !!p);
+    // Un seul Coureur par manche, à tour de rôle ; les autres sont opérateurs au van.
+    const k = (this.round - 1) % all.length;
+    const runner = all[k];
+    const operators = [...all.slice(k + 1), ...all.slice(0, k)];
+    const layers = assignRoles(
+      operators.map((p) => p.id),
+      Math.floor((this.round - 1) / all.length),
+    );
+    if (operators.length) layers[runner.id] = RUNNER;
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,
@@ -386,20 +399,18 @@ export class Room {
       team: 0,
       startAt,
       duration: this.settings.heistTime,
-      players: robbers.map((p) => ({ id: p.id, name: p.name, look: p.look, team: p.team })),
+      players: [info(runner)],
+      operators: operators.map(info),
       version: 1,
-      // Les rôles tournent d'une manche à l'autre : chacun essaie tous les postes.
-      layers: assignRoles(
-        robbers.map((p) => p.id),
-        this.round - 1,
-      ),
+      layers,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
     this.heist = h;
-    for (const p of robbers) if (!p.ws) h.playerOffline(p.id);
+    if (!runner.ws) h.playerOffline(runner.id);
     this.phase = 'heist';
-    for (const id of h.players.keys()) this.send(id, { t: 'heist', info: h.info('robber') });
+    this.send(runner.id, { t: 'heist', info: h.info('robber') });
+    for (const p of operators) this.send(p.id, { t: 'heist', info: h.info('operator') });
     this.phaseEndsAt = startAt + this.settings.heistTime * 1000;
     for (const p of this.players.values()) p.ready = false;
     this.broadcastRoom();

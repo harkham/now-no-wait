@@ -193,13 +193,13 @@ export class World {
 
   camState(c: CamInfo, t: number, dyn: Dyn): { a: number; on: boolean } {
     const a = c.base + c.amp * Math.sin(((t % c.period) / c.period) * Math.PI * 2);
-    const on = !this.linkedOff(c.o.channel, c.o.invert, dyn) && !this.empAt(c.ox, c.oy, t, dyn);
+    const on = !this.linkedOff(c.o.channel, c.o.invert, dyn) && !this.empAt(c.ox, c.oy, t, dyn) && !dyn.ovr[c.o.id];
     return { a, on };
   }
 
   /** État d'un laser : allumé, et « armement » (clignote juste avant de s'allumer). */
   laserState(l: LaserInfo, t: number, dyn: Dyn): { on: boolean; arming: boolean } {
-    if (this.linkedOff(l.o.channel, l.o.invert, dyn)) return { on: false, arming: false };
+    if (this.linkedOff(l.o.channel, l.o.invert, dyn) || dyn.ovr[l.o.id]) return { on: false, arming: false };
     for (const e of dyn.emps)
       if (t >= e.t0 && t < e.t1 && distToSegment(e.x, e.y, l.x1, l.y1, l.x2, l.y2) <= EMP_RADIUS) return { on: false, arming: false };
     const [on, off] = LASER_MODES[l.o.mode] ?? LASER_MODES[0];
@@ -212,11 +212,13 @@ export class World {
   }
 
   gateOpen(g: GateObj, dyn: Dyn): boolean {
-    return !!dyn.ch[g.channel] !== g.invert;
+    return !!dyn.ch[g.channel] !== g.invert || !!dyn.ovr[g.id];
   }
 
   guardPose(g: GuardInfo, t: number, dyn: Dyn): Pose {
-    return patrolPose(g.patrol, patrolClock(t, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    const p = patrolPose(g.patrol, patrolClock(t, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    // Diversion d'un opérateur : le garde regarde derrière lui.
+    return dyn.ovr[g.o.id] ? { ...p, a: p.a + Math.PI } : p;
   }
 
   /** Case solide pour un cambrioleur à l'instant présent. */

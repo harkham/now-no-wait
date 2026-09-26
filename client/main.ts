@@ -214,7 +214,7 @@ if (/^[A-Z]{4}$/.test(hashCode) && store.name) {
 } else route();
 
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
-  const w = h('div', { class: 'touch-warning' }, 'CASSE-TÊTE se joue au clavier et à la souris : ouvrez-le sur un ordinateur pour une meilleure expérience.');
+  const w = h('div', { class: 'touch-warning' }, 'BlindHeist se joue au clavier et à la souris : ouvrez-le sur un ordinateur pour une meilleure expérience.');
   document.body.appendChild(w);
   setTimeout(() => w.remove(), 8000);
 }

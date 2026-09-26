@@ -75,10 +75,13 @@ export interface HeistInfo {
   levelName: string;
   startAt: number;
   duration: number;
+  /** cambrioleurs dans le bâtiment (le Coureur) */
   players: HeistPlayerInfo[];
-  role: 'robber' | 'spectator';
+  /** opérateurs restés au van */
+  operators: HeistPlayerInfo[];
+  role: 'robber' | 'operator' | 'spectator';
   version: number;
-  /** couches de sécurité visibles par cambrioleur (voir shared/roles.ts) */
+  /** couches de sécurité visibles par joueur (voir shared/roles.ts) */
   layers: Record<string, number>;
 }
 
@@ -123,6 +126,10 @@ export interface HeistSnap {
   alarms: [number, number][];
   loot: { d: boolean; v: number };
   done: number;
+  /** pouvoirs actifs : dispositif → fin de l'effet */
+  pw: Record<string, number>;
+  /** recharge des opérateurs : joueur → instant où le pouvoir est de nouveau prêt */
+  cd: Record<string, number>;
 }
 
 export type HeistEvent =
@@ -138,6 +145,7 @@ export type HeistEvent =
   | { k: 'lever'; id: string; lever: string; on: boolean }
   | { k: 'hack'; id: string; terminal: string }
   | { k: 'emp'; id: string; x: number; y: number }
+  | { k: 'power'; id: string; target: string; kind: string; until: number }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -150,6 +158,8 @@ export interface PlayerStats {
   hacks: number;
   /** arrestations par une menace que le joueur ne pouvait pas voir */
   blind: number;
+  /** pouvoirs d'opérateur utilisés */
+  powers: number;
 }
 
 export interface Replay {
@@ -208,6 +218,7 @@ export type C2S =
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }
+  | { t: 'power'; target: string }
   | { t: 'caught'; by: string }
   | { t: 'ping'; c: number }
   | { t: 'mark'; x: number; y: number }

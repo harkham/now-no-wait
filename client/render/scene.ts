@@ -99,8 +99,6 @@ export class Scene {
   gateK = new Map<string, number>();
   /** Couches de sécurité affichées (rôle du joueur local). */
   layers: number = ALL_LAYERS;
-  /** Gardes visibles à travers les murs (Guetteur). */
-  xray = false;
   private litStatic!: HTMLCanvasElement;
   private fog!: HTMLCanvasElement;
   private lit!: HTMLCanvasElement;
@@ -227,7 +225,6 @@ export class Scene {
       ctx.globalAlpha = 0.55;
       for (const id of this.discovered) drawBpDevice(ctx, world, id, 1 / stage.scale);
       ctx.globalAlpha = 1;
-      if (this.xray) this.drawXray(ctx, st, guards);
     }
 
     // 2. Calque éclairé
@@ -664,28 +661,6 @@ export class Scene {
       }
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
-  }
-
-  /** Silhouettes des gardes hors du champ de vision (sous le calque éclairé). */
-  private drawXray(ctx: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number; moving: boolean } }[]) {
-    const t = st.t;
-    const pulse = 0.5 + 0.15 * Math.sin(t * 4);
-    for (const { g, p } of guards) {
-      ctx.fillStyle = `rgba(255, 209, 102, ${0.1 * pulse})`;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.arc(p.x, p.y, GUARD_RANGE * 0.6, p.a - GUARD_FOV / 2, p.a + GUARD_FOV / 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.globalAlpha = pulse;
-      const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
-      drawGuard(ctx, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm: st.alarm > 0 });
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = `rgba(255, 209, 102, ${0.6 * pulse})`;
-      ctx.lineWidth = 0.05;
-      circle(ctx, p.x, p.y, 0.5);
-      ctx.stroke();
-    }
   }
 
   private post(ctx: CanvasRenderingContext2D, st: SceneState) {

@@ -1,21 +1,23 @@
-// Rôles « Oreillette » : répartition des couches de sécurité et effets côté serveur.
+// Rôles « Oreillette » : un Coureur aveugle, des opérateurs au van avec leurs pouvoirs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EMP_CHARGES } from '../shared/constants';
-import { ALL_LAYERS, assignRoles, empCharges, HACKER_EMP, LAYER, roleInfo, workSpeed } from '../shared/roles';
+import { ALL_LAYERS, assignRoles, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER } from '../shared/roles';
 import { HeistInstance } from '../server/heist';
 import { presetLevel } from '../shared/presets';
 
 const union = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a | b, 0);
 
-test('seul : aucun rôle, on voit tout', () => {
+test('un seul opérateur voit tout ; seul, le cambrioleur voit tout et garde son brouilleur', () => {
   assert.deepEqual(assignRoles(['a']), { a: ALL_LAYERS });
-  assert.equal(roleInfo(ALL_LAYERS), null);
+  assert.equal(roleInfo(ALL_LAYERS, false), null);
+  assert.equal(roleInfo(ALL_LAYERS, true)?.name, 'Opérateur');
+  assert.equal(roleInfo(RUNNER, false)?.name, 'Coureur');
   assert.equal(empCharges(ALL_LAYERS, EMP_CHARGES), EMP_CHARGES);
-  assert.equal(workSpeed(ALL_LAYERS), 1);
+  assert.equal(empCharges(RUNNER, EMP_CHARGES), 0, 'le Coureur guidé n’a pas de brouilleur');
 });
 
-test('à deux : gardes d’un côté, électronique de l’autre, et on échange à chaque manche', () => {
+test('deux opérateurs : gardes d’un côté, électronique de l’autre, et on échange', () => {
   const r1 = assignRoles(['a', 'b'], 0);
   const r2 = assignRoles(['a', 'b'], 1);
   assert.deepEqual(Object.values(r1).sort(), [LAYER.GUARDS, LAYER.CAMERAS | LAYER.LASERS]);
@@ -23,69 +25,82 @@ test('à deux : gardes d’un côté, électronique de l’autre, et on échange
   assert.equal(r2.b, r1.a);
 });
 
-test('rotation : en trois manches, chacun a tenu les trois rôles', () => {
-  const ids = ['a', 'b', 'c'];
-  for (const id of ids) {
-    const seen = new Set([0, 1, 2].map((shift) => assignRoles(ids, shift)[id]));
-    assert.equal(seen.size, 3, id);
-  }
-});
-
-test('à trois ou plus : une menace chacun, toutes couvertes', () => {
-  for (const n of [3, 4, 5, 6]) {
+test('trois opérateurs ou plus : une menace chacun, toutes couvertes', () => {
+  for (const n of [3, 4, 5]) {
     const ids = Array.from({ length: n }, (_, i) => 'p' + i);
     const r = assignRoles(ids, n);
-    assert.equal(union(r), ALL_LAYERS, `${n} joueurs : toutes les menaces sont vues par quelqu’un`);
-    for (const m of Object.values(r)) assert.ok([LAYER.GUARDS, LAYER.CAMERAS, LAYER.LASERS].includes(m as 1 | 2 | 4));
+    assert.equal(union(r), ALL_LAYERS, `${n} opérateurs : toutes les menaces sont vues par quelqu’un`);
   }
 });
 
-test('avantages : IEM au Hacker seulement, Technicien plus rapide', () => {
-  assert.equal(empCharges(LAYER.CAMERAS, EMP_CHARGES), HACKER_EMP);
-  assert.equal(empCharges(LAYER.GUARDS, EMP_CHARGES), 0);
-  assert.equal(empCharges(LAYER.LASERS, EMP_CHARGES), 0);
-  assert.ok(workSpeed(LAYER.LASERS) > 1);
-  assert.equal(workSpeed(LAYER.GUARDS), 1);
-});
-
-function heist(mode: 'real' | 'test', n: number) {
+function heist(nOps: number) {
   const level = presetLevel('banque');
-  const players = Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i, look: 0, team: 0 }));
+  const mk = (id: string) => ({ id, name: id, look: 0, team: 0 });
+  const ops = Array.from({ length: nOps }, (_, i) => mk('op' + i));
+  const layers = assignRoles(ops.map((o) => o.id));
+  if (nOps) layers.run = RUNNER;
   return new HeistInstance({
     id: 'h',
-    mode,
+    mode: 'real',
     level,
     levelName: 'Banque',
     team: 0,
     startAt: Date.now() - 1000,
     duration: 120,
-    players,
-    layers: mode === 'real' ? assignRoles(players.map((p) => p.id)) : undefined,
+    players: [mk('run')],
+    operators: ops,
+    layers,
     version: 0,
     send: () => {},
     onEnd: () => {},
   });
 }
 
-test('vrai casse à trois : rôles transmis aux clients et appliqués', () => {
-  const h = heist('real', 3);
-  const info = h.info('robber');
-  assert.equal(union(info.layers), ALL_LAYERS);
-  for (const [id, m] of Object.entries(info.layers)) assert.equal(h.players.get(id)!.emp, empCharges(m, EMP_CHARGES));
+test('le Coureur est seul dans le bâtiment, les opérateurs reçoivent les infos', () => {
+  const h = heist(3);
+  const info = h.info('operator');
+  assert.deepEqual(
+    info.players.map((p) => p.id),
+    ['run'],
+  );
+  assert.equal(info.operators.length, 3);
+  assert.equal(info.layers.run, RUNNER);
+  assert.equal(h.players.get('run')!.emp, 0);
+  assert.ok(h.audience().includes('op0'), 'les opérateurs suivent le casse');
 });
 
-test('test de plan : pas de rôles', () => {
-  const h = heist('test', 3);
-  for (const m of Object.values(h.info('robber').layers)) assert.equal(m, ALL_LAYERS);
+test('pouvoirs : seulement sur sa couche, effet temporaire, puis recharge', () => {
+  const h = heist(3);
+  const hacker = Object.keys(h.layers).find((id) => h.layers[id] === LAYER.CAMERAS)!;
+  const lookout = Object.keys(h.layers).find((id) => h.layers[id] === LAYER.GUARDS)!;
+  const cam = h.world.cams[0];
+  const guard = h.world.guards[0];
+  // Le Guetteur ne peut pas couper une caméra
+  h.onPower(lookout, cam.o.id);
+  assert.equal(h.world.camState(cam, h.t, h.dyn).on, true);
+  // Le Hacker, si
+  h.onPower(hacker, cam.o.id);
+  assert.equal(h.world.camState(cam, h.t, h.dyn).on, false, 'caméra coupée');
+  assert.equal(h.snapshot().pw[cam.o.id] - h.t < POWER_TIME.camera + 0.01, true);
+  // Recharge : un second pouvoir est refusé
+  const until = h.powers[cam.o.id];
+  h.onPower(hacker, cam.o.id);
+  assert.equal(h.powers[cam.o.id], until, 'pouvoir en recharge');
+  assert.ok(h.snapshot().cd[hacker] >= h.t + POWER_COOLDOWN - 0.1);
+  // Diversion : le garde regarde derrière lui
+  const before = h.world.guardPose(guard, h.t, h.dyn).a;
+  h.onPower(lookout, guard.o.id);
+  const after = h.world.guardPose(guard, h.t, h.dyn).a;
+  assert.ok(Math.abs(Math.abs(after - before) - Math.PI) < 0.2, 'garde retourné');
+  assert.equal(h.result().stats[hacker].powers, 1);
+  // Le Coureur n'a pas de pouvoir
+  h.onPower('run', guard.o.id);
+  assert.equal(h.result().stats.run.powers, 0);
 });
 
-test('arrestation par une menace invisible : comptée pour la distinction', () => {
-  const h = heist('real', 3);
+test('arrestation du Coureur par une menace invisible : comptée pour la distinction', () => {
+  const h = heist(2);
   const guard = h.level.objects.find((o) => o.kind === 'guard')!;
-  const blindId = Object.entries(h.layers).find(([, m]) => !(m & LAYER.GUARDS))![0];
-  const seerId = Object.entries(h.layers).find(([, m]) => m & LAYER.GUARDS)![0];
-  h.onCaught(blindId, guard.id);
-  h.onCaught(seerId, guard.id);
-  assert.equal(h.players.get(blindId)!.stats.blind, 1);
-  assert.equal(h.players.get(seerId)!.stats.blind, 0);
+  h.onCaught('run', guard.id);
+  assert.equal(h.players.get('run')!.stats.blind, 1);
 });

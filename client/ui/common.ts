@@ -1,6 +1,6 @@
 // Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
 import { EMP_DURATION, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
-import { ROLE_LIST } from '../../shared/roles';
+import { POWER_COOLDOWN, ROLE_LIST } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { drawPortrait } from '../render/portrait';
@@ -98,16 +98,16 @@ export function showRules() {
       h(
         'p',
         null,
-        'Toute l’équipe braque le même bâtiment, ensemble. Mais ',
-        h('b', null, 'chacun ne voit qu’une partie de la sécurité'),
-        ' : les autres menaces sont bien là, invisibles pour vous. Parlez-vous !',
+        'Un seul joueur, le ',
+        h('b', null, 'Coureur'),
+        ', entre dans le bâtiment… et ne voit aucune menace. Les autres restent au van : chacun voit une partie de la sécurité sur tout le plan et le guide à la voix.',
       ),
       h(
         'div',
         { class: 'rules-steps' },
-        ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk}`)),
+        ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk} Recharge : ${POWER_COOLDOWN} s.`)),
       ),
-      h('p', null, 'À deux, l’un est Guetteur et l’autre voit caméras et lasers. Seul, on voit tout. Les rôles tournent à chaque manche.'),
+      h('p', null, 'À deux, l’opérateur voit toute la sécurité. À trois, l’un voit les gardes, l’autre caméras et lasers. Seul, vous voyez tout. Le Coureur change à chaque manche.'),
       h('h3', null, 'L’Atelier'),
       h(
         'p',
@@ -121,10 +121,9 @@ export function showRules() {
         'ul',
         null,
         h('li', null, 'Les gardes voient devant eux (lampe torche) et vous sentent si vous les frôlez. Les caméras balaient leur zone. Toucher un laser déclenche l’alarme.'),
-        h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté. Un coéquipier peut vous libérer en restant près de vous, sinon retour au van après quelques secondes.'),
+        h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté et repartez du van quelques secondes plus tard (frais d’avocat en prime).'),
         h('li', null, 'Chaque arrestation déclenche l’alarme : les gardes accélèrent pendant quelques secondes.'),
-        h('li', null, `Le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. Seul le Hacker en a (un seul en solo).`),
-        h('li', null, 'Percer le coffre à plusieurs va presque deux fois plus vite.'),
+        h('li', null, `En solo, le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. En équipe, ce sont les opérateurs qui neutralisent les dispositifs.`),
       ),
       h('h3', null, 'Mécanismes'),
       h(

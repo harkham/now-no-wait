@@ -1,10 +1,10 @@
-# 🦊 CASSE-TÊTE 🦉
+# 🦊 BlindHeist 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
-Toute l'équipe braque le même bâtiment, mais **chacun ne voit qu'une partie de la sécurité** : le Guetteur voit les gardes, le Hacker les caméras, le Technicien les lasers. Les autres menaces sont bien là, invisibles pour vous. Il faut se guider à la voix.
+Un seul joueur, le **Coureur**, entre dans le bâtiment… et ne voit **aucune menace**. Les autres restent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
-- Les rôles tournent à chaque manche, l'hôte choisit le bâtiment
+- Le Coureur change à chaque manche, l'hôte choisit le bâtiment
 - **Atelier** : dessinez vos propres bâtiments, seul ou à plusieurs (éditeur collaboratif en temps réel), puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Rediffusion de chaque casse et distinctions à la fin de la manche
@@ -66,7 +66,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 ## Comment jouer
 
 1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (plans tout prêts ou plans de l'Atelier), la durée du casse et le nombre de manches.
-2. **Le casse** : percez le coffre, prenez le diamant, ramenez-le au van. Détecté, vous êtes arrêté. Un coéquipier peut vous libérer, sinon retour au van.
+2. **Le casse** : le Coureur perce le coffre, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard.
 3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun, frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
 
 ### L'Atelier
@@ -75,17 +75,16 @@ Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono. Partagez
 
 Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la variable d'environnement `CT_DATA`). Sur un hébergeur sans disque persistant, ils disparaissent au redémarrage.
 
-### Rôles « Oreillette » (casse à plusieurs)
+### Rôles « Oreillette »
 
-Dès que vous êtes au moins deux à cambrioler, chacun ne voit qu'**une partie de la sécurité**. Les autres menaces sont bien là, mais invisibles pour vous : il faut se guider à la voix.
+| Rôle | Où | Voit | Pouvoir (recharge 12 s) |
+|---|---|---|---|
+| 🏃 Coureur | dans le bâtiment | aucune menace | — |
+| 👁 Guetteur | au van | les gardes, sur tout le plan | clic sur un garde : il se retourne 3 s |
+| 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
+| 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 
-| Rôle | Voit | Atout |
-|---|---|---|
-| 👁 Guetteur | les gardes | les repère même à travers les murs |
-| 📡 Hacker | les caméras | seul à porter des brouilleurs IEM (×2) |
-| 🔧 Technicien | les lasers | perce le coffre et pirate les terminaux 2× plus vite |
-
-À deux, l'un est Guetteur et l'autre voit caméras et lasers. Les rôles tournent à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
+À deux, l'unique opérateur voit toute la sécurité ; à trois, l'un voit les gardes, l'autre caméras et lasers. Seul, on voit tout et on garde un brouilleur IEM. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
 
 ### Commandes
 
@@ -94,7 +93,7 @@ Dès que vous êtes au moins deux à cambrioler, chacun ne voit qu'**une partie 
 | `ZQSD` / `WASD` / flèches | se déplacer |
 | `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
 | `G` | lâcher l'objet porté |
-| `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse) |
+| `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse, en solo) |
 | clic | signaler un point à l'équipe |
 
 | Éditeur | |

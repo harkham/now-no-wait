@@ -1,7 +1,7 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
-import { ROLE_LIST } from '../../shared/roles';
+import { ROLE_LIST, RUNNER_INFO } from '../../shared/roles';
 import { sound } from '../audio/sound';
 import { leaveRoom, type Screen } from '../main';
 import { net } from '../net';
@@ -185,10 +185,15 @@ export class LobbyScreen implements Screen {
       h('div', { class: 'divider' }),
       h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
       setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
-      setting('Manches', 'Un casse par manche, les rôles tournent', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
+      setting('Manches', 'Un Coureur différent à chaque manche', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       h('div', { class: 'divider' }),
-      h('div', { class: 'kicker' }, 'Chacun ne voit qu’une partie de la sécurité'),
-      h('div', { class: 'mini-steps' }, ...ROLE_LIST.map((r) => h('div', { class: 'mini-step' }, h('div', { class: 'n', style: { color: r.color } }, r.emoji), h('div', null, h('b', null, r.name), ` voit ${r.sees}. ${r.perk}`)))),
+      h('div', { class: 'kicker' }, 'Un seul entre, les autres guident'),
+      h(
+        'div',
+        { class: 'mini-steps' },
+        h('div', { class: 'mini-step' }, h('div', { class: 'n' }, RUNNER_INFO.emoji), h('div', null, h('b', null, RUNNER_INFO.name), ' : seul dans le bâtiment, il ne voit aucune menace.')),
+        ...ROLE_LIST.map((r) => h('div', { class: 'mini-step' }, h('div', { class: 'n', style: { color: r.color } }, r.emoji), h('div', null, h('b', null, r.name), ` (au van) voit ${r.sees} sur tout le plan. ${r.perk}`))),
+      ),
       h(
         'div',
         { class: 'start-zone' },
@@ -209,7 +214,7 @@ export class LobbyScreen implements Screen {
         h(
           'div',
           { class: 'hint' },
-          n > 1 ? `${room.levelName} · ${n} cambrioleurs · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
+          n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
         ),
       ),
     );

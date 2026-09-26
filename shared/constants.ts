@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  CASSE-TÊTE — constantes de jeu partagées client / serveur
+//  BlindHeist — constantes de jeu partagées client / serveur
 //  Toutes les distances sont exprimées en cases (tiles).
 // ─────────────────────────────────────────────────────────────
 

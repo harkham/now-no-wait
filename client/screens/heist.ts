@@ -28,7 +28,7 @@ export class HeistScreen implements Screen {
 
   private pick() {
     const infos = [...store.heists.values()].filter((i) => i.mode === 'real');
-    const mine = infos.find((i) => i.role === 'robber' && i.players.some((p) => p.id === store.me));
+    const mine = infos.find((i) => (i.role === 'robber' && i.players.some((p) => p.id === store.me)) || (i.role === 'operator' && i.operators.some((p) => p.id === store.me)));
     const spec = infos.filter((i) => i.role === 'spectator').pop();
     // Le serveur n'envoie la vue spectateur qu'une fois notre propre casse terminé.
     const target = spec ?? mine;

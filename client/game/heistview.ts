@@ -19,9 +19,9 @@ import {
   VALUABLE_COUNT,
   VALUABLE_TYPES,
 } from '../../shared/constants';
-import { lerpAngle } from '../../shared/geometry';
+import { distToSegment, lerpAngle } from '../../shared/geometry';
 import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../../shared/protocol';
-import { ALL_LAYERS, blindTo, deviceLayer, hasRole, LAYER, roleInfo } from '../../shared/roles';
+import { ALL_LAYERS, blindTo, deviceLayer, POWER_TIME, roleInfo, RUNNER_INFO } from '../../shared/roles';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
@@ -103,6 +103,8 @@ export class HeistView {
   private layers = ALL_LAYERS;
   /** Repéré par quelque chose d'invisible pour soi. */
   private unseenWatch = false;
+  /** Dispositif survolé par un opérateur (cible de son pouvoir). */
+  private powerTarget: { id: string; x: number; y: number } | null = null;
   private hud!: {
     timer: HTMLElement;
     timerBox: HTMLElement;
@@ -123,7 +125,7 @@ export class HeistView {
     private opts: HeistViewOpts = {},
   ) {
     this.info = info;
-    for (const p of info.players) this.names.set(p.id, { name: p.name, look: p.look, team: p.team });
+    for (const p of [...info.players, ...(info.operators ?? [])]) this.names.set(p.id, { name: p.name, look: p.look, team: p.team });
     this.el = h('div', { class: 'heist-view', style: { position: 'absolute', inset: '0' } });
     const canvasBox = h('div', { class: 'h-canvas' });
     this.el.append(canvasBox);
@@ -133,9 +135,8 @@ export class HeistView {
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan.
     this.scene.discovered.add(this.world.vault.id);
-    if (info.role === 'robber') this.layers = info.layers?.[store.me] ?? ALL_LAYERS;
+    if (info.role !== 'spectator') this.layers = info.layers?.[store.me] ?? ALL_LAYERS;
     this.scene.layers = this.layers;
-    this.scene.xray = hasRole(this.layers) && !!(this.layers & LAYER.GUARDS);
     this.stage.onResize = () => {
       this.fitPads();
       this.scene.rebuild();
@@ -153,6 +154,28 @@ export class HeistView {
       canvasBox.addEventListener('pointerdown', (e) => {
         const w = this.stage.toWorld(e.clientX, e.clientY);
         net.send({ t: 'mark', x: w.x, y: w.y });
+      });
+    }
+    if (this.isOperator) {
+      // Opérateur : clic sur un dispositif de sa couche = pouvoir, ailleurs = signal au Coureur.
+      canvasBox.addEventListener('pointermove', (e) => {
+        const w = this.stage.toWorld(e.clientX, e.clientY);
+        this.powerTarget = this.findPowerTarget(w.x, w.y);
+        canvasBox.style.cursor = this.powerTarget ? 'pointer' : 'crosshair';
+      });
+      canvasBox.addEventListener('pointerdown', (e) => {
+        const w = this.stage.toWorld(e.clientX, e.clientY);
+        const tg = this.findPowerTarget(w.x, w.y);
+        if (!tg) {
+          net.send({ t: 'mark', x: w.x, y: w.y });
+          return;
+        }
+        if (!this.powerReady) {
+          toast('Pouvoir en recharge', 'warn');
+          sound.error();
+          return;
+        }
+        net.send({ t: 'power', target: tg.id });
       });
     }
     this.offs.push(
@@ -190,13 +213,43 @@ export class HeistView {
     return !!this.me;
   }
 
+  get isOperator(): boolean {
+    return this.info.role === 'operator';
+  }
+
+  private get powerReady(): boolean {
+    const s = this.snap;
+    return !!s && s.t >= 0 && !this.ended && (s.cd[store.me] ?? 0) <= s.t;
+  }
+
+  /** Dispositif de sa couche le plus proche du pointeur (garde, caméra, laser, grille). */
+  private findPowerTarget(x: number, y: number): { id: string; x: number; y: number } | null {
+    const w = this.world;
+    const t = Math.max(0, this.t);
+    let best: { id: string; x: number; y: number } | null = null,
+      bd = 0.9;
+    const consider = (id: string, kind: string, px: number, py: number, d: number) => {
+      if (!(this.layers & deviceLayer(kind)) || d >= bd) return;
+      bd = d;
+      best = { id, x: px, y: py };
+    };
+    for (const g of w.guards) {
+      const p = w.guardPose(g, t, this.dyn);
+      consider(g.o.id, 'guard', p.x, p.y, Math.hypot(p.x - x, p.y - y));
+    }
+    for (const c of w.cams) consider(c.o.id, 'camera', c.ox, c.oy, Math.hypot(c.ox - x, c.oy - y));
+    for (const l of w.lasers) consider(l.o.id, 'laser', l.o.x + 0.5, l.o.y + 0.5, distToSegment(x, y, l.x1, l.y1, l.x2, l.y2) + 0.3);
+    for (const g of w.gates) consider(g.id, 'gate', g.x + 0.5, g.y + 0.5, Math.hypot(g.x + 0.5 - x, g.y + 0.5 - y));
+    return best;
+  }
+
   get isEnded(): boolean {
     return this.ended;
   }
 
   // ── HUD ─────────────────────────────────────────────────
   private buildHud() {
-    const title = this.opts.title ?? (this.info.mode === 'test' ? 'Test du plan' : this.isRobberInfo() ? 'Le casse' : 'En direct');
+    const title = this.opts.title ?? (this.info.mode === 'test' ? 'Test du plan' : this.isRobberInfo() ? 'Le casse' : this.isOperator ? 'Au van' : 'En direct');
     const timer = h('div', { class: 'tt' }, fmtTime(this.info.duration));
     const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title));
     const team = h('div', { class: 'hud hud-team panel' });
@@ -210,8 +263,8 @@ export class HeistView {
     const brief = this.buildBriefing(briefCount);
     const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
     this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief);
-    const role = roleInfo(this.layers);
-    if (role && this.isRobberInfo())
+    const role = roleInfo(this.layers, this.isOperator);
+    if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`));
     if (this.opts.onLeave) {
       const b = h(
@@ -223,7 +276,7 @@ export class HeistView {
       );
       this.el.append(b);
     }
-    if (!this.isRobberInfo()) {
+    if (!this.isRobberInfo() && !this.isOperator) {
       const robbers = TEAMS[this.info.team];
       const tag = h(
         'div',
@@ -253,17 +306,17 @@ export class HeistView {
     const obj = (ic: Parameters<typeof icon>[0], text: string) => h('div', { class: 'brief-obj' }, h('div', { class: 'ic' }, icon(ic)), text);
     const el = h(
       'div',
-      { class: 'briefing' + (this.isRobberInfo() ? '' : ' hidden') },
+      { class: 'briefing' + (this.isRobberInfo() || this.isOperator ? '' : ' hidden') },
       h(
         'div',
         { class: 'brief-card panel' },
         h('div', { class: 'kicker' }, isTest ? 'Répétition générale' : 'Briefing — cible'),
         h('div', { class: 'target', style: { color: TEAMS[this.info.team].color } }, targetName),
-        h('div', { class: 'muted' }, isTest ? 'Réussissez le casse de votre plan : c’est la condition pour le sauvegarder.' : 'Toute l’équipe entre ensemble. Ramenez le diamant au van.'),
+        h('div', { class: 'muted' }, isTest ? 'Réussissez le casse de votre plan : c’est la condition pour le sauvegarder.' : `${this.runnerName()} entre seul. Les autres le guident depuis le van.`),
         h(
           'div',
           { class: 'brief-objs' },
-          obj('vault', 'Percez le coffre (à plusieurs, c’est plus rapide)'),
+          obj('vault', 'Percez le coffre'),
           obj('diamond', 'Emportez le diamant'),
           obj('exit', 'Ramenez-le au van'),
         ),
@@ -275,26 +328,41 @@ export class HeistView {
     return el;
   }
 
-  /** Rôle du joueur (« Oreillette ») : ce qu'il voit, ce qu'il ne voit pas, et qui voit quoi dans l'équipe. */
+  private runnerName(): string {
+    const r = this.info.players[0];
+    return r ? (r.id === store.me ? 'Vous' : r.name) : '?';
+  }
+
+  /** Rôle du joueur (« Oreillette ») : Coureur aveugle ou opérateur, et qui voit quoi dans l'équipe. */
   private buildRoleCard(): HTMLElement | null {
-    const role = roleInfo(this.layers);
-    if (!role || !this.isRobberInfo()) return null;
-    const mates = this.info.players
+    const role = roleInfo(this.layers, this.isOperator);
+    if (!role || !(this.isRobberInfo() || this.isOperator)) return null;
+    const ops = (this.info.operators ?? [])
       .filter((p) => p.id !== store.me)
       .map((p) => {
-        const r = roleInfo(this.info.layers[p.id] ?? ALL_LAYERS);
+        const r = roleInfo(this.info.layers[p.id] ?? ALL_LAYERS, true);
         return r ? h('span', { class: 'rc-mate', style: { color: r.color } }, `${r.emoji} ${p.name} voit ${r.sees}`) : null;
       });
+    const runner = this.info.players[0];
+    const body = this.isOperator
+      ? [
+          h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
+          h('div', { class: 'rc-blind' }, `🏃 ${runner?.name ?? '?'} est dans le bâtiment et ne voit AUCUNE menace : guidez-le !`),
+          h('div', { class: 'rc-perk' }, role.perk),
+        ]
+      : [
+          h('div', { class: 'rc-sees' }, 'Vous entrez seul dans le bâtiment.'),
+          h('div', { class: 'rc-blind' }, '🙈 Vous ne voyez PAS ', h('b', null, blindTo(this.layers).join(' ni ')), ' : ils sont là quand même !'),
+          h('div', { class: 'rc-perk' }, 'Vos opérateurs voient tout depuis le van et peuvent neutraliser des dispositifs. Écoutez-les !'),
+        ];
     return h(
       'div',
       { class: 'role-card', style: { borderColor: role.color } },
       h('div', { class: 'rc-kicker' }, 'Votre rôle'),
       h('div', { class: 'rc-name', style: { color: role.color } }, `${role.emoji} ${role.name}`),
-      h('div', { class: 'rc-sees' }, 'Vous voyez ', h('b', null, role.sees), '.'),
-      h('div', { class: 'rc-blind' }, '🙈 Vous ne voyez PAS ', h('b', null, blindTo(this.layers).join(' ni ')), ' : ils sont là quand même !'),
-      h('div', { class: 'rc-perk' }, role.perk),
-      h('div', { class: 'rc-mates' }, ...mates),
-      h('div', { class: 'rc-tip' }, '🎧 Parlez-vous : prévenez les autres de ce que vous seul voyez.'),
+      ...body,
+      h('div', { class: 'rc-mates' }, ...ops),
+      h('div', { class: 'rc-tip' }, '🎧 Parlez-vous : chacun ne voit qu’une partie de la sécurité.'),
     );
   }
 
@@ -320,8 +388,21 @@ export class HeistView {
           'div',
           { class: 'hm' + (p.st === 1 ? ' arrested' : '') },
           avatar(n.look, n.team, 34),
-          h('div', null, h('div', null, (roleInfo(this.info.layers?.[p.id] ?? ALL_LAYERS)?.emoji ?? '') + ' ' + n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
+          h('div', null, h('div', null, (roleInfo(this.info.layers?.[p.id] ?? ALL_LAYERS, false)?.emoji ?? '') + ' ' + n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
           h('span', { 'data-tip': 'Brouilleur IEM', style: { opacity: p.e > 0 ? '1' : '0.25', color: '#5ce1ff' } }, icon('bolt')),
+        ),
+      );
+    }
+    for (const op of this.info.operators ?? []) {
+      const r = roleInfo(this.info.layers?.[op.id] ?? ALL_LAYERS, true);
+      const cd = Math.max(0, Math.ceil((s?.cd[op.id] ?? 0) - Math.max(0, s?.t ?? 0)));
+      team.append(
+        h(
+          'div',
+          { class: 'hm' },
+          avatar(op.look, op.team, 34),
+          h('div', null, h('div', null, `${r?.emoji ?? ''} ${op.name}${op.id === store.me ? ' (vous)' : ''}`), h('div', { class: 'st' }, `Au van · ${r?.name ?? ''}`)),
+          h('span', { 'data-tip': cd ? `Pouvoir dans ${cd} s` : 'Pouvoir prêt', style: { color: r?.color ?? '#fff', opacity: cd ? '0.35' : '1', fontSize: '12px', fontWeight: '800' } }, cd ? `${cd} s` : '●'),
         ),
       );
     }
@@ -358,8 +439,16 @@ export class HeistView {
       kb.append(
         h('span', null, h('kbd', null, 'E'), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
-        ...(hasRole(this.layers) && !(this.layers & LAYER.CAMERAS) ? [] : [h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`)]),
+        ...(this.layers === ALL_LAYERS ? [h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`)] : []),
         h('span', null, 'Clic', ' Signaler'),
+      );
+    } else if (this.isOperator) {
+      const kb = this.hud.keybar;
+      const cd = Math.max(0, Math.ceil((s?.cd[store.me] ?? 0) - Math.max(0, s?.t ?? 0)));
+      clear(kb);
+      kb.append(
+        h('span', { class: this.powerReady ? '' : 'off' }, 'Clic sur un dispositif', ` ${this.powerReady ? 'Pouvoir prêt' : cd ? `Recharge ${cd} s` : 'Pouvoir'}`),
+        h('span', null, 'Clic ailleurs', ' Signaler au Coureur'),
       );
     }
   }
@@ -396,6 +485,8 @@ export class HeistView {
     this.dyn.emps = s.emps;
     this.dyn.alarms = s.alarms;
     this.dyn.vaultOpen = s.vo;
+    this.dyn.ovr = {};
+    for (const [id, until] of Object.entries(s.pw)) if (until > s.t) this.dyn.ovr[id] = true;
     this.dyn.unlocked = {};
     for (const id of s.unl) this.dyn.unlocked[id] = true;
     for (const p of s.p) {
@@ -557,6 +648,18 @@ export class HeistView {
         this.scene.fx.flashColor = '120, 220, 255';
         this.feed(`⚡ ${this.who(ev.id)} ${isMe ? 'déclenchez' : 'déclenche'} un brouilleur`, 'info');
         break;
+      case 'power': {
+        const o = this.world.level.objects.find((x) => x.id === ev.target);
+        const g = this.world.guards.find((x) => x.o.id === ev.target);
+        const c = this.world.cams.find((x) => x.o.id === ev.target);
+        const pos = g ? this.world.guardPose(g, Math.max(0, t), this.dyn) : c ? { x: c.ox, y: c.oy } : o ? { x: o.x + 0.5, y: o.y + 0.5 } : null;
+        const visible = !!(this.layers & deviceLayer(ev.kind)) || this.info.role === 'spectator';
+        if (pos && visible) this.scene.fx.ring(pos.x, pos.y, '#8fe9ff', 1.4, 0.6);
+        sound.emp();
+        const what = POWER_TEXT[ev.kind] ?? 'neutralise un dispositif';
+        this.feed(`🎧 ${isMe ? (POWER_DONE[ev.kind] ?? 'Dispositif neutralisé') : `${this.who(ev.id)} ${what}`} (${POWER_TIME[ev.kind] ?? 0} s)`, 'good');
+        break;
+      }
       case 'deny':
         if (isMe) {
           toast(ev.msg, 'warn');
@@ -614,7 +717,7 @@ export class HeistView {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       if (me.emp > 0) net.send({ t: 'emp' });
       else {
-        toast(hasRole(this.layers) && !(this.layers & LAYER.CAMERAS) ? 'Seul le Hacker a des brouilleurs' : 'Brouilleur déjà utilisé', 'warn');
+        toast(this.layers === ALL_LAYERS ? 'Brouilleur déjà utilisé' : 'Pas de brouilleur : vos opérateurs ont leurs pouvoirs', 'warn');
         sound.error();
       }
     }
@@ -910,7 +1013,7 @@ export class HeistView {
       viewers: actors.map((a) => ({ x: a.x, y: a.y })),
       watchers: this.watchers,
       alarm,
-      highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : null,
+      highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : this.powerTarget && this.powerReady ? { x: this.powerTarget.x, y: this.powerTarget.y, r: 0.6 } : null,
       pings: this.pings,
       now: Date.now(),
     });
@@ -938,6 +1041,8 @@ export class HeistView {
 }
 
 const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra', laser: 'un laser' };
+const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };
+const POWER_DONE: Record<string, string> = { guard: 'Garde détourné', camera: 'Caméra coupée', laser: 'Laser coupé', gate: 'Grille ouverte' };
 
 function interp(buf: Remote['buf'], t: number) {
   if (!buf.length) return { x: 0, y: 0, a: 0, m: 0 };

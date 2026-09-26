@@ -1,14 +1,17 @@
-// Rôles « Oreillette » : pendant un vrai casse à plusieurs, chaque cambrioleur ne voit qu'une partie
-// de la sécurité. Les autres menaces restent actives mais invisibles pour lui : il faut se guider à la voix.
+// Rôles « Oreillette » : un seul cambrioleur (le Coureur) entre dans le bâtiment et ne voit aucune menace.
+// Les autres joueurs restent au van comme opérateurs : chacun voit une partie de la sécurité sur tout
+// le plan, guide le Coureur à la voix et dispose d'un pouvoir sur les dispositifs de sa couche.
 
 /** Couches de sécurité (masque de bits). */
 export const LAYER = { GUARDS: 1, CAMERAS: 2, LASERS: 4 } as const;
 export const ALL_LAYERS = LAYER.GUARDS | LAYER.CAMERAS | LAYER.LASERS;
+/** Masque du Coureur quand il a des opérateurs : il ne voit aucune menace. */
+export const RUNNER = 0;
 
-/** Brouilleurs IEM du Hacker (les autres rôles n'en ont pas). */
-export const HACKER_EMP = 2;
-/** Multiplicateur de vitesse du Technicien pour percer et pirater. */
-export const TECH_SPEED = 2;
+/** Durée d'effet des pouvoirs, par type de dispositif ciblé (s). */
+export const POWER_TIME: Record<string, number> = { guard: 3, camera: 5, laser: 5, gate: 5 };
+/** Recharge d'un opérateur après un pouvoir (s). */
+export const POWER_COOLDOWN = 12;
 
 export interface RoleInfo {
   name: string;
@@ -19,24 +22,34 @@ export interface RoleInfo {
 }
 
 const ROLE_INFO: Record<number, RoleInfo> = {
-  [LAYER.GUARDS]: { name: 'Guetteur', emoji: '👁', color: '#ffd166', sees: 'les gardes', perk: 'Vous repérez les gardes même à travers les murs.' },
-  [LAYER.CAMERAS]: { name: 'Hacker', emoji: '📡', color: '#ff5c8a', sees: 'les caméras', perk: `Seul à porter des brouilleurs IEM (×${HACKER_EMP}).` },
-  [LAYER.LASERS]: { name: 'Technicien', emoji: '🔧', color: '#5cf0c8', sees: 'les lasers', perk: `Perce le coffre et pirate les terminaux ${TECH_SPEED}× plus vite.` },
+  [RUNNER]: { name: 'Coureur', emoji: '🏃', color: '#ffffff', sees: 'aucune menace', perk: 'Seul dans le bâtiment : écoutez vos opérateurs.' },
+  [LAYER.GUARDS]: { name: 'Guetteur', emoji: '👁', color: '#ffd166', sees: 'les gardes', perk: `Clic sur un garde : il se retourne ${POWER_TIME.guard} s.` },
+  [LAYER.CAMERAS]: { name: 'Hacker', emoji: '📡', color: '#ff5c8a', sees: 'les caméras', perk: `Clic sur une caméra : coupée ${POWER_TIME.camera} s.` },
+  [LAYER.LASERS]: { name: 'Technicien', emoji: '🔧', color: '#5cf0c8', sees: 'les lasers', perk: `Clic sur un laser ou une grille : coupé ou ouverte ${POWER_TIME.laser} s.` },
   [LAYER.CAMERAS | LAYER.LASERS]: {
     name: 'Hacker',
     emoji: '📡',
     color: '#ff5c8a',
     sees: 'les caméras et les lasers',
-    perk: `Seul à porter des brouilleurs IEM (×${HACKER_EMP}), perce et pirate ${TECH_SPEED}× plus vite.`,
+    perk: `Clic sur une caméra, un laser ou une grille : coupé ou ouverte ${POWER_TIME.camera} s.`,
+  },
+  [ALL_LAYERS]: {
+    name: 'Opérateur',
+    emoji: '🎧',
+    color: '#5cc8ff',
+    sees: 'toute la sécurité',
+    perk: 'Clic sur un garde, une caméra, un laser ou une grille pour le neutraliser quelques secondes.',
   },
 };
 
-/** Les trois rôles de base, pour les explications. */
+/** Les trois postes d'opérateur, pour les explications. */
 export const ROLE_LIST: RoleInfo[] = [ROLE_INFO[LAYER.GUARDS], ROLE_INFO[LAYER.CAMERAS], ROLE_INFO[LAYER.LASERS]];
+export const RUNNER_INFO = ROLE_INFO[RUNNER];
 
-/** Rôle correspondant à un masque, ou null si le joueur voit tout (casse en solo, test). */
-export function roleInfo(layers: number): RoleInfo | null {
-  return layers === ALL_LAYERS ? null : (ROLE_INFO[layers] ?? null);
+/** Rôle d'un joueur, ou null pour un cambrioleur seul (il voit tout). */
+export function roleInfo(layers: number, operator: boolean): RoleInfo | null {
+  if (!operator && layers === ALL_LAYERS) return null;
+  return ROLE_INFO[layers] ?? null;
 }
 
 /** Ce que le joueur ne voit pas, en toutes lettres. */
@@ -48,23 +61,15 @@ export function blindTo(layers: number): string[] {
   return out;
 }
 
-export function hasRole(layers: number): boolean {
-  return layers !== ALL_LAYERS;
-}
-
+/** Brouilleurs du cambrioleur : seulement quand il joue seul (sinon, les opérateurs ont leurs pouvoirs). */
 export function empCharges(layers: number, base: number): number {
-  if (!hasRole(layers)) return base;
-  return layers & LAYER.CAMERAS ? HACKER_EMP : 0;
-}
-
-export function workSpeed(layers: number): number {
-  return hasRole(layers) && layers & LAYER.LASERS ? TECH_SPEED : 1;
+  return layers === ALL_LAYERS ? base : 0;
 }
 
 /**
- * Répartit les couches entre les cambrioleurs, dans l'ordre donné : seul, on voit tout ; à deux,
- * gardes / électronique ; à trois ou plus, une menace chacun (les rôles se répètent au-delà).
- * `shift` fait tourner les rôles d'une manche à l'autre.
+ * Répartit les couches entre les opérateurs, dans l'ordre donné : un seul voit tout ; à deux,
+ * gardes / électronique ; à trois ou plus, une menace chacun (les postes se répètent au-delà).
+ * `shift` fait tourner les postes d'une manche à l'autre.
  */
 export function assignRoles(ids: string[], shift = 0): Record<string, number> {
   const out: Record<string, number> = {};
@@ -77,10 +82,10 @@ export function assignRoles(ids: string[], shift = 0): Record<string, number> {
   return out;
 }
 
-/** Couche à laquelle appartient un dispositif de sécurité (0 si ce n'en est pas un). */
+/** Couche à laquelle appartient un dispositif (les grilles relèvent du Technicien) ; 0 sinon. */
 export function deviceLayer(kind: string | undefined): number {
   if (kind === 'guard') return LAYER.GUARDS;
   if (kind === 'camera') return LAYER.CAMERAS;
-  if (kind === 'laser') return LAYER.LASERS;
+  if (kind === 'laser' || kind === 'gate') return LAYER.LASERS;
   return 0;
 }

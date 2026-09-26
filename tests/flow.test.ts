@@ -2,7 +2,7 @@
 // Horloge simulée : on remplace Date.now pour avancer le temps sans attendre.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RESPAWN_TIME, TILE } from '../shared/constants';
+import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
 import { Room, type SPlayer } from '../server/room';
 
@@ -120,58 +120,55 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   assert.notEqual(room.plan.validated, room.plan.version);
 });
 
-test('arrestation, libération par un coéquipier, retour au van', () => {
+test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Coureur', () => {
   const room = new Room('ARRT');
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
   const c = join(room, 'Chloé');
-  // Pas de conception : le casse démarre directement, toute l'équipe ensemble
+  const all = [a, b, c];
+  // Pas de conception : le casse démarre directement
   a.send({ t: 'start' });
   assert.equal(room.phase, 'heist');
   const hA = room.heist!;
-  assert.equal(hA.players.size, 3, 'une seule équipe de trois');
+  assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
+  assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
   assert.equal(hA.levelName, 'Banque Centrale');
-  const roles1 = { ...hA.layers };
+  const runner = all.find((x) => hA.players.has(x.p.id))!;
+  const op = all.find((x) => x !== runner)!;
+  assert.equal(op.ws.last('heist')?.info.role, 'operator');
+  assert.equal(runner.ws.last('heist')?.info.role, 'robber');
   advance(room, 10100);
-  // Alice se fait prendre
-  walk(room, a, 15.5, 15.5);
-  a.send({ t: 'caught', by: 'camera' });
-  assert.equal(hA.players.get(a.p.id)!.st, 1, 'Alice arrêtée');
+  // Le Coureur se fait prendre : seul dans le bâtiment, il repart vite du van
+  walk(room, runner, 15.5, 15.5);
+  runner.send({ t: 'caught', by: 'camera' });
+  assert.equal(hA.players.get(runner.p.id)!.st, 1, 'Coureur arrêté');
   assert.equal(hA.dyn.alarms.length, 1, 'alarme déclenchée');
-  // Chloé la libère
-  walk(room, c, 15.5, 16.2);
-  c.send({ t: 'act', target: a.p.id });
-  advance(room, 1700);
-  assert.equal(hA.players.get(a.p.id)!.st, 0, 'Alice libérée');
-  // Nouvelle arrestation, cette fois sans aide : retour au van
-  advance(room, 2000);
-  a.send({ t: 'caught', by: 'guard' });
-  assert.equal(hA.players.get(a.p.id)!.st, 1);
-  advance(room, RESPAWN_TIME * 1000 + 200);
-  const pa = hA.players.get(a.p.id)!;
+  assert.ok(op.ws.all('hev').some((m) => m.ev.k === 'arrest'), 'les opérateurs voient l’arrestation');
+  advance(room, 2700);
+  const pa = hA.players.get(runner.p.id)!;
   assert.equal(pa.st, 0, 'retour au van');
   assert.ok(hA.world.isOutside(pa.x, pa.y), 'dehors, près du van');
-  assert.ok(b.ws.all('hev').some((m) => m.ev.k === 'arrest'), 'Bob voit les arrestations de l’équipe');
+  // Un opérateur ne peut pas bouger dans le bâtiment
+  op.send({ t: 'pos', x: 15.5, y: 16, a: 0, m: 1, s: 0 });
+  assert.equal(hA.players.has(op.p.id), false);
   // Fin du temps : un seul calcul des résultats
   advance(room, room.settings.heistTime * 1000 + 8000);
   assert.equal(room.phase, 'results');
   assert.equal(room.history.length, 1, 'résultats calculés une seule fois');
   const r = room.history[0];
-  // Rien volé, deux arrestations : le butin ne descend pas sous zéro
+  // Rien volé, une arrestation : le butin ne descend pas sous zéro
   assert.equal(r.total, 0);
   assert.equal(room.score, 0);
-  assert.equal(r.heist.arrests, 2);
-  const rounds = a.ws.all('round');
-  assert.equal(rounds.length, 1, 'un seul message de fin de manche');
-  // L'hôte choisit un autre niveau, manche suivante : les rôles ont tourné
+  assert.equal(r.heist.arrests, 1);
+  assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
+  // L'hôte choisit un autre niveau, manche suivante : le Coureur change
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
   a.send({ t: 'next' });
   assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);
-  const roles2 = room.heist!.layers;
-  for (const id of Object.keys(roles1)) assert.notEqual(roles2[id], roles1[id], 'chacun change de rôle');
+  assert.equal(room.heist!.players.has(runner.p.id), false, 'nouveau Coureur');
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
 });
 
@@ -185,7 +182,7 @@ test('reconnexion : même session, même joueur', () => {
   const ws2 = new FakeWS();
   const again = room.join('s-Alice', 'Alice', 0, ws2 as never) as SPlayer;
   assert.equal(again.id, a.p.id, 'même identifiant');
-  assert.equal(ws2.last('heist')?.info.role, 'robber', 'le casse est renvoyé à la reconnexion');
+  assert.ok(['robber', 'operator'].includes(ws2.last('heist')?.info.role ?? ''), 'le casse est renvoyé à la reconnexion');
   // Un inconnu ne peut pas rejoindre en cours de partie
   const late = room.join('s-Zoé', 'Zoé', 0, new FakeWS() as never);
   assert.equal(typeof late, 'string');

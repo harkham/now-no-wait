@@ -1,8 +1,8 @@
 {
-  "name": "casse-tete",
+  "name": "blindheist",
   "version": "1.0.0",
   "private": true,
-  "description": "CASSE-TÊTE — jeu de braquage multijoueur en équipes : concevez votre bâtiment, pillez celui des autres.",
+  "description": "BlindHeist — jeu de braquage multijoueur en équipes : concevez votre bâtiment, pillez celui des autres.",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n serveur,client -c yellow,cyan \"tsx watch server/index.ts\" \"vite\"",

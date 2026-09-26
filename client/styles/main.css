@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   CASSE-TÊTE — système visuel
+   BlindHeist — système visuel
    ───────────────────────────────────────────────────────────── */
 :root {
   --bg: #070b16;
@@ -458,11 +458,11 @@ kbd {
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: baseline;
-  gap: 0.08em;
+  gap: 0;
   user-select: none;
 }
 
-.logo .casse {
+.logo .heist {
   background: linear-gradient(180deg, #fff6d6 0%, #ffd66b 45%, #ff9f1c 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -470,12 +470,7 @@ kbd {
   filter: drop-shadow(0 6px 24px rgba(255, 170, 40, 0.35));
 }
 
-.logo .dash {
-  color: #ff4d5e;
-  filter: drop-shadow(0 0 12px rgba(255, 60, 80, 0.7));
-}
-
-.logo .tete {
+.logo .blind {
   color: #eaf0fb;
   -webkit-text-stroke: 0;
 }
