@@ -18,6 +18,8 @@ export interface GuardObj extends Base {
   speed: number;
   wait: number;
   dir: number;
+  /** porte la clé du coffre (sinon, le porteur est tiré au hasard) */
+  key?: boolean;
 }
 export interface CameraObj extends Base {
   kind: 'camera';

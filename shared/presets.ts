@@ -82,6 +82,7 @@ export function buildPreset(spec: PresetSpec): Level {
             speed: g.speed ?? 1,
             wait: g.wait ?? 1,
             dir: g.dir ?? 2,
+            ...(g.key ? { key: true } : {}),
           });
           break;
         }
@@ -394,7 +395,8 @@ PRESET_SPECS.entrainement = {
 /**
  * Casse d'initiation : un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne.
  * Toutes les mécaniques y sont, peu gardées : porte de service, local technique, badge, terminal, plaque,
- * grille, levier, deux lasers, deux caméras lentes, deux gardes lents (dont un de dos), coffre à cadran.
+ * grille, levier, deux lasers, deux caméras lentes, trois gardes lents (deux de dos, dont le porteur de la clé
+ * du coffre, dans la réserve), coffre à cadran.
  * Chaque poste a sa consigne, selon où se trouve le Coureur (ou soi-même, une fois entré).
  */
 PRESET_SPECS.initiation = {
@@ -413,7 +415,7 @@ PRESET_SPECS.initiation = {
     '#........................G.#',
     '#############D##############',
     '#.S....#............#......#',
-    '#......D............D......C',
+    '#......D............D..G...C',
     '#......#..u......u..#.3....#',
     '#....e.#p..........p#v....v#',
     '#############E##############',
@@ -431,6 +433,8 @@ PRESET_SPECS.initiation = {
     // Le garde du bureau tourne le dos à la porte : on l'approche sans risque.
     { dir: 6, route: [] },
     { dir: 4, route: [[14, 9]], loop: true, speed: 0, wait: 2 },
+    // Le porteur de la clé du coffre, dans la réserve, dos à la porte.
+    { dir: 0, route: [], key: true },
   ],
   cameras: [
     { dir: 4, sweep: 2, speed: 0 },
@@ -445,11 +449,11 @@ PRESET_SPECS.initiation = {
   hints: [
     // Dehors, devant le van
     [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
-    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. L’un d’eux a la clé du coffre 🔑. Entrez déguisé (« Entrer dans le bâtiment ») et baratinez-les (E) jusqu’au bout… ou restez au van pour la radio.', 'guard'],
+    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : entrez déguisé (« Entrer dans le bâtiment ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
     [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Entrer dans le bâtiment », puis maintenez E devant la porte pour la crocheter.', 'tech'],
     // Hall d'entrée
-    [8, 11, 19, 15, '🏃 Le couloir est au nord. Le badge rouge est dans le bureau (au nord, au milieu), le coffre au nord-est derrière une grille.', 'runner'],
+    [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
     [8, 11, 19, 15, '👁 Au van, clic sur un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
     [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
     [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-les à la pince (E, votre contrat). Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
@@ -457,8 +461,9 @@ PRESET_SPECS.initiation = {
     [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Clic sur une caméra pour la couper, clic droit pour l’orienter. Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
-    [20, 11, 26, 14, '🏃 Une caméra surveille la réserve et son objet de valeur : attendez que le Hacker la coupe depuis la console.', 'runner'],
-    [20, 11, 26, 14, '📡 Le Coureur est dans la réserve : coupez sa caméra depuis la console (clic).', 'hacker'],
+    [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑 et vous tourne le dos. Le Guetteur déguisé peut la lui subtiliser… ou maintenez E dans son dos pour l’assommer : la clé tombe, ramassez-la, puis cachez le corps. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
+    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout et elle est à vous. S’il est assommé, la centrale l’appellera 20 s plus tard : quelqu’un au van doit répondre à sa place.', 'guard'],
+    [20, 11, 26, 14, '📡 Réserve : coupez sa caméra depuis la console (clic), le temps de s’occuper du garde à la clé.', 'hacker'],
     // Bureau
     [9, 1, 16, 6, '🏃 Le garde vous tourne le dos. Ramassez le badge en silence… ou maintenez E dans son dos pour l’assommer. Cachez alors le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
     [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches. Assommé, la centrale l’appellera 20 s plus tard : répondez à sa place depuis le van !', 'guard'],

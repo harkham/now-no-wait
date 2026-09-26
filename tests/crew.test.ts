@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
-import { chainStages, crewContracts, crewLayers, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
+import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
 import { createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
@@ -87,6 +87,11 @@ test('casse d’initiation : à quatre, toutes les étapes, tous les contrats et
   const counts = { guards: n('guard'), consoles: n('console'), lasers: n('laser') };
   assert.deepEqual(chainStages(POSTS, counts), ['service', 'alarm', 'key']);
   assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, hacker: 1, tech: 2 });
+  // La clé du coffre : toujours sur le garde de la réserve.
+  const guards = l.objects.filter((o) => o.kind === 'guard');
+  const holder = guards.find((g) => g.kind === 'guard' && g.key)!;
+  assert.equal(guards.filter((g) => g.kind === 'guard' && g.key).length, 1);
+  for (const r of [0, 0.5, 0.99]) assert.equal(keyGuardOf(guards, () => r), holder.id);
   for (const k of ['camera', 'gate', 'plate', 'lever', 'terminal', 'lockdoor', 'keycard', 'valuable']) assert.ok(n(k) > 0, k);
   // Devant le van, avant d'entrer : chaque poste a sa consigne.
   const e = l.objects.find((o) => o.kind === 'entry')!;
