@@ -6,7 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { C2S } from '../shared/protocol';
-import { getProgress } from './progress';
+import { POSTS, type Post } from '../shared/roles';
+import { buyTalent } from '../shared/talents';
+import { getProgress, setProgress } from './progress';
 import { cleanName, Room, type SPlayer } from './room';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -62,6 +64,29 @@ const server = http.createServer((req, res) => {
     const profile = new URL(req.url ?? '/', 'http://x').searchParams.get('profile') ?? '';
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(getProgress(profile.slice(0, 64))));
+    return;
+  }
+  // Achat du niveau suivant d'un poste : { profile, post } → progression à jour, ou { error }.
+  if (pathname === '/api/talent' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => {
+      body += c;
+      if (body.length > 1024) req.destroy();
+    });
+    req.on('end', () => {
+      let msg: { profile?: unknown; post?: unknown } = {};
+      try {
+        msg = JSON.parse(body);
+      } catch {}
+      const profile = typeof msg.profile === 'string' ? msg.profile.slice(0, 64) : '';
+      const post = msg.post as Post;
+      const out = profile && POSTS.includes(post) ? buyTalent(getProgress(profile), post) : 'Requête invalide';
+      res.writeHead(typeof out === 'string' ? 400 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      if (typeof out === 'string') return res.end(JSON.stringify({ error: out }));
+      setProgress(profile, out);
+      for (const r of rooms.values()) r.refreshProgress(profile, out);
+      res.end(JSON.stringify(out));
+    });
     return;
   }
   if (!fs.existsSync(DIST)) {

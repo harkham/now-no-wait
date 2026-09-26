@@ -1,6 +1,7 @@
 // Plans prédéfinis (modèles de départ, adversaire en mode solo, décor de l'écran d'accueil).
 import { BX0, BY0, TILE } from './constants';
 import { createBaseLevel, idx, newId } from './level';
+import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
 
 /*
@@ -746,8 +747,20 @@ PRESET_SPECS.forteresse = {
 /** Plan d'entraînement : lancé depuis l'accueil, joué seul, hors campagne. */
 export const TUTORIAL = 'entrainement';
 
-/** Ordre de la campagne : difficulté croissante, chaque réussite débloque le bâtiment suivant. */
+/** Ordre de la campagne : difficulté croissante (voir REQUIREMENTS pour les spécialistes exigés). */
 export const CAMPAIGN = ['bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
+
+/** Spécialistes exigés dans l'équipe pour chaque bâtiment de la campagne. */
+export const REQUIREMENTS: Record<string, Requirement> = {
+  galerie: { runner: 1 },
+  musee: { hacker: 1 },
+  labo: { runner: 2, tech: 1 },
+  banque: { guard: 2, hacker: 2 },
+  casino: { hacker: 3, guard: 2 },
+  ambassade: { runner: 3, hacker: 3 },
+  reserve: { tech: 4, guard: 3 },
+  forteresse: { hacker: 5, guard: 5 },
+};
 
 export const PRESETS: { key: string; name: string }[] = [
   { key: 'vide', name: 'Terrain vierge' },

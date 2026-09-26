@@ -177,7 +177,7 @@ export class ResultsScreen implements Screen {
     // Rôles de la manche
     const team = Object.keys(r.layers).length > 1;
     const roles = Object.entries(r.layers)
-      .map(([id, m]) => ({ n: r.names[id]?.name ?? '?', ri: roleInfo(m ?? ALL_LAYERS, team) }))
+      .map(([id, m]) => ({ n: r.names[id]?.name ?? '?', ri: roleInfo(m ?? ALL_LAYERS, team, r.names[id]?.post) }))
       .filter((x) => x.ri);
     if (roles.length)
       card.append(

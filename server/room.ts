@@ -4,10 +4,11 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, presetHints, presetLevel, PRESET_SPECS, TUTORIAL } from '../shared/presets';
-import { afterWin, campaignIndex, levelLocked, looksUnlocked, type Progress } from '../shared/progress';
+import { CAMPAIGN, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
+import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
-import { assignRoles, RUNNER } from '../shared/roles';
+import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
+import { missing, reqText } from '../shared/talents';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
@@ -28,6 +29,8 @@ export interface SPlayer {
   lastSeen: number;
   dev: boolean;
   progress: Progress;
+  /** poste choisi au salon, gardé toute la partie */
+  post: Post;
 }
 
 interface PlanState {
@@ -50,7 +53,7 @@ function freshPlan(): PlanState {
 /** Catalogue des niveaux jouables : la campagne dans l'ordre puis les plans de l'Atelier. */
 export function catalog(): CatalogEntry[] {
   return [
-    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1 })),
+    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key] })),
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
   ];
 }
@@ -89,8 +92,6 @@ export class Room {
   tutorial: boolean;
   /** Partie dissoute (l'hôte est parti) : plus aucun message n'est traité. */
   closed = false;
-  /** Ordre des joueurs pour la rotation du Coureur et des postes (tiré au début de la partie). */
-  private order: string[] = [];
   private hid = 0;
   private roundEndAt = 0;
   private pid = 0;
@@ -135,6 +136,7 @@ export class Room {
         lastSeen: Date.now(),
         dev,
         progress: getProgress(profile),
+        post: this.freePost(),
       };
       if (look >= looksUnlocked(p.progress, dev)) p.look = 0;
       this.players.set(p.id, p);
@@ -237,6 +239,8 @@ export class Room {
         ready: p.ready,
         looks: looksUnlocked(p.progress, p.dev),
         dev: p.dev,
+        post: p.post,
+        talents: p.progress.talents,
       })),
       phaseEndsAt: this.phaseEndsAt,
       levelKey: this.levelKey,
@@ -268,6 +272,15 @@ export class Room {
         p.look = Math.max(0, Math.min(7, m.look | 0));
         this.broadcastRoom();
         return;
+      case 'post': {
+        if (this.kind !== 'game' || this.phase !== 'lobby' || !POSTS.includes(m.post)) return;
+        // Un seul Coureur : prendre sa place échange les postes.
+        const runner = [...this.players.values()].find((q) => q.post === 'runner');
+        if (m.post === 'runner' && runner && runner !== p) runner.post = p.post;
+        p.post = m.post;
+        this.broadcastRoom();
+        return;
+      }
       case 'settings': {
         if (p.id !== this.hostId || this.phase !== 'lobby') return;
         const s = m.settings ?? {};
@@ -281,13 +294,16 @@ export class Room {
       }
       case 'pick':
         if (this.kind !== 'game' || this.tutorial || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
-        if (!resolveLevel(String(m.key ?? '')) || this.locked(String(m.key))) return;
+        if (!resolveLevel(String(m.key ?? ''))) return;
         this.levelKey = String(m.key);
         this.broadcastRoom();
         return;
       case 'start':
         if (this.kind !== 'game' || p.id !== this.hostId || this.phase !== 'lobby') return;
-        if (this.locked(this.levelKey)) return this.send(p.id, { t: 'toast', msg: 'Ce bâtiment n’est pas encore débloqué : choisissez-en un autre', kind: 'warn' });
+        {
+          const why = this.blocker();
+          if (why) return this.send(p.id, { t: 'toast', msg: why, kind: 'warn' });
+        }
         this.startGame();
         return;
       case 'edit':
@@ -361,10 +377,41 @@ export class Room {
     }
   }
 
-  /** Bâtiment de la campagne que l'hôte n'a pas encore débloqué. */
+  /** Exigences du bâtiment que l'équipe ne remplit pas (l'hôte en mode développeur passe outre). */
+  private missingFor(key: string) {
+    if (this.players.get(this.hostId)?.dev) return [];
+    const req = key.startsWith('preset:') ? REQUIREMENTS[key.slice(7)] : undefined;
+    return missing(req, [...this.players.values()].map((p) => ({ post: p.post, talents: p.progress.talents })));
+  }
+
   private locked(key: string): boolean {
-    const host = this.players.get(this.hostId);
-    return !!host && levelLocked(key, host.progress, host.dev);
+    return this.missingFor(key).length > 0;
+  }
+
+  /** Raison qui empêche de lancer le casse choisi, ou null. */
+  private blocker(): string | null {
+    if (![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
+    const miss = this.missingFor(this.levelKey);
+    return miss.length ? `Il manque : ${reqText(miss)}` : null;
+  }
+
+  /** Poste d'un nouveau venu : le premier libre, sinon le poste d'opérateur le moins tenu. */
+  private freePost(): Post {
+    const held = (post: Post) => [...this.players.values()].filter((p) => p.post === post).length;
+    const free = POSTS.find((post) => !held(post));
+    if (free) return free;
+    return (['guard', 'hacker', 'tech'] as Post[]).reduce((a, b) => (held(b) < held(a) ? b : a));
+  }
+
+  /** Mise à jour de la progression d'un profil (achat de talent hors de la salle). */
+  refreshProgress(profile: string, progress: Progress) {
+    let changed = false;
+    for (const p of this.players.values())
+      if (p.profile === profile) {
+        p.progress = progress;
+        changed = true;
+      }
+    if (changed) this.broadcastRoom();
   }
 
   private instanceOf(id: string): HeistInstance | undefined {
@@ -417,28 +464,19 @@ export class Room {
     this.round = 1;
     this.score = 0;
     this.history = [];
-    this.order = [...this.players.keys()];
-    for (let i = this.order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
-    }
     this.startHeist();
   }
 
   private startHeist() {
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + BRIEFING_MS;
-    const all = this.order.map((id) => this.players.get(id)).filter((p): p is SPlayer => !!p);
-    // Un seul Coureur par manche, à tour de rôle ; les autres sont opérateurs au van.
-    const k = (this.round - 1) % all.length;
-    const runner = all[k];
-    const operators = [...all.slice(k + 1), ...all.slice(0, k)];
-    const layers = assignRoles(
-      operators.map((p) => p.id),
-      Math.floor((this.round - 1) / all.length),
-    );
+    // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste.
+    const all = [...this.players.values()];
+    const runner = all.find((p) => p.post === 'runner')!;
+    const operators = all.filter((p) => p !== runner);
+    const layers = postLayers(operators);
     if (operators.length) layers[runner.id] = RUNNER;
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team });
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,
@@ -492,11 +530,11 @@ export class Room {
     const h = this.heist!;
     this.roundEndAt = 0;
     const names: RoundResult['names'] = {};
-    for (const p of this.players.values()) names[p.id] = { name: p.name, team: p.team, look: p.look };
+    for (const p of this.players.values()) names[p.id] = { name: p.name, team: p.team, look: p.look, post: p.post };
     const heist = h.result();
     const { lines, total } = scoreHeist(heist, this.settings.heistTime, true);
     this.score += total;
-    if (heist.success) this.rewardWin([...h.players.keys(), ...h.operators.keys()]);
+    this.reward([...h.players.keys(), ...h.operators.keys()], total, heist.success);
     const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };
     this.history.push(result);
     this.heist = null;
@@ -507,16 +545,14 @@ export class Room {
     this.broadcastRoom();
   }
 
-  /** Casse réussi : chaque membre de l'équipe progresse (bâtiment suivant, nouvelle dégaine). */
-  private rewardWin(ids: string[]) {
-    const next = CAMPAIGN[campaignIndex(this.levelKey) + 1];
+  /** Fin de manche : chaque membre de l'équipe empoche le butin (et une dégaine si le casse est réussi). */
+  private reward(ids: string[], loot: number, success: boolean) {
     for (const id of ids) {
       const p = this.players.get(id);
       if (!p) continue;
       const before = p.progress;
-      p.progress = afterWin(before, this.levelKey);
+      p.progress = afterHeist(before, loot, success);
       setProgress(p.profile, p.progress);
-      if (p.progress.cleared > before.cleared && next) this.send(id, { t: 'toast', msg: `Nouveau bâtiment débloqué : ${PRESET_SPECS[next].name}`, kind: 'good' });
       if (looksUnlocked(p.progress, false) > looksUnlocked(before, false)) this.send(id, { t: 'toast', msg: 'Nouvelle dégaine débloquée !', kind: 'good' });
     }
   }
@@ -528,6 +564,8 @@ export class Room {
 
   private nextRound() {
     if (this.round < this.settings.rounds) {
+      const why = this.blocker();
+      if (why) return this.send(this.hostId, { t: 'toast', msg: why, kind: 'warn' });
       this.round++;
       this.startHeist();
     } else {

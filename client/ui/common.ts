@@ -107,7 +107,7 @@ export function showRules() {
         { class: 'rules-steps' },
         ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk} Recharge : ${POWER_COOLDOWN} s.`)),
       ),
-      h('p', null, 'À deux, l’opérateur voit toute la sécurité. À trois, l’un voit les gardes, l’autre caméras et lasers. Seul, vous voyez tout. Le Coureur change à chaque manche.'),
+      h('p', null, 'Chacun choisit son poste au salon. Une menace qu’aucun opérateur ne surveille est vue par tous les opérateurs : à deux, l’opérateur voit toute la sécurité. Seul, vous voyez tout. Chaque casse rapporte de l’argent pour monter vos postes dans l’arbre de talents ; certains bâtiments exigent des spécialistes.'),
       h('h3', null, 'L’Atelier'),
       h(
         'p',

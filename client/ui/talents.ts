@@ -1,6 +1,12 @@
-// Arbre de talents : aperçu purement visuel d'une fonctionnalité à venir (aucun effet sur le jeu).
-import { ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
-import { h, modal } from './dom';
+// Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Les effets en jeu viendront plus tard ;
+// pour l'instant, le niveau sert aux exigences des bâtiments.
+import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from '../../shared/presets';
+import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
+import { fmtMoney } from '../../shared/scoring';
+import { MAX_TALENT, reqText, TALENT_COST } from '../../shared/talents';
+import { sound } from '../audio/sound';
+import { store } from '../store';
+import { clear, h, modal, toast } from './dom';
 
 interface Branch {
   role: RoleInfo;
@@ -50,48 +56,86 @@ const BRANCHES: Branch[] = [
   },
 ];
 
-/** Exemples de bâtiments exigeant un spécialiste. */
-const REQUIREMENTS: [string, string][] = [
-  ['Casino Royal Azur', 'Hacker niv. 3'],
-  ['Réserve Fédérale', 'Technicien niv. 4'],
-  ['Forteresse Helvétique', 'Hacker niv. 5 et Guetteur niv. 5'],
-];
-
 export function showTalents() {
-  modal(
-    h(
-      'div',
-      { class: 'talents' },
-      h('div', { class: 'kicker' }, 'Aperçu · bientôt disponible'),
-      h('h2', null, 'Arbre de talents'),
+  const body = h('div', { class: 'talents' });
+  let busy = false;
+  const render = () => {
+    const money = store.progress.money;
+    clear(body);
+    body.append(
+      h('div', { class: 'row talents-top' }, h('h2', null, 'Arbre de talents'), h('div', { class: 'talent-money display' }, fmtMoney(money))),
       h(
         'p',
         null,
-        'Le butin de vos casses vous rapportera des points de talent. Chacun choisit sa spécialité et la fait progresser jusqu’au niveau 5.',
+        'Chaque casse vous rapporte tout le butin de la manche. Dépensez-le pour faire monter vos postes jusqu’au niveau 5 : certains bâtiments exigent des spécialistes. ',
+        h('span', { class: 'muted' }, 'Les effets en jeu des talents arrivent bientôt.'),
       ),
       h(
         'div',
         { class: 'talent-tree' },
-        ...BRANCHES.map((b) =>
-          h(
+        ...BRANCHES.map((b, bi) => {
+          const post = POSTS[bi];
+          const lvl = store.progress.talents[post];
+          return h(
             'div',
             { class: 'talent-branch', style: `--c: ${b.role.color}` },
-            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, b.role.emoji), h('b', null, b.role.name)),
-            ...b.talents.map(([name, desc], i) =>
-              h(
+            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, b.role.emoji), h('b', null, b.role.name), h('span', { class: 'talent-of mono' }, `${lvl} / ${MAX_TALENT}`)),
+            ...b.talents.map(([name, desc], i) => {
+              const cost = TALENT_COST[i];
+              const next = i === lvl;
+              return h(
                 'div',
-                { class: 'talent-node', 'data-tip': 'Bientôt disponible' },
+                { class: 'talent-node' + (i < lvl ? ' owned' : next ? ' next' : '') },
                 h('div', { class: 'talent-lvl display' }, String(i + 1)),
-                h('div', null, h('b', null, name), h('p', null, desc)),
-              ),
-            ),
-          ),
-        ),
+                h(
+                  'div',
+                  null,
+                  h('b', null, name),
+                  h('p', null, desc),
+                  next
+                    ? h(
+                        'button',
+                        {
+                          class: 'btn small' + (money >= cost ? ' primary' : ''),
+                          disabled: money < cost || busy,
+                          onclick: async () => {
+                            busy = true;
+                            render();
+                            const err = await store.buyTalent(post);
+                            busy = false;
+                            if (err) {
+                              toast(err, 'warn');
+                              sound.error();
+                            } else sound.success();
+                            render();
+                          },
+                        },
+                        `Débloquer · ${fmtMoney(cost)}`,
+                      )
+                    : i > lvl
+                      ? h('p', { class: 'mono muted' }, fmtMoney(cost))
+                      : null,
+                ),
+              );
+            }),
+          );
+        }),
       ),
       h('h3', null, 'Spécialistes requis'),
-      h('p', null, 'Certains bâtiments ne seront faisables qu’avec un spécialiste de haut niveau dans l’équipe. Par exemple :'),
-      h('ul', null, ...REQUIREMENTS.map(([where, who]) => h('li', null, h('b', null, where), ' : ', who))),
-    ),
-    { width: 'min(1040px, 94vw)' },
-  );
+      h('p', null, 'Pour lancer un casse, l’équipe doit compter, au bon poste, des joueurs du niveau exigé :'),
+      h(
+        'ul',
+        { class: 'talent-reqs' },
+        ...CAMPAIGN.map((key) => {
+          const req = REQUIREMENTS[key];
+          const list = req ? POSTS.filter((p) => req[p]).map((p) => [p, req[p]!] as [typeof p, number]) : [];
+          return h('li', null, h('b', null, PRESET_SPECS[key].name), ' : ', list.length ? reqText(list) : 'aucun spécialiste');
+        }),
+      ),
+    );
+  };
+  render();
+  const off = store.on('profile', render);
+  void store.loadProgress();
+  modal(body, { width: 'min(1040px, 94vw)', onClose: off });
 }

@@ -2,42 +2,46 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EMP_CHARGES } from '../shared/constants';
-import { ALL_LAYERS, assignRoles, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, empCharges, LAYER, postLayers, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER, type Post } from '../shared/roles';
 import { HeistInstance } from '../server/heist';
 import { presetLevel } from '../shared/presets';
 
 const union = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a | b, 0);
 
 test('un seul opérateur voit tout ; seul, le cambrioleur voit tout et garde son brouilleur', () => {
-  assert.deepEqual(assignRoles(['a']), { a: ALL_LAYERS });
+  assert.deepEqual(postLayers([{ id: 'a', post: 'hacker' }]), { a: ALL_LAYERS });
   assert.equal(roleInfo(ALL_LAYERS, false), null);
   assert.equal(roleInfo(ALL_LAYERS, true)?.name, 'Opérateur');
+  const solo = roleInfo(ALL_LAYERS, true, 'hacker');
+  assert.deepEqual([solo?.name, solo?.sees], ['Hacker', 'toute la sécurité'], 'il garde le nom de son poste');
   assert.equal(roleInfo(RUNNER, false)?.name, 'Coureur');
   assert.equal(empCharges(ALL_LAYERS, EMP_CHARGES), EMP_CHARGES);
   assert.equal(empCharges(RUNNER, EMP_CHARGES), 0, 'le Coureur guidé n’a pas de brouilleur');
 });
 
-test('deux opérateurs : gardes d’un côté, électronique de l’autre, et on échange', () => {
-  const r1 = assignRoles(['a', 'b'], 0);
-  const r2 = assignRoles(['a', 'b'], 1);
-  assert.deepEqual(Object.values(r1).sort(), [LAYER.GUARDS, LAYER.CAMERAS | LAYER.LASERS]);
-  assert.equal(r2.a, r1.b);
-  assert.equal(r2.b, r1.a);
-});
-
-test('trois opérateurs ou plus : une menace chacun, toutes couvertes', () => {
-  for (const n of [3, 4, 5]) {
-    const ids = Array.from({ length: n }, (_, i) => 'p' + i);
-    const r = assignRoles(ids, n);
-    assert.equal(union(r), ALL_LAYERS, `${n} opérateurs : toutes les menaces sont vues par quelqu’un`);
-  }
+test('postes : chacun sa menace, celles qu’aucun poste ne couvre sont vues par tous', () => {
+  const r = postLayers([
+    { id: 'g', post: 'guard' },
+    { id: 'h', post: 'hacker' },
+  ]);
+  assert.deepEqual(r, { g: LAYER.GUARDS | LAYER.LASERS, h: LAYER.CAMERAS | LAYER.LASERS });
+  assert.equal(roleInfo(r.g, true, 'guard')?.sees, 'les gardes et les lasers');
+  const full = postLayers([
+    { id: 'g', post: 'guard' },
+    { id: 'h', post: 'hacker' },
+    { id: 't', post: 'tech' },
+    { id: 'g2', post: 'guard' },
+  ]);
+  assert.deepEqual(full, { g: LAYER.GUARDS, h: LAYER.CAMERAS, t: LAYER.LASERS, g2: LAYER.GUARDS });
+  assert.equal(union(full), ALL_LAYERS);
 });
 
 function heist(nOps: number) {
   const level = presetLevel('banque');
   const mk = (id: string) => ({ id, name: id, look: 0, team: 0 });
   const ops = Array.from({ length: nOps }, (_, i) => mk('op' + i));
-  const layers = assignRoles(ops.map((o) => o.id));
+  const posts: Post[] = ['guard', 'hacker', 'tech'];
+  const layers = postLayers(ops.map((o, i) => ({ id: o.id, post: posts[i % 3] })));
   if (nOps) layers.run = RUNNER;
   return new HeistInstance({
     id: 'h',

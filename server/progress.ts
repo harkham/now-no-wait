@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { emptyProgress, type Progress } from '../shared/progress';
+import { POSTS } from '../shared/roles';
+import { MAX_TALENT } from '../shared/talents';
 
 function file(): string {
   return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'progress.json');
@@ -15,8 +17,17 @@ function all(): Record<string, Progress> {
   try {
     const raw = JSON.parse(fs.readFileSync(file(), 'utf8'));
     for (const [k, v] of Object.entries(raw ?? {})) {
-      const p = v as Progress;
-      if (Number.isInteger(p?.cleared) && Number.isInteger(p?.wins)) cache[k] = { cleared: p.cleared, wins: p.wins };
+      const p = v as Partial<Progress>;
+      if (!Number.isInteger(p?.wins)) continue;
+      // Anciennes entrées (bâtiments débloqués) : on garde les casses réussis, sans argent ni talent.
+      const out = emptyProgress();
+      out.wins = p.wins!;
+      if (Number.isInteger(p.money) && p.money! > 0) out.money = p.money!;
+      for (const post of POSTS) {
+        const lvl = p.talents?.[post];
+        if (Number.isInteger(lvl)) out.talents[post] = Math.max(0, Math.min(MAX_TALENT, lvl!));
+      }
+      cache[k] = out;
     }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Progression illisible', e);
@@ -25,12 +36,13 @@ function all(): Record<string, Progress> {
 }
 
 export function getProgress(profile: string): Progress {
-  return { ...(all()[profile] ?? emptyProgress()) };
+  const p = all()[profile] ?? emptyProgress();
+  return { ...p, talents: { ...p.talents } };
 }
 
 export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[profile] = { cleared: p.cleared, wins: p.wins };
+  data[profile] = { money: p.money, wins: p.wins, talents: { ...p.talents } };
   const f = file();
   try {
     fs.mkdirSync(path.dirname(f), { recursive: true });

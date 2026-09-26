@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
-import { ALL_LAYERS, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, LAYER, RUNNER } from '../shared/roles';
 import { Room, type SPlayer } from '../server/room';
 
 // Progression des joueurs écrite dans un dossier jetable.
@@ -127,7 +127,7 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   assert.notEqual(room.plan.validated, room.plan.version);
 });
 
-test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Coureur', () => {
+test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâtiment suivant', () => {
   const room = new Room('ARRT');
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
@@ -141,6 +141,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
   assert.equal(hA.levelName, 'Bijouterie Lumière', 'premier bâtiment de la campagne');
   const runner = all.find((x) => hA.players.has(x.p.id))!;
+  assert.equal(runner, a, 'le Coureur est le joueur à ce poste');
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
   assert.equal(runner.ws.last('heist')?.info.role, 'robber');
@@ -168,15 +169,20 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(room.score, 0);
   assert.equal(r.heist.arrests, 1);
   assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
-  // L'hôte choisit un autre niveau, manche suivante : le Coureur change
-  a.p.progress = { cleared: 4, wins: 4 };
+  // L'hôte choisit le Musée : il faut un Hacker niveau 1 (Chloé, au poste de Hacker)
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
+  assert.equal(c.p.post, 'hacker');
+  a.send({ t: 'next' });
+  assert.equal(room.phase, 'results', 'exigence non remplie : on reste aux résultats');
+  assert.ok(a.ws.last('toast')?.msg.includes('Hacker niv. 1'));
+  c.p.progress.talents.hacker = 1;
   a.send({ t: 'next' });
   assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);
-  assert.equal(room.heist!.players.has(runner.p.id), false, 'nouveau Coureur');
+  assert.equal(room.heist!.players.has(runner.p.id), true, 'même Coureur toute la partie');
+  assert.deepEqual(room.heist!.layers[b.p.id], LAYER.GUARDS | LAYER.LASERS, 'sans Technicien, les lasers sont vus par tous les opérateurs');
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
   assert.equal(room.heist!.layers[[...room.heist!.players.keys()][0]], RUNNER, 'hors entraînement, le Coureur ne voit rien');
   assert.equal(room.heist!.hints, undefined);

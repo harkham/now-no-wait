@@ -487,6 +487,10 @@
   color: var(--muted);
 }
 
+.start-zone .hint.warn {
+  color: var(--gold);
+}
+
 /* ═════════════════════════════════════════════════════════════
    CONCEPTION
    ═════════════════════════════════════════════════════════════ */
@@ -1708,7 +1712,7 @@ input[type='range'] {
   line-height: 0.9;
 }
 
-/* ── Arbre de talents (aperçu) ───────────────────────────── */
+/* ── Arbre de talents ────────────────────────────────────── */
 .talent-tree {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1773,6 +1777,37 @@ input[type='range'] {
   line-height: 0.9;
   min-width: 18px;
   color: var(--c);
+}
+
+.talent-node.owned,
+.talent-node.next {
+  opacity: 1;
+}
+
+.talent-node.owned {
+  border-style: solid;
+  border-color: var(--c);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.talent-node .btn {
+  margin-top: 8px;
+}
+
+.talent-of {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.talents-top {
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.talent-money {
+  font-size: 30px;
+  color: var(--gold);
 }
 
 .keys-grid {

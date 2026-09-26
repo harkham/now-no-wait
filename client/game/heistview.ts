@@ -264,7 +264,7 @@ export class HeistView {
     const brief = this.buildBriefing(briefCount);
     const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
     this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint);
-    const role = roleInfo(this.layers, this.isOperator);
+    const role = roleInfo(this.layers, this.isOperator, this.myPost());
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`));
     if (this.opts.onLeave) {
@@ -339,14 +339,18 @@ export class HeistView {
     return r ? (r.id === store.me ? 'Vous' : r.name) : '?';
   }
 
+  private myPost() {
+    return [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.id === store.me)?.post;
+  }
+
   /** Rôle du joueur (« Oreillette ») : Coureur aveugle ou opérateur, et qui voit quoi dans l'équipe. */
   private buildRoleCard(): HTMLElement | null {
-    const role = roleInfo(this.layers, this.isOperator);
+    const role = roleInfo(this.layers, this.isOperator, this.myPost());
     if (!role || !(this.isRobberInfo() || this.isOperator)) return null;
     const ops = (this.info.operators ?? [])
       .filter((p) => p.id !== store.me)
       .map((p) => {
-        const r = roleInfo(this.info.layers[p.id] ?? ALL_LAYERS, true);
+        const r = roleInfo(this.info.layers[p.id] ?? ALL_LAYERS, true, p.post);
         return r ? h('span', { class: 'rc-mate', style: { color: r.color } }, `${r.emoji} ${p.name} voit ${r.sees}`) : null;
       });
     const runner = this.info.players[0];
@@ -401,7 +405,7 @@ export class HeistView {
       );
     }
     for (const op of this.info.operators ?? []) {
-      const r = roleInfo(this.info.layers?.[op.id] ?? ALL_LAYERS, true);
+      const r = roleInfo(this.info.layers?.[op.id] ?? ALL_LAYERS, true, op.post);
       const cd = Math.max(0, Math.ceil((s?.cd[op.id] ?? 0) - Math.max(0, s?.t ?? 0)));
       team.append(
         h(

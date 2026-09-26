@@ -1,5 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { EditOp, Patch } from './edit';
+import type { Post } from './roles';
+import type { Requirement } from './talents';
 import type { Emp, Level } from './types';
 
 export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
@@ -26,6 +28,10 @@ export interface PlayerInfo {
   looks: number;
   /** mode développeur : tout est débloqué */
   dev: boolean;
+  /** poste choisi au salon */
+  post: Post;
+  /** niveau de chaque poste */
+  talents: Record<Post, number>;
 }
 
 /** Plan en cours d'édition dans l'Atelier. */
@@ -44,7 +50,9 @@ export interface CatalogEntry {
   author?: string;
   /** rang dans la campagne (1 = premier bâtiment) */
   n?: number;
-  /** pas encore débloqué par l'hôte */
+  /** spécialistes exigés */
+  req?: Requirement;
+  /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
 }
 
@@ -71,6 +79,7 @@ export interface HeistPlayerInfo {
   name: string;
   look: number;
   team: number;
+  post?: Post;
 }
 
 export interface HeistInfo {
@@ -208,13 +217,14 @@ export interface RoundResult {
   layers: Record<string, number>;
   /** niveau joué, pour la rediffusion (vide dans l'historique du salon) */
   level: Level | null;
-  names: Record<string, { name: string; team: number; look: number }>;
+  names: Record<string, { name: string; team: number; look: number; post?: Post }>;
 }
 
 export type C2S =
   | { t: 'hello'; session: string; profile?: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; tutorial?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
+  | { t: 'post'; post: Post }
   | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
   | { t: 'edit'; op: EditOp; opId: number }

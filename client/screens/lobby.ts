@@ -2,7 +2,8 @@
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
 import { START_LOOKS } from '../../shared/progress';
-import { ROLE_LIST, RUNNER_INFO } from '../../shared/roles';
+import { POST_INFO, POSTS, ROLE_LIST, RUNNER_INFO, type Post } from '../../shared/roles';
+import { missing, reqText } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
@@ -10,11 +11,19 @@ import { LOOKS } from '../render/theme';
 import { store } from '../store';
 import { clear, h, seg, toast } from '../ui/dom';
 import { avatar, emblem, helpButton, icon, soundButton } from '../ui/common';
+import { showTalents } from '../ui/talents';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
 
-/** Liste des niveaux jouables ; seul l'hôte peut choisir. */
+/** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
+function reqChips(req: Partial<Record<Post, number>> | undefined): string {
+  return POSTS.filter((p) => req?.[p])
+    .map((p) => `${POST_INFO[p].emoji} ${req![p]}`)
+    .join(' · ');
+}
+
+/** Liste des niveaux jouables ; seul l'hôte peut choisir (même un bâtiment dont l'équipe ne remplit pas encore les exigences). */
 export function levelList(): HTMLElement {
   const room = store.room!;
   const host = store.isHost;
@@ -26,7 +35,7 @@ export function levelList(): HTMLElement {
         'button',
         {
           class: 'level-card' + (c.key === room.levelKey ? ' on' : '') + (c.locked ? ' locked' : ''),
-          disabled: (!host && c.key !== room.levelKey) || c.locked,
+          disabled: !host && c.key !== room.levelKey,
           onclick: () => {
             if (!host) return;
             sound.click();
@@ -35,7 +44,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.locked ? `Niveau ${c.n} · réussissez le précédent` : `Niveau ${c.n}`),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : [`Niveau ${c.n}`, reqChips(c.req)].filter(Boolean).join(' · ')),
       ),
     ),
   );
@@ -92,6 +101,7 @@ export class LobbyScreen implements Screen {
         h(
           'div',
           { class: 'row' },
+          h('button', { class: 'btn small ghost', 'data-tip': 'Arbre de talents', onclick: () => (sound.click(), showTalents()) }, icon('sparkle')),
           helpButton(),
           soundButton(),
           h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie (Échap)', onclick: () => quitGame() }, icon('exit')),
@@ -139,7 +149,7 @@ export class LobbyScreen implements Screen {
           'div',
           { class: 'pcard' + (p.id === store.me ? ' me' : '') + (p.online ? '' : ' off') },
           avatar(p.look, p.team, 46),
-          h('div', null, h('div', { class: 'pname' }, p.name), h('div', { class: 'plook' }, LOOKS[p.look % 8].name)),
+          h('div', null, h('div', { class: 'pname' }, p.name), h('div', { class: 'plook' }, `${POST_INFO[p.post].emoji} ${POST_INFO[p.post].name} · niv. ${p.talents[p.post]}`)),
           h(
             'div',
             { class: 'badges' },
@@ -190,14 +200,27 @@ export class LobbyScreen implements Screen {
     });
     const s = room.settings;
     const n = room.players.length;
+    const me = store.player;
+    const posts = seg(
+      POSTS.map((v) => ({ v, label: `${POST_INFO[v].emoji} ${POST_INFO[v].name}`, tip: `Niveau ${me?.talents[v] ?? 0}` })),
+      me?.post ?? 'runner',
+      (v) => {
+        sound.click();
+        net.send({ t: 'post', post: v });
+      },
+    );
+    const cur = room.catalog.find((e) => e.key === room.levelKey);
+    const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
       h('div', { class: 'kicker' }, 'Votre profil'),
       h('div', { class: 'profile-row' }, this.nameInput),
       looks,
+      h('div', { class: 'kicker' }, 'Votre poste'),
+      posts,
       h('div', { class: 'divider' }),
       h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
       setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
-      setting('Manches', 'Un Coureur différent à chaque manche', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
+      setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       h('div', { class: 'divider' }),
       h('div', { class: 'kicker' }, 'Un seul entre, les autres guident'),
       h(
@@ -225,8 +248,10 @@ export class LobbyScreen implements Screen {
           : h('button', { class: 'btn big', disabled: true }, h('div', { class: 'spinner' }), 'En attente de l’hôte…'),
         h(
           'div',
-          { class: 'hint' },
-          n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
+          { class: 'hint' + (miss.length ? ' warn' : '') },
+          miss.length
+            ? `${room.levelName} · il manque : ${reqText(miss)}`
+            : n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
         ),
       ),
     );

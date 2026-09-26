@@ -1,6 +1,7 @@
 // État global du client + petit bus d'événements.
 import { emptyProgress, looksUnlocked, type Progress } from '../shared/progress';
 import type { HeistInfo, PlayerInfo, RoomState, RoundResult } from '../shared/protocol';
+import type { Post } from '../shared/roles';
 import type { Level } from '../shared/types';
 
 type Ev = 'room' | 'level' | 'heist' | 'round' | 'profile';
@@ -107,6 +108,20 @@ class Store {
       if (r.ok) this.progress = await r.json();
     } catch {}
     this.emit('profile');
+  }
+
+  /** Achète le niveau suivant d'un poste ; renvoie la raison d'un refus. */
+  async buyTalent(post: Post): Promise<string | null> {
+    try {
+      const r = await fetch('/api/talent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile, post }) });
+      const data = await r.json();
+      if (!r.ok) return data.error ?? 'Achat impossible';
+      this.progress = data;
+      this.emit('profile');
+      return null;
+    } catch {
+      return 'Serveur injoignable';
+    }
   }
 
   setProfile(name: string, look: number) {

@@ -1,7 +1,8 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
 import { BX0, BY0, TEAMS } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
-import { CAMPAIGN, presetLevel } from '../../shared/presets';
+import { presetLevel } from '../../shared/presets';
+import { fmtMoney } from '../../shared/scoring';
 import { emptyDyn, type GuardObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { joinRoom, type Screen } from '../main';
@@ -65,10 +66,9 @@ export class HomeScreen implements Screen {
       if (store.look >= store.looks) store.setProfile(store.name, 0);
       lookName.textContent = LOOKS[store.look].name;
       renderLooks();
-      const { cleared, wins } = store.progress;
-      progressLine.textContent = store.dev
-        ? 'Mode développeur : tout est débloqué'
-        : `Campagne ${Math.min(cleared + 1, CAMPAIGN.length)} / ${CAMPAIGN.length} · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
+      const { money, wins } = store.progress;
+      progressLine.textContent =
+        (store.dev ? 'Mode développeur : tous les bâtiments et dégaines · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
     };
@@ -168,7 +168,7 @@ export class HomeScreen implements Screen {
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
           h('button', { class: 'btn ghost small', 'data-tip': 'Un couloir guidé pour découvrir chaque piège, en solo', onclick: tutorial }, icon('flag'), 'Entraînement'),
           h('button', { class: 'btn ghost small', 'data-tip': 'Créer et tester vos propres bâtiments, seul ou à plusieurs', onclick: atelier }, icon('wall'), 'Atelier de plans'),
-          h('button', { class: 'btn ghost small', 'data-tip': 'Aperçu : bientôt disponible', onclick: () => (sound.click(), showTalents()) }, icon('sparkle'), 'Talents'),
+          h('button', { class: 'btn ghost small', 'data-tip': 'Dépensez votre butin pour monter vos postes', onclick: () => (sound.click(), showTalents()) }, icon('sparkle'), 'Talents'),
           h('span', { class: 'muted' }, '1 à 6 joueurs'),
         ),
       ),

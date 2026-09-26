@@ -46,10 +46,31 @@ const ROLE_INFO: Record<number, RoleInfo> = {
 export const ROLE_LIST: RoleInfo[] = [ROLE_INFO[LAYER.GUARDS], ROLE_INFO[LAYER.CAMERAS], ROLE_INFO[LAYER.LASERS]];
 export const RUNNER_INFO = ROLE_INFO[RUNNER];
 
-/** Rôle d'un joueur, ou null pour un cambrioleur seul (il voit tout). */
-export function roleInfo(layers: number, operator: boolean): RoleInfo | null {
+/** Poste choisi au salon : le Coureur entre, les autres restent au van. */
+export type Post = 'runner' | 'guard' | 'hacker' | 'tech';
+export const POSTS: Post[] = ['runner', 'guard', 'hacker', 'tech'];
+/** Couche surveillée par chaque poste. */
+export const POST_LAYER: Record<Post, number> = { runner: RUNNER, guard: LAYER.GUARDS, hacker: LAYER.CAMERAS, tech: LAYER.LASERS };
+export const POST_INFO: Record<Post, RoleInfo> = { runner: RUNNER_INFO, guard: ROLE_LIST[0], hacker: ROLE_LIST[1], tech: ROLE_LIST[2] };
+
+/**
+ * Rôle d'un joueur, ou null pour un cambrioleur seul (il voit tout). Avec son poste, l'opérateur
+ * garde le nom de son poste même s'il surveille d'autres menaces.
+ */
+export function roleInfo(layers: number, operator: boolean, post?: Post): RoleInfo | null {
   if (!operator && layers === ALL_LAYERS) return null;
-  return ROLE_INFO[layers] ?? null;
+  const base = ROLE_INFO[layers];
+  if (!operator || !post || post === 'runner') return base ?? null;
+  return { ...POST_INFO[post], sees: seesText(layers), perk: base?.perk ?? ROLE_INFO[ALL_LAYERS].perk };
+}
+
+function seesText(layers: number): string {
+  if (layers === ALL_LAYERS) return 'toute la sécurité';
+  const out: string[] = [];
+  if (layers & LAYER.GUARDS) out.push('les gardes');
+  if (layers & LAYER.CAMERAS) out.push('les caméras');
+  if (layers & LAYER.LASERS) out.push('les lasers');
+  return out.join(' et ');
 }
 
 /** Ce que le joueur ne voit pas, en toutes lettres. */
@@ -67,18 +88,14 @@ export function empCharges(layers: number, base: number): number {
 }
 
 /**
- * Répartit les couches entre les opérateurs, dans l'ordre donné : un seul voit tout ; à deux,
- * gardes / électronique ; à trois ou plus, une menace chacun (les postes se répètent au-delà).
- * `shift` fait tourner les postes d'une manche à l'autre.
+ * Couches des opérateurs d'après leur poste. Une menace qu'aucun poste ne couvre est vue par tous
+ * les opérateurs : un opérateur seul voit donc tout.
  */
-export function assignRoles(ids: string[], shift = 0): Record<string, number> {
+export function postLayers(ops: { id: string; post: Post }[]): Record<string, number> {
+  const covered = ops.reduce((m, o) => m | POST_LAYER[o.post], 0);
+  const extra = ALL_LAYERS & ~covered;
   const out: Record<string, number> = {};
-  if (ids.length < 2) {
-    for (const id of ids) out[id] = ALL_LAYERS;
-    return out;
-  }
-  const cycle = ids.length === 2 ? [LAYER.GUARDS, LAYER.CAMERAS | LAYER.LASERS] : [LAYER.GUARDS, LAYER.CAMERAS, LAYER.LASERS];
-  ids.forEach((id, i) => (out[id] = cycle[(i + shift) % cycle.length]));
+  for (const o of ops) out[o.id] = POST_LAYER[o.post] | extra;
   return out;
 }
 
