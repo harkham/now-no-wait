@@ -152,7 +152,20 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     assert.equal(gu.act?.target, g.o.id);
     advance(7);
     assert.ok(h.pockets.has(g.o.id), 'poches faites');
+    // La clé est posée au sol : le Guetteur ne peut pas la prendre, le Coureur si.
+    const key = h.items.find((i) => i.k === 'vaultkey')!;
+    assert.ok(key, 'clé au sol');
+    gu.x = key.x;
+    gu.y = key.y;
+    h.onAct('gu', key.id);
+    assert.ok(h.todo.has('key'), 'seul le Coureur prend la clé');
+    const run = h.players.get('run')!;
+    run.x = key.x;
+    run.y = key.y;
+    h.onAct('run', key.id);
     assert.ok(!h.todo.has('key'));
+    run.x = h.targetPoint('vault')!.x;
+    run.y = h.targetPoint('vault')!.y;
     assert.equal(h.vaultBlock(), '');
     h.onDial('run', 42);
     assert.equal(h.dialV, 42, 'le cadran tourne enfin');
@@ -175,11 +188,19 @@ test('alarme du coffre : hors du Hacker, c’est plus long ; se débrancher inte
     assert.ok(!h.todo.has('alarm'));
   }));
 
-test('clé du coffre : assommer son porteur la donne aussi ; la centrale l’appelle ensuite au pointage', () =>
+test('clé du coffre : assommer son porteur la fait tomber par terre ; la centrale l’appelle ensuite au pointage', () =>
   withClock(() => {
     const { h, advance, knockOut, events } = heist();
     knockOut('run', h.keyGuard);
-    assert.ok(!h.todo.has('key'));
+    assert.ok(h.todo.has('key'), 'la clé est au sol, pas encore ramassée');
+    const key = h.items.find((i) => i.k === 'vaultkey')!;
+    assert.ok(key, 'la clé tombe par terre');
+    const run = h.players.get('run')!;
+    run.x = key.x;
+    run.y = key.y;
+    h.onAct('run', key.id);
+    assert.ok(!h.todo.has('key'), 'ramassée');
+    assert.equal(run.carry, null, 'sans occuper les mains');
     advance(CHECKIN_DELAY + 0.2);
     const c = h.snapshot().checkin!;
     assert.equal(c.guard, h.keyGuard);
@@ -269,4 +290,16 @@ test('départ du van : les complices restés dans le bâtiment coûtent des frai
     assert.equal(h.result().left, 1);
     const { lines } = scoreHeist(h.result(), 240, true);
     assert.ok(lines.some((l) => l.label === 'Complices abandonnés' && l.amount === -ARREST_FEE));
+  }));
+
+test('clé du coffre : un garde tiré au hasard ; les autres n’ont rien sur eux', () =>
+  withClock(() => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 30; i++) seen.add(heist().h.keyGuard);
+    assert.ok(seen.size > 1, 'pas toujours le même porteur');
+    const { h, knockOut, events } = heist();
+    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
+    knockOut('run', other);
+    assert.ok(!h.items.some((i) => i.k === 'vaultkey'), 'pas de clé sur lui');
+    assert.ok(events.some((e) => e.k === 'takedown' && !e.key));
   }));

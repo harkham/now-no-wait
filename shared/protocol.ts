@@ -146,7 +146,8 @@ export type ConsoleJob = 'alarm' | 'files';
 export interface ISnap {
   id: string;
   /** « body » : garde assommé, qu'on peut porter (identifiant « body:<garde> ») */
-  k: 'diamond' | 'valuable' | 'body';
+  /** « vaultkey » : clé du coffre tombée d'un garde assommé, à ramasser */
+  k: 'diamond' | 'valuable' | 'body' | 'vaultkey';
   type: number;
   x: number;
   y: number;
@@ -191,9 +192,8 @@ export interface HeistSnap {
   bluffs: number;
   /** gardes assommés */
   ko: string[];
-  /** casse en chaîne : étapes restantes, porteur de la clé du coffre, brouillages de la police restants */
+  /** casse en chaîne : étapes restantes, brouillages de la police restants (le porteur de la clé reste secret) */
   todo?: StageKey[];
-  kg?: string;
   jam?: number;
   /** porte de service verrouillée */
   sealed?: boolean;
@@ -228,10 +228,10 @@ export type HeistEvent =
   | { k: 'crack'; id: string; ok: boolean; done: boolean }
   | { k: 'radio'; id: string; guard: string; until: number }
   | { k: 'radioend'; id: string; by: string; ok: boolean }
-  | { k: 'takedown'; id: string; guard: string }
+  | { k: 'takedown'; id: string; guard: string; key: boolean }
   | { k: 'body'; guard: string; body: string }
   | { k: 'stage'; id: string; stage: StageKey }
-  | { k: 'pocket'; id: string; guard: string }
+  | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
   | { k: 'checkin'; guard: string; until: number }

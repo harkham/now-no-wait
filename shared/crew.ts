@@ -45,9 +45,9 @@ export function chainStages(posts: (Post | undefined)[], level: { guards: number
   return out;
 }
 
-/** Porteur de la clé du coffre : le premier garde qui fait une ronde, sinon le premier garde. */
-export function keyGuardOf(guards: { id: string; route: unknown[] }[]): string {
-  return (guards.find((g) => g.route.length > 0) ?? guards[0])?.id ?? '';
+/** Porteur de la clé du coffre : un garde tiré au hasard (personne ne sait lequel). */
+export function keyGuardOf(guards: { id: string }[], rnd: () => number = Math.random): string {
+  return guards[Math.floor(rnd() * guards.length)]?.id ?? '';
 }
 
 /** Contrats personnels des opérateurs : un objectif secondaire payé, pour remplir les temps morts. */

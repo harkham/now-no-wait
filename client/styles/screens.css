@@ -468,11 +468,74 @@
 }
 
 .lobby-center {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Contenu défilant ; le bouton de lancement reste toujours visible en bas */
+.lc-body {
+  flex: 1;
+  min-height: 0;
   padding: 22px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   overflow: auto;
+}
+
+.lc-head {
+  justify-content: space-between;
+}
+
+.post-pick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.post-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+
+.post-tile:hover {
+  color: var(--text);
+  border-color: var(--line-2);
+}
+
+.post-tile.on {
+  color: var(--text);
+  border-color: var(--gold);
+  background: rgba(255, 204, 77, 0.12);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+
+.post-tile .pt-emoji {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.post-tile .pt-name {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.post-tile .pt-lvl {
+  font-size: 11px;
+  color: var(--dim);
 }
 
 .setting {
@@ -568,10 +631,12 @@
 }
 
 .start-zone {
-  margin-top: auto;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--line);
 }
 
 .start-zone .hint {
@@ -1879,7 +1944,7 @@ input[type='range'] {
 /* ── Arbre de talents ────────────────────────────────────── */
 .talent-tree {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
   margin: 18px 0 6px;
 }
@@ -1956,6 +2021,9 @@ input[type='range'] {
 
 .talent-node .btn {
   margin-top: 8px;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
 }
 
 .talent-of {
@@ -2306,7 +2374,7 @@ input[type='range'] {
 
 .dial-panel {
   left: 50%;
-  bottom: 70px;
+  bottom: 104px;
   transform: translateX(-50%);
   width: 320px;
   padding: 12px 16px;
@@ -2415,7 +2483,7 @@ input[type='range'] {
 /* Console du local technique : travaux (alarme du coffre, fichiers) et brouillage de la police */
 .console-panel {
   left: 50%;
-  bottom: 70px;
+  bottom: 104px;
   transform: translateX(-50%);
   width: 360px;
   padding: 12px 16px;
@@ -2510,4 +2578,150 @@ input[type='range'] {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* ── « Votre mission » en haut des objectifs ── */
+.my-mission {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 10px 12px;
+  border: 2px solid;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.my-mission .mm-item {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.my-mission .mm-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.my-mission .mm-how {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.my-mission .mm-item.done .mm-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.my-mission .mm-item .ck {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--gold);
+  display: grid;
+  place-items: center;
+}
+
+.my-mission .mm-item.done .ck {
+  background: var(--green);
+  border-color: var(--green);
+  color: #03170d;
+}
+
+.my-mission .mm-item.done .ck svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Barre des pouvoirs (bas de l'écran) ── */
+.ability-bar {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.ab-slot {
+  width: 104px;
+  padding: 7px 8px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: rgba(8, 12, 22, 0.86);
+  text-align: center;
+  transition: border-color 0.2s, opacity 0.2s;
+}
+
+.ab-icon {
+  position: relative;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.ab-icon kbd {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  font-size: 9.5px;
+  padding: 0 4px;
+}
+
+.ab-name {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ab-bar {
+  height: 5px;
+  margin: 5px 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.ab-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.2s linear;
+}
+
+.ab-text {
+  font: 600 11px var(--font-mono);
+  color: var(--muted);
+}
+
+.ab-ready {
+  border-color: rgba(61, 220, 151, 0.6);
+}
+
+.ab-ready .ab-bar span {
+  background: var(--green);
+}
+
+.ab-ready .ab-text {
+  color: var(--green);
+}
+
+.ab-on {
+  border-color: var(--cyan);
+  box-shadow: 0 0 14px rgba(92, 225, 255, 0.35);
+}
+
+.ab-on .ab-bar span {
+  background: var(--cyan);
+}
+
+.ab-used,
+.ab-off {
+  opacity: 0.45;
 }

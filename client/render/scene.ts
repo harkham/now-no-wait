@@ -459,6 +459,10 @@ export class Scene {
     const diamondInVault = !!diamond && !diamond.c && !diamond.sec && Math.abs(diamond.x - vx) < 0.01 && Math.abs(diamond.y - vy) < 0.01;
     drawVault(l, w.vault.x, w.vault.y, { progress: st.vault, open: st.vaultOpen, hasDiamond: diamondInVault, t, drilling: st.drilling });
     for (const it of st.items) {
+      if (it.k === 'vaultkey') {
+        drawKeycard(l, it.x, it.y, '#ffcc4d', t);
+        continue;
+      }
       if (it.k === 'body') {
         // Corps au sol, ou porté sur l'épaule d'un cambrioleur.
         const a = it.c ? st.actors.find((x) => x.id === it.c) : null;

@@ -93,7 +93,7 @@ interface HP {
 
 interface Item {
   id: string;
-  k: 'diamond' | 'valuable' | 'body';
+  k: 'diamond' | 'valuable' | 'body' | 'vaultkey';
   type: number;
   x: number;
   y: number;
@@ -569,8 +569,10 @@ export class HeistInstance {
   private pickpocket(p: HP, gid: string) {
     if (!this.features.chain || !this.crew || this.pockets.has(gid)) return;
     this.pockets.add(gid);
-    this.emit({ k: 'pocket', id: p.info.id, guard: gid });
-    if (gid === this.keyGuard) this.clearStage('key', p.info.id);
+    const key = gid === this.keyGuard && this.todo.has('key');
+    this.emit({ k: 'pocket', id: p.info.id, guard: gid, key });
+    // Le Leurre subtilise la clé et la laisse tomber discrètement : c'est au Coureur de la ramasser.
+    if (key) this.dropKey(p.x, p.y);
     this.bumpContract('guard');
   }
 
@@ -639,6 +641,13 @@ export class HeistInstance {
     const item = this.items.find((i) => i.id === target);
     if (item) {
       if (item.sec || item.c) return;
+      // La clé du coffre se ramasse sans occuper les mains.
+      if (item.k === 'vaultkey') {
+        if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur peut prendre la clé : c’est lui qui va dans la salle du coffre');
+        this.items = this.items.filter((i) => i !== item);
+        this.clearStage('key', id);
+        return;
+      }
       if (item.k === 'diamond' && !this.dyn.vaultOpen) return;
       if (p.carry) return this.deny(p, 'Mains pleines — lâchez d’abord ce que vous portez (G)');
       item.c = id;
@@ -1141,17 +1150,23 @@ export class HeistInstance {
     if (aud.length) this.send(aud, { t: 'snap', h: this.id, s: this.snapshot() });
   }
 
+  /** Clé du coffre au sol, un peu à côté (pour qu'on la voie) : seul le Coureur peut la ramasser. */
+  private dropKey(x: number, y: number) {
+    if (!this.items.some((i) => i.k === 'vaultkey')) this.items.push({ id: 'vaultkey', k: 'vaultkey', type: 0, x: x + 0.45, y: y + 0.35, c: null, sec: false });
+  }
+
   /** Garde assommé : il ne patrouille plus, son corps devient un objet qu'on peut porter. */
   private takedown(gid: string, x: number, y: number, by: string) {
     this.dyn.ko[gid] = true;
     delete this.baratins[gid];
-    // Le porteur de la clé du coffre : on la lui prend. Et dans 20 s, la centrale l'appellera pour son pointage.
-    if (gid === this.keyGuard) this.clearStage('key', by);
+    // Le porteur de la clé du coffre : elle tombe par terre, à ramasser. Dans 20 s, la centrale l'appellera pour son pointage.
+    const key = gid === this.keyGuard && this.todo.has('key');
+    if (key) this.dropKey(x, y);
     if (this.features.chain && this.radioBook && this.crew) this.checkins.push({ guard: gid, at: this.t + CHECKIN_DELAY });
     // Assommé en pleine conversation radio : l'interpellé est libre, sans bluff.
     if (this.radioCall?.guard === gid) this.endRadio(true, by, false);
     this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false });
-    this.emit({ k: 'takedown', id: by, guard: gid });
+    this.emit({ k: 'takedown', id: by, guard: gid, key });
   }
 
   /** Un garde qui voit un corps (au sol ou porté) donne l'alerte générale : casse raté. */
@@ -1260,7 +1275,6 @@ export class HeistInstance {
       bluffs: this.radioBook ? this.bluffs : 0,
       ko: Object.keys(this.dyn.ko),
       todo: [...this.todo],
-      kg: this.keyGuard,
       jam: this.jams,
       sealed: this.dyn.sealed,
       checkin: this.checkin ? { guard: this.checkin.guard, until: this.checkin.until, opts: this.checkin.opts } : null,
