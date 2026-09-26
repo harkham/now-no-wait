@@ -42,6 +42,8 @@ export interface TerminalObj extends Base { kind: 'terminal'; channel: Ch }
 export interface LockdoorObj extends Base { kind: 'lockdoor'; color: number }
 export interface KeycardObj extends Base { kind: 'keycard'; color: number }
 export interface DecorObj extends Base { kind: 'decor'; type: number; rot: number }
+/** Console du local technique : branché dessus, on voit et pilote les caméras. */
+export interface ConsoleObj extends Base { kind: 'console' }
 
 export type LObj =
   | EntryObj
@@ -56,7 +58,8 @@ export type LObj =
   | TerminalObj
   | LockdoorObj
   | KeycardObj
-  | DecorObj;
+  | DecorObj
+  | ConsoleObj;
 
 export type ObjKind = LObj['kind'];
 
@@ -104,8 +107,12 @@ export interface Dyn {
   vaultOpen: boolean;
   /** dispositifs neutralisés par un opérateur (caméra ou laser coupé, grille ouverte, garde retourné) */
   ovr: Record<string, true>;
+  /** gardes arrêtés (baratin, appel radio) : [début, fin, x, y du regard] */
+  stops: Record<string, [number, number, number, number][]>;
+  /** caméras orientées depuis la console : [angle, fin] */
+  aim: Record<string, [number, number]>;
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {} };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, aim: {} };
 }

@@ -47,7 +47,7 @@ export function cloneLevel(level: Level): Level {
 }
 
 /** Objets qui bloquent physiquement le passage (en permanence). */
-export const SOLID_KINDS = new Set<ObjKind>(['vault', 'decor', 'terminal']);
+export const SOLID_KINDS = new Set<ObjKind>(['vault', 'decor', 'terminal', 'console']);
 /** Objets fixés dans un mur. */
 export const WALL_KINDS = new Set<ObjKind>(['lever']);
 
@@ -233,8 +233,8 @@ export function levelIssues(level: Level, routeOk?: (id: string) => boolean): Le
     if (o.kind === 'lockdoor') doorColors.add(o.color);
     if (o.kind === 'keycard' && !reach[idx(o.x, o.y)])
       issues.push({ severity: 'warn', msg: `Badge ${KEY_COLORS[o.color].name} hors d’atteinte`, id: o.id });
-    if ((o.kind === 'terminal' || o.kind === 'lever') && !touchesReach(reach, [[o.x, o.y]]))
-      issues.push({ severity: 'warn', msg: `${o.kind === 'lever' ? 'Levier' : 'Terminal'} inaccessible`, id: o.id });
+    if ((o.kind === 'terminal' || o.kind === 'lever' || o.kind === 'console') && !touchesReach(reach, [[o.x, o.y]]))
+      issues.push({ severity: 'warn', msg: `${o.kind === 'lever' ? 'Levier' : o.kind === 'console' ? 'Console' : 'Terminal'} inaccessible`, id: o.id });
     if (o.kind === 'guard' && routeOk && !routeOk(o.id))
       issues.push({ severity: 'warn', msg: 'Parcours de garde impossible', id: o.id });
   }

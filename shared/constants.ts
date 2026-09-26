@@ -63,6 +63,31 @@ export const RESPAWN_TIME = 10;
 export const IMMUNITY_TIME = 1.6;
 export const VALUABLE_COUNT = 3;
 
+// ── Équipe : van ou terrain ─────────────────────────────────
+/** Leurre : durée maximale d'un baratin (s), délai avant de rebaratiner le même garde (s), crédibilité perdue. */
+export const BARATIN_TIME = 6;
+export const BARATIN_COOLDOWN = 12;
+export const BARATIN_COST = 0.2;
+export const BARATIN_RANGE = 1.5;
+/** Crédibilité perdue par seconde quand on voit le Leurre faire quelque chose de louche. */
+export const CRED_DECAY = 0.45;
+/** Autour du coffre, un visiteur n'a rien à faire (cases). */
+export const RESTRICTED_RANGE = 3;
+/** Pince du Technicien : couper un laser, caler une grille ouverte (s). */
+export const CUT_TIME = 2.5;
+export const WEDGE_TIME = 1.5;
+/** Local technique : recharge des pouvoirs à la console (s), durée d'une caméra orientée (s). */
+export const CONSOLE_COOLDOWN = 6;
+export const AIM_TIME = 8;
+/** Radio : délai pour bluffer la centrale (s), bluffs par casse, répit après un bluff réussi (s). */
+export const RADIO_TIME = 8;
+export const RADIO_BLUFFS = 2;
+export const RADIO_IMMUNITY = 3;
+/** Coffre à combinaison : alarme après une erreur (s). */
+export const KEYPAD_ALARM = 6;
+/** Effet « permanent » d'un pouvoir (laser coupé à la pince, grille calée). */
+export const FOREVER = 1e9;
+
 // ── Suspicion ───────────────────────────────────────────────
 export const SUSP_DECAY = 0.55;
 
@@ -81,6 +106,7 @@ export const COSTS: Record<string, number> = {
   valuable: 0,
   vault: 0,
   entry: 0,
+  console: 3,
 };
 
 export const SCORE = {

@@ -1,8 +1,9 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
+import type { Features, RadioBook } from './crew';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill } from './talents';
-import type { Emp, Level } from './types';
+import type { Dyn, Emp, Level } from './types';
 
 export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
 
@@ -104,6 +105,14 @@ export interface HeistInfo {
   layers: Record<string, number>;
   /** consignes d'entraînement : zone [x0, y0, x1, y1] (cases, bornes incluses) et texte */
   hints?: [number, number, number, number, string][];
+  /** mécaniques d'équipe actives sur ce bâtiment */
+  features?: Features;
+  /** coffre à combinaison : symboles du clavier, dans l'ordre d'affichage */
+  keypad?: number[];
+  /** radio : indicatifs des gardes et carnet de codes */
+  radio?: RadioBook;
+  /** révision de la composition (qui est au van, qui est sur le terrain) */
+  rev?: number;
 }
 
 export interface PSnap {
@@ -121,6 +130,10 @@ export interface PSnap {
   on: boolean;
   /** fin du Sprint et du Fantôme (0 : pas encore utilisé) */
   sk: [number, number];
+  /** Leurre : crédibilité du déguisement (0 à 1), -1 sans déguisement */
+  dg: number;
+  /** console du local technique à laquelle le joueur est branché ('' sinon) */
+  pl: string;
 }
 
 export interface ISnap {
@@ -155,6 +168,19 @@ export interface HeistSnap {
   pw: Record<string, number>;
   /** recharge des opérateurs : joueur → instant où le pouvoir est de nouveau prêt */
   cd: Record<string, number>;
+  /** opérateurs au van */
+  van: string[];
+  /** couches de sécurité visibles par joueur (elles changent quand on entre ou qu'on se branche) */
+  ly: Record<string, number>;
+  /** gardes arrêtés et caméras orientées */
+  stops: Dyn['stops'];
+  aim: Dyn['aim'];
+  /** coffre à combinaison : symboles déjà composés (-1 sans clavier) ; 4 = code bon */
+  kp: number;
+  /** appel radio en cours : joueur interpellé, garde, fin du délai, réponses proposées */
+  radio: { id: string; guard: string; until: number; opts: string[] } | null;
+  /** bluffs radio restants */
+  bluffs: number;
 }
 
 export type HeistEvent =
@@ -172,6 +198,16 @@ export type HeistEvent =
   | { k: 'emp'; id: string; x: number; y: number }
   | { k: 'power'; id: string; target: string; kind: string; until: number }
   | { k: 'skill'; id: string; skill: Skill; until: number }
+  | { k: 'switch'; id: string; field: boolean }
+  | { k: 'plug'; id: string; on: boolean }
+  | { k: 'baratin'; id: string; guard: string }
+  | { k: 'unmask'; id: string }
+  | { k: 'cut'; id: string; laser: string }
+  | { k: 'wedge'; id: string; gate: string }
+  | { k: 'aim'; id: string; target: string }
+  | { k: 'code'; id: string; ok: boolean; done: boolean }
+  | { k: 'radio'; id: string; guard: string; until: number }
+  | { k: 'radioend'; id: string; by: string; ok: boolean }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -244,7 +280,11 @@ export type C2S =
   | { t: 'cursor'; x: number; y: number; tool: string }
   | { t: 'ready'; ready: boolean }
   | { t: 'test'; action: 'start' | 'join' | 'leave' }
-  | { t: 'pos'; x: number; y: number; a: number; m: number; s: number }
+  | { t: 'pos'; x: number; y: number; a: number; m: number; s: number; d?: number }
+  | { t: 'switch' }
+  | { t: 'code'; sym: number }
+  | { t: 'radio'; answer: string }
+  | { t: 'aim'; target: string; x: number; y: number }
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }

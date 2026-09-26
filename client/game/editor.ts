@@ -82,6 +82,7 @@ export const KIND_LABEL: Record<ObjKind, string> = {
   lockdoor: 'Porte à badge',
   keycard: 'Badge',
   decor: 'Mobilier',
+  console: 'Console du local technique',
 };
 
 const PAINT_TOOLS: ToolId[] = ['wall', 'glass', 'door', 'paint', 'erase'];

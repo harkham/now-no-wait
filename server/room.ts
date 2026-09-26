@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
+import { CAMPAIGN, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
@@ -348,7 +348,7 @@ export class Room {
         else this.joinTest(p);
         return;
       case 'pos':
-        this.instanceOf(p.id)?.onPos(p.id, +m.x, +m.y, +m.a, m.m, +m.s);
+        this.instanceOf(p.id)?.onPos(p.id, +m.x, +m.y, +m.a, m.m, +m.s, m.d === undefined ? undefined : +m.d);
         return;
       case 'act':
         this.instanceOf(p.id)?.onAct(p.id, m.target ? String(m.target) : null);
@@ -364,6 +364,18 @@ export class Room {
         return;
       case 'power':
         this.heist?.onPower(p.id, String(m.target ?? ''));
+        return;
+      case 'switch':
+        this.heist?.onSwitch(p.id);
+        return;
+      case 'code':
+        this.heist?.onCode(p.id, Number(m.sym));
+        return;
+      case 'radio':
+        this.heist?.onRadio(p.id, String(m.answer ?? ''));
+        return;
+      case 'aim':
+        this.heist?.onAim(p.id, String(m.target ?? ''), Number(m.x), Number(m.y));
         return;
       case 'caught':
         this.instanceOf(p.id)?.onCaught(p.id, String(m.by ?? ''));
@@ -495,6 +507,7 @@ export class Room {
       version: 1,
       layers,
       hints: this.levelKey.startsWith('preset:') ? presetHints(this.levelKey.slice(7)) : undefined,
+      features: levelFeatures(this.levelKey, lv.level),
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });

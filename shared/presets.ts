@@ -1,6 +1,7 @@
 // Plans prédéfinis (modèles de départ, adversaire en mode solo, décor de l'écran d'accueil).
 import { BX0, BY0, ESCAPE_TIME, TILE } from './constants';
 import { createBaseLevel, idx, newId } from './level';
+import { NO_FEATURES, type Features } from './crew';
 import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
 
@@ -11,7 +12,7 @@ import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
   V  coffre (2x2)   1 2 3  objets de valeur (tableau, lingots, vase)
   G  garde          C  caméra murale  c  caméra au plafond   L  laser
   X  grille         P  plaque         K  levier (mural)       T  terminal
-  R  porte à badge  k  badge
+  R  porte à badge  k  badge          S  console du local technique
   p plante  b bureau  s canapé  u statue  v vitrine  e étagère
 */
 
@@ -109,6 +110,9 @@ export function buildPreset(spec: PresetSpec): Level {
         case 'k':
           add({ kind: 'keycard', x: X, y: Y, color: spec.keyColor?.[next('k')] ?? 0 });
           break;
+        case 'S':
+          add({ kind: 'console', x: X, y: Y });
+          break;
         default:
           if (ch in DECOR) add({ kind: 'decor', x: X, y: Y, type: DECOR[ch], rot: 0 });
       }
@@ -137,7 +141,7 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
       '#T.....#............#.....3#',
       '#......D............R......#',
       '#..p...#............#..cv..#',
-      '#......#....p..p....#......#',
+      '#.....S#....p..p....#......#',
       '#############E##############',
     ],
     paint: [
@@ -196,7 +200,7 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
       '#v......v#u..L...u#v......v#',
       '#...1....g....c...g......2.#',
       '#........D...uu...g........#',
-      '#..G.....g...uu...D.....G..#',
+      '#S.G.....g...uu...D.....G..#',
       '#........g......3.g........#',
       '#v......v#u......u#v......v#',
       '##########gg#D#gg###########',
@@ -262,7 +266,7 @@ PRESET_SPECS.labo = {
     'C.....L......G........L....#',
     '#..........................#',
     '###########D######D#####R###',
-    '          #....#......#....#',
+    '          #...S#......#....#',
     '          #.T..D......#..3.#',
     '          #....#..c...#....K',
     '          #p..e#p....p#e..e#',
@@ -675,7 +679,7 @@ PRESET_SPECS.casino = {
     '#.....#........G.....#.....#',
     '#..c..#..b...b...b...#.....#',
     '#.....#..............#.....#',
-    '#e...e#p....p...p...p#e...e#',
+    '#e...e#p....p...p...p#e...S#',
     '#############E##############',
   ],
   paint: [
@@ -723,7 +727,7 @@ PRESET_SPECS.ambassade = {
     '#..3..s.#          #....VV.#',
     '#.....c.#          #.L.....#',
     '###D#####gggggggggg####R####',
-    '#.......#..........D.......#',
+    '#.......#..........D......S#',
     '#.G.....#..u....u.L#.....G.#',
     '#.......D.....c....#....k..#',
     '#.......#.........G#.......#',
@@ -794,7 +798,7 @@ PRESET_SPECS.reserve = {
     '#...1..#..g.L....g..#.....e#',
     '#.e...e#..X..VV..g..#e.....#',
     '########L.g..VV..g.L########',
-    '#......#..g.....cg..#......#',
+    '#.....S#..g.....cg..#......#',
     '#.T....#..########..#......C',
     '#......D............R...3..#',
     '##b..G.#...L........#.u...##',
@@ -872,7 +876,7 @@ PRESET_SPECS.forteresse = {
     '   C.....####X#####.....C   ',
     '   #.1.G................#   ',
     '#######....g..G.g..u.#######',
-    '#.....#.u..g....g...G#.....#',
+    '#....S#.u..g....g...G#.....#',
     '#...G.D...###D####...D.....#',
     'C.....#####.....c#####.G...#',
     '#.T...#   #......#   #...3.#',
@@ -946,6 +950,22 @@ export const REQUIREMENTS: Record<string, Requirement> = {
   reserve: { tech: 4, guard: 3 },
   forteresse: { hacker: 5, guard: 5 },
 };
+
+/** Premier bâtiment de la campagne où chaque mécanique d'équipe apparaît (ensuite, elle reste). */
+export const FEATURE_FROM: Record<Exclude<keyof Features, 'console'>, string> = { keypad: 'bijouterie', radio: 'horlogerie', field: 'galerie' };
+
+/**
+ * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> »). Les plans de l'Atelier ont
+ * toutes les mécaniques ; le local technique n'existe que si le plan a une console.
+ */
+export function levelFeatures(key: string, level: Level): Features {
+  const console = level.objects.some((o) => o.kind === 'console');
+  if (key.startsWith('plan:')) return { keypad: true, radio: true, field: true, console };
+  const i = CAMPAIGN.indexOf(key.replace(/^preset:/, ''));
+  if (i < 0) return { ...NO_FEATURES };
+  const from = (k: keyof typeof FEATURE_FROM) => i >= CAMPAIGN.indexOf(FEATURE_FROM[k]);
+  return { keypad: from('keypad'), radio: from('radio'), field: from('field'), console };
+}
 
 export const PRESETS: { key: string; name: string }[] = [
   { key: 'vide', name: 'Terrain vierge' },

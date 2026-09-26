@@ -19,6 +19,7 @@ import { doorHorizontal, entryInfo, idx, inGrid, isInterior, objectMap, SOLID_KI
 import { buildPatrol, DIR_ANGLE, guardWalkGrid, patrolClock, patrolPose, type Patrol, type Pose } from './patrol';
 import type {
   CameraObj,
+  ConsoleObj,
   Dyn,
   GateObj,
   GuardObj,
@@ -91,6 +92,7 @@ export class World {
   plates: PlateObj[] = [];
   levers: LeverInfo[] = [];
   terminals: TerminalObj[] = [];
+  consoles: ConsoleObj[] = [];
   keycards: KeycardObj[] = [];
   valuables: ValuableObj[] = [];
   vault: VaultObj;
@@ -170,6 +172,9 @@ export class World {
         case 'terminal':
           this.terminals.push(o);
           break;
+        case 'console':
+          this.consoles.push(o);
+          break;
         case 'keycard':
           this.keycards.push(o);
           break;
@@ -192,7 +197,8 @@ export class World {
   }
 
   camState(c: CamInfo, t: number, dyn: Dyn): { a: number; on: boolean } {
-    const a = c.base + c.amp * Math.sin(((t % c.period) / c.period) * Math.PI * 2);
+    const aim = dyn.aim[c.o.id];
+    const a = aim && aim[1] > t ? aim[0] : c.base + c.amp * Math.sin(((t % c.period) / c.period) * Math.PI * 2);
     const on = !this.linkedOff(c.o.channel, c.o.invert, dyn) && !this.empAt(c.ox, c.oy, t, dyn) && !dyn.ovr[c.o.id];
     return { a, on };
   }
@@ -216,7 +222,16 @@ export class World {
   }
 
   guardPose(g: GuardInfo, t: number, dyn: Dyn): Pose {
-    const p = patrolPose(g.patrol, patrolClock(t, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    // Garde arrêté (baratin, appel radio) : sa ronde est suspendue et il regarde son interlocuteur.
+    let te = t,
+      face: [number, number] | null = null;
+    for (const [a, b, fx, fy] of dyn.stops[g.o.id] ?? []) {
+      if (t <= a) continue;
+      te -= Math.min(t, b) - a;
+      if (t < b) face = [fx, fy];
+    }
+    const p = patrolPose(g.patrol, patrolClock(te, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    if (face) return { x: p.x, y: p.y, a: Math.atan2(face[1] - p.y, face[0] - p.x), moving: false };
     // Diversion d'un opérateur : le garde regarde derrière lui.
     return dyn.ovr[g.o.id] ? { ...p, a: p.a + Math.PI } : p;
   }

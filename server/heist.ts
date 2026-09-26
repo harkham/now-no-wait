@@ -2,8 +2,21 @@
 // d'un groupe de cambrioleurs dans un bâtiment. Les dispositifs de sécurité sont déterministes
 // (fonctions du temps) et la détection est calculée par chaque client pour lui-même.
 import {
+  AIM_TIME,
   ALARM_DURATION,
+  BARATIN_COOLDOWN,
+  BARATIN_COST,
+  BARATIN_RANGE,
+  BARATIN_TIME,
+  CONSOLE_COOLDOWN,
+  CUT_TIME,
   EMP_CHARGES,
+  FOREVER,
+  KEYPAD_ALARM,
+  RADIO_BLUFFS,
+  RADIO_IMMUNITY,
+  RADIO_TIME,
+  WEDGE_TIME,
   ESCAPE_TIME,
   EMP_DURATION,
   FREE_TIME,
@@ -14,8 +27,9 @@ import {
   TERMINAL_HACK,
   VAULT_TIME,
 } from '../shared/constants';
+import { crewLayers, makeKeypad, makeRadio, NO_FEATURES, radioAnswer, type Features, type Keypad, type RadioBook } from '../shared/crew';
 import { cloneLevel } from '../shared/level';
-import { ALL_LAYERS, deviceLayer, empCharges, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
+import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
@@ -38,6 +52,12 @@ interface HP {
   /** fin du Sprint et du Fantôme (0 : pas encore utilisé) */
   sk: [number, number];
   stats: PlayerStats;
+  /** Leurre : crédibilité du déguisement (0 à 1), -1 sans déguisement */
+  dg: number;
+  /** console du local technique où le joueur est branché ('' sinon) */
+  plug: string;
+  /** recharge des pouvoirs à la console */
+  cd: number;
 }
 
 interface Item {
@@ -65,6 +85,8 @@ export interface HeistOpts {
   /** couches de sécurité visibles par joueur (rôles) ; par défaut, tout est visible */
   layers?: Record<string, number>;
   hints?: HeistInfo['hints'];
+  /** mécaniques d'équipe actives (vrais casses de la campagne ou de l'Atelier) */
+  features?: Features;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -103,6 +125,24 @@ export class HeistInstance {
   /** pouvoirs actifs : dispositif → fin de l'effet */
   powers: Record<string, number> = {};
   hints: HeistInfo['hints'];
+  features: Features;
+  /** partie en équipe (Coureur et opérateurs) : les rôles et les mécaniques d'équipe s'appliquent */
+  crew: boolean;
+  /** coffre à combinaison et symboles déjà composés */
+  keypad: Keypad | null = null;
+  kp = 0;
+  radioBook: RadioBook | null = null;
+  radioCall: { id: string; guard: string; until: number; answer: string; opts: string[] } | null = null;
+  bluffs = RADIO_BLUFFS;
+  /** révision de la composition (van / terrain) */
+  rev = 0;
+  /** crédibilité du Leurre conservée quand il remonte dans le van */
+  private cred: Record<string, number> = {};
+  /** recharge du pouvoir au van, conservée pendant qu'on est sur le terrain */
+  private opCd: Record<string, number> = {};
+  /** baratins en cours (garde → joueur) et méfiance des gardes déjà baratinés (garde → fin) */
+  private baratins: Record<string, string> = {};
+  private baratinCd: Record<string, number> = {};
   private send: HeistOpts['send'];
   private onEnd: HeistOpts['onEnd'];
   private lastT = 0;
@@ -136,6 +176,10 @@ export class HeistInstance {
     this.hints = o.hints;
     for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
     for (const p of o.players) this.addPlayer(p);
+    this.crew = this.operators.size > 0;
+    this.features = o.features ?? NO_FEATURES;
+    if (this.features.keypad) this.keypad = makeKeypad();
+    if (this.features.radio) this.radioBook = makeRadio(this.world.guards.map((g) => g.o.id));
   }
 
   get t(): number {
@@ -145,7 +189,7 @@ export class HeistInstance {
   /** Joueurs partis (test) : on garde leur état pour qu'un retour ne remette rien à zéro. */
   private departed = new Map<string, HP>();
 
-  addPlayer(info: HeistPlayerInfo) {
+  addPlayer(info: HeistPlayerInfo, stats = newStats()) {
     if (this.players.has(info.id)) return;
     const back = this.departed.get(info.id);
     if (back) {
@@ -170,7 +214,10 @@ export class HeistInstance {
       act: null,
       immuneUntil: 0,
       sk: [0, 0],
-      stats: newStats(),
+      stats,
+      dg: -1,
+      plug: '',
+      cd: 0,
     });
     if (!this.replayIds.includes(info.id)) this.replayIds.push(info.id);
   }
@@ -214,7 +261,25 @@ export class HeistInstance {
       version: this.version,
       layers: this.layers,
       hints: this.hints,
+      features: this.features,
+      keypad: this.keypad?.shown,
+      radio: this.radioBook ?? undefined,
+      rev: this.rev,
     };
+  }
+
+  /** Composition changée : chacun reçoit la nouvelle fiche du casse (son rôle a pu changer). */
+  private broadcastInfo() {
+    for (const id of this.audience()) this.send([id], { t: 'heist', info: this.info(this.players.has(id) ? 'robber' : this.operators.has(id) ? 'operator' : 'spectator') });
+  }
+
+  /** Couches de sécurité de chacun d'après sa place (van, terrain, console). */
+  private relayer() {
+    if (!this.crew) return;
+    this.layers = crewLayers([
+      ...[...this.players.values()].map((p) => ({ id: p.info.id, post: p.info.post, field: true, plugged: !!p.plug })),
+      ...[...this.operators.values()].map((o) => ({ id: o.info.id, post: o.info.post, field: false })),
+    ]);
   }
 
   audience(): string[] {
@@ -227,8 +292,9 @@ export class HeistInstance {
     this.send(this.audience(), { t: 'hev', h: this.id, ev });
   }
 
-  private deny(p: HP, msg: string) {
-    this.send([p.info.id], { t: 'hev', h: this.id, ev: { k: 'deny', id: p.info.id, msg } });
+  private deny(p: HP | string, msg: string) {
+    const id = typeof p === 'string' ? p : p.info.id;
+    this.send([id], { t: 'hev', h: this.id, ev: { k: 'deny', id, msg } });
   }
 
   private running(): boolean {
@@ -236,7 +302,7 @@ export class HeistInstance {
   }
 
   // ── Messages des joueurs ───────────────────────────────────
-  onPos(id: string, x: number, y: number, a: number, m: number, s: number) {
+  onPos(id: string, x: number, y: number, a: number, m: number, s: number, cred?: number) {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0) return;
     if (![x, y, a, s].every(Number.isFinite)) return;
@@ -248,7 +314,132 @@ export class HeistInstance {
     p.a = a;
     p.m = m ? 1 : 0;
     p.s = Math.max(0, Math.min(1, s));
+    // Le Leurre signale sa crédibilité : elle ne peut que baisser.
+    if (p.dg > 0 && typeof cred === 'number' && Number.isFinite(cred) && cred < p.dg) {
+      p.dg = Math.max(0, cred);
+      if (p.dg <= 0) this.unmask(p);
+    }
+    if (p.plug) {
+      const pt = this.targetPoint(p.plug, p);
+      if (!pt || Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.3) this.unplug(p);
+    }
     this.checkExtraction(p);
+  }
+
+  // ── Van ou terrain ────────────────────────────────────────
+  /** Un opérateur entre dans le bâtiment, ou y remonte depuis le trottoir. */
+  onSwitch(id: string) {
+    if (!this.features.field || !this.crew || !this.running()) return;
+    const t = this.t;
+    const op = this.operators.get(id);
+    if (op) {
+      this.operators.delete(id);
+      this.opCd[id] = op.cd;
+      this.addPlayer(op.info, op.stats);
+      const p = this.players.get(id)!;
+      p.emp = 0;
+      p.immuneUntil = t + IMMUNITY_TIME;
+      // Le Guetteur entre déguisé ; démasqué, il le reste jusqu'à la fin du casse.
+      const cred = this.cred[id] ?? 1;
+      p.dg = op.info.post === 'guard' && cred > 0 ? cred : -1;
+    } else {
+      const p = this.players.get(id);
+      if (!p || !p.info.post || p.info.post === 'runner') return;
+      if (p.st !== 0 || p.carry || !this.world.isOutside(p.x, p.y)) return this.deny(p, 'Revenez sur le trottoir, les mains vides, pour remonter dans le van');
+      if (p.dg >= 0 || this.cred[id] !== undefined) this.cred[id] = Math.max(0, p.dg);
+      p.plug = '';
+      p.act = null;
+      this.players.delete(id);
+      this.operators.set(id, { info: p.info, cd: this.opCd[id] ?? 0, stats: p.stats });
+    }
+    this.relayer();
+    this.rev++;
+    this.emit({ k: 'switch', id, field: !!op });
+    this.broadcastInfo();
+  }
+
+  private plug(p: HP, consoleId: string) {
+    p.plug = consoleId;
+    p.act = null;
+    this.relayer();
+    this.emit({ k: 'plug', id: p.info.id, on: true });
+  }
+
+  private unplug(p: HP) {
+    if (!p.plug) return;
+    p.plug = '';
+    this.relayer();
+    this.emit({ k: 'plug', id: p.info.id, on: false });
+  }
+
+  /** Le Leurre est démasqué : les gardes sont en alerte et il redevient un cambrioleur ordinaire. */
+  private unmask(p: HP) {
+    p.dg = -1;
+    this.cred[p.info.id] = 0;
+    this.addAlarm(this.t, 6);
+    this.emit({ k: 'unmask', id: p.info.id });
+  }
+
+  // ── Coffre à combinaison ──────────────────────────────────
+  onCode(id: string, sym: number) {
+    const p = this.players.get(id);
+    if (!p || !this.keypad || this.kp >= 4 || !this.running() || p.st !== 0) return;
+    const pt = this.targetPoint('vault')!;
+    if (Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.45) return;
+    if (sym === this.keypad.solution[this.kp]) {
+      this.kp++;
+      this.emit({ k: 'code', id, ok: true, done: this.kp >= 4 });
+    } else {
+      this.kp = 0;
+      this.addAlarm(this.t, KEYPAD_ALARM);
+      this.emit({ k: 'code', id, ok: false, done: false });
+    }
+  }
+
+  // ── Radio des gardes ──────────────────────────────────────
+  /** Un opérateur au van surveille les gardes : il peut répondre à la radio. */
+  private radioOps(): string[] {
+    return [...this.operators.keys()].filter((id) => (this.layers[id] ?? 0) & LAYER.GUARDS);
+  }
+
+  private startRadio(p: HP, guard: string) {
+    const t = this.t;
+    const answer = radioAnswer(this.radioBook!, guard);
+    const others = this.radioBook!.book.map(([, a]) => a).filter((a) => a !== answer);
+    const opts = [answer];
+    while (opts.length < 4 && others.length) opts.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
+    opts.sort(() => Math.random() - 0.5);
+    p.st = 2;
+    p.act = null;
+    p.m = 0;
+    this.radioCall = { id: p.info.id, guard, until: t + RADIO_TIME, answer, opts };
+    (this.dyn.stops[guard] ??= []).push([t, t + RADIO_TIME + 1, p.x, p.y]);
+    this.emit({ k: 'radio', id: p.info.id, guard, until: t + RADIO_TIME });
+  }
+
+  onRadio(id: string, answer: string) {
+    const rc = this.radioCall;
+    if (!rc || !this.operators.has(id) || !((this.layers[id] ?? 0) & LAYER.GUARDS)) return;
+    this.endRadio(answer === rc.answer, id);
+  }
+
+  private endRadio(ok: boolean, by: string) {
+    const rc = this.radioCall;
+    if (!rc) return;
+    const t = this.t;
+    this.radioCall = null;
+    // Bluff réussi : le garde confirme (« bien reçu ») puis reprend sa ronde.
+    const stop = this.dyn.stops[rc.guard]?.[this.dyn.stops[rc.guard].length - 1];
+    if (stop && stop[1] > t) stop[1] = t + (ok ? 1.2 : 0);
+    this.emit({ k: 'radioend', id: rc.id, by, ok });
+    const p = this.players.get(rc.id);
+    if (!p || p.st !== 2) return;
+    p.st = 0;
+    if (ok) {
+      this.bluffs--;
+      p.s = 0;
+      p.immuneUntil = t + RADIO_IMMUNITY;
+    } else this.arrest(p, rc.guard);
   }
 
   onAct(id: string, target: string | null) {
@@ -259,7 +450,7 @@ export class HeistInstance {
       return;
     }
     if (!this.running() || p.st !== 0) return;
-    const pt = this.targetPoint(target);
+    const pt = this.targetPoint(target, p);
     if (!pt) return;
     if (Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.45) return;
     const t = this.t;
@@ -303,9 +494,42 @@ export class HeistInstance {
       this.emit({ k: 'unlock', id, door: door.id });
       return;
     }
+    const con = this.world.consoles.find((c) => c.id === target);
+    if (con) {
+      if (!this.crew) return;
+      if (p.plug) this.unplug(p);
+      else this.plug(p, con.id);
+      return;
+    }
     // Actions maintenues
+    const guard = this.world.guards.find((g) => g.o.id === target);
+    if (guard) {
+      if (!(p.dg > 0) || this.baratins[target]) return;
+      if ((this.baratinCd[target] ?? 0) > t) return this.deny(p, 'Ce garde se méfie de vous maintenant… essayez-en un autre');
+      p.act = { target, p: 0 };
+      this.baratins[target] = p.info.id;
+      (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME, p.x, p.y]);
+      p.dg = Math.max(0, p.dg - BARATIN_COST);
+      this.emit({ k: 'baratin', id, guard: target });
+      if (p.dg <= 0) this.unmask(p);
+      return;
+    }
+    const laser = this.world.lasers.find((l) => l.o.id === target);
+    if (laser) {
+      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
+      p.act = { target, p: 0 };
+      return;
+    }
+    const gate = this.world.gates.find((g) => g.id === target);
+    if (gate) {
+      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
+      if (!this.world.gateOpen(gate, this.dyn)) return this.deny(p, 'La grille doit être ouverte pour que vous la caliez');
+      p.act = { target, p: 0 };
+      return;
+    }
     if (target === 'vault') {
       if (this.dyn.vaultOpen) return;
+      if (this.keypad && this.kp < 4) return this.deny(p, 'Composez d’abord le code du coffre');
       p.act = { target, p: this.vaultProgress };
       return;
     }
@@ -350,18 +574,47 @@ export class HeistInstance {
 
   /** Pouvoir d'opérateur sur un dispositif de sa couche (caméra, laser, grille, garde). */
   onPower(id: string, target: string) {
-    const op = this.operators.get(id);
-    if (!op || !this.running()) return;
+    if (!this.running()) return;
     const t = this.t;
+    const fp = this.players.get(id);
+    if (fp) {
+      // Branché à la console du local technique : couper une caméra.
+      const cam = this.world.cams.find((c) => c.o.id === target);
+      if (!fp.plug || fp.st !== 0 || t < fp.cd || !cam) return;
+      this.powers[target] = t + POWER_TIME.camera;
+      fp.cd = t + CONSOLE_COOLDOWN;
+      fp.stats.powers++;
+      this.updatePowers(t);
+      this.emit({ k: 'power', id, target, kind: 'camera', until: this.powers[target] });
+      return;
+    }
+    const op = this.operators.get(id);
+    if (!op) return;
     if (t < op.cd) return;
     const o = this.level.objects.find((x) => x.id === target);
     const layer = deviceLayer(o?.kind);
     if (!o || !layer || !(this.layers[id] & layer)) return;
+    if (o.kind === 'camera' && this.features.console && this.crew)
+      return this.deny(id, 'Réseau vidéo isolé : il faut se brancher à la console du local technique');
+    if ((this.powers[o.id] ?? 0) >= FOREVER) return;
     this.powers[o.id] = t + POWER_TIME[o.kind];
     op.cd = t + POWER_COOLDOWN;
     op.stats.powers++;
     this.updatePowers(t);
     this.emit({ k: 'power', id, target: o.id, kind: o.kind, until: this.powers[o.id] });
+  }
+
+  /** Branché à la console : orienter une caméra vers un point pendant quelques secondes. */
+  onAim(id: string, target: string, x: number, y: number) {
+    const p = this.players.get(id);
+    const cam = this.world.cams.find((c) => c.o.id === target);
+    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || ![x, y].every(Number.isFinite)) return;
+    const t = this.t;
+    if (t < p.cd) return;
+    this.dyn.aim[target] = [Math.atan2(y - cam.oy, x - cam.ox), t + AIM_TIME];
+    p.cd = t + CONSOLE_COOLDOWN;
+    p.stats.powers++;
+    this.emit({ k: 'aim', id, target });
   }
 
   private updatePowers(t: number) {
@@ -378,6 +631,17 @@ export class HeistInstance {
     if (!p || !this.running() || p.st !== 0) return;
     const t = this.t;
     if (t < p.immuneUntil) return;
+    const kind = this.level.objects.find((o) => o.id === by)?.kind;
+    // Déguisé, on ne se fait prendre que par un laser.
+    if (p.dg > 0 && kind !== 'laser') return;
+    // Repéré par un garde : la centrale reçoit un appel… que le Guetteur peut bluffer.
+    if (kind === 'guard' && this.radioBook && this.crew && this.bluffs > 0 && !this.radioCall && this.radioOps().length) return this.startRadio(p, by);
+    this.arrest(p, by);
+  }
+
+  private arrest(p: HP, by: string) {
+    const t = this.t;
+    const id = p.info.id;
     p.st = 1;
     p.arrestedAt = t;
     p.rt = t + RESPAWN_TIME;
@@ -426,8 +690,24 @@ export class HeistInstance {
     if (item.k === 'diamond') this.finish(true);
   }
 
-  targetPoint(target: string): { x: number; y: number; r: number } | null {
+  targetPoint(target: string, p?: HP): { x: number; y: number; r: number } | null {
     const w = this.world;
+    const con = w.consoles.find((c) => c.id === target);
+    if (con) return { x: con.x + 0.5, y: con.y + 0.5, r: INTERACT_RANGE + 0.2 };
+    const g = w.guards.find((x) => x.o.id === target);
+    if (g) {
+      const pose = w.guardPose(g, this.t, this.dyn);
+      return { x: pose.x, y: pose.y, r: BARATIN_RANGE };
+    }
+    const la = w.lasers.find((l) => l.o.id === target);
+    if (la) {
+      // Émetteur le plus proche : la pince coupe le laser à sa source.
+      const d1 = p ? Math.hypot(la.x1 - p.x, la.y1 - p.y) : 0,
+        d2 = p ? Math.hypot(la.x2 - p.x, la.y2 - p.y) : 1;
+      return d1 <= d2 ? { x: la.x1, y: la.y1, r: INTERACT_RANGE } : { x: la.x2, y: la.y2, r: INTERACT_RANGE };
+    }
+    const gt = w.gates.find((x) => x.id === target);
+    if (gt) return { x: gt.x + 0.5, y: gt.y + 0.5, r: INTERACT_RANGE + 0.2 };
     if (target === 'vault') return { x: w.vault.x + 1, y: w.vault.y + 1, r: INTERACT_RANGE + 0.75 };
     const item = this.items.find((i) => i.id === target);
     if (item) {
@@ -477,7 +757,7 @@ export class HeistInstance {
         agile = false;
       for (const p of this.players.values()) {
         if (p.st !== 0 || !p.act) continue;
-        const pt = this.targetPoint(p.act.target);
+        const pt = this.targetPoint(p.act.target, p);
         if (!pt || Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.5) {
           p.act = null;
           continue;
@@ -506,9 +786,33 @@ export class HeistInstance {
           p.act.p = this.vaultProgress;
           continue;
         }
+        const tg = p.act.target;
+        if (this.baratins[tg] === p.info.id) {
+          const stop = this.dyn.stops[tg][this.dyn.stops[tg].length - 1];
+          p.act.p = Math.min(1, (t - stop[0]) / BARATIN_TIME);
+          if (t >= stop[1]) p.act = null;
+          continue;
+        }
+        const laser = this.world.lasers.find((l) => l.o.id === tg);
+        const gate = this.world.gates.find((g) => g.id === tg);
+        if (laser || gate) {
+          if (gate && !this.world.gateOpen(gate, this.dyn)) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / (laser ? CUT_TIME : WEDGE_TIME);
+          if (p.act.p >= 1) {
+            this.powers[tg] = FOREVER;
+            p.act = null;
+            this.updatePowers(t);
+            this.emit(laser ? { k: 'cut', id: p.info.id, laser: tg } : { k: 'wedge', id: p.info.id, gate: tg });
+          }
+          continue;
+        }
         const term = this.world.terminals.find((tm) => tm.id === p.act!.target);
         if (term) {
-          p.act.p += dt / TERMINAL_HACK;
+          // Le Hacker sur le terrain pirate deux fois plus vite.
+          p.act.p += (dt / TERMINAL_HACK) * (this.crew && p.info.post === 'hacker' ? 2 : 1);
           if (p.act.p >= 1) {
             this.terms[term.id] = t + TERMINAL_ACTIVE;
             p.act = null;
@@ -549,6 +853,9 @@ export class HeistInstance {
           }
         }
       }
+      this.endBaratins(t);
+      if (this.radioCall && (t >= this.radioCall.until || !this.players.has(this.radioCall.id))) this.endRadio(false, '');
+      for (const [k, [, until]] of Object.entries(this.dyn.aim)) if (until <= t) delete this.dyn.aim[k];
       // Retour au van des arrêtés.
       for (const p of this.players.values()) {
         if (p.st === 1 && t >= p.rt) {
@@ -586,6 +893,18 @@ export class HeistInstance {
     if (aud.length) this.send(aud, { t: 'snap', h: this.id, s: this.snapshot() });
   }
 
+  /** Baratins terminés ou interrompus : le garde reprend sa ronde et se méfie un moment. */
+  private endBaratins(t: number) {
+    for (const [g, pid] of Object.entries(this.baratins)) {
+      const p = this.players.get(pid);
+      const stop = this.dyn.stops[g][this.dyn.stops[g].length - 1];
+      if (p && p.st === 0 && p.act?.target === g && t < stop[1]) continue;
+      if (stop[1] > t) stop[1] = t;
+      delete this.baratins[g];
+      this.baratinCd[g] = t + BARATIN_COOLDOWN;
+    }
+  }
+
   finish(success: boolean) {
     if (this.done) return;
     this.done = success ? 1 : 2;
@@ -617,6 +936,8 @@ export class HeistInstance {
         rt: p.rt,
         on: !this.offline.has(p.info.id),
         sk: p.sk,
+        dg: Math.round(p.dg * 100) / 100,
+        pl: p.plug,
       })),
       items: this.items.map((i) => ({ id: i.id, k: i.k, type: i.type, x: i.x, y: i.y, c: i.c, sec: i.sec })),
       ch: this.dyn.ch,
@@ -633,7 +954,14 @@ export class HeistInstance {
       done: this.done,
       esc: this.escapeUntil,
       pw: this.powers,
-      cd: Object.fromEntries([...this.operators.entries()].map(([id, o]) => [id, o.cd])),
+      cd: Object.fromEntries([...[...this.operators.entries()].map(([id, o]) => [id, o.cd]), ...[...this.players.values()].filter((p) => p.plug).map((p) => [p.info.id, p.cd])]),
+      van: [...this.operators.keys()],
+      ly: this.layers,
+      stops: this.dyn.stops,
+      aim: this.dyn.aim,
+      kp: this.keypad ? this.kp : -1,
+      radio: this.radioCall ? { id: this.radioCall.id, guard: this.radioCall.guard, until: this.radioCall.until, opts: this.radioCall.opts } : null,
+      bluffs: this.radioBook ? this.bluffs : 0,
     };
   }
 
@@ -649,7 +977,7 @@ export class HeistInstance {
       vaultOpened: this.vaultOpened,
       diamondTouched: this.diamondTouched,
       police: this.police,
-      arrests: [...this.players.values()].reduce((a, p) => a + p.stats.arrests, 0),
+      arrests: Object.values(stats).reduce((a, s) => a + s.arrests, 0),
       stats,
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },
     };
