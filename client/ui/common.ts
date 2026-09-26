@@ -98,9 +98,9 @@ export function showRules() {
       h(
         'p',
         null,
-        'Un seul joueur, le ',
+        'Le ',
         h('b', null, 'Coureur'),
-        ', entre dans le bâtiment… et ne voit aucune menace. Les autres restent au van : chacun voit une partie de la sécurité sur tout le plan et le guide à la voix.',
+        ' entre dans le bâtiment… et ne voit aucune menace. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan et le guide à la voix. Sur certains bâtiments, ils peuvent le rejoindre à l’intérieur, mais n’y voient plus rien.',
       ),
       h(
         'div',

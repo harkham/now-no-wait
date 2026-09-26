@@ -606,3 +606,125 @@ kbd {
   font-size: 13px;
   font-weight: 600;
 }
+
+/* ── Écran-titre ─────────────────────────────────────────── */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #03060c;
+  cursor: pointer;
+  overflow: hidden;
+  transition: opacity 0.9s ease;
+}
+
+.intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.intro-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.intro-center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding: 0 16px;
+  text-align: center;
+  transition: transform 0.9s cubic-bezier(0.5, 0, 0.2, 1), filter 0.9s ease;
+}
+
+.intro-title {
+  font-size: clamp(84px, 15vw, 230px);
+  -webkit-mask-image: radial-gradient(circle var(--mr, 0px) at var(--mx, -20%) var(--my, 50%), #000 45%, transparent 100%);
+  mask-image: radial-gradient(circle var(--mr, 0px) at var(--mx, -20%) var(--my, 50%), #000 45%, transparent 100%);
+}
+
+.intro.lit .intro-title {
+  -webkit-mask-image: none;
+  mask-image: none;
+  animation: intro-flash 0.9s ease-out;
+}
+
+@keyframes intro-flash {
+  0% {
+    filter: brightness(2.6) drop-shadow(0 0 48px rgba(255, 204, 77, 0.9));
+    transform: scale(1.04);
+  }
+  100% {
+    filter: none;
+    transform: none;
+  }
+}
+
+.intro-tag {
+  margin: 0;
+  font-size: clamp(17px, 1.8vw, 24px);
+  font-weight: 500;
+  color: #c9d4ea;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.intro.tag-on .intro-tag {
+  opacity: 1;
+  transform: none;
+}
+
+.intro-prompt {
+  margin: 18px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--gold);
+  opacity: 0;
+}
+
+.intro.prompt-on .intro-prompt {
+  animation: intro-prompt 1.8s ease-in-out infinite;
+}
+
+@keyframes intro-prompt {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.intro.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro.leaving .intro-center {
+  transform: scale(1.12);
+  filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro.prompt-on .intro-prompt {
+    animation: none;
+    opacity: 1;
+  }
+
+  .intro.lit .intro-title {
+    animation: none;
+  }
+}

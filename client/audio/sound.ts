@@ -331,6 +331,16 @@ class Sound {
       o.stop(t1 + 0.05);
     }
   }
+  /** Entrée dans le jeu depuis l'écran-titre : coup sourd, souffle qui monte, accord en or. */
+  intro() {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    this.tone(62, 1.6, { type: 'sine', gain: 0.4, to: 32 });
+    this.noise(0.9, { type: 'bandpass', freq: 400, q: 0.7, gain: 0.08, to: 5200, attack: 0.5 });
+    this.noise(0.08, { type: 'highpass', freq: 3000, gain: 0.12, when: t + 0.02 });
+    [50, 57, 62, 65, 69, 74].forEach((n, i) => this.tone(mtof(n), 2.2, { type: i < 2 ? 'triangle' : 'sine', gain: i < 2 ? 0.09 : 0.05, when: t + 0.12 + i * 0.05, attack: 0.04 }));
+  }
   fail() {
     const t = this.ctx?.currentTime ?? 0;
     [67, 63, 60, 55].forEach((n, i) => this.tone(mtof(n), 0.4, { type: 'triangle', gain: 0.09, when: t + i * 0.18 }));

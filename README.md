@@ -1,7 +1,7 @@
 # 🦊 BlindHeist 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
-Un seul joueur, le **Coureur**, entre dans le bâtiment… et ne voit **aucune menace**. Les autres restent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
+Le **Coureur** entre dans le bâtiment… et ne voit **aucune menace**. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment

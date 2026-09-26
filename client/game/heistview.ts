@@ -418,7 +418,7 @@ export class HeistView {
         { class: 'brief-card panel' },
         h('div', { class: 'kicker' }, isTest ? 'Répétition générale' : 'Briefing — cible'),
         h('div', { class: 'target', style: { color: TEAMS[this.info.team].color } }, targetName),
-        h('div', { class: 'muted' }, isTest ? 'Réussissez le casse de votre plan : c’est la condition pour le sauvegarder.' : `${this.runnerName()} entre seul. Les autres le guident depuis le van.`),
+        h('div', { class: 'muted' }, isTest ? 'Réussissez le casse de votre plan : c’est la condition pour le sauvegarder.' : this.features.field && this.crew ? `${this.runnerName()} entre en premier. Les autres le guident depuis le van… ou le rejoignent.` : `${this.runnerName()} entre seul. Les autres le guident depuis le van.`),
         h(
           'div',
           { class: 'brief-objs' },
