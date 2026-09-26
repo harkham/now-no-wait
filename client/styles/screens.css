@@ -1388,13 +1388,29 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  box-shadow: inset 0 0 160px 30px rgba(255, 30, 50, 0.55);
+  box-shadow: inset 0 0 220px 50px rgba(255, 30, 50, 0.7);
   animation: escape-flash 0.9s ease-in-out infinite alternate;
+}
+
+/* Le Coureur, dans le bâtiment, doit être stressé : tout son écran clignote en rouge. */
+.escape-flash.runner {
+  background: rgba(255, 10, 30, 0.45);
+  box-shadow: inset 0 0 300px 120px rgba(255, 10, 30, 0.95);
+  animation-duration: 0.6s;
+}
+
+.escape-flash.urgent {
+  animation-duration: 0.4s;
+}
+
+.escape-flash.runner.urgent {
+  background: rgba(255, 10, 30, 0.6);
+  animation-duration: 0.25s;
 }
 
 @keyframes escape-flash {
   from {
-    opacity: 0.25;
+    opacity: 0.35;
   }
   to {
     opacity: 1;

@@ -270,6 +270,7 @@ export class HeistView {
     const briefCount = h('div', { class: 'brief-count' }, '');
     const brief = this.buildBriefing(briefCount);
     const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
+    this.escapeFlash.classList.toggle('runner', this.isRobberInfo());
     this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint, this.escape);
     const role = roleInfo(this.layers, this.isOperator, this.myPost());
     if (role && (this.isRobberInfo() || this.isOperator))
@@ -848,6 +849,7 @@ export class HeistView {
     const sec = Math.ceil(left);
     this.escape.textContent = `🚨 Police dans ${left.toFixed(1)} s`;
     this.escape.classList.toggle('urgent', left <= 10);
+    this.escapeFlash.classList.toggle('urgent', left <= 10);
     if (sec !== this.escapeSec) {
       if (this.escapeSec >= 0 && sec <= 10 && sec > 0) sound.beep(sec <= 3);
       this.escapeSec = sec;
