@@ -134,7 +134,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         const profile = str(msg.profile, 64) || session;
         let r: Room | undefined;
         if (msg.create === true) {
-          r = new Room(newCode(), msg.atelier === true ? 'atelier' : 'game');
+          r = new Room(newCode(), msg.atelier === true ? 'atelier' : 'game', msg.tutorial === true);
           rooms.set(r.code, r);
           console.log(`[${r.kind === 'atelier' ? 'atelier' : 'salle'} ${r.code}] créé par ${name}`);
         } else {
@@ -152,6 +152,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         }
         room = r;
         player = res;
+        if (r.tutorial) r.handle(res, { t: 'start' });
         return;
       }
       if (room?.closed) {

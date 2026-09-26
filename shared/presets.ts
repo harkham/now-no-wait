@@ -266,11 +266,11 @@ PRESET_SPECS.entrainement = {
   rows: [
     '#######################K####',
     '#.........P......#..VV.....#',
-    '#......c....P....D..VV...3.#',
+    '#......c....P....D..VV.....#',
     '#.........P......#.........#',
     '#.########################X#',
     '#.......X...T....R.......#.#',
-    '#.2.....#........#...k...#.#',
+    '#.......#........#...k...#.#',
     '########################.#.#',
     '#.....L......G...........#.#',
     '#.............#######....#.#',
@@ -278,7 +278,7 @@ PRESET_SPECS.entrainement = {
     '#.###C####################.#',
     '#..........................#',
     '#..........................#',
-    '#1.........................#',
+    '#..........................#',
     '#############E##############',
   ],
   paint: [
@@ -315,7 +315,7 @@ PRESET_SPECS.entrainement = {
     [10, 8, 24, 10, '👮 Garde : il voit devant lui (lampe torche) et vous sent si vous le frôlez. Suivez-le de dos : le mur central vous cache.'],
     [18, 5, 24, 6, '💳 Badge : passez dessus pour le ramasser. Il ouvre la porte de sa couleur.'],
     [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
-    [1, 5, 7, 6, '💎 Objet de valeur : maintenez E pour le prendre, puis ramenez-le au van (il vous ralentit, G pour le lâcher). Montez à gauche.'],
+    [1, 5, 7, 6, '⬆️ Montez à gauche : le coffre est au bout du couloir du haut.'],
     [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
     [18, 1, 26, 3, '🔐 Coffre : maintenez E pour le percer, puis prenez le diamant. Tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.'],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
@@ -743,11 +743,11 @@ PRESET_SPECS.forteresse = {
   keyColor: [0],
 };
 
-/** Plan d'entraînement : le Coureur y voit toute la sécurité, même avec des opérateurs. */
+/** Plan d'entraînement : lancé depuis l'accueil, joué seul, hors campagne. */
 export const TUTORIAL = 'entrainement';
 
 /** Ordre de la campagne : difficulté croissante, chaque réussite débloque le bâtiment suivant. */
-export const CAMPAIGN = ['entrainement', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
+export const CAMPAIGN = ['bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
 
 export const PRESETS: { key: string; name: string }[] = [
   { key: 'vide', name: 'Terrain vierge' },

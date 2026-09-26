@@ -212,7 +212,7 @@ export interface RoundResult {
 }
 
 export type C2S =
-  | { t: 'hello'; session: string; profile?: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; dev?: boolean }
+  | { t: 'hello'; session: string; profile?: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; tutorial?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
   | { t: 'settings'; settings: Partial<Settings> }

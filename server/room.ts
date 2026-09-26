@@ -7,7 +7,7 @@ import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, presetHints, presetLevel, PRESET_SPECS, TUTORIAL } from '../shared/presets';
 import { afterWin, campaignIndex, levelLocked, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
-import { ALL_LAYERS, assignRoles, RUNNER } from '../shared/roles';
+import { assignRoles, RUNNER } from '../shared/roles';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
@@ -85,6 +85,8 @@ export class Room {
   history: RoundResult[] = [];
   score = 0;
   emptySince = 0;
+  /** Entraînement lancé depuis l'accueil : un seul joueur, un seul casse. */
+  tutorial: boolean;
   /** Partie dissoute (l'hôte est parti) : plus aucun message n'est traité. */
   closed = false;
   /** Ordre des joueurs pour la rotation du Coureur et des postes (tiré au début de la partie). */
@@ -93,10 +95,15 @@ export class Room {
   private roundEndAt = 0;
   private pid = 0;
 
-  constructor(code: string, kind: RoomKind = 'game') {
+  constructor(code: string, kind: RoomKind = 'game', tutorial = false) {
     this.code = code;
     this.kind = kind;
+    this.tutorial = tutorial;
     if (kind === 'atelier') this.phase = 'design';
+    if (tutorial) {
+      this.levelKey = `preset:${TUTORIAL}`;
+      this.settings.rounds = 1;
+    }
   }
 
   // ── Connexions ────────────────────────────────────────────
@@ -113,6 +120,7 @@ export class Room {
       p.lastSeen = Date.now();
       p.dev = dev;
     } else {
+      if (this.tutorial && this.players.size) return 'L’entraînement se joue seul';
       if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
       if (this.players.size >= 12) return 'La salle est pleine';
       p = {
@@ -272,7 +280,7 @@ export class Room {
         return;
       }
       case 'pick':
-        if (this.kind !== 'game' || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
+        if (this.kind !== 'game' || this.tutorial || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
         if (!resolveLevel(String(m.key ?? '')) || this.locked(String(m.key))) return;
         this.levelKey = String(m.key);
         this.broadcastRoom();
@@ -347,6 +355,8 @@ export class Room {
       case 'lobby':
         if (p.id !== this.hostId || (this.phase !== 'final' && this.phase !== 'results')) return;
         this.resetToLobby();
+        // Entraînement : « Rejouer » relance directement le casse.
+        if (this.tutorial) this.startGame();
         return;
     }
   }
@@ -427,7 +437,7 @@ export class Room {
       operators.map((p) => p.id),
       Math.floor((this.round - 1) / all.length),
     );
-    if (operators.length) layers[runner.id] = this.levelKey === `preset:${TUTORIAL}` ? ALL_LAYERS : RUNNER;
+    if (operators.length) layers[runner.id] = RUNNER;
     const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team });
     this.roundEndAt = 0;
     const h = new HeistInstance({

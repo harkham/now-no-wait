@@ -139,10 +139,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   const hA = room.heist!;
   assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
   assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
-  assert.equal(hA.levelName, 'Entraînement', 'premier niveau de la campagne');
-  // Entraînement : le Coureur voit toute la sécurité et reçoit des consignes
-  assert.equal(hA.layers[[...hA.players.keys()][0]], ALL_LAYERS);
-  assert.ok(hA.info('robber').hints?.length, 'consignes transmises');
+  assert.equal(hA.levelName, 'Bijouterie Lumière', 'premier bâtiment de la campagne');
   const runner = all.find((x) => hA.players.has(x.p.id))!;
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
@@ -172,7 +169,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(r.heist.arrests, 1);
   assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
   // L'hôte choisit un autre niveau, manche suivante : le Coureur change
-  a.p.progress = { cleared: 5, wins: 5 };
+  a.p.progress = { cleared: 4, wins: 4 };
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
@@ -183,6 +180,21 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
   assert.equal(room.heist!.layers[[...room.heist!.players.keys()][0]], RUNNER, 'hors entraînement, le Coureur ne voit rien');
   assert.equal(room.heist!.hints, undefined);
+});
+
+test('entraînement : lancé seul depuis l’accueil, diamant seul, consignes', () => {
+  const room = new Room('TUTO', 'game', true);
+  const a = join(room, 'Alice');
+  a.send({ t: 'start' });
+  const h = room.heist!;
+  assert.equal(h.levelName, 'Entraînement');
+  assert.equal(room.settings.rounds, 1, 'un seul casse');
+  assert.equal(h.operators.size, 0);
+  assert.equal(h.layers[a.p.id], ALL_LAYERS, 'le Coureur voit toute la sécurité');
+  assert.ok(h.info('robber').hints?.length, 'consignes transmises');
+  assert.deepEqual(h.items.map((i) => i.k), ['diamond'], 'pas d’objets de valeur');
+  assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
+  assert.equal(room.players.size, 1);
 });
 
 test('reconnexion : même session, même joueur', () => {

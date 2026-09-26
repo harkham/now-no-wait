@@ -321,12 +321,17 @@ export class HeistView {
           obj('diamond', 'Emportez le diamant'),
           obj('exit', 'Ramenez-le au van'),
         ),
-        h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px' } }, `Bonus : ${VALUABLE_COUNT} objets de valeur, ${fmtMoney(SCORE.valuable)} chacun s’ils sont au van avant le diamant.`),
+        this.hasValuables() && h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px' } }, `Bonus : ${VALUABLE_COUNT} objets de valeur, ${fmtMoney(SCORE.valuable)} chacun s’ils sont au van avant le diamant.`),
         this.buildRoleCard(),
         count,
       ),
     );
     return el;
+  }
+
+  /** L'entraînement n'a que le diamant. */
+  private hasValuables(): boolean {
+    return this.info.level.objects.some((o) => o.kind === 'valuable');
   }
 
   private runnerName(): string {
@@ -422,9 +427,8 @@ export class HeistView {
       row(vaultOpen, !vaultOpen, 'Percer le coffre', !vaultOpen && (s?.vault ?? 0) > 0 ? `${Math.round((s?.vault ?? 0) * 100)} %` : null),
       row(carrying || secured, vaultOpen && !carrying && !secured, 'Prendre le diamant'),
       row(secured, carrying, 'Le ramener au van'),
-      h('div', { class: 'divider' }),
-      row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`),
     );
+    if (this.hasValuables()) obj.append(h('div', { class: 'divider' }), row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`));
     if (s?.keys.length)
       obj.append(
         h(

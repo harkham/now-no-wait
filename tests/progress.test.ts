@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { CAMPAIGN, PRESET_SPECS } from '../shared/presets';
+import { CAMPAIGN, PRESET_SPECS, TUTORIAL } from '../shared/presets';
 import { afterWin, emptyProgress, levelLocked, LOOK_COUNT, looksUnlocked, START_LOOKS } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
 import { getProgress, resetProgressCache } from '../server/progress';
@@ -32,10 +32,9 @@ function advance(room: Room, ms: number) {
   }
 }
 
-test('campagne : l’entraînement puis dix bâtiments, tous les plans tout prêts', () => {
-  assert.equal(CAMPAIGN.length, 11);
-  assert.equal(CAMPAIGN[0], 'entrainement');
-  assert.deepEqual([...CAMPAIGN].sort(), Object.keys(PRESET_SPECS).sort());
+test('campagne : dix bâtiments, tous les plans tout prêts sauf l’entraînement', () => {
+  assert.equal(CAMPAIGN.length, 10);
+  assert.deepEqual([...CAMPAIGN, TUTORIAL].sort(), Object.keys(PRESET_SPECS).sort());
 });
 
 test('règles : un bâtiment après l’autre, une dégaine par casse réussi', () => {

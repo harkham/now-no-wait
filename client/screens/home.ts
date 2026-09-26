@@ -100,6 +100,11 @@ export class HomeScreen implements Screen {
       sound.click();
       joinRoom({ create: true, atelier: true });
     };
+    const tutorial = () => {
+      if (!ensureName()) return;
+      sound.click();
+      joinRoom({ create: true, tutorial: true });
+    };
     const join = () => {
       if (!ensureName()) return;
       const code = codeInput.value.trim().toUpperCase();
@@ -161,6 +166,7 @@ export class HomeScreen implements Screen {
           'div',
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
+          h('button', { class: 'btn ghost small', 'data-tip': 'Un couloir guidé pour découvrir chaque piège, en solo', onclick: tutorial }, icon('flag'), 'Entraînement'),
           h('button', { class: 'btn ghost small', 'data-tip': 'Créer et tester vos propres bâtiments, seul ou à plusieurs', onclick: atelier }, icon('wall'), 'Atelier de plans'),
           h('button', { class: 'btn ghost small', 'data-tip': 'Aperçu : bientôt disponible', onclick: () => (sound.click(), showTalents()) }, icon('sparkle'), 'Talents'),
           h('span', { class: 'muted' }, '1 à 6 joueurs'),

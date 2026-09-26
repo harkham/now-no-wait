@@ -5,7 +5,7 @@ Un seul joueur, le **Coureur**, entre dans le bâtiment… et ne voit **aucune m
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
-- **Campagne** : un couloir d'entraînement puis 10 bâtiments de difficulté croissante ; chaque casse réussi débloque le suivant et une nouvelle dégaine
+- **Entraînement** en solo depuis l'accueil, puis une **campagne** de 10 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant et une nouvelle dégaine
 - **Atelier** : dessinez vos propres bâtiments, seul ou à plusieurs (éditeur collaboratif en temps réel), puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Rediffusion de chaque casse et distinctions à la fin de la manche
@@ -74,7 +74,9 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 
 ### Progression
 
-La campagne commence par l'**Entraînement** : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), et une consigne qui s'affiche à l'approche de chacun. Le Coureur y voit toute la sécurité, même avec des opérateurs. Viennent ensuite 10 bâtiments, de la Bijouterie Lumière (une seule caméra) à la Forteresse Helvétique (5 gardes, badges, levier, terminal). Au départ, seul l'Entraînement est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
+L'**Entraînement** se lance depuis l'accueil et se joue seul : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne qui s'affiche à l'approche de chacun, et seulement le diamant à ramener. Il ne fait pas partie de la campagne.
+
+La campagne compte 10 bâtiments, de la Bijouterie Lumière (une seule caméra) à la Forteresse Helvétique (5 gardes, badges, levier, terminal). Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
 On commence avec 2 dégaines ; chaque casse réussi (n'importe quel bâtiment) en débloque une de plus.
 
