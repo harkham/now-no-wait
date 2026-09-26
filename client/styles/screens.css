@@ -130,6 +130,99 @@
   background: var(--line);
 }
 
+.home-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mode-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-2);
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.mode-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 204, 77, 0.6);
+  box-shadow: 0 8px 24px rgba(255, 180, 40, 0.18);
+}
+
+.mode-tile:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.mode-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: rgba(255, 204, 77, 0.14);
+  color: var(--gold);
+}
+
+.mode-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mode-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.mode-sub {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* Écrans peu hauts : tuiles sur une ligne, sans sous-titre. */
+@media (max-height: 820px) {
+  .home-ui {
+    gap: 10px;
+  }
+
+  .mode-tile {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .mode-icon {
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    flex: none;
+  }
+
+  .mode-title {
+    font-size: 13px;
+  }
+
+  .mode-sub {
+    display: none;
+  }
+}
+
 .home-foot {
   display: flex;
   align-items: center;
@@ -2227,6 +2320,9 @@ input[type='range'] {
   top: 96px;
   transform: translateX(-50%);
   width: 440px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  background: var(--panel-solid);
   padding: 14px 18px;
   pointer-events: auto;
   border: 2px solid #ffd166;
@@ -2260,8 +2356,15 @@ input[type='range'] {
   gap: 6px;
 }
 
+.radio-panel .radio-answer {
+  margin: 10px 0 6px;
+}
+
 .radio-panel .radio-book {
-  margin-top: 10px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 209, 102, 0.07);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 12px;
@@ -2282,4 +2385,11 @@ input[type='range'] {
 .radio-panel .small {
   font-size: 12px;
   line-height: 1.4;
+}
+
+.radio-panel .radio-steps {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.45;
 }

@@ -513,7 +513,7 @@ export class HeistView {
       const item = p.c ? s?.items.find((i) => i.id === p.c) : null;
       const post = this.postOf(p.id);
       const where = p.pl ? '🖥 Branché au local technique' : p.dg > 0 ? `🎭 ${DISGUISES[disguiseOf(p.id)].name} · ${Math.round(p.dg * 100)} %` : post && post !== 'runner' ? `${POST_INFO[post].emoji} Sur le terrain` : 'En mission';
-      const status = p.st === 1 ? `Arrêté · ${Math.max(0, Math.ceil(p.rt - t))} s` : p.st === 2 ? '📻 Interpellé !' : item ? (item.k === 'diamond' ? '💎 le diamant' : `🖼 ${VALUABLE_TYPES[item.type]}`) : where;
+      const status = p.st === 1 ? `Arrêté · ${Math.max(0, Math.ceil(p.rt - t))} s` : p.st === 2 ? (p.id === store.me && s?.radio ? `📻 Insigne : ${(this.info.radio?.calls[s.radio.guard] ?? '?').toUpperCase()}` : '📻 Interpellé !') : item ? (item.k === 'diamond' ? '💎 le diamant' : `🖼 ${VALUABLE_TYPES[item.type]}`) : where;
       team.append(
         h(
           'div',
@@ -638,10 +638,18 @@ export class HeistView {
         this.radioEl.append(
           h('div', { class: 'kicker', style: { color: '#ffd166' } }, '📻 Appel radio d’un garde'),
           h('div', { class: 'radio-call' }, '« Central, ici ███████, j’ai un individu suspect ! Je l’interpelle ? »'),
-          h('div', { class: 'muted small' }, `Demandez à ${this.who(rc.id)} l’indicatif du garde, trouvez la réponse dans le carnet… et bluffez !`),
+          h(
+            'ol',
+            { class: 'radio-steps' },
+            h('li', null, h('b', null, this.who(rc.id)), ' voit l’insigne du garde : demandez-lui son nom (ex. « Castor 4 »).'),
+            h('li', null, 'Cherchez ce nom dans le carnet de codes ci-dessous.'),
+            h('li', null, 'Cliquez la phrase qui lui correspond : le garde croira à une fausse alerte.'),
+          ),
           h('div', { class: 'radio-bar' }, h('span')),
+          h('div', { class: 'radio-book' }, h('div', { class: 'kicker' }, '📒 Carnet de codes : nom du garde → phrase à répondre'), ...book.map(([sign, ans]) => h('div', null, h('b', null, sign), ` → ${ans}`))),
+          h('div', { class: 'kicker radio-answer' }, 'Votre réponse à la radio'),
           h('div', { class: 'radio-opts' }, ...rc.opts.map((o) => h('button', { class: 'btn small', onclick: () => (net.send({ t: 'radio', answer: o }), sound.click()) }, `« ${o} »`))),
-          h('div', { class: 'radio-book' }, h('div', { class: 'kicker' }, 'Carnet de codes'), ...book.map(([sign, ans]) => h('div', null, h('b', null, sign), ` → ${ans}`))),
+          h('div', { class: 'muted small' }, 'Mauvaise phrase ou pas de réponse à temps : arrestation.'),
         );
       }
     }
@@ -955,7 +963,7 @@ export class HeistView {
       case 'radio': {
         sound.alarm();
         const call = this.info.radio?.calls[ev.guard] ?? '?';
-        if (isMe) this.banner('INTERPELLÉ !', `Lisez l’insigne du garde à votre équipe : « ${call.toUpperCase()} »`, '#ffd166', 0);
+        if (isMe) this.banner('INTERPELLÉ !', `Dites vite à votre équipe le nom sur l’insigne du garde : « ${call.toUpperCase()} ». Le Guetteur va bluffer à la radio.`, '#ffd166', 2500);
         // Celui qui répond a déjà son panneau radio : pas de bannière par-dessus.
         else if (!(this.isOperator && this.layers & LAYER.GUARDS)) this.banner('📻 APPEL RADIO', `Un garde a repéré ${this.who(ev.id)} : il appelle la centrale !`, '#ffd166', 2600);
         this.feed(`📻 Un garde appelle la centrale au sujet de ${this.who(ev.id)}…`, 'bad');
@@ -994,7 +1002,10 @@ export class HeistView {
     sound.suspicion(0);
     const isTest = this.info.mode === 'test';
     if (r.success) {
-      sound.success();
+      // La musique se coupe : on n'entend plus que le van qui démarre… puis la police.
+      sound.music(null);
+      sound.getaway();
+      this.scene.startGetaway(Date.now());
       const v = this.world.entry.van;
       this.scene.fx.confetti(v.x, v.y, 90);
       this.banner(
@@ -1473,7 +1484,8 @@ export class HeistView {
         const gp = this.world.guardPose(g, t, this.dyn);
         out.push({ x: gp.x, y: gp.y, text: `📛 ${(this.info.radio?.calls[rc.guard] ?? '?').toUpperCase()}`, color: '#ffd166' });
       }
-      if (a) out.push({ x: a.x, y: a.y + 0.2, text: '📻 « Central, j’ai un suspect… »', color: '#ffd166' });
+      // L'interpellé ne voit que l'insigne (la bannière annonce déjà l'appel) : les bulles ne se chevauchent pas.
+      if (a && rc.id !== store.me) out.push({ x: a.x, y: a.y + 0.2, text: '📻 « Central, j’ai un suspect… »', color: '#ffd166' });
     }
     return out;
   }

@@ -133,7 +133,7 @@ test('fin de manche : chacun empoche le butin et c’est enregistré', () => {
     advance(room, 10100);
     room.heist!.items.find((i) => i.k === 'diamond')!.sec = true;
     room.heist!.finish(true);
-    advance(room, 5000);
+    advance(room, 7000);
     assert.equal(room.phase, 'results');
     const loot = room.history[0].total;
     assert.ok(loot >= 1_000_000, 'le diamant au moins');
@@ -174,7 +174,7 @@ test('deux onglets du même navigateur : deux joueurs, une seule progression', (
     advance(room, 10100);
     room.heist!.items.find((i) => i.k === 'diamond')!.sec = true;
     room.heist!.finish(true);
-    advance(room, 5000);
+    advance(room, 7000);
     resetProgressCache();
     assert.equal(getProgress('profil-tabs').wins, 1, 'enregistrée sous le profil');
     assert.deepEqual(getProgress('s-tab-1'), emptyProgress(), 'rien sous la session de l’onglet');

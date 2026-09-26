@@ -1158,6 +1158,47 @@ export function drawDecor(ctx: Ctx, type: number, x: number, y: number, rot: num
   ctx.restore();
 }
 
+/** Voiture de police (avant = +x), gyrophare qui alterne rouge et bleu. */
+export function drawPoliceCar(ctx: Ctx, x: number, y: number, angle: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  rrect(ctx, -0.98, -0.4, 2.0, 0.9, 0.2);
+  ctx.fill();
+  ctx.fillStyle = '#f2f4f8';
+  rrect(ctx, -1.0, -0.42, 2.0, 0.84, 0.22);
+  ctx.fill();
+  ctx.fillStyle = '#1d3f8f';
+  ctx.fillRect(-1.0, -0.1, 2.0, 0.2);
+  ctx.fillStyle = '#2a3548';
+  rrect(ctx, -0.55, -0.34, 1.05, 0.68, 0.12);
+  ctx.fill();
+  ctx.fillStyle = '#5b86b8';
+  rrect(ctx, 0.3, -0.3, 0.22, 0.6, 0.06);
+  ctx.fill();
+  // Gyrophare
+  const blue = Math.floor(t * 6) % 2 === 0;
+  ctx.fillStyle = blue ? '#3b7bff' : '#5a1520';
+  rrect(ctx, -0.18, -0.3, 0.14, 0.28, 0.04);
+  ctx.fill();
+  ctx.fillStyle = blue ? '#4a1a22' : '#ff3048';
+  rrect(ctx, -0.18, 0.02, 0.14, 0.28, 0.04);
+  ctx.fill();
+  const gl = ctx.createRadialGradient(-0.11, 0, 0, -0.11, 0, 1.8);
+  gl.addColorStop(0, blue ? 'rgba(70, 130, 255, 0.45)' : 'rgba(255, 50, 70, 0.45)');
+  gl.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gl;
+  circle(ctx, -0.11, 0, 1.8);
+  ctx.fill();
+  ctx.fillStyle = '#fff3cc';
+  rrect(ctx, 0.93, -0.34, 0.07, 0.14, 0.03);
+  ctx.fill();
+  rrect(ctx, 0.93, 0.2, 0.07, 0.14, 0.03);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawVan(ctx: Ctx, x: number, y: number, angle: number, teamColor: string, lights: boolean) {
   ctx.save();
   ctx.translate(x, y);

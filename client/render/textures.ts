@@ -90,7 +90,7 @@ function drawOutside(ctx: Ctx, level: Level) {
 }
 
 /** Scène éclairée statique : sols, murs ombrés, vitres, décor, rue et van. */
-export function renderLitStatic(level: Level, world: World, s: number, vanColor: string): HTMLCanvasElement {
+export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
@@ -193,7 +193,7 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
   ctx.strokeStyle = 'rgba(255, 210, 150, 0.35)';
   ctx.lineWidth = 0.03;
   ctx.stroke();
-  drawVan(ctx, e.van.x, e.van.y, e.van.angle, vanColor, false);
+  if (van) drawVan(ctx, e.van.x, e.van.y, e.van.angle, vanColor, false);
   return cv;
 }
 

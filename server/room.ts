@@ -41,9 +41,10 @@ interface PlanState {
 }
 
 const DEBUG = process.env.CT_DEBUG === '1';
-const BRIEFING_MS = 3000;
+const BRIEFING_MS = 8000;
 const TEST_COUNTDOWN_MS = 2500;
-const ROUND_END_DELAY = 4500;
+/** Délai avant les résultats : le temps de voir le van s'enfuir, la police aux trousses. */
+const ROUND_END_DELAY = 6500;
 const DEFAULT_LEVEL = `preset:${CAMPAIGN[0]}`;
 
 function freshPlan(): PlanState {

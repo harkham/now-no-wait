@@ -22,9 +22,11 @@ import {
   drawLaserEmitter,
   drawLever,
   drawPlate,
+  drawPoliceCar,
   drawRobber,
   drawTerminal,
   drawValuableItem,
+  drawVan,
   drawVault,
   ellipse,
 } from './sprites';
@@ -125,6 +127,8 @@ export class Scene {
   private doorHash = '';
   private polyCache: { key: string; poly: number[]; walls: number[] }[] = [];
   private camPolys = new Map<string, { key: string; poly: number[] }>();
+  /** Fuite du van après un casse réussi (horodatage de départ, -1 avant) */
+  private getawayAt = -1;
 
   constructor(
     public stage: Stage,
@@ -138,10 +142,39 @@ export class Scene {
 
   rebuild() {
     const s = this.stage.texScale;
-    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor);
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0);
     this.fog = renderFog(this.level, s, this.stage.dpr);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
+  }
+
+  /** Casse réussi : le van démarre en trombe… et la police le prend en chasse. */
+  startGetaway(now: number) {
+    if (this.getawayAt >= 0) return;
+    this.getawayAt = now;
+    this.rebuild();
+  }
+
+  private drawGetaway(ctx: CanvasRenderingContext2D, st: SceneState) {
+    if (this.getawayAt < 0) return;
+    const tau = (st.now - this.getawayAt) / 1000;
+    const v = this.world.entry.van;
+    const hx = Math.cos(v.angle),
+      hy = Math.sin(v.angle);
+    // Démarrage (0,3 s), puis forte accélération : le van quitte l'écran en deux secondes environ.
+    const u = Math.max(0, tau - 0.3);
+    const d = u < 1.8 ? 6 * u * u : 19.44 + 21.6 * (u - 1.8);
+    const shake = tau < 0.3 ? (Math.random() - 0.5) * 0.04 : 0;
+    const vx = v.x + hx * d + shake,
+      vy = v.y + hy * d;
+    if (d < 60) {
+      drawVan(ctx, vx, vy, v.angle, this.vanColor, true);
+      if (u > 0 && u < 2 && Math.random() < 0.6) this.fx.dust(vx - hx * 1.15, vy - hy * 1.15);
+    }
+    // Le van déjà loin, la police entre par le début de la rue, sirène hurlante, et file à sa poursuite.
+    const pt = tau - 2.6;
+    const pd = -(v.x * hx + v.y * hy) - 1.5 + 16 * pt;
+    if (pt > 0 && pd < 60) drawPoliceCar(ctx, v.x + hx * pd, v.y + hy * pd, v.angle, tau);
   }
 
   /** Met à jour l'animation des portes et renvoie les segments de vue courants. */
@@ -611,8 +644,10 @@ export class Scene {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Cambrioleurs
+    // Cambrioleurs (ceux du trottoir sont montés dans le van qui s'enfuit)
+    const aboard = (a: Actor) => this.getawayAt >= 0 && this.world.isOutside(a.x, a.y);
     for (const a of st.actors) {
+      if (aboard(a)) continue;
       const col = TEAMS[a.team].color;
       if (a.local) {
         ctx.strokeStyle = hexA(col, 0.55);
@@ -642,6 +677,7 @@ export class Scene {
         ctx.stroke();
       }
     }
+    this.drawGetaway(ctx, st);
     this.fx.draw(ctx);
     // Indicateurs de détection au-dessus des gardes/caméras qui voient le joueur local
     stage.screen(ctx);
@@ -665,6 +701,7 @@ export class Scene {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const a of st.labels === false ? [] : st.actors) {
+      if (aboard(a)) continue;
       const sp = stage.toScreen(a.x, a.y - 0.86);
       const label = a.arrested && a.respawnIn > 0 ? `${a.name} · ${Math.ceil(a.respawnIn)}s` : a.name;
       ctx.font = '700 12px "Space Grotesk Variable", sans-serif';

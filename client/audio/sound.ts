@@ -282,6 +282,55 @@ class Sound {
     seq.forEach((n, i) => this.tone(mtof(n), 0.35, { type: 'sawtooth', gain: 0.05, lp: 2400, when: t + i * 0.07 }));
     [60, 64, 67, 72].forEach((n) => this.tone(mtof(n), 1.4, { type: 'triangle', gain: 0.07, when: t + 0.55 }));
   }
+  /** Le van démarre en trombe (moteur, pneus) ; deux secondes plus tard, la sirène de police passe. */
+  getaway() {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    this.tone(45, 0.4, { type: 'sawtooth', gain: 0.1, lp: 300, to: 60 });
+    this.tone(60, 2.2, { type: 'sawtooth', gain: 0.14, lp: 700, to: 190, when: t + 0.3, attack: 0.08 });
+    this.tone(90, 2.2, { type: 'square', gain: 0.04, lp: 500, to: 260, when: t + 0.3, attack: 0.08 });
+    this.noise(0.6, { type: 'bandpass', freq: 2600, q: 6, gain: 0.12, when: t + 0.3, to: 1800 });
+    // La voiture entre à gauche 2,6 s après le départ et passe au centre de l'écran vers 3,7 s.
+    this.siren(t + 2.2, t + 3.7, t + 5.6);
+  }
+
+  /**
+   * Sirène « deux-tons » de la police française (la 435 Hz / ré 580 Hz), timbre de trompe,
+   * qui passe de gauche à droite : plus forte et plus aiguë en approchant (effet Doppler), plus grave en s'éloignant.
+   */
+  private siren(t0: number, mid: number, t1: number) {
+    const c = this.ctx!;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.09, mid);
+    g.gain.exponentialRampToValueAtTime(0.0001, t1);
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 2000;
+    f.Q.value = 0.8;
+    const pan = c.createStereoPanner();
+    pan.pan.setValueAtTime(-0.9, t0);
+    pan.pan.linearRampToValueAtTime(0.9, t1);
+    f.connect(g);
+    g.connect(pan);
+    pan.connect(this.sfx);
+    for (const [type, detune] of [
+      ['square', 0],
+      ['sawtooth', 7],
+    ] as const) {
+      const o = c.createOscillator();
+      o.type = type;
+      o.detune.value = detune;
+      for (let k = 0, s = t0; s < t1; k++, s += 0.42) {
+        const doppler = s < mid - 0.15 ? 1.04 : s > mid + 0.15 ? 0.95 : 1;
+        o.frequency.setValueAtTime((k % 2 ? 580 : 435) * doppler, s);
+      }
+      o.connect(f);
+      o.start(t0);
+      o.stop(t1 + 0.05);
+    }
+  }
   fail() {
     const t = this.ctx?.currentTime ?? 0;
     [67, 63, 60, 55].forEach((n, i) => this.tone(mtof(n), 0.4, { type: 'triangle', gain: 0.09, when: t + i * 0.18 }));
