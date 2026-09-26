@@ -46,6 +46,8 @@ export interface Actor {
   respawnIn: number;
   act: number;
   offline?: boolean;
+  /** talent Fantôme actif : translucide */
+  ghost?: boolean;
 }
 
 export interface SceneState {
@@ -606,7 +608,7 @@ export class Scene {
         circle(ctx, a.x, a.y, 0.62);
         ctx.fill();
       }
-      drawRobber(ctx, a.x, a.y, a.a, col, a.look, { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.offline ? 0.45 : 1 });
+      drawRobber(ctx, a.x, a.y, a.a, col, a.look, { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.ghost ? 0.3 : a.offline ? 0.45 : 1 });
       if (a.act > 0 && !a.arrested) {
         ctx.strokeStyle = 'rgba(0,0,0,0.5)';
         ctx.lineWidth = 0.09;

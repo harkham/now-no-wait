@@ -1,9 +1,9 @@
-// Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Les effets en jeu viendront plus tard ;
-// pour l'instant, le niveau sert aux exigences des bâtiments.
+// Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Le niveau sert aux exigences des
+// bâtiments ; les talents du Coureur ont leur effet en jeu (ceux des opérateurs viendront plus tard).
 import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from '../../shared/presets';
 import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
-import { MAX_TALENT, reqText, TALENT_COST } from '../../shared/talents';
+import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, reqText, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { store } from '../store';
 import { clear, h, modal, toast } from './dom';
@@ -17,11 +17,11 @@ const BRANCHES: Branch[] = [
   {
     role: RUNNER_INFO,
     talents: [
-      ['Pas feutré', 'Les gardes vous sentent de moins loin.'],
-      ['Sprint', 'Courte accélération, une fois par manche.'],
-      ['Crochetage', 'Ouvre lentement une porte verrouillée sans badge.'],
-      ['Mains agiles', 'Perce le coffre plus vite.'],
-      ['Fantôme', 'Invisible quelques secondes, une fois par manche.'],
+      ['Pas feutré', 'Les gardes vous sentent de moins loin quand ils vous tournent le dos.'],
+      ['Sprint', `Maj : vitesse ×${SPRINT_MULT} pendant ${SPRINT_TIME} s, une fois par manche.`],
+      ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
+      ['Mains agiles', `Perce le coffre ${AGILE_MULT} fois plus vite.`],
+      ['Fantôme', `R : invisible pour les gardes et les caméras pendant ${GHOST_TIME} s, une fois par manche.`],
     ],
   },
   {
@@ -68,7 +68,7 @@ export function showTalents() {
         'p',
         null,
         'Chaque casse vous rapporte tout le butin de la manche. Dépensez-le pour faire monter vos postes jusqu’au niveau 5 : certains bâtiments exigent des spécialistes. ',
-        h('span', { class: 'muted' }, 'Les effets en jeu des talents arrivent bientôt.'),
+        h('span', { class: 'muted' }, 'Les talents du Coureur sont actifs en jeu ; ceux des opérateurs arrivent bientôt.'),
       ),
       h(
         'div',

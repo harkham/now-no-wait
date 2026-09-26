@@ -358,6 +358,9 @@ export class Room {
       case 'emp':
         this.instanceOf(p.id)?.onEmp(p.id);
         return;
+      case 'skill':
+        this.heist?.onSkill(p.id, m.skill);
+        return;
       case 'power':
         this.heist?.onPower(p.id, String(m.target ?? ''));
         return;
@@ -476,7 +479,7 @@ export class Room {
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);
     if (operators.length) layers[runner.id] = RUNNER;
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post });
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: p.progress.talents[p.post] });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,

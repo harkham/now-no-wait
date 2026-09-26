@@ -1,0 +1,150 @@
+// Talents du Coureur : Pas feutré, Sprint, Crochetage, Mains agiles, Fantôme.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { GUARD_FEEL } from '../shared/constants';
+import { presetLevel } from '../shared/presets';
+import type { HeistEvent, S2C } from '../shared/protocol';
+import { GHOST_TIME, LOCKPICK_TIME, SOFT_FEEL, SPRINT_TIME } from '../shared/talents';
+import { guardSeeRate } from '../shared/world';
+import { HeistInstance } from '../server/heist';
+import { Room, type SPlayer } from '../server/room';
+
+process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-talents-'));
+
+let now = 1_700_000_000_000;
+const realNow = Date.now;
+
+function heist(lvl: number) {
+  const events: HeistEvent[] = [];
+  const h = new HeistInstance({
+    id: 'h',
+    mode: 'real',
+    level: presetLevel('labo'),
+    levelName: 'Labo',
+    team: 0,
+    startAt: now,
+    duration: 240,
+    players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl }],
+    version: 0,
+    send: (_ids: string[], m: S2C) => {
+      if (m.t === 'hev') events.push(m.ev);
+    },
+    onEnd: () => {},
+  });
+  const run = h.players.get('run')!;
+  const at = (target: string) => {
+    const pt = h.targetPoint(target)!;
+    run.x = pt.x;
+    run.y = pt.y;
+  };
+  const advance = (s: number) => {
+    for (let i = 0; i < s * 20; i++) {
+      now += 50;
+      h.tick();
+    }
+  };
+  return { h, run, at, advance, events };
+}
+
+function withClock(fn: () => void) {
+  Date.now = () => now;
+  try {
+    fn();
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+test('Pas feutré : un garde de dos ne vous sent plus d’aussi loin', () => {
+  const block = new Uint8Array(32 * 20);
+  const pose = { x: 10.5, y: 10.5, a: 0, moving: false }; // regarde vers la droite
+  const d = (GUARD_FEEL + SOFT_FEEL) / 2;
+  assert.ok(guardSeeRate(pose, 10.5 - d, 10.5, block) > 0, 'sans le talent : senti dans le dos');
+  assert.equal(guardSeeRate(pose, 10.5 - d, 10.5, block, SOFT_FEEL), 0, 'avec le talent : pas senti');
+  assert.ok(guardSeeRate(pose, 10.5 - SOFT_FEEL / 2, 10.5, block, SOFT_FEEL) > 0, 'de tout près, si');
+});
+
+test('Crochetage : une porte à badge s’ouvre sans badge au niveau 3', () =>
+  withClock(() => {
+    const low = heist(2);
+    const door = low.h.world.lockdoors[0].id;
+    low.advance(0.1);
+    low.at(door);
+    low.h.onAct('run', door);
+    assert.equal(low.run.act, null, 'niveau 2 : refusé');
+    assert.ok(low.events.some((e) => e.k === 'deny'));
+
+    const { h, run, at, advance, events } = heist(3);
+    advance(0.1);
+    at(door);
+    h.onAct('run', door);
+    assert.equal(run.act?.target, door, 'crochetage en cours');
+    advance(LOCKPICK_TIME / 2);
+    assert.ok(!h.dyn.unlocked[door], 'pas encore ouverte');
+    advance(LOCKPICK_TIME / 2 + 0.2);
+    assert.equal(h.dyn.unlocked[door], true, 'porte ouverte');
+    assert.ok(events.some((e) => e.k === 'unlock' && e.door === door));
+  }));
+
+test('Mains agiles : le coffre se perce plus vite au niveau 4', () =>
+  withClock(() => {
+    const progress = (lvl: number) => {
+      const { h, at, advance } = heist(lvl);
+      advance(0.1);
+      at('vault');
+      h.onAct('run', 'vault');
+      advance(2);
+      return h.vaultProgress;
+    };
+    const slow = progress(3),
+      fast = progress(4);
+    assert.ok(Math.abs(fast / slow - 1.5) < 0.05, `×1,5 attendu (${slow} → ${fast})`);
+  }));
+
+test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
+  withClock(() => {
+    const low = heist(1);
+    low.advance(0.1);
+    low.h.onSkill('run', 'sprint');
+    assert.deepEqual(low.run.sk, [0, 0], 'niveau 1 : pas de Sprint');
+
+    const { h, run, advance, events } = heist(4);
+    advance(0.1);
+    h.onSkill('run', 'ghost');
+    assert.equal(run.sk[1], 0, 'niveau 4 : pas de Fantôme');
+    h.onSkill('run', 'sprint');
+    const until = run.sk[0];
+    assert.ok(Math.abs(until - h.t - SPRINT_TIME) < 0.01);
+    assert.deepEqual(h.snapshot().p[0].sk, [until, 0], 'transmis aux clients');
+    advance(SPRINT_TIME + 1);
+    h.onSkill('run', 'sprint');
+    assert.equal(run.sk[0], until, 'une seule fois par manche');
+    assert.equal(events.filter((e) => e.k === 'skill').length, 1);
+
+    const top = heist(5);
+    top.advance(0.1);
+    top.h.onSkill('run', 'ghost');
+    assert.ok(Math.abs(top.run.sk[1] - top.h.t - GHOST_TIME) < 0.01);
+  }));
+
+class FakeWS {
+  readyState = 1;
+  send() {}
+  close() {}
+}
+
+test('salle : le Coureur entre avec son niveau, et le talent passe par la salle', () =>
+  withClock(() => {
+    const room = new Room('TLNT');
+    const a = room.join('s-tal-a', 'Alice', 0, new FakeWS() as never) as SPlayer;
+    a.progress.talents.runner = 5;
+    room.handle(a, { t: 'start' });
+    const hp = room.heist!.players.get(a.id)!;
+    assert.equal(hp.info.lvl, 5);
+    now += 10_100;
+    room.handle(a, { t: 'skill', skill: 'ghost' });
+    assert.ok(hp.sk[1] > 0, 'Fantôme déclenché');
+  }));

@@ -16,6 +16,7 @@ import {
 import { cloneLevel } from '../shared/level';
 import { ALL_LAYERS, deviceLayer, empCharges, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
+import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { World } from '../shared/world';
 
@@ -33,6 +34,8 @@ interface HP {
   emp: number;
   act: { target: string; p: number } | null;
   immuneUntil: number;
+  /** fin du Sprint et du Fantôme (0 : pas encore utilisé) */
+  sk: [number, number];
   stats: PlayerStats;
 }
 
@@ -162,6 +165,7 @@ export class HeistInstance {
       emp: empCharges(this.layers[info.id], EMP_CHARGES),
       act: null,
       immuneUntil: 0,
+      sk: [0, 0],
       stats: newStats(),
     });
     if (!this.replayIds.includes(info.id)) this.replayIds.push(info.id);
@@ -285,7 +289,12 @@ export class HeistInstance {
     const door = this.world.lockdoors.find((d) => d.id === target);
     if (door) {
       if (this.dyn.unlocked[door.id]) return;
-      if (!this.keys.has(door.color)) return this.deny(p, 'Il vous faut le badge de cette couleur');
+      if (!this.keys.has(door.color)) {
+        // Crochetage : sans badge, la porte s'ouvre lentement.
+        if (lvl(p) >= RUNNER_TALENT.lockpick) p.act = { target, p: 0 };
+        else this.deny(p, 'Il vous faut le badge de cette couleur');
+        return;
+      }
       this.dyn.unlocked[door.id] = true;
       this.emit({ k: 'unlock', id, door: door.id });
       return;
@@ -313,6 +322,16 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0) return;
     this.dropCarry(p);
+  }
+
+  /** Talent du Coureur à usage unique : Sprint ou Fantôme. */
+  onSkill(id: string, skill: Skill) {
+    const p = this.players.get(id);
+    if (!p || !this.running() || p.st !== 0 || (skill !== 'sprint' && skill !== 'ghost')) return;
+    const i = skill === 'sprint' ? 0 : 1;
+    if (p.sk[i] || lvl(p) < RUNNER_TALENT[skill]) return;
+    p.sk[i] = this.t + (skill === 'sprint' ? SPRINT_TIME : GHOST_TIME);
+    this.emit({ k: 'skill', id, skill, until: p.sk[i] });
   }
 
   onEmp(id: string) {
@@ -450,7 +469,8 @@ export class HeistInstance {
       this.updateChannels(t);
       this.updatePowers(t);
       // Coffre : progression partagée.
-      let drillers = 0;
+      let drillers = 0,
+        agile = false;
       for (const p of this.players.values()) {
         if (p.st !== 0 || !p.act) continue;
         const pt = this.targetPoint(p.act.target);
@@ -458,10 +478,13 @@ export class HeistInstance {
           p.act = null;
           continue;
         }
-        if (p.act.target === 'vault') drillers++;
+        if (p.act.target === 'vault') {
+          drillers++;
+          if (lvl(p) >= RUNNER_TALENT.agile) agile = true;
+        }
       }
       if (drillers > 0 && !this.dyn.vaultOpen) {
-        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1));
+        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1) * (agile ? AGILE_MULT : 1));
         if (this.vaultProgress >= 1) {
           this.dyn.vaultOpen = true;
           this.vaultOpened = true;
@@ -485,6 +508,20 @@ export class HeistInstance {
             p.stats.hacks++;
             this.emit({ k: 'hack', id: p.info.id, terminal: term.id });
             this.updateChannels(t);
+          }
+          continue;
+        }
+        const door = this.world.lockdoors.find((d) => d.id === p.act!.target);
+        if (door) {
+          if (this.dyn.unlocked[door.id]) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / LOCKPICK_TIME;
+          if (p.act.p >= 1) {
+            this.dyn.unlocked[door.id] = true;
+            p.act = null;
+            this.emit({ k: 'unlock', id: p.info.id, door: door.id });
           }
           continue;
         }
@@ -568,6 +605,7 @@ export class HeistInstance {
         act: p.act ? { target: p.act.target, p: Math.round(p.act.p * 1000) / 1000 } : null,
         rt: p.rt,
         on: !this.offline.has(p.info.id),
+        sk: p.sk,
       })),
       items: this.items.map((i) => ({ id: i.id, k: i.k, type: i.type, x: i.x, y: i.y, c: i.c, sec: i.sec })),
       ch: this.dyn.ch,
@@ -603,6 +641,11 @@ export class HeistInstance {
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },
     };
   }
+}
+
+/** Niveau du joueur à son poste (0 hors partie, par exemple en test de plan). */
+function lvl(p: HP): number {
+  return p.info.lvl ?? 0;
 }
 
 function newStats(): PlayerStats {

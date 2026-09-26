@@ -290,18 +290,19 @@ export function laserBeam(level: Level, occ: Map<number, LObj>, o: LaserObj) {
 // ── Détection ───────────────────────────────────────────────
 
 /** Vitesse de remplissage de la suspicion (par seconde) pour un garde, 0 si non vu. */
-export function guardSeeRate(p: Pose, px: number, py: number, block: Uint8Array): number {
+/** Vitesse de repérage par un garde ; `feel` : distance où il vous sent même de dos (talent Pas feutré). */
+export function guardSeeRate(p: Pose, px: number, py: number, block: Uint8Array, feel = GUARD_FEEL): number {
   if (!Number.isFinite(p.a) || !Number.isFinite(p.x)) return 0;
   const dx = px - p.x,
     dy = py - p.y;
   const d = Math.hypot(dx, dy);
   if (d > GUARD_RANGE) return 0;
-  if (d > GUARD_FEEL) {
+  if (d > feel) {
     const da = Math.abs(angleDiff(Math.atan2(dy, dx), p.a));
     if (da > GUARD_FOV / 2) return 0;
   }
   if (!losClear(block, p.x, p.y, px, py)) return 0;
-  if (d <= GUARD_FEEL) return 1.6;
+  if (d <= feel) return 1.6;
   const k = 1 - d / GUARD_RANGE;
   return 0.8 + 2.6 * k;
 }

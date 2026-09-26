@@ -1,7 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
-import type { Requirement } from './talents';
+import type { Requirement, Skill } from './talents';
 import type { Emp, Level } from './types';
 
 export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
@@ -80,6 +80,8 @@ export interface HeistPlayerInfo {
   look: number;
   team: number;
   post?: Post;
+  /** niveau du joueur à son poste (talents actifs) */
+  lvl?: number;
 }
 
 export interface HeistInfo {
@@ -117,6 +119,8 @@ export interface PSnap {
   act: { target: string; p: number } | null;
   rt: number;
   on: boolean;
+  /** fin du Sprint et du Fantôme (0 : pas encore utilisé) */
+  sk: [number, number];
 }
 
 export interface ISnap {
@@ -165,6 +169,7 @@ export type HeistEvent =
   | { k: 'hack'; id: string; terminal: string }
   | { k: 'emp'; id: string; x: number; y: number }
   | { k: 'power'; id: string; target: string; kind: string; until: number }
+  | { k: 'skill'; id: string; skill: Skill; until: number }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -225,6 +230,7 @@ export type C2S =
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
   | { t: 'post'; post: Post }
+  | { t: 'skill'; skill: Skill }
   | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
   | { t: 'edit'; op: EditOp; opId: number }

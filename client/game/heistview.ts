@@ -4,6 +4,7 @@ import { moveCircle } from '../../shared/collision';
 import {
   CHANNELS,
   EMP_CHARGES,
+  GUARD_FEEL,
   GUARD_TOUCH,
   IMMUNITY_TIME,
   INTERACT_RANGE,
@@ -24,6 +25,7 @@ import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../..
 import { ALL_LAYERS, blindTo, deviceLayer, POWER_TIME, roleInfo, RUNNER_INFO } from '../../shared/roles';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
+import { GHOST_TIME, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, type Skill } from '../../shared/talents';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
 import { net } from '../net';
@@ -450,6 +452,8 @@ export class HeistView {
         h('span', null, h('kbd', null, 'E'), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
         ...(this.layers === ALL_LAYERS ? [h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`)] : []),
+        ...(this.myLvl() >= RUNNER_TALENT.sprint ? [h('span', { class: this.mySkills()[0] ? 'off' : '' }, h('kbd', null, 'Maj'), 'Sprint')] : []),
+        ...(this.myLvl() >= RUNNER_TALENT.ghost ? [h('span', { class: this.mySkills()[1] ? 'off' : '' }, h('kbd', null, 'R'), 'Fantôme')] : []),
         h('span', null, 'Clic', ' Signaler'),
       );
     } else if (this.isOperator) {
@@ -654,6 +658,15 @@ export class HeistView {
       case 'unlock':
         sound.unlockDoor();
         break;
+      case 'skill':
+        if (ev.skill === 'sprint') {
+          sound.whoosh();
+          this.feed(`💨 ${this.who(ev.id)} ${isMe ? 'sprintez' : 'sprinte'} (${SPRINT_TIME} s)`, 'info');
+        } else {
+          sound.emp();
+          this.feed(`👻 ${this.who(ev.id)} ${isMe ? 'devenez invisible' : 'devient invisible'} (${GHOST_TIME} s)`, 'info');
+        }
+        break;
       case 'lever':
         sound.lever();
         break;
@@ -735,7 +748,9 @@ export class HeistView {
       if (c.hold) this.hold = c.id;
     } else if (code === 'KeyG') {
       if (me.carry) net.send({ t: 'drop' });
-    } else if (code === 'KeyF') {
+    } else if (code === 'ShiftLeft' || code === 'ShiftRight') this.useSkill('sprint');
+    else if (code === 'KeyR') this.useSkill('ghost');
+    else if (code === 'KeyF') {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       if (me.emp > 0) net.send({ t: 'emp' });
       else {
@@ -743,6 +758,27 @@ export class HeistView {
         sound.error();
       }
     }
+  }
+
+  private useSkill(skill: Skill) {
+    const me = this.me!;
+    if (me.st !== 0 || this.t < 0 || this.ended || this.myLvl() < RUNNER_TALENT[skill]) return;
+    if (this.mySkills()[skill === 'sprint' ? 0 : 1]) {
+      toast(skill === 'sprint' ? 'Sprint déjà utilisé' : 'Fantôme déjà utilisé', 'warn');
+      sound.error();
+      return;
+    }
+    net.send({ t: 'skill', skill });
+  }
+
+  /** Niveau du joueur local à son poste (talents actifs). */
+  private myLvl(): number {
+    return this.info.players.find((p) => p.id === store.me)?.lvl ?? 0;
+  }
+
+  /** Fin du Sprint et du Fantôme du joueur local (0 : pas encore utilisé). */
+  private mySkills(): [number, number] {
+    return this.snap?.p.find((p) => p.id === store.me)?.sk ?? [0, 0];
   }
 
   private onRelease(code: string) {
@@ -822,7 +858,9 @@ export class HeistView {
     // Déplacement
     const ax = canAct ? this.keys!.axis() : { x: 0, y: 0 };
     const item = me.carry ? this.snap?.items.find((i) => i.id === me.carry) : null;
-    const speed = item ? (item.k === 'diamond' ? SPEED_WITH_DIAMOND : SPEED_WITH_VALUABLE) : PLAYER_SPEED;
+    const sk = this.mySkills();
+    const sprint = t < sk[0] ? SPRINT_MULT : 1;
+    const speed = (item ? (item.k === 'diamond' ? SPEED_WITH_DIAMOND : SPEED_WITH_VALUABLE) : PLAYER_SPEED) * sprint;
     const px = me.x,
       py = me.y;
     me.moving = ax.x !== 0 || ax.y !== 0;
@@ -843,13 +881,17 @@ export class HeistView {
       let rate = 0,
         by = '';
       const block = w.block;
+      // Fantôme : ni les gardes ni les caméras ne vous voient (le contact et les lasers, si).
+      const ghost = t < sk[1];
+      const feel = this.myLvl() >= RUNNER_TALENT.soft ? SOFT_FEEL : GUARD_FEEL;
       for (const g of w.guards) {
         const p = w.guardPose(g, t, this.dyn);
         if (Math.hypot(p.x - me.x, p.y - me.y) < GUARD_TOUCH) {
           this.caught(g.o.id);
           return;
         }
-        const r = guardSeeRate(p, me.x, me.y, block);
+        if (ghost) continue;
+        const r = guardSeeRate(p, me.x, me.y, block, feel);
         if (r > 0) {
           this.watchers.set(g.o.id, 1);
           if (r > rate) {
@@ -860,7 +902,7 @@ export class HeistView {
       }
       for (const c of w.cams) {
         const s = w.camState(c, t, this.dyn);
-        if (!s.on) continue;
+        if (!s.on || ghost) continue;
         const r = cameraSeeRate(c, s.a, me.x, me.y, block);
         if (r > 0) {
           this.watchers.set(c.o.id, 1);
@@ -956,7 +998,16 @@ export class HeistView {
     for (const d of w.lockdoors) {
       if (this.dyn.unlocked[d.id]) continue;
       const has = s.keys.includes(d.color);
-      cands.push({ id: d.id, x: d.x + 0.5, y: d.y + 0.5, r: INTERACT_RANGE + 0.3, label: has ? 'Déverrouiller la porte' : `Il faut le badge ${KEY_COLORS[d.color].name}`, hold: false, deny: !has });
+      const pick = !has && this.myLvl() >= RUNNER_TALENT.lockpick;
+      cands.push({
+        id: d.id,
+        x: d.x + 0.5,
+        y: d.y + 0.5,
+        r: INTERACT_RANGE + 0.3,
+        label: has ? 'Déverrouiller la porte' : pick ? 'Crocheter la porte' : `Il faut le badge ${KEY_COLORS[d.color].name}`,
+        hold: pick,
+        deny: !has && !pick,
+      });
     }
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
     let best: Cand | null = null,
@@ -1002,14 +1053,14 @@ export class HeistView {
         const carry = item ? (item.k === 'diamond' ? 1 : item.type + 2) : 0;
         if (this.me && p.id === store.me) {
           const me = this.me;
-          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0 });
+          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1] });
           continue;
         }
         const r = this.remote.get(p.id);
         if (!r) continue;
         const pos = interp(r.buf, renderT);
         if (pos.m) r.walk += dt * 10;
-        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, team: n.team, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on });
+        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, team: n.team, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on, ghost: t < p.sk[1] });
       }
     else if (this.me) {
       const n = this.names.get(store.me);
