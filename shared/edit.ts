@@ -57,10 +57,11 @@ export const PLACEABLE = new Set<ObjKind>([
   'lockdoor',
   'keycard',
   'decor',
+  'console',
 ]);
 export const MANDATORY = new Set<ObjKind>(['entry', 'vault', 'valuable']);
 
-const LIMITS: Partial<Record<ObjKind, number>> = { keycard: 6, decor: 60, guard: 12, camera: 16, laser: 20 };
+const LIMITS: Partial<Record<ObjKind, number>> = { keycard: 6, decor: 60, guard: 12, camera: 16, laser: 20, console: 2 };
 const MAX_OBJECTS = 160;
 const MAX_ROUTE = 12;
 

@@ -15,6 +15,7 @@ export const ICONS = {
   gate: s('<path d="M3 4v16M21 4v16M3 6h18M7 6v14M11 6v14M15 6v14M19 6v14"/>'),
   plate: s('<rect x="3.5" y="8" width="17" height="8" rx="2"/><path d="M8 16v2h8v-2"/><path d="M12 4v2.5M9 5l1 1.5M15 5l-1 1.5"/>'),
   lever: s('<rect x="7" y="14" width="10" height="6" rx="1.5"/><path d="M12 14L16 5"/><circle cx="16.3" cy="4.6" r="1.8" fill="currentColor"/>'),
+  console: s('<rect x="2" y="3" width="9" height="7" rx="1"/><rect x="13" y="3" width="9" height="7" rx="1"/><rect x="2" y="12" width="9" height="7" rx="1"/><rect x="13" y="12" width="9" height="7" rx="1"/>'),
   terminal: s('<rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M7 9l2.5 2L7 13M12 13h4M9 20h6M12 16v4"/>'),
   lockdoor: s('<path d="M5 21V4h10v17"/><path d="M3 21h14"/><rect x="14" y="11" width="7" height="6" rx="1.2"/><path d="M15.7 11V9.4a1.8 1.8 0 013.6 0V11"/>'),
   keycard: s('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><rect x="6" y="13" width="4" height="2.6" rx=".6"/>'),

@@ -301,6 +301,17 @@ export function drawBpObject(ctx: Ctx, o: LObj, opts: BpOpts, levelForDoors?: Pa
       ctx.fill();
       break;
     }
+    case 'console': {
+      ctx.fillStyle = '#0d2342';
+      ctx.strokeStyle = '#7dffb0';
+      ctx.lineWidth = 1.8 * u;
+      for (let i = 0; i < 4; i++) {
+        rrect(ctx, o.x + 0.1 + (i % 2) * 0.42, o.y + 0.14 + Math.floor(i / 2) * 0.36, 0.38, 0.3, 0.04);
+        ctx.fill();
+        ctx.stroke();
+      }
+      break;
+    }
     case 'terminal': {
       const col = CHANNELS[o.channel].color;
       ctx.fillStyle = '#0d2342';

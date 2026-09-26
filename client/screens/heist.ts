@@ -33,7 +33,15 @@ export class HeistScreen implements Screen {
     // Le serveur n'envoie la vue spectateur qu'une fois notre propre casse terminé.
     const target = spec ?? mine;
     if (!target) return;
-    if (this.view?.info.id === target.id) return;
+    if (this.view?.info.id === target.id) {
+      // Même casse : nouvelle composition. Si l'on change soi-même de place (van ↔ terrain), nouvelle vue.
+      if (this.view.info.role === target.role) {
+        if (target !== this.view.info) this.view.setInfo(target);
+        return;
+      }
+      clearTimeout(this.switchTimer);
+      return this.show(target);
+    }
     clearTimeout(this.switchTimer);
     if (this.view && this.view.info.role === 'robber' && target.role === 'spectator') {
       this.switchTimer = window.setTimeout(() => this.show(target), 4200);

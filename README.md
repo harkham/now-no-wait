@@ -72,6 +72,15 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
+### Le travail d'équipe
+
+Au fil de la campagne, les opérateurs ne se contentent plus de guider :
+
+- **Coffre à code** (dès la Bijouterie) : le Coureur décrit les 4 symboles du clavier, le Technicien trouve l'ordre dans la notice.
+- **Radio** (dès l'Horlogerie) : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
+- **Van ou terrain** (dès la Galerie) : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
+- **Local technique** (dès le Musée) : les caméras ne se coupent et ne s'orientent que depuis la console.
+
 ### Progression
 
 L'**Entraînement** se lance depuis l'accueil et se joue seul : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne qui s'affiche à l'approche de chacun, et seulement le diamant à ramener. Il ne fait pas partie de la campagne.

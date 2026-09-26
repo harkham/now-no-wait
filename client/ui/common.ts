@@ -126,6 +126,18 @@ export function showRules() {
         h('li', null, `Coffre percé : l’alarme sonne et la police arrive ${ESCAPE_TIME} s plus tard. Si le diamant n’est pas au van d’ici là, le casse est raté.`),
         h('li', null, `En solo, le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. En équipe, ce sont les opérateurs qui neutralisent les dispositifs.`),
       ),
+      h('h3', null, 'Le travail d’équipe'),
+      h(
+        'ul',
+        null,
+        h('li', null, h('b', null, '🔢 Coffre à code'), ' : devant le coffre, le Coureur voit 4 symboles. Le Technicien a la notice : les 4 symboles sont dans une seule colonne, à composer de haut en bas (touches 1 à 4). Une erreur déclenche l’alarme.'),
+        h('li', null, h('b', null, '📻 Radio'), ' : repéré par un garde, le Coureur est interpellé. Il lit l’insigne du garde (« Castor 4 ») ; le Guetteur trouve la réponse dans son carnet de codes et bluffe la centrale. Deux bluffs par casse.'),
+        h('li', null, h('b', null, '🚪 Van ou terrain'), ' : un opérateur peut entrer dans le bâtiment (bouton « Entrer ») et remonter dans le van depuis le trottoir. Sur le terrain, il ne voit plus que ce qui est dans son champ de vision : s’il n’y a plus personne au van, l’équipe joue à l’aveugle.'),
+        h('li', null, h('b', null, '🎭 Le Leurre'), ' : le Guetteur entre déguisé. Gardes et caméras le laissent passer tant qu’il reste crédible : porter du butin, s’activer ou rôder près du coffre le trahit. Maintenez E près d’un garde pour le baratiner : il s’arrête et le regarde.'),
+        h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source ou cale une grille ouverte, pour tout le casse.'),
+        h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console. Branché, on voit tout le réseau vidéo : clic pour couper une caméra, clic droit pour l’orienter.'),
+      ),
+      h('p', { class: 'muted' }, 'Ces mécaniques arrivent une à une dans la campagne : coffre à code à la Bijouterie, radio à l’Horlogerie, terrain à la Galerie, local technique au Musée.'),
       h('h3', null, 'Mécanismes'),
       h(
         'p',

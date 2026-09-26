@@ -1,6 +1,7 @@
 // Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
 // cambrioleurs, effets et post-traitement.
 import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, TEAMS, VISION_NEAR } from '../../shared/constants';
+import { DISGUISES } from '../../shared/crew';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap } from '../../shared/protocol';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
@@ -11,7 +12,9 @@ import { FX } from './fx';
 import {
   circle,
   drawCamera,
+  drawConsole,
   drawDiamond,
+  drawDisguised,
   drawDoor,
   drawGate,
   drawGuard,
@@ -48,6 +51,16 @@ export interface Actor {
   offline?: boolean;
   /** talent Fantôme actif : translucide */
   ghost?: boolean;
+  /** Leurre : déguisement porté (index de DISGUISES), -1 ou absent sinon */
+  disguise?: number;
+}
+
+/** Bulle de dialogue (baratin, radio) au-dessus d'un point. */
+export interface Bubble {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
 }
 
 export interface SceneState {
@@ -71,6 +84,9 @@ export interface SceneState {
   now: number;
   postFx?: boolean;
   labels?: boolean;
+  bubbles?: Bubble[];
+  /** consoles du local technique occupées */
+  plugged?: Set<string>;
 }
 
 const TAU = Math.PI * 2;
@@ -328,6 +344,7 @@ export class Scene {
     for (const g of w.gates) check(g.id, g.x + 0.5, g.y + 0.5);
     for (const p of w.plates) check(p.id, p.x + 0.5, p.y + 0.5);
     for (const tm of w.terminals) check(tm.id, tm.x + 0.5, tm.y + 0.5);
+    for (const c of w.consoles) check(c.id, c.x + 0.5, c.y + 0.5);
     for (const lv of w.levers) check(lv.o.id, lv.ix, lv.iy);
     for (const k of w.keycards) check(k.id, k.x + 0.5, k.y + 0.5);
     for (const v of w.valuables) check(v.id, v.x + 0.5, v.y + 0.5);
@@ -352,6 +369,7 @@ export class Scene {
       drawTerminal(l, tm.x, tm.y, chColor(tm.channel), tm.channel, active, active ? (until - t) / 12 : 0, t);
     }
     for (const lv of w.levers) drawLever(l, lv.ix, lv.iy, lv.nx, lv.ny, !!st.levers[lv.o.id], chColor(lv.o.channel), lv.o.channel);
+    for (const c of w.consoles) drawConsole(l, c.x, c.y, t, !!st.plugged?.has(c.id));
     for (const la of this.layers & LAYER.LASERS ? w.lasers : []) {
       const s = w.laserState(la, t, st.dyn);
       const dx = la.x2 - la.x1,
@@ -608,7 +626,10 @@ export class Scene {
         circle(ctx, a.x, a.y, 0.62);
         ctx.fill();
       }
-      drawRobber(ctx, a.x, a.y, a.a, col, a.look, { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.ghost ? 0.3 : a.offline ? 0.45 : 1 });
+      const co = { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.ghost ? 0.3 : a.offline ? 0.45 : 1 };
+      const dg = a.disguise !== undefined && a.disguise >= 0 ? DISGUISES[a.disguise] : null;
+      if (dg) drawDisguised(ctx, a.x, a.y, a.a, a.disguise!, dg.dress, dg.hair, co);
+      else drawRobber(ctx, a.x, a.y, a.a, col, a.look, co);
       if (a.act > 0 && !a.arrested) {
         ctx.strokeStyle = 'rgba(0,0,0,0.5)';
         ctx.lineWidth = 0.09;
@@ -661,6 +682,26 @@ export class Scene {
         ctx.fillStyle = a.susp > 0.66 ? '#ff4d5e' : a.susp > 0.33 ? '#ffb347' : '#ffe07a';
         ctx.fillRect(sp.x - bw / 2, sp.y + 13, bw * Math.min(1, a.susp), 5);
       }
+    }
+    // Bulles de dialogue
+    ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
+    for (const b of st.bubbles ?? []) {
+      const sp = stage.toScreen(b.x, b.y - 1.55);
+      const w = Math.min(240, ctx.measureText(b.text).width + 18);
+      ctx.fillStyle = 'rgba(250, 248, 240, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(sp.x - w / 2, sp.y - 26, w, 24, 10);
+      ctx.moveTo(sp.x - 6, sp.y - 3);
+      ctx.lineTo(sp.x, sp.y + 5);
+      ctx.lineTo(sp.x + 6, sp.y - 3);
+      ctx.fill();
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(sp.x - w / 2, sp.y - 26, w, 24, 10);
+      ctx.stroke();
+      ctx.fillStyle = '#15171c';
+      ctx.fillText(b.text, sp.x, sp.y - 13.5, w - 12);
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
   }

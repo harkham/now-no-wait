@@ -35,6 +35,7 @@ export type ToolId =
   | 'terminal'
   | 'lockdoor'
   | 'keycard'
+  | 'console'
   | 'decor';
 
 export interface ToolDef {
@@ -65,6 +66,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'terminal', label: 'Terminal', icon: 'terminal', key: 'T', code: 'KeyT', group: 'Mécanismes', cost: COSTS.terminal, desc: 'À pirater (2,5 s) : active son circuit pendant 12 secondes.' },
   { id: 'lockdoor', label: 'Porte à badge', icon: 'lockdoor', key: 'O', code: 'KeyO', group: 'Mécanismes', cost: COSTS.lockdoor, desc: 'Verrouillée tant qu’on n’a pas le badge de sa couleur. Placez le badge ailleurs !' },
   { id: 'keycard', label: 'Badge', icon: 'keycard', key: 'I', code: 'KeyI', group: 'Mécanismes', cost: COSTS.keycard, desc: 'Ouvre toutes les portes de sa couleur.' },
+  { id: 'console', label: 'Console', icon: 'console', key: 'N', code: 'KeyN', group: 'Mécanismes', cost: COSTS.console, desc: 'Local technique : les caméras ne se coupent plus depuis le van, un opérateur doit venir s’y brancher.' },
   { id: 'decor', label: 'Mobilier', icon: 'decor', key: 'M', code: 'KeyM', group: 'Décor', cost: 0, desc: 'Bloque le passage mais pas la vue : couvert, obstacle… ou pur décor.' },
 ];
 

@@ -324,6 +324,148 @@ export function drawGuard(ctx: Ctx, x: number, y: number, a: number, o: { walk: 
   ctx.restore();
 }
 
+/**
+ * Leurre déguisé : 0 mamie (perruque bouclée, sac à main), 1 femme de ménage (seau), 2 touriste
+ * (chapeau de paille, appareil photo), 3 livreur (casquette, carton de pizza).
+ */
+export function drawDisguised(ctx: Ctx, x: number, y: number, a: number, kind: number, dress: string, hair: string, o: CharOpts) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.2, 1.2);
+  if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ellipse(ctx, 0.05, 0.08, 0.36, 0.32);
+  ctx.fill();
+  ctx.rotate(a);
+  const step = o.moving ? Math.sin(o.walk) : 0;
+  drawFeet(ctx, step, kind === 0 ? '#6b3b2a' : '#101217');
+  // Robe ou blouse, un peu évasée
+  const g = ctx.createRadialGradient(0.03, -0.04, 0.02, 0, 0, 0.36);
+  g.addColorStop(0, shade(dress, 0.2));
+  g.addColorStop(0.7, dress);
+  g.addColorStop(1, shade(dress, -0.35));
+  ctx.fillStyle = g;
+  ellipse(ctx, -0.02, 0, 0.24, 0.32);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 0.02;
+  ctx.stroke();
+  // Motif (fleurs pour la mamie, chemise hawaïenne pour le touriste)
+  if (kind === 0 || kind === 2) {
+    ctx.fillStyle = kind === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(40,160,120,0.7)';
+    for (const [fx, fy] of [
+      [-0.1, -0.15],
+      [0.06, 0.12],
+      [-0.12, 0.14],
+      [0.1, -0.1],
+    ]) {
+      circle(ctx, fx, fy, 0.035);
+      ctx.fill();
+    }
+  }
+  // Bras et accessoire
+  const sw = o.moving ? Math.sin(o.walk) * 0.07 : 0;
+  ctx.fillStyle = '#e8b890';
+  circle(ctx, 0.06 - sw, -0.28, 0.06);
+  ctx.fill();
+  circle(ctx, 0.06 + sw, 0.28, 0.06);
+  ctx.fill();
+  if (kind === 0) {
+    ctx.fillStyle = '#3a2418';
+    rrect(ctx, 0.02 + sw, 0.3, 0.16, 0.12, 0.03);
+    ctx.fill();
+  } else if (kind === 1) {
+    ctx.fillStyle = '#4d9dff';
+    circle(ctx, 0.12 + sw, 0.36, 0.09);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(200,230,255,0.7)';
+    circle(ctx, 0.12 + sw, 0.36, 0.06);
+    ctx.fill();
+  } else if (kind === 2) {
+    ctx.fillStyle = '#222';
+    rrect(ctx, 0.2, -0.08, 0.1, 0.16, 0.02);
+    ctx.fill();
+    ctx.fillStyle = '#8fd8ff';
+    circle(ctx, 0.3, 0, 0.035);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#e0c08a';
+    rrect(ctx, 0.14, -0.2, 0.3, 0.4, 0.02);
+    ctx.fill();
+    ctx.strokeStyle = '#b8904e';
+    ctx.lineWidth = 0.015;
+    ctx.stroke();
+    ctx.fillStyle = '#c0392b';
+    circle(ctx, 0.29, 0, 0.06);
+    ctx.fill();
+  }
+  // Tête et coiffure
+  ctx.fillStyle = '#f0c8a0';
+  circle(ctx, 0.03, 0, 0.15);
+  ctx.fill();
+  ctx.fillStyle = hair;
+  if (kind === 0) {
+    for (let i = 0; i < 8; i++) {
+      const an = (i / 8) * TAU;
+      circle(ctx, 0.0 + Math.cos(an) * 0.13, Math.sin(an) * 0.13, 0.075);
+      ctx.fill();
+    }
+    circle(ctx, -0.02, 0, 0.12);
+    ctx.fill();
+  } else if (kind === 1) {
+    circle(ctx, -0.02, 0, 0.14);
+    ctx.fill();
+    circle(ctx, -0.16, 0, 0.07);
+    ctx.fill();
+  } else if (kind === 2) {
+    ctx.fillStyle = '#e8d08a';
+    circle(ctx, 0.02, 0, 0.26);
+    ctx.fill();
+    ctx.fillStyle = '#c8a860';
+    circle(ctx, 0.02, 0, 0.14);
+    ctx.fill();
+    ctx.fillStyle = '#d8453a';
+    ctx.fillRect(-0.12, -0.14, 0.03, 0.28);
+  } else {
+    ctx.fillStyle = '#c0392b';
+    circle(ctx, 0.0, 0, 0.16);
+    ctx.fill();
+    ellipse(ctx, 0.17, 0, 0.1, 0.13);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Console du local technique : bureau et mur d'écrans de surveillance. */
+export function drawConsole(ctx: Ctx, x: number, y: number, t: number, active: boolean) {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  rrect(ctx, -0.44, -0.36, 0.94, 0.8, 0.06);
+  ctx.fill();
+  ctx.fillStyle = '#2a2f3a';
+  rrect(ctx, -0.46, -0.4, 0.92, 0.8, 0.06);
+  ctx.fill();
+  // Quatre écrans
+  for (let i = 0; i < 4; i++) {
+    const sx = -0.4 + (i % 2) * 0.42,
+      sy = -0.34 + Math.floor(i / 2) * 0.3;
+    ctx.fillStyle = '#05080e';
+    rrect(ctx, sx, sy, 0.38, 0.26, 0.02);
+    ctx.fill();
+    const flick = 0.55 + 0.25 * Math.sin(t * 3 + i * 1.7);
+    ctx.fillStyle = active ? `rgba(120, 255, 170, ${flick})` : `rgba(90, 170, 255, ${flick * 0.6})`;
+    rrect(ctx, sx + 0.03, sy + 0.03, 0.32, 0.2, 0.015);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(sx + 0.05, sy + 0.05 + ((t * 0.3 + i * 0.1) % 1) * 0.16, 0.28, 0.015);
+  }
+  ctx.fillStyle = '#ff3b4e';
+  circle(ctx, 0.36, 0.3, 0.03 + 0.01 * Math.sin(t * 4));
+  ctx.fill();
+  ctx.restore();
+}
+
 // ── Objets précieux ───────────────────────────────────────
 
 export function drawDiamond(ctx: Ctx, x: number, y: number, s: number, t: number, glow = true) {
