@@ -115,6 +115,10 @@ export interface HeistInfo {
   rev?: number;
   /** casse en chaîne : toutes les étapes du bâtiment, dans l'ordre (les restantes sont dans le snapshot) */
   stages?: StageKey[];
+  /** partie en équipe (un Coureur et des opérateurs, ou un opérateur seul à l'entraînement) : les règles des postes s'appliquent */
+  crew?: boolean;
+  /** entraînement : rôle en cours (indice dans TUTO_STAGES, voir shared/tutorial.ts) */
+  tuto?: number;
 }
 
 export interface PSnap {
@@ -201,6 +205,8 @@ export interface HeistSnap {
   checkin?: { guard: string; until: number; opts: string[] } | null;
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
+  /** entraînement : missions du rôle accomplies */
+  tm?: boolean[];
 }
 
 export type HeistEvent =

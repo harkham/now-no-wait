@@ -97,7 +97,12 @@ Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s 
 
 ### Progression
 
-L'**Entraînement** se lance depuis l'accueil et se joue seul : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne qui s'affiche à l'approche de chacun, et seulement le diamant à ramener. Il ne fait pas partie de la campagne.
+L'**Entraînement** se lance depuis l'accueil et se joue seul, hors campagne : on y essaie chaque rôle à tour de rôle, sur un tout petit plan, avec une liste de missions et une consigne pour la mission en cours. Toutes les missions faites, on passe au rôle suivant ; un rôle raté se recommence.
+
+1. **👁 Guetteur** (au van) : retourner un garde, descendre déguisé, baratiner un garde jusqu'à ses poches, en assommer un autre, cacher le corps, remonter au van et répondre au pointage de la centrale.
+2. **📡 Hacker** : entrer, se brancher à la console du local technique, couper l'alarme du coffre, couper et orienter une caméra, copier les fichiers, pirater un terminal.
+3. **🔧 Technicien** : couper un laser et ouvrir une grille depuis le van, entrer, crocheter la porte de service, couper le laser à la pince, tirer le levier et caler la grille.
+4. **🏃 Coureur** : le couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne à l'approche de chacun, le cadran, le coffre et le diamant à ramener au van.
 
 Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur. Le casse y dure 7 minutes, quel que soit le réglage du salon.
 

@@ -55,6 +55,7 @@ import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POWER_COOLDOWN, POW
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, type Skill } from '../../shared/talents';
+import { TUTO_STAGES } from '../../shared/tutorial';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
 import { net } from '../net';
@@ -137,6 +138,8 @@ export class HeistView {
   /** Dispositif survolé par un opérateur (cible de son pouvoir). */
   private powerTarget: { id: string; x: number; y: number } | null = null;
   private hint = h('div', { class: 'hud tuto-hint hidden' });
+  /** entraînement : missions déjà accomplies (pour féliciter à chaque nouvelle) */
+  private tutoSeen: boolean[] | null = null;
   /** Fuite après le perçage du coffre : compte à rebours avant la police, flash rouge. */
   private escape = h('div', { class: 'escape-hud hidden' });
   private escapeFlash = h('div', { class: 'escape-flash hidden' });
@@ -366,7 +369,12 @@ export class HeistView {
 
   /** Partie en équipe : les mécaniques d'équipe s'appliquent. */
   private get crew(): boolean {
-    return this.info.players.length + (this.info.operators?.length ?? 0) > 1;
+    return this.info.crew ?? this.info.players.length + (this.info.operators?.length ?? 0) > 1;
+  }
+
+  /** Entraînement : le rôle en cours. */
+  private get tuto() {
+    return this.info.tuto === undefined ? null : TUTO_STAGES[this.info.tuto];
   }
 
   private get mine(): PSnap | undefined {
@@ -465,6 +473,26 @@ export class HeistView {
   }
 
   private buildBriefing(count: HTMLElement): HTMLElement {
+    const tuto = this.tuto;
+    if (tuto) {
+      const n = this.info.tuto!;
+      const info = POST_INFO[tuto.post];
+      const after = TUTO_STAGES.slice(n + 1).map((st) => `${POST_INFO[st.post].emoji} ${POST_INFO[st.post].name}`);
+      return h(
+        'div',
+        { class: 'briefing' },
+        h(
+          'div',
+          { class: 'brief-card panel' },
+          h('div', { class: 'kicker' }, `Entraînement · rôle ${n + 1} sur ${TUTO_STAGES.length}`),
+          h('div', { class: 'target', style: { color: info.color } }, `${info.emoji} ${info.name}`),
+          h('div', { class: 'muted' }, tuto.intro),
+          h('div', { class: 'feature-card', style: { marginTop: '14px' } }, h('div', { class: 'rc-kicker' }, 'Vos missions'), ...tuto.missions.map((m, i) => h('div', { class: 'fc-line' }, `${i + 1}. ${m.text}`))),
+          h('div', { class: 'muted small', style: { marginBottom: '8px' } }, after.length ? `Ensuite : ${after.join(', ')}.` : 'Dernier rôle : le casse complet !'),
+          count,
+        ),
+      );
+    }
     const targetName = this.info.levelName;
     const isTest = this.info.mode === 'test';
     const obj = (ic: Parameters<typeof icon>[0], text: string) => h('div', { class: 'brief-obj' }, h('div', { class: 'ic' }, icon(ic)), text);
@@ -582,7 +610,9 @@ export class HeistView {
     const body = this.isOperator
       ? [
           h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
-          h('div', { class: 'rc-blind' }, `🏃 ${runner?.name ?? '?'} est dans le bâtiment : il ne voit NI les caméras NI les lasers, et les gardes seulement quand ils sont devant lui. Guidez-le !`),
+          runner
+            ? h('div', { class: 'rc-blind' }, `🏃 ${runner.name} est dans le bâtiment : il ne voit NI les caméras NI les lasers, et les gardes seulement quand ils sont devant lui. Guidez-le !`)
+            : h('div', { class: 'rc-blind' }, '🏃 En équipe, le Coureur est dans le bâtiment : il ne voit NI les caméras NI les lasers. Vous le guidez.'),
           h('div', { class: 'rc-perk' }, role.perk),
         ]
       : [
@@ -647,29 +677,33 @@ export class HeistView {
     // Objectifs
     const obj = this.hud.obj;
     clear(obj);
-    const vaultOpen = !!s?.vo;
-    const diamond = s?.items.find((i) => i.k === 'diamond');
-    const carrying = !!diamond?.c;
-    const secured = !!diamond?.sec;
-    const row = (done: boolean, cur: boolean, text: string, extra: string | null = null) =>
-      h('div', { class: 'obj' + (done ? ' done' : cur ? ' cur' : '') }, h('div', { class: 'ck' }, done ? icon('check') : null), text, extra ? h('span', { class: 'mono muted', style: { fontSize: '12px' } }, extra) : h('span'));
-    const mission = this.appendMission(obj, s);
-    obj.append(h('div', { class: 'kicker' }, 'Objectifs'));
-    // Casse en chaîne : chaque étape a son responsable.
-    const todo = s?.todo ?? [];
-    for (const st of this.info.stages ?? []) obj.append(row(!todo.includes(st), todo.includes(st), `${POST_INFO[STAGE_OWNER[st]].emoji} ${STAGE_TEXT[st]}`));
-    obj.append(
-      row(vaultOpen, !vaultOpen && !todo.some((st) => st !== 'service'), 'Percer le coffre', !vaultOpen && (s?.vault ?? 0) > 0 ? `${Math.round((s?.vault ?? 0) * 100)} %` : null),
-      row(carrying || secured, vaultOpen && !carrying && !secured, 'Prendre le diamant'),
-      row(secured, carrying, 'Le ramener au van'),
-    );
-    if (this.hasValuables()) obj.append(h('div', { class: 'divider' }), row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`));
-    // Contrats des opérateurs : un objectif personnel chacun.
-    // Avec « Votre mission », son contrat y figure déjà : on n'affiche pas ceux de toute l'équipe.
-    const ct = Object.entries(s?.ct ?? {}) as [ContractPost, [number, number]][];
-    if (ct.length && !mission) {
-      obj.append(h('div', { class: 'divider' }), h('div', { class: 'kicker' }, `Contrats · ${fmtMoney(SCORE.contract)} chacun`));
-      for (const [c, [n, need]] of ct) obj.append(row(n >= need, false, `${POST_INFO[c].emoji} ${CONTRACT_TEXT[c](need)}`, need > 1 ? `${n} / ${need}` : null));
+    // Entraînement : les missions du rôle remplacent les objectifs du casse.
+    if (this.tuto) this.appendTuto(obj, s);
+    else {
+      const vaultOpen = !!s?.vo;
+      const diamond = s?.items.find((i) => i.k === 'diamond');
+      const carrying = !!diamond?.c;
+      const secured = !!diamond?.sec;
+      const row = (done: boolean, cur: boolean, text: string, extra: string | null = null) =>
+        h('div', { class: 'obj' + (done ? ' done' : cur ? ' cur' : '') }, h('div', { class: 'ck' }, done ? icon('check') : null), text, extra ? h('span', { class: 'mono muted', style: { fontSize: '12px' } }, extra) : h('span'));
+      const mission = this.appendMission(obj, s);
+      obj.append(h('div', { class: 'kicker' }, 'Objectifs'));
+      // Casse en chaîne : chaque étape a son responsable.
+      const todo = s?.todo ?? [];
+      for (const st of this.info.stages ?? []) obj.append(row(!todo.includes(st), todo.includes(st), `${POST_INFO[STAGE_OWNER[st]].emoji} ${STAGE_TEXT[st]}`));
+      obj.append(
+        row(vaultOpen, !vaultOpen && !todo.some((st) => st !== 'service'), 'Percer le coffre', !vaultOpen && (s?.vault ?? 0) > 0 ? `${Math.round((s?.vault ?? 0) * 100)} %` : null),
+        row(carrying || secured, vaultOpen && !carrying && !secured, 'Prendre le diamant'),
+        row(secured, carrying, 'Le ramener au van'),
+      );
+      if (this.hasValuables()) obj.append(h('div', { class: 'divider' }), row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`));
+      // Contrats des opérateurs : un objectif personnel chacun.
+      // Avec « Votre mission », son contrat y figure déjà : on n'affiche pas ceux de toute l'équipe.
+      const ct = Object.entries(s?.ct ?? {}) as [ContractPost, [number, number]][];
+      if (ct.length && !mission) {
+        obj.append(h('div', { class: 'divider' }), h('div', { class: 'kicker' }, `Contrats · ${fmtMoney(SCORE.contract)} chacun`));
+        for (const [c, [n, need]] of ct) obj.append(row(n >= need, false, `${POST_INFO[c].emoji} ${CONTRACT_TEXT[c](need)}`, need > 1 ? `${n} / ${need}` : null));
+      }
     }
     if (s?.keys.length)
       obj.append(
@@ -702,8 +736,9 @@ export class HeistView {
     }
     this.vanBtn.classList.toggle('hidden', !(this.isOperator && this.features.field && this.crew && t >= 0 && !this.ended));
     this.updateAbilities();
-    // Le fil d'actualité se range sous le panneau des objectifs, quelle que soit sa hauteur.
+    // Le fil d'actualité se range sous le panneau des objectifs, quelle que soit sa hauteur ; la consigne, sous le chrono.
     this.hud.feed.style.top = `${obj.offsetTop + obj.offsetHeight + 10}px`;
+    this.hint.style.top = `${this.hud.timerBox.offsetTop + this.hud.timerBox.offsetHeight + 10}px`;
     this.updatePanels();
   }
 
@@ -717,7 +752,8 @@ export class HeistView {
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
     const dialOn = !!dl && dl.n < DIAL_STEPS && !s?.vo && !this.ended && !s?.todo?.some((st) => st !== 'service');
     const showDial = dialOn && this.dialing;
-    const showSensor = dialOn && !this.dialing && this.isOperator && this.readsSensor();
+    // Entraînement d'un opérateur : pas de Coureur au cadran, donc pas de capteur à lire.
+    const showSensor = dialOn && !this.dialing && this.isOperator && this.readsSensor() && !this.tuto;
     const rc = s?.radio ?? null;
     // Pointage d'un garde assommé : seulement quand aucun garde n'appelle la centrale.
     const ci = rc ? null : (s?.checkin ?? null);
@@ -940,6 +976,29 @@ export class HeistView {
     return true;
   }
 
+  /** Entraînement : les missions du rôle, la première à faire avec sa marche à suivre. */
+  private appendTuto(obj: HTMLElement, s: HeistSnap | null) {
+    const tuto = this.tuto!;
+    const info = POST_INFO[tuto.post];
+    const done = s?.tm ?? [];
+    const cur = tuto.missions.findIndex((_, i) => !done[i]);
+    obj.append(
+      h(
+        'div',
+        { class: 'my-mission', style: { borderColor: info.color } },
+        h('div', { class: 'kicker', style: { color: info.color } }, `Entraînement ${this.info.tuto! + 1}/${TUTO_STAGES.length} · ${info.emoji} ${info.name}`),
+        ...tuto.missions.map((m, i) =>
+          h(
+            'div',
+            { class: 'mm-item' + (done[i] ? ' done' : i === cur ? '' : ' later') },
+            h('div', { class: 'ck' }, done[i] ? icon('check') : null),
+            h('div', null, h('div', { class: 'mm-text' }, m.text), i === cur ? h('div', { class: 'mm-how' }, m.how) : null),
+          ),
+        ),
+      ),
+    );
+  }
+
   /** Barre des pouvoirs : chaque capacité du joueur, sa touche et son état (recharge, charges, actif). */
   private updateAbilities() {
     const s = this.snap;
@@ -990,12 +1049,16 @@ export class HeistView {
   /** Consigne de la zone où se trouve le Coureur (ou soi-même, sur le terrain), pour son poste. */
   private updateHint(s: HeistSnap | null) {
     const hints = this.info.hints;
-    if (!hints) return;
+    const tuto = this.tuto;
+    if (!hints && !tuto) return;
     const runner = this.me ?? s?.p.find((p) => p.id === this.info.players[0]?.id);
     const x = Math.floor(runner?.x ?? -1),
       y = Math.floor(runner?.y ?? -1);
     const post = this.myPost();
-    const msg = this.ended ? undefined : hints.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
+    // Entraînement : sans consigne de zone, la mission en cours et sa marche à suivre.
+    const cur = tuto?.missions.find((_, i) => !s?.tm?.[i]);
+    // Pas de consigne par-dessus un panneau radio ouvert.
+    const msg = this.ended || (s?.t ?? -1) < 0 || !this.radioEl.classList.contains('hidden') ? undefined : (hints?.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4] ?? (cur && `${POST_INFO[tuto!.post].emoji} ${cur.text} : ${cur.how}`));
     if (this.hint.textContent !== (msg ?? '')) this.hint.textContent = msg ?? '';
     this.hint.classList.toggle('hidden', !msg);
   }
@@ -1099,6 +1162,17 @@ export class HeistView {
       if (mine.st === 0 && !me.pendingCaught && Math.hypot(mine.x - me.x, mine.y - me.y) > 3.5) {
         me.x = mine.x;
         me.y = mine.y;
+      }
+    }
+    // Entraînement : bravo à chaque mission accomplie, puis la suivante.
+    if (s.tm) {
+      const tuto = this.tuto!;
+      const fresh = this.tutoSeen ? s.tm.some((d, i) => d && !this.tutoSeen![i]) : false;
+      this.tutoSeen = s.tm;
+      const next = tuto.missions.find((_, i) => !s.tm![i]);
+      if (fresh && next) {
+        sound.secure();
+        this.banner('BIEN JOUÉ !', `Mission suivante : ${next.text}`, '#3ddc97', 2200);
       }
     }
     // Fin du casse déjà actée (message de fin manqué, par exemple après une reconnexion).
@@ -1383,6 +1457,28 @@ export class HeistView {
     sound.drill(false);
     sound.suspicion(0);
     const isTest = this.info.mode === 'test';
+    const tuto = this.tuto;
+    // Entraînement : rôle maîtrisé (le suivant arrive tout seul), ou raté (on le recommence).
+    if (tuto && this.info.tuto! < TUTO_STAGES.length - 1) {
+      const info = POST_INFO[tuto.post];
+      const next = POST_INFO[TUTO_STAGES[this.info.tuto! + 1].post];
+      if (r.success) {
+        sound.secure();
+        this.scene.fx.confetti(this.world.entry.van.x, this.world.entry.van.y, 90);
+        this.banner('RÔLE MAÎTRISÉ !', `${info.emoji} ${tuto.outro} Prochain rôle : ${next.emoji} ${next.name}…`, '#ffcc4d', 0);
+      } else {
+        sound.fail();
+        this.banner(r.body ? 'CORPS DÉCOUVERT' : 'RATÉ', 'Pas grave : on recommence ce rôle dans quelques secondes…', '#ff8a95', 0);
+      }
+      this.opts.onEnded?.(r, validated);
+      return;
+    }
+    if (tuto && !r.success) {
+      sound.fail();
+      this.banner(r.police ? 'LA POLICE EST LÀ' : 'RATÉ', 'Pas grave : on recommence ce rôle dans quelques secondes…', '#ff8a95', 0);
+      this.opts.onEnded?.(r, validated);
+      return;
+    }
     if (r.success) {
       // La musique se coupe : on n'entend plus que le van qui démarre… puis la police.
       sound.music(null);

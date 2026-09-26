@@ -2637,6 +2637,12 @@ input[type='range'] {
   height: 14px;
 }
 
+/* Entraînement : les missions à venir restent en retrait */
+.my-mission .mm-item.later .mm-text {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 /* ── Barre des pouvoirs (bas de l'écran) ── */
 .ability-bar {
   left: 50%;

@@ -60,6 +60,7 @@ import { cloneLevel } from '../shared/level';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
+import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
 
@@ -117,6 +118,8 @@ export interface HeistOpts {
   hints?: HeistInfo['hints'];
   /** mécaniques d'équipe actives (vrais casses de la campagne ou de l'Atelier) */
   features?: Features;
+  /** entraînement : rôle joué (indice dans TUTO_STAGES) */
+  tuto?: number;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -188,6 +191,9 @@ export class HeistInstance {
   checkin: { guard: string; until: number; answer: string; opts: string[] } | null = null;
   /** complices restés dans le bâtiment au départ du van */
   left = 0;
+  /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
+  tuto = -1;
+  tutoDone: boolean[] = [];
   /** crédibilité du Leurre conservée quand il remonte dans le van */
   private cred: Record<string, number> = {};
   /** recharge du pouvoir au van, conservée pendant qu'on est sur le terrain */
@@ -230,6 +236,10 @@ export class HeistInstance {
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.features = o.features ?? NO_FEATURES;
+    if (o.tuto !== undefined) {
+      this.tuto = o.tuto;
+      this.tutoDone = TUTO_STAGES[o.tuto].missions.map(() => false);
+    }
     if (this.features.dial) this.combo = makeCombination();
     if (this.features.radio) this.radioBook = makeRadio(this.world.guards.map((g) => g.o.id));
     if (this.features.chain && this.crew) {
@@ -328,6 +338,8 @@ export class HeistInstance {
       radio: this.radioBook ?? undefined,
       rev: this.rev,
       stages: this.stages,
+      crew: this.crew,
+      tuto: this.tuto >= 0 ? this.tuto : undefined,
     };
   }
 
@@ -353,6 +365,8 @@ export class HeistInstance {
     const t = Math.max(0, this.t);
     this.replayEvents.push([Math.round(t * 100) / 100, ev]);
     this.send(this.audience(), { t: 'hev', h: this.id, ev });
+    // Entraînement : l'événement accomplit peut-être une mission (le casse se termine au tick suivant).
+    if (this.tuto >= 0 && !this.done) TUTO_STAGES[this.tuto].missions.forEach((m, i) => (this.tutoDone[i] ||= m.done(ev)));
   }
 
   private deny(p: HP | string, msg: string) {
@@ -514,6 +528,8 @@ export class HeistInstance {
   private updateCheckin(t: number) {
     if (this.checkin && t >= this.checkin.until) this.endCheckin(false, '');
     if (this.checkin || this.radioCall || !this.checkins.length || this.checkins[0].at > t) return;
+    // Entraînement : la centrale attend que le Guetteur soit remonté au van.
+    if (this.tuto >= 0 && !this.radioOps().length) return;
     const { guard } = this.checkins.shift()!;
     // Personne au van pour répondre : la centrale s'inquiète aussitôt.
     if (!this.radioOps().length) {
@@ -531,6 +547,8 @@ export class HeistInstance {
     if (!c) return;
     this.checkin = null;
     if (!ok) this.addAlarm(this.t);
+    // Entraînement : raté, la centrale rappelle un peu plus tard.
+    if (!ok && this.tuto >= 0) this.checkins.push({ guard: c.guard, at: this.t + 5 });
     this.emit({ k: 'checkinend', guard: c.guard, by, ok });
   }
 
@@ -1131,6 +1149,8 @@ export class HeistInstance {
         this.police = true;
         this.finish(false);
       }
+      // Entraînement : toutes les missions du rôle sont faites.
+      if (this.tuto >= 0 && this.tutoDone.every(Boolean)) this.finish(true);
       if (t >= this.duration) this.finish(false);
     }
     // Enregistrement de la rediffusion.
@@ -1281,6 +1301,7 @@ export class HeistInstance {
       sealed: this.dyn.sealed,
       checkin: this.checkin ? { guard: this.checkin.guard, until: this.checkin.until, opts: this.checkin.opts } : null,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
+      tm: this.tuto >= 0 ? this.tutoDone : undefined,
     };
   }
 

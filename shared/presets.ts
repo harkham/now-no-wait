@@ -4,6 +4,7 @@ import { createBaseLevel, idx, newId } from './level';
 import { NO_FEATURES, type Features } from './crew';
 import type { Post } from './roles';
 import type { Requirement } from './talents';
+import { TUTO_STAGES } from './tutorial';
 import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
 
 /*
@@ -390,6 +391,109 @@ PRESET_SPECS.entrainement = {
     [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Puis maintenez E pour percer : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
   ],
+};
+
+// ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
+/** Guetteur : trois gardes immobiles, chacun dans sa salle (on ne voit pas les corps d'une salle à l'autre). */
+PRESET_SPECS.tuto_guetteur = {
+  name: 'Entraînement · Guetteur',
+  time: 900,
+  rows: [
+    '############################',
+    '#.......#.........#........#',
+    '#...G...#....G....#....G...#',
+    '#.......#.........#........#',
+    '#..e....#...b.....#....p...#',
+    '#.......#.........#........#',
+    '####D########D#########D####',
+    '#..........................#',
+    '#..........................#',
+    '#.p......................p.#',
+    '#..........................#',
+    '#..........................#',
+    '#...VV.....................#',
+    '#...VV.....................#',
+    '#..........................#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 1, 7, 5, 2],
+    [9, 1, 17, 5, 2],
+    [19, 1, 26, 5, 2],
+    [1, 7, 26, 14, 1],
+  ],
+  guards: [
+    // À gauche, il regarde la porte : on arrive face à lui, pour le baratiner.
+    { dir: 2, route: [], key: true },
+    // Au milieu et à droite, ils tournent le dos à la porte : on les assomme.
+    { dir: 6, route: [] },
+    { dir: 6, route: [] },
+  ],
+};
+
+/** Hacker : caméras dans la salle du coffre, console dans le local technique, terminal dans le hall. */
+PRESET_SPECS.tuto_hacker = {
+  name: 'Entraînement · Hacker',
+  time: 900,
+  rows: [
+    '######C############C########',
+    '#..........................#',
+    '#...........VV.............#',
+    '#...........VV.............#',
+    '#..........................#',
+    '##########X#################',
+    '#......#...................#',
+    '#......#...................#',
+    '#..S...D........T..........#',
+    '#......#...................#',
+    '#.e....#...................#',
+    '########...................#',
+    '#..........................#',
+    '#.p......................p.#',
+    '#..........................#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 1, 26, 4, 1],
+    [1, 6, 6, 10, 4],
+    [8, 6, 26, 14, 3],
+    [1, 12, 7, 14, 3],
+  ],
+  cameras: [
+    { dir: 2, sweep: 2, speed: 0 },
+    { dir: 2, sweep: 2, speed: 0 },
+  ],
+  channel: { X: [0], T: [0] },
+};
+
+/** Technicien : un laser qui barre le hall, une grille et son levier devant la salle du coffre. */
+PRESET_SPECS.tuto_technicien = {
+  name: 'Entraînement · Technicien',
+  time: 900,
+  rows: [
+    '############################',
+    '#..........................#',
+    '#...........VV.............#',
+    '#...........VV.............#',
+    '#..........................#',
+    '######KX####################',
+    '#..........................#',
+    '#..........................#',
+    '#.p......................p.#',
+    '#..........................#',
+    '#L.........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 1, 26, 4, 1],
+    [1, 6, 26, 14, 3],
+  ],
+  lasers: [{ mode: 0 }],
+  channel: { X: [0], K: [0] },
 };
 
 /**
@@ -1059,7 +1163,7 @@ PRESET_SPECS.forteresse = {
   keyColor: [0],
 };
 
-/** Plan d'entraînement : lancé depuis l'accueil, joué seul, hors campagne. */
+/** Plan d'entraînement du Coureur : dernier rôle de l'entraînement (lancé depuis l'accueil, joué seul, hors campagne). */
 export const TUTORIAL = 'entrainement';
 
 /** Grand tuto à quatre : proposé en fin de liste, hors campagne. */
@@ -1082,14 +1186,15 @@ export const REQUIREMENTS: Record<string, Requirement> = {
 
 /**
  * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> ») : toutes, sur toute la campagne, le casse
- * d'initiation et dans l'Atelier (casse en chaîne compris) ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
- * n'a que le coffre à cadran.
+ * d'initiation, l'entraînement des opérateurs et dans l'Atelier (casse en chaîne compris) ; le local technique n'existe que si le plan a une
+ * console. L'entraînement du Coureur, joué seul, n'a que le coffre à cadran.
  */
 export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
-  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION) return { dial: true, radio: true, field: true, console, chain: true };
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || TUTO_STAGES.some((s) => s.level === k))
+    return { dial: true, radio: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }
 

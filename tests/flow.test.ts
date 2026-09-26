@@ -188,19 +188,27 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   assert.equal(room.heist!.hints, undefined);
 });
 
-test('entraînement : lancé seul depuis l’accueil, diamant seul, consignes', () => {
+test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guetteur ; le Coureur finit, diamant seul, consignes', () => {
   const room = new Room('TUTO', 'game', true);
   const a = join(room, 'Alice');
   a.send({ t: 'start' });
-  const h = room.heist!;
-  assert.equal(h.levelName, 'Entraînement');
+  let h = room.heist!;
+  assert.equal(h.levelName, 'Entraînement · Guetteur');
   assert.equal(room.settings.rounds, 1, 'un seul casse');
-  assert.equal(h.operators.size, 0);
-  assert.equal(h.layers[a.p.id], ALL_LAYERS, 'le Coureur voit toute la sécurité');
-  assert.ok(h.info('robber').hints?.length, 'consignes transmises');
-  assert.deepEqual(h.items.map((i) => i.k), ['diamond'], 'pas d’objets de valeur');
+  assert.ok(h.operators.has(a.p.id) && h.players.size === 0, 'seul au van');
   assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
   assert.equal(room.players.size, 1);
+  // Dernier rôle : le Coureur, sur le couloir d'entraînement.
+  const last = new Room('TUTO2', 'game', true);
+  const b = join(last, 'Bob');
+  last.tutoStage = 3;
+  b.send({ t: 'start' });
+  h = last.heist!;
+  assert.equal(h.levelName, 'Entraînement');
+  assert.equal(h.operators.size, 0);
+  assert.equal(h.layers[b.p.id], ALL_LAYERS, 'le Coureur voit toute la sécurité');
+  assert.ok(h.info('robber').hints?.length, 'consignes transmises');
+  assert.deepEqual(h.items.map((i) => i.k), ['diamond'], 'pas d’objets de valeur');
 });
 
 test('reconnexion : même session, même joueur', () => {

@@ -176,7 +176,7 @@ export class HomeScreen implements Screen {
         h(
           'div',
           { class: 'home-modes' },
-          modeTile('flag', 'Entraînement', 'Découvrir chaque piège, en solo', tutorial),
+          modeTile('flag', 'Entraînement', 'Chaque rôle et ses pouvoirs, en solo', tutorial),
           modeTile('wall', 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
           modeTile('sparkle', 'Talents', 'Dépenser le butin pour vos postes', () => (sound.click(), showTalents())),
         ),

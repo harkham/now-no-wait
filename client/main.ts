@@ -118,6 +118,8 @@ net.on('patch', (m) => {
 });
 
 net.on('heist', (m) => {
+  // Un nouveau casse remplace le précédent (l'entraînement enchaîne les rôles sans quitter la phase de casse).
+  for (const [id, i] of store.heists) if (id !== m.info.id && i.mode === m.info.mode) store.heists.delete(id);
   store.heists.set(m.info.id, m.info);
   store.emit('heist');
 });

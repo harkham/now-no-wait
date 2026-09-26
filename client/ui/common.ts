@@ -138,7 +138,7 @@ export function showRules() {
         h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source ou cale une grille ouverte, pour tout le casse.'),
         h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console, où seul le Hacker peut se brancher. Branché, il voit tout le réseau vidéo : clic pour couper une caméra, clic droit pour l’orienter.'),
       ),
-      h('p', { class: 'muted' }, 'Ces mécaniques sont actives sur tous les bâtiments. L’entraînement, joué seul, n’a que le coffre à cadran (on y voit soi-même les vibrations).'),
+      h('p', { class: 'muted' }, 'Ces mécaniques sont actives sur tous les bâtiments. L’entraînement, joué seul, les fait essayer rôle par rôle : Guetteur, Hacker, Technicien, puis Coureur (on y voit soi-même les vibrations du cadran).'),
       h('h3', null, 'Mécanismes'),
       h(
         'p',

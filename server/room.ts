@@ -4,12 +4,13 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
+import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
 import { missing, reqText } from '../shared/talents';
 import { scoreHeist } from '../shared/scoring';
+import { TUTO_STAGES } from '../shared/tutorial';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
 import { getPlan, listPlans, savePlan } from './plans';
@@ -91,8 +92,10 @@ export class Room {
   history: RoundResult[] = [];
   score = 0;
   emptySince = 0;
-  /** Entraînement lancé depuis l'accueil : un seul joueur, un seul casse. */
+  /** Entraînement lancé depuis l'accueil : un seul joueur, un rôle après l'autre. */
   tutorial: boolean;
+  /** Entraînement : rôle en cours (indice dans TUTO_STAGES). */
+  tutoStage = 0;
   /** Partie dissoute (l'hôte est parti) : plus aucun message n'est traité. */
   closed = false;
   private hid = 0;
@@ -105,7 +108,7 @@ export class Room {
     this.tutorial = tutorial;
     if (kind === 'atelier') this.phase = 'design';
     if (tutorial) {
-      this.levelKey = `preset:${TUTORIAL}`;
+      this.levelKey = `preset:${TUTO_STAGES[0].level}`;
       this.settings.rounds = 1;
     }
   }
@@ -397,8 +400,11 @@ export class Room {
       case 'lobby':
         if (p.id !== this.hostId || (this.phase !== 'final' && this.phase !== 'results')) return;
         this.resetToLobby();
-        // Entraînement : « Rejouer » relance directement le casse.
-        if (this.tutorial) this.startGame();
+        // Entraînement : « Rejouer » relance directement le premier rôle.
+        if (this.tutorial) {
+          this.tutoStage = 0;
+          this.startGame();
+        }
         return;
     }
   }
@@ -494,15 +500,21 @@ export class Room {
   }
 
   private startHeist() {
+    const all = [...this.players.values()];
+    // Entraînement : le plan et le poste du rôle en cours.
+    if (this.tutorial) {
+      const st = TUTO_STAGES[this.tutoStage];
+      this.levelKey = `preset:${st.level}`;
+      for (const p of all) p.post = st.post;
+    }
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + BRIEFING_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
-    // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste.
-    const all = [...this.players.values()];
-    const runner = all.find((p) => p.post === 'runner')!;
+    // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste (à l'entraînement, on peut être seul au van).
+    const runner = all.find((p) => p.post === 'runner');
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);
-    if (operators.length) layers[runner.id] = RUNNER;
+    if (runner && operators.length) layers[runner.id] = RUNNER;
     const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: p.progress.talents[p.post] });
     this.roundEndAt = 0;
     const h = new HeistInstance({
@@ -513,19 +525,20 @@ export class Room {
       team: 0,
       startAt,
       duration,
-      players: [info(runner)],
+      players: runner ? [info(runner)] : [],
       operators: operators.map(info),
       version: 1,
       layers,
       hints: this.levelKey.startsWith('preset:') ? presetHints(this.levelKey.slice(7)) : undefined,
       features: levelFeatures(this.levelKey, lv.level),
+      tuto: this.tutorial ? this.tutoStage : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
     this.heist = h;
-    if (!runner.ws) h.playerOffline(runner.id);
+    if (runner && !runner.ws) h.playerOffline(runner.id);
     this.phase = 'heist';
-    this.send(runner.id, { t: 'heist', info: h.info('robber') });
+    if (runner) this.send(runner.id, { t: 'heist', info: h.info('robber') });
     for (const p of operators) this.send(p.id, { t: 'heist', info: h.info('operator') });
     this.phaseEndsAt = startAt + duration * 1000;
     for (const p of this.players.values()) p.ready = false;
@@ -552,6 +565,15 @@ export class Room {
     }
     this.sendMany(h.audience(), { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
     this.roundEndAt = Date.now() + ROUND_END_DELAY;
+  }
+
+  /** Entraînement : rôle réussi, on passe au suivant (le dernier mène aux résultats) ; raté, on le recommence. */
+  private nextTutoStage() {
+    const success = this.heist!.done === 1;
+    if (success && this.tutoStage === TUTO_STAGES.length - 1) return this.computeResults();
+    this.roundEndAt = 0;
+    if (success) this.tutoStage++;
+    this.startHeist();
   }
 
   private computeResults() {
@@ -669,7 +691,10 @@ export class Room {
     this.test?.tick();
     if (this.phase === 'heist' && this.heist) {
       if (now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
-      if (this.roundEndAt && now >= this.roundEndAt) this.computeResults();
+      if (this.roundEndAt && now >= this.roundEndAt) {
+        if (this.tutorial) this.nextTutoStage();
+        else this.computeResults();
+      }
     }
   }
 }
