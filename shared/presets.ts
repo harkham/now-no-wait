@@ -1,5 +1,5 @@
 // Plans prédéfinis (modèles de départ, adversaire en mode solo, décor de l'écran d'accueil).
-import { BX0, BY0, TILE } from './constants';
+import { BX0, BY0, ESCAPE_TIME, TILE } from './constants';
 import { createBaseLevel, idx, newId } from './level';
 import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
@@ -318,7 +318,7 @@ PRESET_SPECS.entrainement = {
     [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
     [1, 5, 7, 6, '⬆️ Montez à gauche : le coffre est au bout du couloir du haut.'],
     [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
-    [18, 1, 26, 3, '🔐 Coffre : maintenez E pour le percer, puis prenez le diamant. Tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.'],
+    [18, 1, 26, 3, `🔐 Coffre : maintenez E pour le percer. Dès qu’il s’ouvre, l’alarme sonne : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
   ],
 };

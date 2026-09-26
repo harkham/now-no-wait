@@ -4,6 +4,7 @@ import { moveCircle } from '../../shared/collision';
 import {
   CHANNELS,
   EMP_CHARGES,
+  ESCAPE_TIME,
   GUARD_FEEL,
   GUARD_TOUCH,
   IMMUNITY_TIME,
@@ -108,6 +109,10 @@ export class HeistView {
   /** Dispositif survolé par un opérateur (cible de son pouvoir). */
   private powerTarget: { id: string; x: number; y: number } | null = null;
   private hint = h('div', { class: 'hud tuto-hint hidden' });
+  /** Fuite après le perçage du coffre : compte à rebours avant la police, flash rouge. */
+  private escape = h('div', { class: 'escape-hud hidden' });
+  private escapeFlash = h('div', { class: 'escape-flash hidden' });
+  private escapeSec = -1;
   private hud!: {
     timer: HTMLElement;
     timerBox: HTMLElement;
@@ -265,7 +270,7 @@ export class HeistView {
     const briefCount = h('div', { class: 'brief-count' }, '');
     const brief = this.buildBriefing(briefCount);
     const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
-    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint);
+    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint, this.escape);
     const role = roleInfo(this.layers, this.isOperator, this.myPost());
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`));
@@ -321,7 +326,7 @@ export class HeistView {
           { class: 'brief-objs' },
           obj('vault', 'Percez le coffre'),
           obj('diamond', 'Emportez le diamant'),
-          obj('exit', 'Ramenez-le au van'),
+          obj('exit', `Ramenez-le au van en ${ESCAPE_TIME} s`),
         ),
         this.hasValuables() && h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px' } }, `Bonus : ${VALUABLE_COUNT} objets de valeur, ${fmtMoney(SCORE.valuable)} chacun s’ils sont au van avant le diamant.`),
         this.buildRoleCard(),
@@ -639,7 +644,8 @@ export class HeistView {
         const v = this.world.vault;
         this.scene.fx.spark(v.x + 1, v.y + 1, 30, '#ffd27a');
         this.scene.fx.ring(v.x + 1, v.y + 1, '#ffcc4d', 2.5);
-        this.banner('COFFRE OUVERT', 'Le diamant est à vous', '#ffcc4d', 1800);
+        sound.alarm();
+        this.banner('ALARME !', `Coffre ouvert : ${ESCAPE_TIME} s pour ramener le diamant au van`, '#ff4d5e', 2200);
         this.feed('🔐 Le coffre est ouvert !', 'good');
         break;
       }
@@ -724,6 +730,9 @@ export class HeistView {
         '#ffcc4d',
         0,
       );
+    } else if (r.police) {
+      sound.fail();
+      this.banner('LA POLICE EST LÀ', 'Le diamant n’a pas quitté le bâtiment à temps…', '#ff4d5e', 0);
     } else {
       sound.fail();
       this.banner(isTest ? 'TEST TERMINÉ' : 'TEMPS ÉCOULÉ', isTest ? 'Le plan n’est pas validé.' : 'Le diamant vous a échappé…', '#ff8a95', 0);
@@ -821,8 +830,26 @@ export class HeistView {
       this.hudAcc = 0;
       this.updateHud();
     }
+    this.updateEscape(t);
     this.render(dt, t);
     this.placePrompt();
+  }
+
+  /** Coffre percé : compte à rebours avant la police, bips sur les dix dernières secondes. */
+  private updateEscape(t: number) {
+    const esc = this.snap?.esc ?? 0;
+    const on = esc > 0 && !this.ended;
+    this.escape.classList.toggle('hidden', !on);
+    this.escapeFlash.classList.toggle('hidden', !on);
+    if (!on) return;
+    const left = Math.max(0, esc - t);
+    const sec = Math.ceil(left);
+    this.escape.textContent = `🚨 Police dans ${left.toFixed(1)} s`;
+    this.escape.classList.toggle('urgent', left <= 10);
+    if (sec !== this.escapeSec) {
+      if (this.escapeSec >= 0 && sec <= 10 && sec > 0) sound.beep(sec <= 3);
+      this.escapeSec = sec;
+    }
   }
 
   /** Qualité adaptative : si l'affichage rame, on réduit la définition du rendu. */

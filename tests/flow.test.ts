@@ -263,10 +263,9 @@ test('départ volontaire : un joueur s’en va, l’hôte dissout la partie', ()
   assert.equal(a.ws.last('error'), undefined, 'l’hôte ne reçoit pas le message');
 });
 
-test('Atelier : le départ de l’hôte ne détruit pas le plan des autres', () => {
+test('Atelier : un seul joueur, les autres sont refusés', () => {
   const room = new Room('ATQT', 'atelier');
-  const a = join(room, 'Alice');
-  join(room, 'Bob');
-  assert.equal(room.leave(a.p, a.ws as never), false);
+  join(room, 'Alice');
+  assert.equal(room.join('sb', 'Bob', 0, new FakeWS() as never), 'L’Atelier se joue seul');
   assert.equal(room.players.size, 1);
 });

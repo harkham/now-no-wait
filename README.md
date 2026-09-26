@@ -6,7 +6,7 @@ Un seul joueur, le **Coureur**, entre dans le bâtiment… et ne voit **aucune m
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
 - **Entraînement** en solo depuis l'accueil, puis une **campagne** de 10 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant et une nouvelle dégaine
-- **Atelier** : dessinez vos propres bâtiments, seul ou à plusieurs (éditeur collaboratif en temps réel), puis sauvegardez-les sur le serveur pour y jouer
+- **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
@@ -86,7 +86,7 @@ La progression est enregistrée sur le serveur dans `data/progress.json`, sans c
 
 ### L'Atelier
 
-Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono. Partagez le lien pour construire à plusieurs. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
+Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono, en solo. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
 
 Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la variable d'environnement `CT_DATA`). Sur un hébergeur sans disque persistant, ils disparaissent au redémarrage.
 

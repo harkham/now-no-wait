@@ -69,11 +69,9 @@ export class DesignScreen implements Screen {
             'div',
             null,
             this.titleEl,
-            h('div', { class: 't2' }, `Atelier · code ${room.code} · invitez des amis pour construire ensemble`),
+            h('div', { class: 't2' }, 'Atelier · dessinez, testez, sauvegardez'),
           ),
         ),
-        h('div', { class: 'grow' }),
-        h('button', { class: 'btn small ghost', 'data-tip': 'Copier le lien d’invitation de l’Atelier', onclick: () => this.copyInvite() }, icon('link'), 'Inviter'),
         h('div', { class: 'grow' }),
         this.budgetEl,
         this.validEl,
@@ -151,17 +149,6 @@ export class DesignScreen implements Screen {
     this.last = now;
     if (this.testView) return;
     this.editor.render((now - this.t0) / 1000, dt);
-  }
-
-  private async copyInvite() {
-    const url = `${location.origin}${location.pathname}#${store.room!.code}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Lien de l’Atelier copié : vos amis pourront construire avec vous.', 'good');
-    } catch {
-      toast(url, 'info', 8000);
-    }
-    sound.click();
   }
 
   /** Nom sous lequel sauvegarder le plan (remplace un plan du même nom). */

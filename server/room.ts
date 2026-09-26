@@ -122,6 +122,7 @@ export class Room {
       p.dev = dev;
     } else {
       if (this.tutorial && this.players.size) return 'L’entraînement se joue seul';
+      if (this.kind === 'atelier' && this.players.size) return 'L’Atelier se joue seul';
       if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
       if (this.players.size >= 12) return 'La salle est pleine';
       p = {

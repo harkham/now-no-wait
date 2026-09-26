@@ -1,5 +1,5 @@
 // Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
-import { EMP_DURATION, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
+import { EMP_DURATION, ESCAPE_TIME, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
 import { POWER_COOLDOWN, ROLE_LIST } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
@@ -114,7 +114,7 @@ export function showRules() {
         null,
         'Depuis l’accueil, l’',
         h('b', null, 'Atelier'),
-        ' permet de dessiner vos propres bâtiments, seul ou à plusieurs. Réussissez un test du plan pour pouvoir le sauvegarder : il apparaît alors dans la liste des niveaux des parties.',
+        ' permet de dessiner vos propres bâtiments, en solo. Réussissez un test du plan pour pouvoir le sauvegarder : il apparaît alors dans la liste des niveaux des parties.',
       ),
       h('h3', null, 'Pendant le casse'),
       h(
@@ -123,6 +123,7 @@ export function showRules() {
         h('li', null, 'Les gardes voient devant eux (lampe torche) et vous sentent si vous les frôlez. Les caméras balaient leur zone. Toucher un laser déclenche l’alarme.'),
         h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté et repartez du van quelques secondes plus tard (frais d’avocat en prime).'),
         h('li', null, 'Chaque arrestation déclenche l’alarme : les gardes accélèrent pendant quelques secondes.'),
+        h('li', null, `Coffre percé : l’alarme sonne et la police arrive ${ESCAPE_TIME} s plus tard. Si le diamant n’est pas au van d’ici là, le casse est raté.`),
         h('li', null, `En solo, le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. En équipe, ce sont les opérateurs qui neutralisent les dispositifs.`),
       ),
       h('h3', null, 'Mécanismes'),

@@ -4,6 +4,7 @@
 import {
   ALARM_DURATION,
   EMP_CHARGES,
+  ESCAPE_TIME,
   EMP_DURATION,
   FREE_TIME,
   IMMUNITY_TIME,
@@ -92,6 +93,9 @@ export class HeistInstance {
   done = 0;
   endT = 0;
   vaultOpened = false;
+  /** arrivée de la police après le perçage du coffre (0 avant) */
+  escapeUntil = 0;
+  police = false;
   diamondTouched = false;
   /** couches de sécurité visibles par joueur (rôles, vrais casses uniquement) */
   layers: Record<string, number> = {};
@@ -391,10 +395,10 @@ export class HeistInstance {
   }
 
   // ── Mécanique ─────────────────────────────────────────────
-  private addAlarm(t: number) {
+  private addAlarm(t: number, duration = ALARM_DURATION) {
     const last = this.dyn.alarms[this.dyn.alarms.length - 1];
-    if (last && t <= last[1]) last[1] = t + ALARM_DURATION;
-    else this.dyn.alarms.push([t, t + ALARM_DURATION]);
+    if (last && t <= last[1]) last[1] = Math.max(last[1], t + duration);
+    else this.dyn.alarms.push([t, t + duration]);
   }
 
   private dropCarry(p: HP) {
@@ -488,6 +492,9 @@ export class HeistInstance {
         if (this.vaultProgress >= 1) {
           this.dyn.vaultOpen = true;
           this.vaultOpened = true;
+          // Alarme jusqu'à l'arrivée de la police : les gardes sont en alerte.
+          this.escapeUntil = t + ESCAPE_TIME;
+          this.addAlarm(t, ESCAPE_TIME);
           const by = [...this.players.values()].find((p) => p.act?.target === 'vault');
           for (const p of this.players.values()) if (p.act?.target === 'vault') p.act = null;
           this.emit({ k: 'vault', by: by?.info.id ?? '' });
@@ -553,6 +560,10 @@ export class HeistInstance {
           p.immuneUntil = t + IMMUNITY_TIME;
           this.emit({ k: 'respawn', id: p.info.id, x, y });
         }
+      }
+      if (this.escapeUntil && t >= this.escapeUntil) {
+        this.police = true;
+        this.finish(false);
       }
       if (t >= this.duration) this.finish(false);
     }
@@ -620,6 +631,7 @@ export class HeistInstance {
       alarms: this.dyn.alarms,
       loot: { d: this.items.some((i) => i.k === 'diamond' && i.sec), v: this.items.filter((i) => i.k === 'valuable' && i.sec).length },
       done: this.done,
+      esc: this.escapeUntil,
       pw: this.powers,
       cd: Object.fromEntries([...this.operators.entries()].map(([id, o]) => [id, o.cd])),
     };
@@ -636,6 +648,7 @@ export class HeistInstance {
       valuables: this.items.filter((i) => i.k === 'valuable' && i.sec).length,
       vaultOpened: this.vaultOpened,
       diamondTouched: this.diamondTouched,
+      police: this.police,
       arrests: [...this.players.values()].reduce((a, p) => a + p.stats.arrests, 0),
       stats,
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },

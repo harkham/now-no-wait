@@ -148,6 +148,8 @@ export interface HeistSnap {
   emps: Emp[];
   alarms: [number, number][];
   loot: { d: boolean; v: number };
+  /** arrivée de la police (coffre percé), 0 avant */
+  esc: number;
   done: number;
   /** pouvoirs actifs : dispositif → fin de l'effet */
   pw: Record<string, number>;
@@ -201,6 +203,8 @@ export interface HeistResult {
   valuables: number;
   vaultOpened: boolean;
   diamondTouched: boolean;
+  /** la police est arrivée avant que le diamant soit au van */
+  police?: boolean;
   arrests: number;
   stats: Record<string, PlayerStats>;
   replay: Replay;

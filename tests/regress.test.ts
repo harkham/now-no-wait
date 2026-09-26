@@ -77,43 +77,17 @@ test('barème : ramener le diamant rapporte toujours plus que s’arrêter au co
   }
 });
 
-test('salle : un client ne peut pas charger un plan arbitraire ; état conservé au retour dans un test ; plaques', () => {
+test('salle : un client ne peut pas charger un plan arbitraire', () => {
   Date.now = () => now;
   try {
     const room = new Room('REGR', 'atelier');
-    const wa = new FakeWS(),
-      wb = new FakeWS();
+    const wa = new FakeWS();
     const a = room.join('sa', 'Alice', 0, wa as never) as SPlayer;
-    const b = room.join('sb', 'Bob', 0, wb as never) as SPlayer;
     const before = JSON.stringify(room.plan.level);
     const evil = createBaseLevel();
     evil.objects = evil.objects.filter((o) => o.kind !== 'valuable');
     room.handle(a, { t: 'edit', op: { t: 'load', level: evil }, opId: 1 });
     assert.equal(JSON.stringify(room.plan.level), before, 'chargement refusé');
-    // Plaque sur le chemin
-    room.handle(a, { t: 'edit', op: { t: 'place', kind: 'plate', x: 15, y: 15, props: { channel: 2 } }, opId: 2 });
-    // Test à deux
-    room.handle(a, { t: 'test', action: 'start' });
-    room.handle(b, { t: 'test', action: 'join' });
-    const test = room.test!;
-    advance(room, 2600);
-    room.handle(a, { t: 'caught', by: 'x' });
-    room.handle(a, { t: 'emp' });
-    assert.equal(test.players.get(a.id)!.st, 1);
-    // Sortir puis revenir ne lève pas l'arrestation et ne rend pas le brouilleur
-    room.handle(a, { t: 'test', action: 'leave' });
-    room.handle(a, { t: 'test', action: 'join' });
-    const pa = test.players.get(a.id)!;
-    assert.equal(pa.st, 1, 'toujours arrêtée');
-    // Bob se déconnecte sur la plaque : elle se relâche
-    for (let i = 0; i < 8; i++) room.handle(b, { t: 'pos', x: 15.5, y: 18.5 - i * 0.4, a: 0, m: 1, s: 0 });
-    room.handle(b, { t: 'pos', x: 15.5, y: 15.5, a: 0, m: 1, s: 0 });
-    advance(room, 100);
-    assert.equal(test.dyn.ch[2], true, 'plaque enfoncée');
-    room.disconnect(b, wb as never);
-    advance(room, 100);
-    // Bob hors ligne quitte le test (règle existante) ; la plaque n'est plus tenue
-    assert.equal(test.dyn.ch[2], false, 'plaque relâchée');
   } finally {
     Date.now = realNow;
   }

@@ -54,6 +54,8 @@ export const ALARM_GUARD_BOOST = 0.6;
 
 // ── Mécanismes & objectifs ─────────────────────────────────
 export const VAULT_TIME = 7;
+/** Coffre percé : l'alarme sonne, il reste ce temps (s) pour ramener le diamant au van avant la police. */
+export const ESCAPE_TIME = 30;
 export const TERMINAL_HACK = 2.5;
 export const TERMINAL_ACTIVE = 12;
 export const FREE_TIME = 1.5;
