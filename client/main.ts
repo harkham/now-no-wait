@@ -15,7 +15,7 @@ import { HomeScreen } from './screens/home';
 import { LobbyScreen } from './screens/lobby';
 import { ResultsScreen } from './screens/results';
 import { store } from './store';
-import { h, installTooltips, toast } from './ui/dom';
+import { h, installTooltips, modal, toast } from './ui/dom';
 
 export interface Screen {
   el: HTMLElement;
@@ -177,7 +177,7 @@ net.onStatus = (s) => {
 // ── Démarrage ────────────────────────────────────────────
 export function joinRoom(opts: { create?: boolean; atelier?: boolean; code?: string }) {
   sound.unlock();
-  net.connect({ t: 'hello', session: store.session, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, atelier: !!opts.atelier, room: opts.code });
+  net.connect({ t: 'hello', session: store.session, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, atelier: !!opts.atelier, room: opts.code, dev: store.dev });
 }
 
 export function leaveRoom() {
@@ -190,6 +190,28 @@ export function leaveRoom() {
   store.lastRound = null;
   history.replaceState(null, '', location.pathname);
   route();
+}
+
+/** Quitter une partie : l'hôte la dissout pour tout le monde, on lui demande donc confirmation. */
+export function quitGame() {
+  const room = store.room;
+  const others = room?.players.filter((p) => p.id !== store.me && p.online).length ?? 0;
+  if (room?.kind !== 'game' || !store.isHost || !others) return leaveRoom();
+  const close = modal(
+    h(
+      'div',
+      { class: 'col' },
+      h('h2', null, 'Annuler la partie ?'),
+      h('p', { class: 'muted' }, `Vous êtes l’hôte : ${others > 1 ? `les ${others} autres joueurs seront renvoyés` : 'l’autre joueur sera renvoyé'} à l’accueil.`),
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn', onclick: () => close() }, 'Rester'),
+        h('button', { class: 'btn primary', onclick: () => (close(), leaveRoom()) }, 'Annuler la partie'),
+      ),
+    ),
+    { width: '420px' },
+  );
 }
 
 // Accès de débogage (tests automatisés, console).

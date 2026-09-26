@@ -1,7 +1,10 @@
 // Tests de non-régression pour les bugs trouvés en revue de code.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import WebSocket from 'ws';
 import { buildPatrol, patrolPose } from '../shared/patrol';
@@ -11,6 +14,9 @@ import { scoreHeist } from '../shared/scoring';
 import type { GuardObj } from '../shared/types';
 import type { HeistResult, S2C } from '../shared/protocol';
 import { Room, type SPlayer } from '../server/room';
+
+// Progression des joueurs écrite dans un dossier jetable.
+process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-data-'));
 
 class FakeWS {
   readyState = 1;

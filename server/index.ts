@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { C2S } from '../shared/protocol';
+import { getProgress } from './progress';
 import { cleanName, Room, type SPlayer } from './room';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -55,6 +56,12 @@ const server = http.createServer((req, res) => {
   if (pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    return;
+  }
+  if (pathname === '/api/progress') {
+    const session = new URL(req.url ?? '/', 'http://x').searchParams.get('session') ?? '';
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(getProgress(session.slice(0, 64))));
     return;
   }
   if (!fs.existsSync(DIST)) {
@@ -137,7 +144,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
           }
         }
         const look = Math.max(0, Math.min(7, Number(msg.look) | 0));
-        const res = r.join(session, name, look, ws);
+        const res = r.join(session, name, look, ws, msg.dev === true);
         if (typeof res === 'string') {
           ws.send(JSON.stringify({ t: 'error', msg: res, fatal: true }));
           return;
@@ -145,6 +152,10 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         room = r;
         player = res;
         return;
+      }
+      if (room?.closed) {
+        room = null;
+        player = null;
       }
       if (!room || !player) return;
       if (msg.t === 'leave') {
@@ -154,9 +165,10 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         player = null;
         // Si la session a été reprise dans un autre onglet, ce n'est plus à nous de la supprimer.
         if (p.ws !== ws) return;
-        r.disconnect(p, ws);
-        r.players.delete(p.id);
-        r.broadcastRoom();
+        if (r.leave(p, ws)) {
+          rooms.delete(r.code);
+          console.log(`[salle ${r.code}] dissoute (départ de l’hôte)`);
+        }
         return;
       }
       room.handle(player, msg);
@@ -166,7 +178,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
   });
   ws.on('close', () => {
     try {
-      if (room && player) room.disconnect(player, ws);
+      if (room && player && !room.closed) room.disconnect(player, ws);
     } catch (e) {
       console.error('Erreur à la déconnexion', e);
     }

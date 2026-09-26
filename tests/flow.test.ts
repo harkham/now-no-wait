@@ -1,10 +1,16 @@
 // Test d'intégration du serveur : salle, conception, test de plan, mécanismes, casse et score.
 // Horloge simulée : on remplace Date.now pour avancer le temps sans attendre.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
 import { Room, type SPlayer } from '../server/room';
+
+// Progression des joueurs écrite dans un dossier jetable.
+process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-data-'));
 
 let now = 1_700_000_000_000;
 Date.now = () => now;
@@ -132,7 +138,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   const hA = room.heist!;
   assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
   assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
-  assert.equal(hA.levelName, 'Banque Centrale');
+  assert.equal(hA.levelName, 'Bijouterie Lumière', 'premier bâtiment de la campagne');
   const runner = all.find((x) => hA.players.has(x.p.id))!;
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
@@ -162,6 +168,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(r.heist.arrests, 1);
   assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
   // L'hôte choisit un autre niveau, manche suivante : le Coureur change
+  a.p.progress = { cleared: 4, wins: 4 };
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
@@ -212,4 +219,30 @@ test('Laboratoire Zéro : badge → porte à badge → levier → grille du coff
   walk(room, a, lever.ix, lever.iy);
   a.send({ t: 'act', target: lever.o.id });
   assert.equal(w.solidAt(gate.x, gate.y, test.dyn), false, 'grille ouverte par le levier');
+});
+
+test('départ volontaire : un joueur s’en va, l’hôte dissout la partie', () => {
+  const room = new Room('QUIT');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  const c = join(room, 'Chloé');
+  assert.equal(room.leave(c.p, c.ws as never), false, 'un joueur qui part ne dissout rien');
+  assert.equal(room.players.size, 2);
+  a.send({ t: 'start' });
+  assert.ok(room.heist, 'casse en cours');
+  assert.equal(room.leave(a.p, a.ws as never), true, 'l’hôte dissout la partie');
+  assert.equal(room.closed, true);
+  assert.equal(room.heist, null, 'le casse est arrêté');
+  assert.equal(room.players.size, 0);
+  const err = b.ws.last('error');
+  assert.equal(err?.fatal, true, 'les autres sont renvoyés à l’accueil');
+  assert.equal(a.ws.last('error'), undefined, 'l’hôte ne reçoit pas le message');
+});
+
+test('Atelier : le départ de l’hôte ne détruit pas le plan des autres', () => {
+  const room = new Room('ATQT', 'atelier');
+  const a = join(room, 'Alice');
+  join(room, 'Bob');
+  assert.equal(room.leave(a.p, a.ws as never), false);
+  assert.equal(room.players.size, 1);
 });

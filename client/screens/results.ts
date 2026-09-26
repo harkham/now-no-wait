@@ -4,7 +4,7 @@ import { ALL_LAYERS, roleInfo } from '../../shared/roles';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { ReplayPlayer } from '../game/replay';
-import { leaveRoom, type Screen } from '../main';
+import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { store } from '../store';
 import { clear, h } from '../ui/dom';
@@ -235,7 +235,7 @@ export class ResultsScreen implements Screen {
         icon('check'),
         me?.ready ? `Prêt (${readyN}/${online.length})` : 'Je suis prêt',
       ),
-      h('button', { class: 'btn big ghost', onclick: () => leaveRoom() }, icon('exit'), 'Quitter'),
+      h('button', { class: 'btn big ghost', onclick: () => quitGame() }, icon('exit'), 'Quitter'),
     );
   }
 

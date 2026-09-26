@@ -2,7 +2,7 @@
 import { TEAMS } from '../../shared/constants';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
-import { leaveRoom, type Screen } from '../main';
+import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { store } from '../store';
 import { h } from '../ui/dom';
@@ -87,7 +87,7 @@ export class FinalScreen implements Screen {
             'Rejouer (retour au salon)',
           )
         : h('div', { class: 'muted' }, 'L’hôte peut relancer une partie.'),
-      h('button', { class: 'btn big ghost', onclick: () => leaveRoom() }, icon('exit'), 'Quitter'),
+      h('button', { class: 'btn big ghost', onclick: () => quitGame() }, icon('exit'), 'Quitter'),
     );
   }
 

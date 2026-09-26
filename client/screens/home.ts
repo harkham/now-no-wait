@@ -1,7 +1,7 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
 import { BX0, BY0, TEAMS } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
-import { presetLevel } from '../../shared/presets';
+import { CAMPAIGN, presetLevel } from '../../shared/presets';
 import { emptyDyn, type GuardObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { joinRoom, type Screen } from '../main';
@@ -11,6 +11,7 @@ import { LOOKS } from '../render/theme';
 import { store } from '../store';
 import { h, toast } from '../ui/dom';
 import { avatar, helpButton, icon, showRules, soundButton } from '../ui/common';
+import { lookButton } from './lobby';
 
 const L = (x: number, y: number): [number, number] => [BX0 + x, BY0 + y];
 
@@ -30,6 +31,7 @@ export class HomeScreen implements Screen {
   private raf = 0;
   private t0 = performance.now();
   private last = performance.now();
+  private unsub: () => void;
 
   constructor() {
     const bg = h('div', { class: 'home-bg' });
@@ -40,7 +42,8 @@ export class HomeScreen implements Screen {
     const renderLooks = () => {
       looks.innerHTML = '';
       LOOKS.forEach((lk, i) => {
-        const b = h('button', { class: 'look' + (i === store.look ? ' on' : ''), 'data-tip': lk.name }, avatar(i, -1, 46));
+        const b = lookButton(i, i === store.look, avatar(i, -1, 46));
+        if (i >= store.looks) return looks.appendChild(b);
         b.addEventListener('click', () => {
           store.setProfile(store.name, i);
           lookName.textContent = lk.name;
@@ -51,6 +54,26 @@ export class HomeScreen implements Screen {
       });
     };
     renderLooks();
+
+    // Progression (lue sur le serveur) et mode développeur.
+    const progressLine = h('div', { class: 'muted progress-line' });
+    const devLabel = h('span');
+    const devBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Débloque tous les bâtiments et toutes les dégaines', onclick: () => (sound.click(), store.setDev(!store.dev)) }, icon('bolt'), devLabel);
+    const renderProgress = () => {
+      // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
+      if (store.look >= store.looks) store.setProfile(store.name, 0);
+      lookName.textContent = LOOKS[store.look].name;
+      renderLooks();
+      const { cleared, wins } = store.progress;
+      progressLine.textContent = store.dev
+        ? 'Mode développeur : tout est débloqué'
+        : `Campagne ${Math.min(cleared + 1, CAMPAIGN.length)} / ${CAMPAIGN.length} · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
+      devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
+      devBtn.classList.toggle('dev-on', store.dev);
+    };
+    this.unsub = store.on('profile', renderProgress);
+    renderProgress();
+    void store.loadProgress();
 
     const ensureName = (): boolean => {
       const n = nameInput.value.trim();
@@ -102,7 +125,7 @@ export class HomeScreen implements Screen {
       { class: 'screen home' },
       bg,
       h('div', { class: 'home-shade' }),
-      h('div', { class: 'corner-tools' }, helpButton(), soundButton()),
+      h('div', { class: 'corner-tools' }, devBtn, helpButton(), soundButton()),
       h(
         'div',
         { class: 'home-ui' },
@@ -116,6 +139,7 @@ export class HomeScreen implements Screen {
           nameInput,
           h('div', { class: 'row look-row' }, h('label', { class: 'field-label' }, 'Dégaine'), lookName),
           looks,
+          progressLine,
           hasInvite
             ? h(
                 'div',
@@ -202,6 +226,7 @@ export class HomeScreen implements Screen {
   }
 
   destroy() {
+    this.unsub();
     cancelAnimationFrame(this.raf);
     this.stage.destroy();
   }

@@ -1,4 +1,5 @@
 // État global du client + petit bus d'événements.
+import { emptyProgress, looksUnlocked, type Progress } from '../shared/progress';
 import type { HeistInfo, PlayerInfo, RoomState, RoundResult } from '../shared/protocol';
 import type { Level } from '../shared/types';
 
@@ -31,7 +32,11 @@ function sessionId(): string {
 class Store {
   session = sessionId();
   name = load<string>('ct.name', '');
-  look = load<number>('ct.look', Math.floor(Math.random() * 8));
+  look = load<number>('ct.look', 0);
+  /** mode développeur : tous les bâtiments et toutes les dégaines */
+  dev = load<boolean>('ct.dev', false);
+  /** progression enregistrée sur le serveur (lue à l'accueil) */
+  progress: Progress = emptyProgress();
   me = '';
   room: RoomState | null = null;
   /** Plan de mon équipe (phase de conception). */
@@ -64,6 +69,25 @@ class Store {
 
   get isHost(): boolean {
     return !!this.player?.host;
+  }
+
+  /** Dégaines débloquées : celles annoncées par le serveur en partie, sinon d'après la progression. */
+  get looks(): number {
+    return this.player?.looks ?? looksUnlocked(this.progress, this.dev);
+  }
+
+  setDev(on: boolean) {
+    this.dev = on;
+    save('ct.dev', on);
+    this.emit('profile');
+  }
+
+  async loadProgress() {
+    try {
+      const r = await fetch(`/api/progress?session=${encodeURIComponent(this.session)}`);
+      if (r.ok) this.progress = await r.json();
+    } catch {}
+    this.emit('profile');
   }
 
   setProfile(name: string, look: number) {

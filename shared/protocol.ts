@@ -22,6 +22,10 @@ export interface PlayerInfo {
   host: boolean;
   online: boolean;
   ready: boolean;
+  /** dégaines débloquées (les `looks` premières) */
+  looks: number;
+  /** mode développeur : tout est débloqué */
+  dev: boolean;
 }
 
 /** Plan en cours d'édition dans l'Atelier. */
@@ -38,6 +42,10 @@ export interface CatalogEntry {
   key: string;
   name: string;
   author?: string;
+  /** rang dans la campagne (1 = premier bâtiment) */
+  n?: number;
+  /** pas encore débloqué par l'hôte */
+  locked?: boolean;
 }
 
 export interface RoomState {
@@ -202,7 +210,7 @@ export interface RoundResult {
 }
 
 export type C2S =
-  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean }
+  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
   | { t: 'settings'; settings: Partial<Settings> }

@@ -1,9 +1,10 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
+import { START_LOOKS } from '../../shared/progress';
 import { ROLE_LIST, RUNNER_INFO } from '../../shared/roles';
 import { sound } from '../audio/sound';
-import { leaveRoom, type Screen } from '../main';
+import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { LOOKS } from '../render/theme';
 import { store } from '../store';
@@ -24,17 +25,17 @@ export function levelList(): HTMLElement {
       h(
         'button',
         {
-          class: 'level-card' + (c.key === room.levelKey ? ' on' : ''),
-          disabled: !host && c.key !== room.levelKey,
+          class: 'level-card' + (c.key === room.levelKey ? ' on' : '') + (c.locked ? ' locked' : ''),
+          disabled: (!host && c.key !== room.levelKey) || c.locked,
           onclick: () => {
             if (!host) return;
             sound.click();
             net.send({ t: 'pick', key: c.key });
           },
         },
-        h('span', { class: 'lc-ic' }, icon(c.key.startsWith('plan:') ? 'save' : 'map')),
+        h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : 'plan tout prêt'),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.locked ? `Niveau ${c.n} · réussissez le précédent` : `Niveau ${c.n}`),
       ),
     ),
   );
@@ -93,12 +94,20 @@ export class LobbyScreen implements Screen {
           { class: 'row' },
           helpButton(),
           soundButton(),
-          h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie', onclick: () => leaveRoom() }, icon('exit')),
+          h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie (Échap)', onclick: () => quitGame() }, icon('exit')),
         ),
       ),
       h('div', { class: 'lobby-main' }, this.crew, this.center, this.levels),
     );
     this.unsub.push(store.on('room', () => this.render()));
+    // Échap : sort du champ de saisie, sinon quitte le salon.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.activeElement === this.nameInput) return this.nameInput.blur();
+      quitGame();
+    };
+    window.addEventListener('keydown', onKey);
+    this.unsub.push(() => window.removeEventListener('keydown', onKey));
     this.render();
     sound.music('lobby');
   }
@@ -135,6 +144,7 @@ export class LobbyScreen implements Screen {
             'div',
             { class: 'badges' },
             p.id === store.me ? h('span', { class: 'chip' }, 'Vous') : null,
+            p.dev ? h('span', { class: 'chip warn', 'data-tip': 'Mode développeur : tout est débloqué' }, 'DEV') : null,
             p.host ? h('span', { class: 'crown', 'data-tip': 'Hôte de la partie' }, icon('crown')) : null,
             !p.online ? h('span', { class: 'chip warn' }, 'Hors ligne') : null,
           ),
@@ -167,8 +177,10 @@ export class LobbyScreen implements Screen {
       net.send({ t: 'settings', settings: { [k]: v } });
     };
     const looks = h('div', { class: 'looks small' });
+    const current = store.player?.look ?? store.look;
     LOOKS.forEach((lk, i) => {
-      const b = h('button', { class: 'look' + (i === store.look ? ' on' : ''), 'data-tip': lk.name }, avatar(i, store.team, 36));
+      const b = lookButton(i, i === current, avatar(i, store.team, 36));
+      if (i >= store.looks) return looks.append(b);
       b.addEventListener('click', () => {
         store.setProfile(store.name, i);
         net.send({ t: 'look', look: i });
@@ -224,6 +236,14 @@ export class LobbyScreen implements Screen {
   destroy() {
     this.unsub.forEach((u) => u());
   }
+}
+
+/** Bouton de dégaine, verrouillé tant que le joueur n'a pas réussi assez de casses. */
+export function lookButton(i: number, on: boolean, portrait: HTMLElement): HTMLButtonElement {
+  const name = LOOKS[i].name;
+  if (i < store.looks) return h('button', { class: 'look' + (on ? ' on' : ''), 'data-tip': name }, portrait);
+  const n = i - START_LOOKS + 1;
+  return h('button', { class: 'look locked', disabled: true, 'data-tip': `${name} · après ${n} casse${n > 1 ? 's' : ''} réussi${n > 1 ? 's' : ''}` }, portrait, h('span', { class: 'look-lock' }, icon('lock')));
 }
 
 function setting(label: string, desc: string, control: HTMLElement) {

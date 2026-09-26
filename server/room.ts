@@ -4,13 +4,15 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { presetLevel, PRESET_SPECS } from '../shared/presets';
+import { CAMPAIGN, presetLevel, PRESET_SPECS } from '../shared/presets';
+import { afterWin, campaignIndex, levelLocked, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
 import { assignRoles, RUNNER } from '../shared/roles';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
 import { getPlan, listPlans, savePlan } from './plans';
+import { getProgress, setProgress } from './progress';
 
 export interface SPlayer {
   id: string;
@@ -21,6 +23,8 @@ export interface SPlayer {
   ws: WebSocket | null;
   ready: boolean;
   lastSeen: number;
+  dev: boolean;
+  progress: Progress;
 }
 
 interface PlanState {
@@ -34,16 +38,16 @@ const DEBUG = process.env.CT_DEBUG === '1';
 const BRIEFING_MS = DEBUG ? 3000 : 10000;
 const TEST_COUNTDOWN_MS = 2500;
 const ROUND_END_DELAY = 4500;
-const DEFAULT_LEVEL = 'preset:banque';
+const DEFAULT_LEVEL = `preset:${CAMPAIGN[0]}`;
 
 function freshPlan(): PlanState {
   return { level: createBaseLevel(), version: 1, validated: -1, name: '' };
 }
 
-/** Catalogue des niveaux jouables : plans tout prêts puis plans de l'Atelier. */
+/** Catalogue des niveaux jouables : la campagne dans l'ordre puis les plans de l'Atelier. */
 export function catalog(): CatalogEntry[] {
   return [
-    ...Object.entries(PRESET_SPECS).map(([key, s]) => ({ key: `preset:${key}`, name: s.name })),
+    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1 })),
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
   ];
 }
@@ -78,6 +82,8 @@ export class Room {
   history: RoundResult[] = [];
   score = 0;
   emptySince = 0;
+  /** Partie dissoute (l'hôte est parti) : plus aucun message n'est traité. */
+  closed = false;
   /** Ordre des joueurs pour la rotation du Coureur et des postes (tiré au début de la partie). */
   private order: string[] = [];
   private hid = 0;
@@ -91,7 +97,7 @@ export class Room {
   }
 
   // ── Connexions ────────────────────────────────────────────
-  join(session: string, name: string, look: number, ws: WebSocket): SPlayer | string {
+  join(session: string, name: string, look: number, ws: WebSocket, dev = false): SPlayer | string {
     let p = [...this.players.values()].find((q) => q.session === session);
     if (p) {
       if (p.ws && p.ws !== ws) {
@@ -102,6 +108,7 @@ export class Room {
       p.ws = ws;
       p.name = name || p.name;
       p.lastSeen = Date.now();
+      p.dev = dev;
     } else {
       if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
       if (this.players.size >= 12) return 'La salle est pleine';
@@ -114,7 +121,10 @@ export class Room {
         ws,
         ready: false,
         lastSeen: Date.now(),
+        dev,
+        progress: getProgress(session),
       };
+      if (look >= looksUnlocked(p.progress, dev)) p.look = 0;
       this.players.set(p.id, p);
     }
     if (!this.hostId || !this.players.get(this.hostId)?.ws) this.hostId = p.id;
@@ -162,6 +172,21 @@ export class Room {
     this.broadcastRoom();
   }
 
+  /** Départ volontaire. L'hôte d'une partie qui s'en va la dissout (renvoie true). */
+  leave(p: SPlayer, ws: WebSocket): boolean {
+    if (this.kind === 'game' && p.id === this.hostId) {
+      this.closed = true;
+      this.heist = null;
+      this.broadcast({ t: 'error', msg: 'L’hôte a quitté la partie', fatal: true }, p.id);
+      this.players.clear();
+      return true;
+    }
+    this.disconnect(p, ws);
+    this.players.delete(p.id);
+    this.broadcastRoom();
+    return false;
+  }
+
   // ── Envoi ─────────────────────────────────────────────────
   send(id: string, msg: S2C) {
     const p = this.players.get(id);
@@ -198,13 +223,15 @@ export class Room {
         host: p.id === this.hostId,
         online: !!p.ws,
         ready: p.ready,
+        looks: looksUnlocked(p.progress, p.dev),
+        dev: p.dev,
       })),
       phaseEndsAt: this.phaseEndsAt,
       levelKey: this.levelKey,
       levelName: resolveName(this.levelKey),
       score: this.score,
       plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
-      catalog: catalog(),
+      catalog: catalog().map((c) => (this.locked(c.key) ? { ...c, locked: true } : c)),
       history: this.history.map((r) => ({ ...r, level: null, heist: { ...r.heist, replay: { dt: 0, ids: [], frames: [], events: [] } } })),
     };
   }
@@ -225,6 +252,7 @@ export class Room {
         this.broadcastRoom();
         return;
       case 'look':
+        if ((m.look | 0) >= looksUnlocked(p.progress, p.dev)) return;
         p.look = Math.max(0, Math.min(7, m.look | 0));
         this.broadcastRoom();
         return;
@@ -241,12 +269,13 @@ export class Room {
       }
       case 'pick':
         if (this.kind !== 'game' || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
-        if (!resolveLevel(String(m.key ?? ''))) return;
+        if (!resolveLevel(String(m.key ?? '')) || this.locked(String(m.key))) return;
         this.levelKey = String(m.key);
         this.broadcastRoom();
         return;
       case 'start':
         if (this.kind !== 'game' || p.id !== this.hostId || this.phase !== 'lobby') return;
+        if (this.locked(this.levelKey)) return this.send(p.id, { t: 'toast', msg: 'Ce bâtiment n’est pas encore débloqué : choisissez-en un autre', kind: 'warn' });
         this.startGame();
         return;
       case 'edit':
@@ -316,6 +345,12 @@ export class Room {
         this.resetToLobby();
         return;
     }
+  }
+
+  /** Bâtiment de la campagne que l'hôte n'a pas encore débloqué. */
+  private locked(key: string): boolean {
+    const host = this.players.get(this.hostId);
+    return !!host && levelLocked(key, host.progress, host.dev);
   }
 
   private instanceOf(id: string): HeistInstance | undefined {
@@ -446,6 +481,7 @@ export class Room {
     const heist = h.result();
     const { lines, total } = scoreHeist(heist, this.settings.heistTime, true);
     this.score += total;
+    if (heist.success) this.rewardWin([...h.players.keys(), ...h.operators.keys()]);
     const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };
     this.history.push(result);
     this.heist = null;
@@ -454,6 +490,20 @@ export class Room {
     for (const p of this.players.values()) p.ready = false;
     this.broadcast({ t: 'round', result });
     this.broadcastRoom();
+  }
+
+  /** Casse réussi : chaque membre de l'équipe progresse (bâtiment suivant, nouvelle dégaine). */
+  private rewardWin(ids: string[]) {
+    const next = CAMPAIGN[campaignIndex(this.levelKey) + 1];
+    for (const id of ids) {
+      const p = this.players.get(id);
+      if (!p) continue;
+      const before = p.progress;
+      p.progress = afterWin(before, this.levelKey);
+      setProgress(p.session, p.progress);
+      if (p.progress.cleared > before.cleared && next) this.send(id, { t: 'toast', msg: `Nouveau bâtiment débloqué : ${PRESET_SPECS[next].name}`, kind: 'good' });
+      if (looksUnlocked(p.progress, false) > looksUnlocked(before, false)) this.send(id, { t: 'toast', msg: 'Nouvelle dégaine débloquée !', kind: 'good' });
+    }
   }
 
   private checkReady() {

@@ -52,6 +52,7 @@ export const ICONS = {
   ff: s('<path d="M4 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor" fill-opacity=".2"/>'),
   back: s('<path d="M15 5l-7 7 7 7"/>'),
   plus: s('<path d="M12 5v14M5 12h14"/>'),
+  lock: s('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'),
   save: s('<path d="M5 3h11l3 3v13a2 2 0 01-2 2H7a2 2 0 01-2-2z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
   route: s('<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5" stroke-dasharray="2.5 2.5"/>'),
 };
