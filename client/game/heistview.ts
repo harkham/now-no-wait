@@ -1,0 +1,910 @@
+// Vue de casse : simulation locale du joueur, détection, interactions, interpolation des coéquipiers,
+// HUD et rendu. Sert au vrai casse, aux tests de plan et au mode spectateur.
+import { moveCircle } from '../../shared/collision';
+import {
+  CHANNELS,
+  EMP_CHARGES,
+  GUARD_TOUCH,
+  IMMUNITY_TIME,
+  INTERACT_RANGE,
+  KEY_COLORS,
+  PLAYER_R,
+  PLAYER_SPEED,
+  SCORE,
+  SPEED_WITH_DIAMOND,
+  SPEED_WITH_VALUABLE,
+  SUSP_DECAY,
+  TEAMS,
+  TERMINAL_ACTIVE,
+  VALUABLE_COUNT,
+  VALUABLE_TYPES,
+} from '../../shared/constants';
+import { lerpAngle } from '../../shared/geometry';
+import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../../shared/protocol';
+import { fmtMoney, fmtTime } from '../../shared/scoring';
+import { emptyDyn, type Dyn } from '../../shared/types';
+import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
+import { sound } from '../audio/sound';
+import { net } from '../net';
+import { Scene, type Actor } from '../render/scene';
+import { Stage } from '../render/stage';
+import { PLAYER_ACCENTS } from '../render/theme';
+import { store } from '../store';
+import { avatar, icon } from '../ui/common';
+import { clear, h, toast } from '../ui/dom';
+import { Keys } from './input';
+
+interface Local {
+  x: number;
+  y: number;
+  a: number;
+  moving: boolean;
+  walk: number;
+  susp: number;
+  st: number;
+  carry: string | null;
+  emp: number;
+  immuneUntil: number;
+  pendingCaught: number;
+  lastSend: number;
+  stepAcc: number;
+}
+
+interface Cand {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  label: string;
+  hold: boolean;
+  deny?: boolean;
+}
+
+interface Remote {
+  buf: { t: number; x: number; y: number; a: number; m: number }[];
+  walk: number;
+  snap: PSnap;
+}
+
+export interface HeistViewOpts {
+  onLeave?: () => void;
+  onEnded?: (r: HeistResult, validated: boolean) => void;
+  title?: string;
+}
+
+export class HeistView {
+  el: HTMLElement;
+  info: HeistInfo;
+  world: World;
+  private stage: Stage;
+  private scene: Scene;
+  private keys: Keys | null = null;
+  private raf = 0;
+  private last = performance.now();
+  private snap: HeistSnap | null = null;
+  private remote = new Map<string, Remote>();
+  private me: Local | null = null;
+  private dyn: Dyn = emptyDyn();
+  private offs: (() => void)[] = [];
+  private hold: string | null = null;
+  private target: Cand | null = null;
+  private watchers = new Map<string, number>();
+  private pings: { x: number; y: number; t0: number; color: string }[] = [];
+  private names = new Map<string, { name: string; look: number; team: number }>();
+  private ended = false;
+  private lastCount = 99;
+  private hudAcc = 1;
+  private hackAcc = 0;
+  private lastVault = 0;
+  private bannerTimer = 0;
+  private perf = { acc: 0, n: 0 };
+  private hud!: {
+    timer: HTMLElement;
+    timerBox: HTMLElement;
+    team: HTMLElement;
+    obj: HTMLElement;
+    feed: HTMLElement;
+    prompt: HTMLElement;
+    keybar: HTMLElement;
+    banner: HTMLElement;
+    brief: HTMLElement;
+    briefCount: HTMLElement;
+  };
+
+  constructor(
+    container: HTMLElement,
+    info: HeistInfo,
+    private opts: HeistViewOpts = {},
+  ) {
+    this.info = info;
+    for (const p of info.players) this.names.set(p.id, { name: p.name, look: p.look, team: p.team });
+    this.el = h('div', { class: 'heist-view', style: { position: 'absolute', inset: '0' } });
+    const canvasBox = h('div', { class: 'h-canvas' });
+    this.el.append(canvasBox);
+    container.append(this.el);
+    this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
+    this.scene = new Scene(this.stage, info.level, TEAMS[info.team].color);
+    this.world = this.scene.world;
+    // Le coffre, cible du casse, figure toujours sur le plan.
+    this.scene.discovered.add(this.world.vault.id);
+    this.stage.onResize = () => {
+      this.fitPads();
+      this.scene.rebuild();
+    };
+    this.fitPads();
+    this.buildHud();
+    const robber = info.role === 'robber' && info.players.some((p) => p.id === store.me);
+    if (robber) {
+      const i = info.players.findIndex((p) => p.id === store.me);
+      const [x, y] = this.world.entry.spawns[i % this.world.entry.spawns.length];
+      this.me = { x, y, a: -Math.PI / 2, moving: false, walk: 0, susp: 0, st: 0, carry: null, emp: EMP_CHARGES, immuneUntil: 0, pendingCaught: 0, lastSend: 0, stepAcc: 0 };
+      this.keys = new Keys();
+      this.keys.onPress = (code) => this.onPress(code);
+      this.keys.onRelease = (code) => this.onRelease(code);
+      canvasBox.addEventListener('pointerdown', (e) => {
+        const w = this.stage.toWorld(e.clientX, e.clientY);
+        net.send({ t: 'mark', x: w.x, y: w.y });
+      });
+    }
+    this.offs.push(
+      net.on('snap', (m) => m.h === info.id && this.onSnap(m.s)),
+      net.on('hev', (m) => m.h === info.id && this.onEvent(m.ev)),
+      net.on('hend', (m) => m.h === info.id && this.onEnd(m.result, m.validated)),
+      net.on('mark', (m) => {
+        const pi = store.room?.players.findIndex((p) => p.id === m.id) ?? 0;
+        this.pings.push({ x: m.x, y: m.y, t0: Date.now(), color: PLAYER_ACCENTS[Math.max(0, pi) % PLAYER_ACCENTS.length] });
+        if (this.pings.length > 6) this.pings.shift();
+        sound.tick();
+      }),
+    );
+    this.raf = requestAnimationFrame(() => this.frame());
+    (window as unknown as { __heist: HeistView }).__heist = this;
+  }
+
+  /** Carte la plus grande possible, sans que le HUD latéral ne recouvre le bâtiment. */
+  private fitPads() {
+    const W = this.stage.w,
+      H = this.stage.h;
+    let s = W > 1150 ? Math.min((W / 2 - 290) / 14, (H - 110) / 20) : Math.min((W - 24) / 32, (H - 110) / 20);
+    s = Math.max(10, s);
+    const px = Math.max(8, (W - 32 * s) / 2),
+      py = Math.max(8, (H - 20 * s) / 2);
+    this.stage.pad = { l: px, r: px, t: py, b: py };
+    this.stage.fit();
+  }
+
+  get t(): number {
+    return (net.now() - this.info.startAt) / 1000;
+  }
+
+  get isRobber(): boolean {
+    return !!this.me;
+  }
+
+  get isEnded(): boolean {
+    return this.ended;
+  }
+
+  // ── HUD ─────────────────────────────────────────────────
+  private buildHud() {
+    const title = this.opts.title ?? (this.info.mode === 'test' ? 'Test du plan' : this.isRobberInfo() ? 'Le casse' : 'En direct');
+    const timer = h('div', { class: 'tt' }, fmtTime(this.info.duration));
+    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title));
+    const team = h('div', { class: 'hud hud-team panel' });
+    const obj = h('div', { class: 'hud hud-obj panel' });
+    const feed = h('div', { class: 'hud hud-feed' });
+    const prompt = h('div', { class: 'prompt floating hidden' });
+    const keybar = h('div', { class: 'keybar' });
+    const bottom = h('div', { class: 'hud hud-bottom' }, keybar);
+    const banner = h('div', { class: 'banner hidden' });
+    const briefCount = h('div', { class: 'brief-count' }, '');
+    const brief = this.buildBriefing(briefCount);
+    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, brief);
+    if (this.opts.onLeave) {
+      const b = h(
+        'div',
+        { class: 'test-banner', style: { top: '92px' } },
+        h('span', { class: 'rec' }),
+        'Test en cours — réussissez le casse pour valider le plan',
+        h('button', { class: 'btn small danger', onclick: () => this.opts.onLeave?.() }, icon('x'), 'Quitter le test'),
+      );
+      this.el.append(b);
+    }
+    if (!this.isRobberInfo()) {
+      const robbers = TEAMS[this.info.team];
+      const tag = h(
+        'div',
+        { class: 'hud spectate-tag' },
+        icon('eye'),
+        this.info.mode === 'test'
+          ? 'Test en cours'
+          : this.info.team === store.team
+            ? `Vous regardez ${robbers.name.toLowerCase()} en action`
+            : `${robbers.name} cambriolent VOTRE bâtiment !`,
+      );
+      tag.style.color = robbers.color;
+      this.el.append(tag);
+      keybar.classList.add('hidden');
+    }
+    this.hud = { timer, timerBox, team, obj, feed, prompt, keybar, banner, brief, briefCount };
+    this.updateHud();
+  }
+
+  private isRobberInfo() {
+    return this.info.role === 'robber' && this.info.players.some((p) => p.id === store.me);
+  }
+
+  private buildBriefing(count: HTMLElement): HTMLElement {
+    const own = this.info.target === this.info.team;
+    const targetName = own ? 'Votre propre plan' : store.room?.teams[this.info.target]?.levelName ?? 'Bâtiment adverse';
+    const isTest = this.info.mode === 'test';
+    const obj = (ic: Parameters<typeof icon>[0], text: string) => h('div', { class: 'brief-obj' }, h('div', { class: 'ic' }, icon(ic)), text);
+    const el = h(
+      'div',
+      { class: 'briefing' + (this.isRobberInfo() ? '' : ' hidden') },
+      h(
+        'div',
+        { class: 'brief-card panel' },
+        h('div', { class: 'kicker' }, isTest ? 'Répétition générale' : 'Briefing — cible'),
+        h('div', { class: 'target', style: { color: TEAMS[this.info.target].color } }, targetName),
+        h(
+          'div',
+          { class: 'muted' },
+          isTest
+            ? 'Réussissez le casse de votre propre plan pour le valider.'
+            : !this.info.validated
+              ? 'Leur plan n’a pas été validé : même en cas d’échec, vous toucherez 1 000 000 €.'
+              : 'Le plan de ce bâtiment a été validé par ses concepteurs : c’est faisable.',
+        ),
+        h(
+          'div',
+          { class: 'brief-objs' },
+          obj('vault', 'Percez le coffre (à plusieurs, c’est plus rapide)'),
+          obj('diamond', 'Emportez le diamant'),
+          obj('exit', 'Ramenez-le au van'),
+        ),
+        h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px' } }, `Bonus : ${VALUABLE_COUNT} objets de valeur, ${fmtMoney(SCORE.valuable)} chacun s’ils sont au van avant le diamant.`),
+        count,
+      ),
+    );
+    return el;
+  }
+
+  private updateHud() {
+    const t = this.t;
+    const s = this.snap;
+    // Minuteur
+    const remain = t < 0 ? this.info.duration : Math.max(0, this.info.duration - t);
+    this.hud.timer.textContent = fmtTime(remain);
+    this.hud.timerBox.classList.toggle('urgent', t >= 0 && remain <= 30 && !this.ended);
+    // Équipe
+    const team = this.hud.team;
+    clear(team);
+    team.append(h('div', { class: 'kicker', style: { color: TEAMS[this.info.team].color } }, TEAMS[this.info.team].name));
+    const players = s?.p ?? this.info.players.map((p) => ({ id: p.id, st: 0, c: null, e: EMP_CHARGES, rt: 0 }) as unknown as PSnap);
+    for (const p of players) {
+      const n = this.names.get(p.id);
+      if (!n) continue;
+      const item = p.c ? s?.items.find((i) => i.id === p.c) : null;
+      const status = p.st === 1 ? `Arrêté · ${Math.max(0, Math.ceil(p.rt - t))} s` : item ? (item.k === 'diamond' ? '💎 le diamant' : `🖼 ${VALUABLE_TYPES[item.type]}`) : 'En mission';
+      team.append(
+        h(
+          'div',
+          { class: 'hm' + (p.st === 1 ? ' arrested' : '') },
+          avatar(n.look, n.team, 34),
+          h('div', null, h('div', null, n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
+          h('span', { 'data-tip': 'Brouilleur IEM', style: { opacity: p.e > 0 ? '1' : '0.25', color: '#5ce1ff' } }, icon('bolt')),
+        ),
+      );
+    }
+    // Objectifs
+    const obj = this.hud.obj;
+    clear(obj);
+    const vaultOpen = !!s?.vo;
+    const diamond = s?.items.find((i) => i.k === 'diamond');
+    const carrying = !!diamond?.c;
+    const secured = !!diamond?.sec;
+    const row = (done: boolean, cur: boolean, text: string, extra: string | null = null) =>
+      h('div', { class: 'obj' + (done ? ' done' : cur ? ' cur' : '') }, h('div', { class: 'ck' }, done ? icon('check') : null), text, extra ? h('span', { class: 'mono muted', style: { fontSize: '12px' } }, extra) : h('span'));
+    obj.append(
+      h('div', { class: 'kicker' }, 'Objectifs'),
+      row(vaultOpen, !vaultOpen, 'Percer le coffre', !vaultOpen && (s?.vault ?? 0) > 0 ? `${Math.round((s?.vault ?? 0) * 100)} %` : null),
+      row(carrying || secured, vaultOpen && !carrying && !secured, 'Prendre le diamant'),
+      row(secured, carrying, 'Le ramener au van'),
+      h('div', { class: 'divider' }),
+      row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`),
+    );
+    if (s?.keys.length)
+      obj.append(
+        h(
+          'div',
+          { class: 'row', style: { gap: '8px', fontSize: '12px', fontWeight: '700', color: 'var(--muted)' } },
+          'Badges',
+          h('div', { class: 'keys-row' }, ...s.keys.map((k) => h('span', { class: 'kc', style: { background: KEY_COLORS[k].color, color: KEY_COLORS[k].color }, 'data-tip': `Badge ${KEY_COLORS[k].name}` }))),
+        ),
+      );
+    // Barre de touches
+    if (this.me) {
+      const kb = this.hud.keybar;
+      clear(kb);
+      kb.append(
+        h('span', null, h('kbd', null, 'E'), 'Interagir'),
+        h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
+        h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`),
+        h('span', null, 'Clic', ' Signaler'),
+      );
+    }
+  }
+
+  private feed(text: string, kind: 'good' | 'bad' | 'info' | 'other' = 'info') {
+    const el = h('div', { class: 'feed-item ' + kind }, text);
+    this.hud.feed.prepend(el);
+    while (this.hud.feed.children.length > 5) this.hud.feed.lastChild!.remove();
+    setTimeout(() => {
+      el.style.transition = 'opacity .6s';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 700);
+    }, 7000);
+  }
+
+  /** Message externe (progression de l'autre casse). */
+  pushFeed(text: string, kind: 'good' | 'bad' | 'info' | 'other' = 'other') {
+    this.feed(text, kind);
+  }
+
+  private banner(big: string, sub: string, color = '#fff', ms = 2200) {
+    const b = this.hud.banner;
+    clear(b);
+    b.append(h('div', { class: 'banner-inner' }, h('div', { class: 'big', style: { color } }, big), sub ? h('div', { class: 'sub' }, sub) : null));
+    b.classList.remove('hidden');
+    clearTimeout(this.bannerTimer);
+    if (ms > 0) this.bannerTimer = window.setTimeout(() => b.classList.add('hidden'), ms);
+  }
+
+  // ── Réseau ──────────────────────────────────────────────
+  private onSnap(s: HeistSnap) {
+    this.snap = s;
+    this.dyn.ch = s.ch;
+    this.dyn.emps = s.emps;
+    this.dyn.alarms = s.alarms;
+    this.dyn.vaultOpen = s.vo;
+    this.dyn.unlocked = {};
+    for (const id of s.unl) this.dyn.unlocked[id] = true;
+    for (const p of s.p) {
+      let r = this.remote.get(p.id);
+      if (!r) {
+        r = { buf: [], walk: 0, snap: p };
+        this.remote.set(p.id, r);
+      }
+      r.snap = p;
+      const lastB = r.buf[r.buf.length - 1];
+      if (!lastB || s.t > lastB.t) r.buf.push({ t: s.t, x: p.x, y: p.y, a: p.a, m: p.m });
+      if (r.buf.length > 30) r.buf.shift();
+      if (!this.names.has(p.id)) {
+        const rp = store.room?.players.find((q) => q.id === p.id);
+        if (rp) this.names.set(p.id, { name: rp.name, look: rp.look, team: rp.team });
+      }
+    }
+    const me = this.me;
+    const mine = s.p.find((p) => p.id === store.me);
+    if (me && mine) {
+      me.carry = mine.c;
+      me.emp = mine.e;
+      if (mine.st === 1 && me.st === 0) {
+        me.st = 1;
+        this.releaseHold();
+      } else if (mine.st === 0 && me.st === 1 && !me.pendingCaught) {
+        me.st = 0;
+      }
+      if (me.pendingCaught && mine.st === 0 && performance.now() - me.pendingCaught > 900) {
+        me.pendingCaught = 0;
+        me.susp = 0.6;
+      }
+      if (mine.st === 1) {
+        me.pendingCaught = 0;
+        // Arrêté : la position fait foi côté serveur (utile après un rechargement de page).
+        me.x = mine.x;
+        me.y = mine.y;
+      }
+      // Désynchronisation importante : on se recale sur le serveur.
+      if (mine.st === 0 && !me.pendingCaught && Math.hypot(mine.x - me.x, mine.y - me.y) > 3.5) {
+        me.x = mine.x;
+        me.y = mine.y;
+      }
+    }
+    // Fin du casse déjà actée (message de fin manqué, par exemple après une reconnexion).
+    if (s.done && !this.ended) {
+      this.ended = true;
+      this.releaseHold();
+      sound.drill(false);
+      sound.suspicion(0);
+      this.banner(s.done === 1 ? 'CASSE TERMINÉ' : 'TEMPS ÉCOULÉ', s.done === 1 ? 'Le diamant est à l’abri.' : '', s.done === 1 ? '#ffcc4d' : '#ff8a95', 0);
+    }
+  }
+
+  private who(id: string): string {
+    return id === store.me ? 'Vous' : this.names.get(id)?.name ?? '???';
+  }
+
+  private onEvent(ev: HeistEvent) {
+    const me = this.me;
+    const t = this.t;
+    const isMe = 'id' in ev && ev.id === store.me;
+    switch (ev.k) {
+      case 'arrest': {
+        sound.caught();
+        sound.alarm();
+        this.scene.fx.shake = Math.max(this.scene.fx.shake, 0.6);
+        this.scene.fx.flash = 0.7;
+        this.scene.fx.flashColor = '255, 40, 70';
+        this.scene.fx.ring(ev.x, ev.y, '#ff4d5e', 2.2);
+        if (isMe && me) {
+          me.st = 1;
+          me.pendingCaught = 0;
+          me.susp = 1;
+          this.releaseHold();
+          const alone = (this.snap?.p.length ?? this.info.players.length) <= 1;
+          this.banner('ARRÊTÉ !', alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.', '#ff4d5e');
+        }
+        this.feed(`🚨 ${this.who(ev.id)} ${isMe ? 'vous êtes fait' : 's’est fait'} pincer !`, 'bad');
+        break;
+      }
+      case 'free':
+        sound.freed();
+        if (isMe && me) {
+          me.st = 0;
+          me.susp = 0;
+          me.immuneUntil = t + IMMUNITY_TIME;
+          this.banner('LIBÉRÉ !', `Merci ${this.who(ev.by)} !`, '#3ddc97', 1400);
+        }
+        this.feed(`🔓 ${this.who(ev.id)} libéré par ${this.who(ev.by)}`, 'good');
+        break;
+      case 'respawn':
+        if (isMe && me) {
+          me.x = ev.x;
+          me.y = ev.y;
+          me.st = 0;
+          me.susp = 0;
+          me.pendingCaught = 0;
+          me.immuneUntil = t + IMMUNITY_TIME;
+        }
+        break;
+      case 'pick': {
+        sound.pickup();
+        const it = this.snap?.items.find((i) => i.id === ev.item);
+        if (it) this.scene.fx.glint(it.x, it.y, '#bff6ff');
+        if (ev.kind === 'diamond') {
+          this.feed(`💎 ${this.who(ev.id)} ${isMe ? 'tenez' : 'tient'} le diamant !`, 'good');
+          if (isMe) this.banner('LE DIAMANT !', 'Filez au van, vite !', '#8ff0ff', 1800);
+        } else this.feed(`🖼 ${this.who(ev.id)} : ${VALUABLE_TYPES[it?.type ?? 0]} dérobé`, 'info');
+        break;
+      }
+      case 'dropped':
+        this.feed(`${this.who(ev.id)} ${isMe ? 'lâchez' : 'lâche'} ${ev.item === 'diamond' ? 'le diamant' : 'un objet'}`, 'info');
+        break;
+      case 'vault': {
+        sound.vaultOpen();
+        const v = this.world.vault;
+        this.scene.fx.spark(v.x + 1, v.y + 1, 30, '#ffd27a');
+        this.scene.fx.ring(v.x + 1, v.y + 1, '#ffcc4d', 2.5);
+        this.banner('COFFRE OUVERT', 'Le diamant est à vous', '#ffcc4d', 1800);
+        this.feed('🔐 Le coffre est ouvert !', 'good');
+        break;
+      }
+      case 'secure': {
+        sound.secure();
+        const v = this.world.entry.van;
+        this.scene.fx.text(v.x, v.y - 0.5, ev.kind === 'diamond' ? `+${fmtMoney(SCORE.diamond)}` : `+${fmtMoney(SCORE.valuable)}`, '#ffcc4d', ev.kind === 'diamond');
+        this.scene.fx.glint(v.x, v.y, '#ffe9a0');
+        this.feed(ev.kind === 'diamond' ? '💰 Le diamant est dans le van !' : `💰 Objet de valeur mis à l’abri (${this.who(ev.id)})`, 'good');
+        break;
+      }
+      case 'key':
+        sound.key();
+        this.feed(`🪪 Badge ${KEY_COLORS[ev.color].name} récupéré`, 'good');
+        break;
+      case 'unlock':
+        sound.unlockDoor();
+        break;
+      case 'lever':
+        sound.lever();
+        break;
+      case 'hack': {
+        sound.hackDone();
+        const tm = this.world.terminals.find((x) => x.id === ev.terminal);
+        if (tm) this.feed(`💻 Terminal piraté : circuit ${CHANNELS[tm.channel].short} actif ${TERMINAL_ACTIVE} s`, 'good');
+        break;
+      }
+      case 'emp':
+        sound.emp();
+        this.scene.fx.ring(ev.x, ev.y, '#8fe9ff', 3.6, 0.8);
+        this.scene.fx.flash = 0.5;
+        this.scene.fx.flashColor = '120, 220, 255';
+        this.feed(`⚡ ${this.who(ev.id)} ${isMe ? 'déclenchez' : 'déclenche'} un brouilleur`, 'info');
+        break;
+      case 'deny':
+        if (isMe) {
+          toast(ev.msg, 'warn');
+          sound.error();
+        }
+        break;
+      case 'end':
+        break;
+    }
+    this.hudAcc = 1;
+  }
+
+  private onEnd(r: HeistResult, validated: boolean) {
+    if (this.ended) return;
+    this.ended = true;
+    this.releaseHold();
+    sound.drill(false);
+    sound.suspicion(0);
+    const isTest = this.info.mode === 'test';
+    if (r.success) {
+      sound.success();
+      const v = this.world.entry.van;
+      this.scene.fx.confetti(v.x, v.y, 90);
+      this.banner(
+        isTest ? (validated ? 'PLAN VALIDÉ !' : 'CASSE RÉUSSI') : 'CASSE RÉUSSI !',
+        isTest ? (validated ? 'Votre plan est faisable : l’adversaire ne touchera pas de compensation.' : 'Mais le plan a été modifié entre-temps : relancez un test.') : `en ${fmtTime(r.time)} · ${r.valuables} objet${r.valuables > 1 ? 's' : ''} de valeur`,
+        '#ffcc4d',
+        0,
+      );
+    } else {
+      sound.fail();
+      this.banner(isTest ? 'TEST TERMINÉ' : 'TEMPS ÉCOULÉ', isTest ? 'Le plan n’est pas validé.' : 'Le diamant vous a échappé…', '#ff8a95', 0);
+    }
+    this.opts.onEnded?.(r, validated);
+  }
+
+  // ── Entrées ─────────────────────────────────────────────
+  private onPress(code: string) {
+    const me = this.me;
+    if (!me) return;
+    if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
+      if (me.st !== 0 || this.t < 0 || this.ended) return;
+      const c = this.target;
+      if (!c) return;
+      if (c.deny) {
+        toast(c.label, 'warn');
+        sound.error();
+        return;
+      }
+      net.send({ t: 'act', target: c.id });
+      if (c.hold) this.hold = c.id;
+    } else if (code === 'KeyG') {
+      if (me.carry) net.send({ t: 'drop' });
+    } else if (code === 'KeyF') {
+      if (me.st !== 0 || this.t < 0 || this.ended) return;
+      if (me.emp > 0) net.send({ t: 'emp' });
+      else {
+        toast('Brouilleur déjà utilisé', 'warn');
+        sound.error();
+      }
+    }
+  }
+
+  private onRelease(code: string) {
+    if ((code === 'KeyE' || code === 'Space' || code === 'Enter') && this.hold) this.releaseHold();
+  }
+
+  private releaseHold() {
+    if (this.hold) {
+      net.send({ t: 'act', target: null });
+      this.hold = null;
+    }
+    sound.drill(false);
+  }
+
+  // ── Boucle ──────────────────────────────────────────────
+  private frame() {
+    this.raf = requestAnimationFrame(() => this.frame());
+    const now = performance.now();
+    const raw = now - this.last;
+    const dt = Math.min(0.05, raw / 1000);
+    this.last = now;
+    this.adaptQuality(raw);
+    const t = this.t;
+    if (this.me) this.updateLocal(dt, t);
+    // Briefing / compte à rebours
+    if (t < 0) {
+      const n = Math.ceil(-t);
+      this.hud.briefCount.textContent = n <= 3 ? String(n) : '';
+      if (n !== this.lastCount && n <= 3 && this.isRobberInfo()) sound.beep(false);
+      this.lastCount = n;
+    } else if (!this.hud.brief.classList.contains('hidden')) {
+      this.hud.brief.classList.add('hidden');
+      if (this.isRobberInfo()) {
+        sound.beep(true);
+        this.banner('GO !', '', '#ffcc4d', 900);
+      }
+    }
+    this.hudAcc += dt;
+    if (this.hudAcc > 0.2) {
+      this.hudAcc = 0;
+      this.updateHud();
+    }
+    this.render(dt, t);
+    this.placePrompt();
+  }
+
+  /** Qualité adaptative : si l'affichage rame, on réduit la définition du rendu. */
+  private adaptQuality(frameMs: number) {
+    if (frameMs > 200 || document.hidden) return;
+    this.perf.acc += frameMs;
+    this.perf.n++;
+    if (this.perf.acc < 3000) return;
+    const avg = this.perf.acc / this.perf.n;
+    this.perf = { acc: 0, n: 0 };
+    const st = this.stage;
+    const dpr = Math.min(st.maxDpr, window.devicePixelRatio || 1);
+    if (avg > 24 && dpr > 1) {
+      st.maxDpr = Math.max(1, dpr - 0.5);
+      st.resize();
+    }
+  }
+
+  private placePrompt() {
+    const c = this.target;
+    if (!c) return;
+    const lift = c.id === 'vault' ? 1.35 : 0.75;
+    const sp = this.stage.toScreen(c.x, c.y - lift);
+    const p = this.hud.prompt;
+    p.style.left = `${sp.x}px`;
+    p.style.top = `${sp.y}px`;
+  }
+
+  private updateLocal(dt: number, t: number) {
+    const me = this.me!;
+    const w = this.world;
+    const canAct = t >= 0 && !this.ended && me.st === 0 && !me.pendingCaught;
+    // Déplacement
+    const ax = canAct ? this.keys!.axis() : { x: 0, y: 0 };
+    const item = me.carry ? this.snap?.items.find((i) => i.id === me.carry) : null;
+    const speed = item ? (item.k === 'diamond' ? SPEED_WITH_DIAMOND : SPEED_WITH_VALUABLE) : PLAYER_SPEED;
+    const px = me.x,
+      py = me.y;
+    me.moving = ax.x !== 0 || ax.y !== 0;
+    if (me.moving) {
+      [me.x, me.y] = moveCircle(me.x, me.y, ax.x * speed * dt, ax.y * speed * dt, PLAYER_R, (cx, cy) => w.solidAt(cx, cy, this.dyn));
+      me.a = lerpAngle(me.a, Math.atan2(ax.y, ax.x), Math.min(1, dt * 16));
+      me.walk += dt * speed * 3.2;
+      me.stepAcc += dt;
+      if (me.stepAcc > (item ? 0.38 : 0.3)) {
+        me.stepAcc = 0;
+        sound.step(!!item);
+        if (Math.random() < 0.5) this.scene.fx.dust(me.x - Math.cos(me.a) * 0.2, me.y - Math.sin(me.a) * 0.2);
+      }
+    }
+    // Détection
+    this.watchers.clear();
+    if (canAct && t >= me.immuneUntil) {
+      let rate = 0,
+        by = '';
+      const block = w.block;
+      for (const g of w.guards) {
+        const p = w.guardPose(g, t, this.dyn);
+        if (Math.hypot(p.x - me.x, p.y - me.y) < GUARD_TOUCH) {
+          this.caught(g.o.id);
+          return;
+        }
+        const r = guardSeeRate(p, me.x, me.y, block);
+        if (r > 0) {
+          this.watchers.set(g.o.id, 1);
+          if (r > rate) {
+            rate = r;
+            by = g.o.id;
+          }
+        }
+      }
+      for (const c of w.cams) {
+        const s = w.camState(c, t, this.dyn);
+        if (!s.on) continue;
+        const r = cameraSeeRate(c, s.a, me.x, me.y, block);
+        if (r > 0) {
+          this.watchers.set(c.o.id, 1);
+          if (r > rate) {
+            rate = r;
+            by = c.o.id;
+          }
+        }
+      }
+      for (const l of w.lasers) {
+        if (!w.laserState(l, t, this.dyn).on) continue;
+        if (laserTouches(l, px, py, me.x, me.y, PLAYER_R)) {
+          this.scene.fx.spark(me.x, me.y, 12, '#ff5a70');
+          this.caught(l.o.id);
+          return;
+        }
+      }
+      if (rate > 0) me.susp = Math.min(1, me.susp + rate * dt);
+      else me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
+      for (const k of this.watchers.keys()) this.watchers.set(k, me.susp);
+      if (me.susp >= 1) {
+        this.caught(by);
+        return;
+      }
+    } else if (me.st === 0 && !me.pendingCaught) me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
+    sound.suspicion(canAct ? me.susp : 0);
+    // Interactions
+    this.target = canAct ? this.findTarget() : null;
+    if (this.hold && (!this.target || this.target.id !== this.hold)) this.releaseHold();
+    const mine = this.snap?.p.find((p) => p.id === store.me);
+    const holdingVault = this.hold === 'vault' && !!mine?.act;
+    sound.drill(holdingVault && !this.dyn.vaultOpen);
+    if (holdingVault && Math.random() < 0.5) {
+      const v = w.vault;
+      this.scene.fx.spark(v.x + 1 + (me.x - v.x - 1) * 0.35, v.y + 1 + (me.y - v.y - 1) * 0.35, 2);
+    }
+    if (this.hold && this.hold !== 'vault' && mine?.act) {
+      this.hackAcc += dt;
+      if (this.hackAcc > 0.14) {
+        this.hackAcc = 0;
+        sound.hackTick();
+      }
+    }
+    this.renderPrompt();
+    // Envoi de position (20 Hz)
+    const nowMs = performance.now();
+    if (nowMs - me.lastSend > 50 && (me.moving || nowMs - me.lastSend > 250)) {
+      me.lastSend = nowMs;
+      net.send({ t: 'pos', x: me.x, y: me.y, a: me.a, m: me.moving ? 1 : 0, s: me.susp });
+    }
+  }
+
+  private caught(by: string) {
+    const me = this.me!;
+    if (me.pendingCaught) return;
+    me.pendingCaught = performance.now();
+    me.susp = 1;
+    this.releaseHold();
+    net.send({ t: 'caught', by });
+  }
+
+  private findTarget(): Cand | null {
+    const me = this.me!;
+    const s = this.snap;
+    const w = this.world;
+    if (!s) return null;
+    const cands: Cand[] = [];
+    const kc = new Set(s.kc);
+    for (const k of w.keycards) if (!kc.has(k.id)) cands.push({ id: k.id, x: k.x + 0.5, y: k.y + 0.5, r: INTERACT_RANGE, label: `Ramasser le badge ${KEY_COLORS[k.color].name}`, hold: false });
+    const vx = w.vault.x + 1,
+      vy = w.vault.y + 1;
+    for (const it of s.items) {
+      if (it.c || it.sec) continue;
+      if (it.k === 'diamond') {
+        if (!s.vo) continue;
+        const inVault = Math.abs(it.x - vx) < 0.01 && Math.abs(it.y - vy) < 0.01;
+        cands.push({ id: it.id, x: it.x, y: it.y, r: inVault ? INTERACT_RANGE + 0.75 : INTERACT_RANGE, label: 'Prendre le diamant', hold: false, deny: !!me.carry });
+      } else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${VALUABLE_TYPES[it.type]}`, hold: false, deny: !!me.carry });
+    }
+    if (!s.vo) cands.push({ id: 'vault', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Percer le coffre', hold: true });
+    for (const l of w.levers) cands.push({ id: l.o.id, x: l.ix, y: l.iy, r: INTERACT_RANGE, label: `Actionner le levier ${CHANNELS[l.o.channel].short}`, hold: false });
+    for (const tm of w.terminals)
+      if ((s.term[tm.id] ?? -1) <= s.t) cands.push({ id: tm.id, x: tm.x + 0.5, y: tm.y + 0.5, r: INTERACT_RANGE + 0.2, label: `Pirater le terminal ${CHANNELS[tm.channel].short}`, hold: true });
+    for (const d of w.lockdoors) {
+      if (this.dyn.unlocked[d.id]) continue;
+      const has = s.keys.includes(d.color);
+      cands.push({ id: d.id, x: d.x + 0.5, y: d.y + 0.5, r: INTERACT_RANGE + 0.3, label: has ? 'Déverrouiller la porte' : `Il faut le badge ${KEY_COLORS[d.color].name}`, hold: false, deny: !has });
+    }
+    for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
+    let best: Cand | null = null,
+      bd = Infinity;
+    for (const c of cands) {
+      const d = Math.hypot(c.x - me.x, c.y - me.y);
+      if (d <= c.r && d - (c.deny ? 0.3 : 0) < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    if (best?.deny && best.label.startsWith('Prendre')) best = { ...best, label: 'Mains pleines — lâchez d’abord votre objet (G)' };
+    if (best?.deny && best.label.startsWith('Voler')) best = { ...best, label: 'Mains pleines — lâchez d’abord votre objet (G)' };
+    return best;
+  }
+
+  private promptKey = '';
+  private renderPrompt() {
+    const c = this.target;
+    const key = c ? `${c.id}|${c.label}|${this.hold === c.id}` : '';
+    if (key === this.promptKey) return;
+    this.promptKey = key;
+    const p = this.hud.prompt;
+    clear(p);
+    if (!c) {
+      p.classList.add('hidden');
+      return;
+    }
+    p.classList.remove('hidden');
+    p.classList.toggle('deny', !!c.deny);
+    if (c.deny) p.append(icon('x'), c.label);
+    else p.append(h('kbd', null, 'E'), c.hold ? (this.hold === c.id ? 'Maintenez… ' : 'Maintenir — ') + c.label : c.label);
+  }
+
+  private render(dt: number, t: number) {
+    const s = this.snap;
+    const actors: Actor[] = [];
+    const renderT = (s ? Math.min(t, s.t + 0.25) : t) - 0.1;
+    if (s)
+      for (const p of s.p) {
+        const n = this.names.get(p.id) ?? { name: '?', look: 0, team: this.info.team };
+        const item = p.c ? s.items.find((i) => i.id === p.c) : null;
+        const carry = item ? (item.k === 'diamond' ? 1 : item.type + 2) : 0;
+        if (this.me && p.id === store.me) {
+          const me = this.me;
+          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0 });
+          continue;
+        }
+        const r = this.remote.get(p.id);
+        if (!r) continue;
+        const pos = interp(r.buf, renderT);
+        if (pos.m) r.walk += dt * 10;
+        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, team: n.team, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on });
+      }
+    else if (this.me) {
+      const n = this.names.get(store.me);
+      actors.push({ id: store.me, x: this.me.x, y: this.me.y, a: this.me.a, moving: this.me.moving, walk: this.me.walk, team: this.info.team, look: n?.look ?? store.look, carry: 0, arrested: false, name: n?.name ?? store.name, local: true, susp: 0, respawnIn: 0, act: 0 });
+    }
+    let alarm = 0;
+    for (const [a, b] of this.dyn.alarms) if (t >= a && t <= b) alarm = Math.max(alarm, Math.min(1, (b - t) / 2));
+    const full = !this.me;
+    const tgt = this.target;
+    this.scene.render({
+      t: Math.max(0, t),
+      dt,
+      dyn: this.dyn,
+      levers: s?.lev ?? {},
+      terms: s?.term ?? {},
+      vault: s?.vault ?? 0,
+      vaultOpen: !!s?.vo,
+      drilling: this.hold === 'vault',
+      items: s?.items ?? this.defaultItems(),
+      cardsTaken: new Set(s?.kc ?? []),
+      actors,
+      fullVision: full,
+      viewers: actors.map((a) => ({ x: a.x, y: a.y })),
+      watchers: this.watchers,
+      alarm,
+      highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : null,
+      pings: this.pings,
+      now: Date.now(),
+    });
+  }
+
+  private defaultItems() {
+    const v = this.world.vault;
+    return [
+      { id: 'diamond', k: 'diamond' as const, type: 0, x: v.x + 1, y: v.y + 1, c: null, sec: false },
+      ...this.world.valuables.map((o) => ({ id: o.id, k: 'valuable' as const, type: o.type, x: o.x + 0.5, y: o.y + 0.5, c: null, sec: false })),
+    ];
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    this.releaseHold();
+    sound.drill(false);
+    sound.suspicion(0);
+    this.keys?.destroy();
+    this.offs.forEach((o) => o());
+    this.stage.destroy();
+    clearTimeout(this.bannerTimer);
+    this.el.remove();
+  }
+}
+
+function interp(buf: Remote['buf'], t: number) {
+  if (!buf.length) return { x: 0, y: 0, a: 0, m: 0 };
+  if (t <= buf[0].t) return buf[0];
+  for (let i = buf.length - 1; i >= 0; i--) {
+    if (buf[i].t <= t) {
+      const a = buf[i],
+        b = buf[i + 1];
+      if (!b) return a;
+      const k = (t - a.t) / Math.max(1e-6, b.t - a.t);
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 2.5) return k < 0.5 ? a : b;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, a: lerpAngle(a.a, b.a, k), m: b.m };
+    }
+  }
+  return buf[buf.length - 1];
+}

@@ -1,0 +1,196 @@
+// Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
+import { EMP_DURATION, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
+import { fmtMoney } from '../../shared/scoring';
+import { sound } from '../audio/sound';
+import { drawPortrait } from '../render/portrait';
+import { LOOKS } from '../render/theme';
+import { h, modal, svg } from './dom';
+import { EMBLEMS, ICONS } from './icons';
+
+export function icon(name: keyof typeof ICONS, cls = '') {
+  return svg(ICONS[name], cls);
+}
+
+export function avatar(look: number, team: number, size = 44): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = c.height = size * dpr;
+  c.style.width = c.style.height = size + 'px';
+  c.className = 'avatar';
+  const ctx = c.getContext('2d')!;
+  ctx.scale(dpr * size, dpr * size);
+  const col = TEAMS[team]?.color ?? '#8a93a8';
+  const g = ctx.createRadialGradient(0.5, 0.35, 0.05, 0.5, 0.5, 0.75);
+  g.addColorStop(0, 'rgba(255,255,255,0.14)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 1, 1, 0.24);
+  ctx.clip();
+  ctx.translate(0.02, 0.06);
+  drawPortrait(ctx, look, col);
+  ctx.restore();
+  return c;
+}
+
+export function emblem(team: number, size = 40): HTMLElement {
+  const e = svg(EMBLEMS[team], 'emblem');
+  e.style.width = e.style.height = size + 'px';
+  return e;
+}
+
+export function soundButton(): HTMLElement {
+  const btn = h('button', { class: 'btn small icon ghost', 'data-tip': 'Son & musique' }, icon('sound'));
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const existing = document.querySelector('.sound-pop');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const r = btn.getBoundingClientRect();
+    const mk = (label: string, val: number, set: (v: number) => void) => {
+      const input = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: val }) as HTMLInputElement;
+      input.addEventListener('input', () => {
+        set(Number(input.value));
+        sound.click();
+      });
+      return h('label', { class: 'sound-row' }, h('span', null, label), input);
+    };
+    const pop = h(
+      'div',
+      { class: 'sound-pop panel', style: { top: r.bottom + 8 + 'px', right: Math.max(8, innerWidth - r.right) + 'px' } },
+      mk('Musique', sound.musicVol, (v) => sound.setMusic(v)),
+      mk('Effets', sound.sfxVol, (v) => sound.setSfx(v)),
+    );
+    document.body.appendChild(pop);
+    const close = (e: PointerEvent) => {
+      if (!pop.contains(e.target as Node)) {
+        pop.remove();
+        document.removeEventListener('pointerdown', close);
+      }
+    };
+    setTimeout(() => document.addEventListener('pointerdown', close), 0);
+  });
+  return btn;
+}
+
+export function helpButton(): HTMLElement {
+  const b = h('button', { class: 'btn small icon ghost', 'data-tip': 'Règles du jeu' }, icon('help'));
+  b.addEventListener('click', () => {
+    sound.click();
+    showRules();
+  });
+  return b;
+}
+
+export function showRules() {
+  const k = (s: string) => h('kbd', null, s);
+  modal(
+    h(
+      'div',
+      { class: 'rules' },
+      h('div', { class: 'kicker' }, 'Mode d’emploi du parfait monte-en-l’air'),
+      h('h2', null, 'Comment jouer'),
+      h(
+        'p',
+        null,
+        'Deux équipes, deux bâtiments. À chaque manche, chaque équipe dessine en secret le plan de son bâtiment… puis cambriole celui de l’autre. Les deux casses se jouent ',
+        h('b', null, 'en même temps'),
+        '.',
+      ),
+      h(
+        'div',
+        { class: 'rules-steps' },
+        step('1', 'Concevoir', 'Murs, vitres, portes, gardes et leur ronde, caméras, lasers, grilles, mécanismes. Le coffre et les objets de valeur doivent rester accessibles. Le budget est limité.'),
+        step('2', 'Braquer', 'Entrez, percez le coffre, prenez le diamant et ramenez-le au van. Vous ne voyez que ce que voit votre équipe.'),
+        step('3', 'Encaisser', 'L’équipe qui ramène le plus gros butin remporte la manche. Le butin cumulé désigne les vainqueurs.'),
+      ),
+      h('h3', null, 'Validez votre plan'),
+      h(
+        'p',
+        null,
+        'Pendant la conception, lancez un ',
+        h('b', null, 'test'),
+        ' : un casse réussi valide la version actuelle du plan. Un plan non validé offre d’office ',
+        h('b', null, fmtMoney(SCORE.diamond)),
+        ' à l’équipe adverse si elle ne parvient pas à voler le diamant. Impossible, donc, de piéger ses amis avec un plan infaisable !',
+      ),
+      h('h3', null, 'Pendant le casse'),
+      h(
+        'ul',
+        null,
+        h('li', null, 'Les gardes voient devant eux (lampe torche) et vous sentent si vous les frôlez. Les caméras balaient leur zone. Toucher un laser déclenche l’alarme.'),
+        h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté. Un coéquipier peut vous libérer en restant près de vous, sinon retour au van après quelques secondes.'),
+        h('li', null, 'Chaque arrestation déclenche l’alarme : les gardes accélèrent pendant quelques secondes.'),
+        h('li', null, `Chaque cambrioleur dispose d’un brouilleur (IEM) qui coupe caméras et lasers alentour pendant ${EMP_DURATION} s.`),
+        h('li', null, 'Percer le coffre à plusieurs va presque deux fois plus vite.'),
+      ),
+      h('h3', null, 'Mécanismes'),
+      h(
+        'p',
+        null,
+        'Les circuits ▲ ● ■ relient des déclencheurs (plaque : tant qu’on se tient dessus, levier : interrupteur, terminal : 12 s après piratage) à des appareils (grille : s’ouvre, laser et caméra : s’éteignent, ou l’inverse en mode « inversé »). Les badges de couleur ouvrent les portes de la même couleur. Les gardes aussi appuient sur les plaques en passant !',
+      ),
+      h('h3', null, 'Le butin'),
+      h(
+        'ul',
+        null,
+        h('li', null, `Diamant rapporté au van : ${fmtMoney(SCORE.diamond)} + ${fmtMoney(SCORE.perSecond)} par seconde d’avance.`),
+        h('li', null, `Objets de valeur (${VALUABLE_COUNT}) : ${fmtMoney(SCORE.valuable)} chacun, s’ils sont au van avant la fin.`),
+        h('li', null, `Échec : coffre percé ${fmtMoney(SCORE.vaultOpened)}, diamant effleuré ${fmtMoney(SCORE.diamondTouched)}.`),
+        h('li', null, 'Frais d’avocat : −50 000 € par arrestation.'),
+      ),
+      h('h3', null, 'Commandes'),
+      h(
+        'div',
+        { class: 'keys-grid' },
+        h('div', null, k('Z'), k('Q'), k('S'), k('D'), ' / ', k('W'), k('A'), k('S'), k('D'), ' / flèches'),
+        h('div', null, 'Se déplacer'),
+        h('div', null, k('E'), ' ou ', k('Espace')),
+        h('div', null, 'Interagir (maintenir pour percer, pirater, libérer)'),
+        h('div', null, k('G')),
+        h('div', null, 'Lâcher l’objet porté'),
+        h('div', null, k('F')),
+        h('div', null, 'Brouilleur IEM'),
+        h('div', null, 'Clic'),
+        h('div', null, 'Signaler un point à l’équipe'),
+      ),
+      h('h3', null, 'Éditeur'),
+      h(
+        'div',
+        { class: 'keys-grid' },
+        h('div', null, 'Clic / glisser'),
+        h('div', null, 'Poser, peindre des murs'),
+        h('div', null, 'Clic droit'),
+        h('div', null, 'Effacer'),
+        h('div', null, k('R')),
+        h('div', null, 'Pivoter (caméra, laser, décor)'),
+        h('div', null, k('Maj'), ' + glisser'),
+        h('div', null, 'Ligne droite'),
+        h('div', null, k('Ctrl'), ' + ', k('Z')),
+        h('div', null, 'Annuler'),
+        h('div', null, k('Suppr')),
+        h('div', null, 'Supprimer la sélection'),
+        h('div', null, k('Espace')),
+        h('div', null, 'Aperçu de nuit'),
+      ),
+    ),
+    { width: 'min(820px, 94vw)' },
+  );
+}
+
+function step(n: string, title: string, text: string) {
+  return h('div', { class: 'rule-step' }, h('div', { class: 'rule-n display' }, n), h('div', null, h('b', null, title), h('p', null, text)));
+}
+
+export function fmtClock(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function lookName(look: number) {
+  return LOOKS[look % LOOKS.length].name;
+}

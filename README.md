@@ -1,0 +1,142 @@
+# 🦊 CASSE-TÊTE 🦉
+
+**Jeu de braquage multijoueur en équipes, dans le navigateur.**
+À chaque manche, chaque équipe dessine en secret le plan de son bâtiment (murs, gardes et leurs rondes, caméras, lasers, grilles, mécanismes…), puis cambriole celui de l'autre équipe. Les deux casses se jouent **en même temps**. L'équipe qui ramène le plus gros butin gagne.
+
+- 2 à 12 joueurs, deux équipes (les Renards et les Hiboux), ou en solo contre des plans tout prêts
+- Éditeur collaboratif en temps réel (on voit les curseurs de ses coéquipiers)
+- Plan **validé par un test** : un plan jamais réussi offre 1 000 000 € à l'adversaire, ce qui décourage les pièges impossibles
+- Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
+- Rediffusion de chaque casse et distinctions à la fin de la manche
+- Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
+
+---
+
+## Lancer le jeu
+
+Prérequis : [Node.js](https://nodejs.org) 20 ou plus récent.
+
+```bash
+npm install
+npm run play        # compile le client puis démarre le serveur
+```
+
+Ouvrez ensuite **http://localhost:3000**, créez une partie et envoyez le lien d'invitation (bouton « Copier le lien d'invitation » dans le salon).
+
+## Jouer avec des amis
+
+### Sur le même réseau (Wi-Fi de la maison, LAN)
+
+Au démarrage, le serveur affiche ses adresses réseau :
+
+```
+  Local :   http://localhost:3000
+  Réseau :  http://192.168.1.94:3000
+```
+
+Vos amis ouvrent l'adresse « Réseau » dans leur navigateur.
+
+### À distance, sans rien installer côté amis : `npm run share`
+
+```bash
+npm run share
+```
+
+La commande lance le jeu, ouvre un tunnel public et affiche **le lien à envoyer à vos amis**. Elle utilise [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) s'il est installé (gratuit, sans compte : `brew install cloudflared`), sinon [ngrok](https://ngrok.com) (compte gratuit requis). Ouvrez vous-même le jeu via ce lien : le bouton « Copier le lien d'invitation » donnera alors directement la bonne adresse.
+
+Vous pouvez aussi lancer le tunnel à la main : laissez `npm run play` tourner, puis dans un autre terminal :
+
+```bash
+# Cloudflare (gratuit, sans compte) : https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+cloudflared tunnel --url http://localhost:3000
+# ou ngrok : https://ngrok.com
+ngrok http 3000
+```
+
+Partagez l'adresse `https://….trycloudflare.com` (ou `https://….ngrok-free.app`). Les WebSockets passent sans réglage particulier.
+
+### Héberger le jeu en ligne
+
+Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, Fly.io ou tout hébergeur Docker. Sans Docker, la commande de build est `npm install && npm run build` et la commande de démarrage `npm start`. Le port est lu dans la variable d'environnement `PORT`.
+
+> Le serveur garde les parties en mémoire : une seule instance suffit, et un redémarrage efface les parties en cours.
+
+---
+
+## Comment jouer
+
+1. **Salon** : choisissez votre équipe, votre nom de code et votre dégaine. L'hôte règle les durées, le nombre de manches et le budget.
+2. **Conception** (en secret, en équipe) : construisez, posez la sécurité, tracez les rondes. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection. Ils doivent rester accessibles.
+3. **Test** : « Tester le plan » lance un casse de votre propre bâtiment. S'il réussit, la version actuelle du plan est validée.
+4. **Le casse** : percez le coffre, prenez le diamant, ramenez-le au van. Détecté, vous êtes arrêté. Un coéquipier peut vous libérer, sinon retour au van.
+5. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun, frais d'avocat −50 000 € par arrestation.
+
+### Commandes
+
+| Casse | |
+|---|---|
+| `ZQSD` / `WASD` / flèches | se déplacer |
+| `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
+| `G` | lâcher l'objet porté |
+| `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse) |
+| clic | signaler un point à l'équipe |
+
+| Éditeur | |
+|---|---|
+| clic / glisser | poser, tracer des murs |
+| clic droit | effacer |
+| `Maj` + glisser | ligne droite |
+| `R` | pivoter (caméra, laser, meuble) |
+| `Ctrl` + `Z` | annuler |
+| `Suppr` | supprimer la sélection |
+| `Espace` | aperçu de nuit |
+| `1`–`4`, `G`, `C`, `L`, `B`, `P`, `K`, `T`, `O`, `I`, `M`, `X`, `V` | changer d'outil |
+
+### Mécanismes
+
+Les circuits **▲ ● ■** relient des *déclencheurs* à des *appareils* :
+
+- une **plaque** reste active tant que quelqu'un se tient dessus (les gardes aussi !) ;
+- un **levier** fonctionne comme un interrupteur ;
+- un **terminal** piraté reste actif 12 secondes.
+
+Quand le circuit est actif, une **grille** s'ouvre, un **laser** ou une **caméra** s'éteint. L'option « inversé » donne l'effet contraire. Les **badges** de couleur ouvrent les **portes à badge** de la même couleur.
+
+---
+
+## Développement
+
+```bash
+npm run dev         # serveur (port 3000, rechargement auto) + client Vite (http://localhost:5173)
+npm test            # tests : logique partagée + intégration serveur (horloge simulée)
+npm run typecheck   # vérification TypeScript
+```
+
+Tests de bout en bout dans un vrai navigateur (Chrome installé), avec captures d'écran :
+
+```bash
+CT_DEBUG=1 PORT=3100 npm start         # CT_DEBUG autorise des durées très courtes
+node scripts/smoke.mjs                 # 2 joueurs : salon → conception → test → casse → résultats
+node scripts/solo.mjs                  # casse complet en solo (coffre, diamant, van)
+```
+
+### Architecture
+
+```
+shared/     règles communes au client et au serveur
+  constants.ts   équilibrage (vitesses, portées, coûts, butin)
+  level.ts       format des plans, accessibilité, validation
+  edit.ts        opérations d'édition → patchs
+  world.ts       monde dérivé : collisions, vision, caméras, lasers, gardes
+  patrol.ts      rondes des gardes (A*, lissage, chronologie déterministe)
+  geometry.ts    polygones de visibilité, ligne de vue
+  presets.ts     plans prêts à jouer (Banque, Musée, Laboratoire)
+server/     Node + ws : salles, phases, arbitrage des casses
+client/     TypeScript + Canvas 2D, sans framework
+  render/        scène éclairée, plan d'architecte, sprites procéduraux
+  game/          éditeur, vue de casse, rediffusion
+  screens/       accueil, salon, conception, casse, résultats, podium
+  audio/         effets et musique synthétisés (Web Audio)
+```
+
+Les dispositifs de sécurité (rondes, caméras, lasers) sont des fonctions déterministes du temps, donc le serveur et les clients les calculent à l'identique. Chaque client détecte sa propre exposition, ce qui la rend fidèle à ce qu'il voit malgré la latence. Le serveur arbitre les objets, les mécanismes, les arrestations et le score.

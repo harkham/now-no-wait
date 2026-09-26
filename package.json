@@ -1,0 +1,36 @@
+{
+  "name": "casse-tete",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CASSE-TÊTE — jeu de braquage multijoueur en équipes : concevez votre bâtiment, pillez celui des autres.",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n serveur,client -c yellow,cyan \"tsx watch server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "tsx server/index.ts",
+    "play": "vite build && tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:solo": "node scripts/solo.mjs",
+    "share": "node scripts/share.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "tsx": "^4.23.15",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@types/node": "^26.6.3",
+    "@types/ws": "^8.18.1",
+    "concurrently": "^10.0.5",
+    "puppeteer-core": "^25.12.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.1"
+  }
+}

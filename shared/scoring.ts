@@ -1,0 +1,39 @@
+// Calcul du butin d'une manche.
+import { SCORE, VALUABLE_COUNT } from './constants';
+import type { HeistResult, ScoreLine } from './protocol';
+
+export const ARREST_FEE = 50_000;
+
+export function fmtTime(s: number): string {
+  s = Math.max(0, Math.round(s));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function fmtMoney(n: number): string {
+  const sign = n < 0 ? '−' : '';
+  const digits = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+  return sign + digits + '\u00a0€';
+}
+
+export function scoreHeist(h: HeistResult | null, duration: number, targetValidated: boolean): { lines: ScoreLine[]; total: number } {
+  const lines: ScoreLine[] = [];
+  if (!h) return { lines, total: 0 };
+  if (h.diamond) {
+    lines.push({ label: 'Le diamant', amount: SCORE.diamond, detail: 'dans le van' });
+    const rem = Math.max(0, Math.floor(duration - h.time));
+    if (rem > 0) lines.push({ label: 'Bonus de rapidité', amount: rem * SCORE.perSecond, detail: `${fmtTime(rem)} d’avance` });
+  } else if (!targetValidated) {
+    // Plan adverse jamais réussi : la compensation remplace les crédits partiels,
+    // pour que ramener le diamant reste toujours plus rentable.
+    lines.push({ label: 'Plan adverse non validé', amount: SCORE.diamond, detail: 'compensation' });
+  } else {
+    if (h.vaultOpened) lines.push({ label: 'Coffre percé', amount: SCORE.vaultOpened });
+    if (h.diamondTouched) lines.push({ label: 'Diamant effleuré', amount: SCORE.diamondTouched });
+  }
+  if (h.valuables > 0)
+    lines.push({ label: 'Objets de valeur', amount: h.valuables * SCORE.valuable, detail: `${h.valuables} / ${VALUABLE_COUNT}` });
+  if (h.arrests > 0)
+    lines.push({ label: 'Frais d’avocat', amount: -h.arrests * ARREST_FEE, detail: `${h.arrests} arrestation${h.arrests > 1 ? 's' : ''}` });
+  const total = Math.max(0, lines.reduce((a, l) => a + l.amount, 0));
+  return { lines, total };
+}

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { moveCircle } from '../shared/collision';
+import { BX0, BY0, GRID_H, GRID_W, TILE } from '../shared/constants';
+import { applyEdit, applyPatch } from '../shared/edit';
+import { losClear, visibilityPolygon } from '../shared/geometry';
+import { cloneLevel, createBaseLevel, criticalIssue, idx, levelIssues } from '../shared/level';
+import { patrolPose } from '../shared/patrol';
+import { PRESET_SPECS, presetLevel } from '../shared/presets';
+import { scoreHeist } from '../shared/scoring';
+import { emptyDyn } from '../shared/types';
+import { World } from '../shared/world';
+
+test('niveau de base valide', () => {
+  const l = createBaseLevel();
+  assert.equal(criticalIssue(l), null);
+  const w = new World(l);
+  assert.ok(w.entry);
+  assert.equal(w.valuables.length, 3);
+});
+
+test('modèles valides et patrouilles calculables', () => {
+  for (const key of Object.keys(PRESET_SPECS)) {
+    const l = presetLevel(key);
+    assert.equal(criticalIssue(l), null, key);
+    const w = new World(l);
+    for (const g of w.guards) assert.ok(g.patrol.ok, `${key}: patrouille ${g.o.id}`);
+    const issues = levelIssues(l).filter((i) => i.severity === 'error');
+    assert.equal(issues.length, 0, `${key}: ${JSON.stringify(issues)}`);
+    // Pose cohérente dans le temps
+    for (const g of w.guards) {
+      const p = patrolPose(g.patrol, 3.3, g.o);
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.a));
+    }
+  }
+});
+
+test('édition : murs refusés s’ils enferment le coffre', () => {
+  const l = createBaseLevel();
+  const v = l.objects.find((o) => o.kind === 'vault')!;
+  const cells: [number, number][] = [];
+  for (let x = v.x - 1; x <= v.x + 2; x++) {
+    cells.push([x, v.y - 1], [x, v.y + 2]);
+  }
+  for (let y = v.y; y <= v.y + 1; y++) cells.push([v.x - 1, y], [v.x + 2, y]);
+  const copy = cloneLevel(l);
+  const r = applyEdit(l, { t: 'tiles', cells, tile: TILE.WALL }, 100);
+  assert.ok(r.error, 'une erreur doit signaler le blocage');
+  assert.equal(criticalIssue(l), null);
+  // Le patch appliqué sur une copie donne le même niveau
+  applyPatch(copy, r.patch!);
+  assert.deepEqual(copy.tiles, l.tiles);
+});
+
+test('édition : budget et pose', () => {
+  const l = createBaseLevel();
+  const r1 = applyEdit(l, { t: 'place', kind: 'guard', x: BX0 + 5, y: BY0 + 6 }, 15);
+  assert.ok(r1.patch);
+  const r2 = applyEdit(l, { t: 'place', kind: 'guard', x: BX0 + 7, y: BY0 + 6 }, 15);
+  assert.equal(r2.error, 'Budget insuffisant');
+  const r3 = applyEdit(l, { t: 'place', kind: 'lever', x: BX0 + 7, y: BY0 + 6 }, 100);
+  assert.ok(r3.error);
+  const r4 = applyEdit(l, { t: 'place', kind: 'lever', x: BX0, y: BY0 + 6 }, 100);
+  assert.ok(r4.patch, 'levier sur le mur d’enceinte');
+});
+
+test('visibilité et ligne de vue', () => {
+  const l = createBaseLevel();
+  const w = new World(l);
+  const poly = visibilityPolygon(BX0 + 5.5, BY0 + 5.5, w.segs, 40);
+  assert.ok(poly.length > 8);
+  for (let i = 0; i < poly.length; i += 2) {
+    assert.ok(poly[i] >= BX0 + 1 - 1e-6 && poly[i] <= GRID_W - BX0 - 1 + 1e-6, 'reste dans le bâtiment');
+  }
+  assert.ok(losClear(w.block, BX0 + 2.5, BY0 + 2.5, BX0 + 10.5, BY0 + 8.5));
+  assert.ok(!losClear(w.block, BX0 + 2.5, BY0 + 2.5, 0.5, 0.5), 'le mur d’enceinte bloque');
+});
+
+test('collision : on ne traverse pas les murs', () => {
+  const l = createBaseLevel();
+  const w = new World(l);
+  const dyn = emptyDyn();
+  let x = BX0 + 1.5,
+    y = BY0 + 1.5;
+  for (let i = 0; i < 100; i++) [x, y] = moveCircle(x, y, -0.1, -0.1, 0.3, (cx, cy) => w.solidAt(cx, cy, dyn));
+  assert.ok(x >= BX0 + 1 + 0.29 && y >= BY0 + 1 + 0.29, `${x},${y}`);
+  assert.equal(l.tiles[idx(0, 0)], TILE.OUT);
+  assert.ok(GRID_H > 0);
+});
+
+test('score', () => {
+  const s = scoreHeist(
+    {
+      success: true,
+      time: 100,
+      diamond: true,
+      valuables: 2,
+      vaultOpened: true,
+      diamondTouched: true,
+      arrests: 1,
+      stats: {},
+      replay: { dt: 0.25, ids: [], frames: [], events: [] },
+    },
+    240,
+    true,
+  );
+  assert.equal(s.total, 1_000_000 + 140 * 4000 + 300_000 - 50_000);
+});

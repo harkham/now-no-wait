@@ -1,0 +1,218 @@
+// Messages échangés entre clients et serveur (JSON sur WebSocket).
+import type { EditOp, Patch } from './edit';
+import type { Emp, Level } from './types';
+
+export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
+
+export interface Settings {
+  designTime: number;
+  heistTime: number;
+  rounds: number;
+  budget: number;
+}
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  team: number;
+  look: number;
+  host: boolean;
+  online: boolean;
+  ready: boolean;
+}
+
+export interface TeamPub {
+  score: number;
+  /** version validée par un test réussi (-1 si aucune) */
+  validated: number;
+  version: number;
+  testers: string[];
+  levelName: string;
+}
+
+export interface RoomState {
+  code: string;
+  phase: Phase;
+  round: number;
+  settings: Settings;
+  players: PlayerInfo[];
+  phaseEndsAt: number;
+  teams: TeamPub[];
+  history: RoundResult[];
+  solo: boolean;
+}
+
+export interface HeistPlayerInfo {
+  id: string;
+  name: string;
+  look: number;
+  team: number;
+}
+
+export interface HeistInfo {
+  id: string;
+  mode: 'real' | 'test';
+  level: Level;
+  /** équipe qui cambriole */
+  team: number;
+  /** équipe propriétaire du bâtiment */
+  target: number;
+  startAt: number;
+  duration: number;
+  players: HeistPlayerInfo[];
+  role: 'robber' | 'spectator';
+  validated: boolean;
+  version: number;
+}
+
+export interface PSnap {
+  id: string;
+  x: number;
+  y: number;
+  a: number;
+  m: number;
+  s: number;
+  st: number;
+  c: string | null;
+  e: number;
+  act: { target: string; p: number } | null;
+  rt: number;
+  on: boolean;
+}
+
+export interface ISnap {
+  id: string;
+  k: 'diamond' | 'valuable';
+  type: number;
+  x: number;
+  y: number;
+  c: string | null;
+  sec: boolean;
+}
+
+export interface HeistSnap {
+  t: number;
+  p: PSnap[];
+  items: ISnap[];
+  ch: boolean[];
+  lev: Record<string, boolean>;
+  term: Record<string, number>;
+  vault: number;
+  vo: boolean;
+  keys: number[];
+  kc: string[];
+  unl: string[];
+  emps: Emp[];
+  alarms: [number, number][];
+  loot: { d: boolean; v: number };
+  done: number;
+}
+
+export type HeistEvent =
+  | { k: 'arrest'; id: string; by: string; x: number; y: number }
+  | { k: 'free'; id: string; by: string }
+  | { k: 'respawn'; id: string; x: number; y: number }
+  | { k: 'pick'; id: string; item: string; kind: string }
+  | { k: 'dropped'; id: string; item: string }
+  | { k: 'vault'; by: string }
+  | { k: 'secure'; id: string; item: string; kind: string }
+  | { k: 'key'; id: string; color: number }
+  | { k: 'unlock'; id: string; door: string }
+  | { k: 'lever'; id: string; lever: string; on: boolean }
+  | { k: 'hack'; id: string; terminal: string }
+  | { k: 'emp'; id: string; x: number; y: number }
+  | { k: 'end'; success: boolean }
+  | { k: 'deny'; id: string; msg: string };
+
+export interface PlayerStats {
+  arrests: number;
+  frees: number;
+  secured: number;
+  emps: number;
+  dist: number;
+  hacks: number;
+}
+
+export interface Replay {
+  dt: number;
+  ids: string[];
+  /** frames[f] = [x, y, st, carry(0/1/2)] × joueurs */
+  frames: number[][];
+  events: [number, HeistEvent][];
+}
+
+export interface HeistResult {
+  success: boolean;
+  time: number;
+  diamond: boolean;
+  valuables: number;
+  vaultOpened: boolean;
+  diamondTouched: boolean;
+  arrests: number;
+  stats: Record<string, PlayerStats>;
+  replay: Replay;
+}
+
+export interface ScoreLine {
+  label: string;
+  amount: number;
+  detail?: string;
+}
+
+export interface TeamRoundResult {
+  team: number;
+  target: number;
+  played: boolean;
+  heist: HeistResult | null;
+  lines: ScoreLine[];
+  total: number;
+  targetValidated: boolean;
+}
+
+export interface RoundResult {
+  round: number;
+  teams: TeamRoundResult[];
+  /** niveaux joués, pour les rediffusions */
+  levels: Level[];
+  names: Record<string, { name: string; team: number; look: number }>;
+}
+
+export type C2S =
+  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean }
+  | { t: 'team'; team: number }
+  | { t: 'name'; name: string }
+  | { t: 'look'; look: number }
+  | { t: 'settings'; settings: Partial<Settings> }
+  | { t: 'start' }
+  | { t: 'edit'; op: EditOp; opId: number }
+  | { t: 'preset'; key: string }
+  | { t: 'cursor'; x: number; y: number; tool: string }
+  | { t: 'ready'; ready: boolean }
+  | { t: 'test'; action: 'start' | 'join' | 'leave' }
+  | { t: 'pos'; x: number; y: number; a: number; m: number; s: number }
+  | { t: 'act'; target: string | null }
+  | { t: 'drop' }
+  | { t: 'emp' }
+  | { t: 'caught'; by: string }
+  | { t: 'ping'; c: number }
+  | { t: 'mark'; x: number; y: number }
+  | { t: 'next' }
+  | { t: 'lobby' }
+  | { t: 'leave' };
+
+export type S2C =
+  | { t: 'welcome'; you: string; room: RoomState }
+  | { t: 'room'; room: RoomState }
+  | { t: 'error'; msg: string; fatal?: boolean }
+  | { t: 'toast'; msg: string; kind?: 'info' | 'warn' | 'good' | 'bad' }
+  | { t: 'level'; team: number; level: Level; version: number }
+  | { t: 'patch'; team: number; patch: Patch; version: number; by: string; opId?: number }
+  | { t: 'reject'; opId: number; msg: string }
+  | { t: 'cursor'; id: string; x: number; y: number; tool: string }
+  | { t: 'heist'; info: HeistInfo }
+  | { t: 'snap'; h: string; s: HeistSnap }
+  | { t: 'hev'; h: string; ev: HeistEvent }
+  | { t: 'hend'; h: string; result: HeistResult; mode: 'real' | 'test'; validated: boolean }
+  | { t: 'pong'; c: number; s: number }
+  | { t: 'mark'; id: string; x: number; y: number }
+  | { t: 'round'; result: RoundResult };

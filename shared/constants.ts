@@ -1,0 +1,125 @@
+// ─────────────────────────────────────────────────────────────
+//  CASSE-TÊTE — constantes de jeu partagées client / serveur
+//  Toutes les distances sont exprimées en cases (tiles).
+// ─────────────────────────────────────────────────────────────
+
+export const GRID_W = 32;
+export const GRID_H = 20;
+export const MARGIN = 2;
+/** Bornes du bâtiment (murs d'enceinte inclus). */
+export const BX0 = MARGIN;
+export const BY0 = MARGIN;
+export const BX1 = GRID_W - MARGIN - 1;
+export const BY1 = GRID_H - MARGIN - 1;
+
+export const TILE = { OUT: 0, FLOOR: 1, WALL: 2, GLASS: 3, DOOR: 4 } as const;
+export type Tile = (typeof TILE)[keyof typeof TILE];
+
+export const PAINTS = ['Parquet', 'Marbre', 'Moquette', 'Carrelage', 'Béton'] as const;
+
+// ── Cambrioleurs ────────────────────────────────────────────
+export const PLAYER_R = 0.3;
+export const PLAYER_SPEED = 3.3;
+export const SPEED_WITH_DIAMOND = 3.0;
+export const SPEED_WITH_VALUABLE = 2.5;
+export const INTERACT_RANGE = 1.25;
+export const VISION_NEAR = 7.5;
+export const EMP_RADIUS = 3.5;
+export const EMP_DURATION = 8;
+export const EMP_CHARGES = 1;
+
+// ── Sécurité ────────────────────────────────────────────────
+export const GUARD_RANGE = 5.5;
+export const GUARD_FOV = (70 * Math.PI) / 180;
+export const GUARD_TOUCH = 0.62;
+export const GUARD_FEEL = 1.05;
+export const GUARD_SPEEDS = [1.5, 2.1, 2.8];
+export const GUARD_WAITS = [0, 1, 2, 3];
+export const GUARD_TURN_SPEED = 4.2; // rad/s
+
+export const CAMERA_RANGE = 6.5;
+export const CAMERA_FOV = (52 * Math.PI) / 180;
+export const CAMERA_PERIODS = [9, 5];
+export const CAMERA_SWEEPS = [0, 30, 60, 90];
+
+/** Modes de laser : [durée allumé, durée éteint] (0 = toujours allumé). */
+export const LASER_MODES: [number, number][] = [
+  [1, 0],
+  [1.5, 1.2],
+  [0.8, 0.7],
+];
+
+export const ALARM_DURATION = 12;
+export const ALARM_GUARD_BOOST = 0.6;
+
+// ── Mécanismes & objectifs ─────────────────────────────────
+export const VAULT_TIME = 7;
+export const TERMINAL_HACK = 2.5;
+export const TERMINAL_ACTIVE = 12;
+export const FREE_TIME = 1.5;
+export const RESPAWN_TIME = 10;
+export const IMMUNITY_TIME = 1.6;
+export const VALUABLE_COUNT = 3;
+
+// ── Suspicion ───────────────────────────────────────────────
+export const SUSP_DECAY = 0.55;
+
+// ── Économie ────────────────────────────────────────────────
+export const COSTS: Record<string, number> = {
+  guard: 10,
+  camera: 6,
+  laser: 5,
+  gate: 3,
+  plate: 2,
+  lever: 2,
+  terminal: 2,
+  lockdoor: 4,
+  keycard: 0,
+  decor: 0,
+  valuable: 0,
+  vault: 0,
+  entry: 0,
+};
+
+export const SCORE = {
+  diamond: 1_000_000,
+  valuable: 150_000,
+  perSecond: 4_000,
+  vaultOpened: 200_000,
+  diamondTouched: 100_000,
+};
+
+// ── Couleurs logiques (circuits, badges, équipes) ──────────
+export const CHANNELS = [
+  { name: 'Triangle', short: '▲', color: '#ffd23f' },
+  { name: 'Rond', short: '●', color: '#ff5cd6' },
+  { name: 'Carré', short: '■', color: '#38f0e0' },
+];
+
+export const KEY_COLORS = [
+  { name: 'rouge', color: '#ff5a5f' },
+  { name: 'verte', color: '#3ddc84' },
+  { name: 'bleue', color: '#4d9dff' },
+];
+
+export const TEAMS = [
+  { name: 'Les Renards', short: 'Renards', color: '#ff7847', dark: '#b3431c', emoji: '🦊' },
+  { name: 'Les Hiboux', short: 'Hiboux', color: '#5cc8ff', dark: '#1f6f9e', emoji: '🦉' },
+];
+
+export const DECOR_TYPES = ['Plante', 'Bureau', 'Canapé', 'Statue', 'Vitrine', 'Étagère'];
+export const VALUABLE_TYPES = ['Tableau', 'Lingots', 'Vase Ming'];
+
+export const DEFAULT_SETTINGS = {
+  designTime: 300,
+  heistTime: 240,
+  rounds: 2,
+  budget: 100,
+};
+
+export const SETTING_CHOICES = {
+  designTime: [180, 300, 420, 600],
+  heistTime: [150, 240, 330, 420],
+  rounds: [1, 2, 3],
+  budget: [60, 100, 150],
+};

@@ -1,0 +1,78 @@
+// État global du client + petit bus d'événements.
+import type { HeistInfo, PlayerInfo, RoomState, RoundResult } from '../shared/protocol';
+import type { Level } from '../shared/types';
+
+type Ev = 'room' | 'level' | 'heist' | 'round' | 'profile';
+
+function load<T>(k: string, d: T): T {
+  try {
+    const v = localStorage.getItem(k);
+    return v === null ? d : (JSON.parse(v) as T);
+  } catch {
+    return d;
+  }
+}
+
+export function save(k: string, v: unknown) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+}
+
+function sessionId(): string {
+  let s = load<string>('ct.session', '');
+  if (!s) {
+    s = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    save('ct.session', s);
+  }
+  return s;
+}
+
+class Store {
+  session = sessionId();
+  name = load<string>('ct.name', '');
+  look = load<number>('ct.look', Math.floor(Math.random() * 8));
+  me = '';
+  room: RoomState | null = null;
+  /** Plan de mon équipe (phase de conception). */
+  level: Level | null = null;
+  levelVersion = 0;
+  /** Instances de casse connues (réel, test, spectateur). */
+  heists = new Map<string, HeistInfo>();
+  lastRound: RoundResult | null = null;
+  private subs = new Map<Ev, Set<() => void>>();
+
+  on(ev: Ev, fn: () => void): () => void {
+    let s = this.subs.get(ev);
+    if (!s) this.subs.set(ev, (s = new Set()));
+    s.add(fn);
+    return () => s!.delete(fn);
+  }
+
+  emit(ev: Ev) {
+    const s = this.subs.get(ev);
+    if (s) for (const f of [...s]) f();
+  }
+
+  get player(): PlayerInfo | undefined {
+    return this.room?.players.find((p) => p.id === this.me);
+  }
+
+  get team(): number {
+    return this.player?.team ?? 0;
+  }
+
+  get isHost(): boolean {
+    return !!this.player?.host;
+  }
+
+  setProfile(name: string, look: number) {
+    this.name = name;
+    this.look = look;
+    save('ct.name', name);
+    save('ct.look', look);
+    this.emit('profile');
+  }
+}
+
+export const store = new Store();

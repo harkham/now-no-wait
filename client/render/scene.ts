@@ -1,0 +1,774 @@
+// Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
+// cambrioleurs, effets et post-traitement.
+import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, TEAMS, VISION_NEAR } from '../../shared/constants';
+import { losClear, visibilityPolygon } from '../../shared/geometry';
+import type { ISnap } from '../../shared/protocol';
+import type { Dyn, Level } from '../../shared/types';
+import { World } from '../../shared/world';
+import { drawBpDevice } from './bpicons';
+import { FX } from './fx';
+import {
+  circle,
+  drawCamera,
+  drawDiamond,
+  drawDoor,
+  drawGate,
+  drawGuard,
+  drawKeycard,
+  drawLaserEmitter,
+  drawLever,
+  drawPlate,
+  drawRobber,
+  drawTerminal,
+  drawValuableItem,
+  drawVault,
+  ellipse,
+} from './sprites';
+import { makeCanvas, type Stage } from './stage';
+import { renderFog, renderLitStatic } from './textures';
+import { hexA } from './theme';
+
+export interface Actor {
+  id: string;
+  x: number;
+  y: number;
+  a: number;
+  moving: boolean;
+  walk: number;
+  team: number;
+  look: number;
+  carry: number;
+  arrested: boolean;
+  name: string;
+  local: boolean;
+  susp: number;
+  respawnIn: number;
+  act: number;
+  offline?: boolean;
+}
+
+export interface SceneState {
+  t: number;
+  dt: number;
+  dyn: Dyn;
+  levers: Record<string, boolean>;
+  terms: Record<string, number>;
+  vault: number;
+  vaultOpen: boolean;
+  drilling: boolean;
+  items: ISnap[];
+  cardsTaken: Set<string>;
+  actors: Actor[];
+  fullVision: boolean;
+  viewers: { x: number; y: number }[];
+  watchers: Map<string, number>;
+  alarm: number;
+  highlight: { x: number; y: number; r: number } | null;
+  pings: { x: number; y: number; t0: number; color: string }[];
+  now: number;
+  postFx?: boolean;
+  labels?: boolean;
+}
+
+const TAU = Math.PI * 2;
+const chColor = (ch: number) => CHANNELS[ch]?.color ?? '#ffffff';
+const keyColor = (c: number) => KEY_COLORS[c]?.color ?? '#ffffff';
+let grainCanvas: HTMLCanvasElement | null = null;
+
+function grain(): HTMLCanvasElement {
+  if (grainCanvas) return grainCanvas;
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(256, 256);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  grainCanvas = c;
+  return c;
+}
+
+export class Scene {
+  world: World;
+  fx = new FX();
+  discovered = new Set<string>();
+  doorK: number[];
+  gateK = new Map<string, number>();
+  private litStatic!: HTMLCanvasElement;
+  private fog!: HTMLCanvasElement;
+  private lit!: HTMLCanvasElement;
+  private mask!: HTMLCanvasElement;
+  private segs: number[] = [];
+  private doorHash = '';
+  private polyCache: { key: string; poly: number[]; walls: number[] }[] = [];
+  private camPolys = new Map<string, { key: string; poly: number[] }>();
+
+  constructor(
+    public stage: Stage,
+    public level: Level,
+    public vanColor: string,
+  ) {
+    this.world = new World(level);
+    this.doorK = this.world.doors.map(() => 0);
+    this.rebuild();
+  }
+
+  rebuild() {
+    const s = this.stage.texScale;
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor);
+    this.fog = renderFog(this.level, s, this.stage.dpr);
+    this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
+    this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
+  }
+
+  /** Met à jour l'animation des portes et renvoie les segments de vue courants. */
+  private updateDoors(st: SceneState, guardPos: { x: number; y: number }[]) {
+    const w = this.world;
+    const open: boolean[] = [];
+    for (let k = 0; k < w.doors.length; k++) {
+      const d = w.doors[k];
+      const cx = d.x + 0.5,
+        cy = d.y + 0.5;
+      let target = false;
+      if (!d.lock || st.dyn.unlocked[d.lock.id]) {
+        for (const a of st.actors) if (Math.abs(a.x - cx) < 1.15 && Math.abs(a.y - cy) < 1.15) target = true;
+        for (const g of guardPos) if (Math.abs(g.x - cx) < 1.15 && Math.abs(g.y - cy) < 1.15) target = true;
+      }
+      const k0 = this.doorK[k];
+      this.doorK[k] = target ? Math.min(1, k0 + st.dt * 7) : Math.max(0, k0 - st.dt * 3.5);
+      open.push(this.doorK[k] > 0.35);
+    }
+    const hash = open.map((o) => (o ? 1 : 0)).join('');
+    if (hash !== this.doorHash) {
+      this.doorHash = hash;
+      this.segs = w.segs.concat(w.doorSegments(open));
+      w.updateBlock(open);
+      this.camPolys.clear();
+    }
+    return open;
+  }
+
+  /** Portes ouvertes (pour la détection côté contrôleur). */
+  get doorOpen(): boolean[] {
+    return this.doorK.map((k) => k > 0.35);
+  }
+
+  private viewerPoly(i: number, x: number, y: number): number[] {
+    const key = `${x.toFixed(2)},${y.toFixed(2)}|${this.doorHash}`;
+    const c = this.polyCache[i];
+    if (c && c.key === key) return c.poly;
+    const poly = visibilityPolygon(x, y, this.segs, 18);
+    this.polyCache[i] = { key, poly, walls: this.visibleWalls(x, y, poly) };
+    return poly;
+  }
+
+  /** Murs dont une face donne sur une case visible : on les éclaire aussi. */
+  private visibleWalls(vx: number, vy: number, poly: number[]): number[] {
+    const out: number[] = [];
+    const lvl = this.level;
+    const R = VISION_NEAR;
+    for (let y = Math.max(0, Math.floor(vy - R)); y <= Math.min(GRID_H - 1, Math.floor(vy + R)); y++)
+      for (let x = Math.max(0, Math.floor(vx - R)); x <= Math.min(GRID_W - 1, Math.floor(vx + R)); x++) {
+        if (lvl.tiles[y * GRID_W + x] !== 2) continue;
+        for (const [dx, dy] of [
+          [0, 1],
+          [1, 0],
+          [-1, 0],
+          [0, -1],
+        ]) {
+          const nx = x + dx,
+            ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H || lvl.tiles[ny * GRID_W + nx] === 2) continue;
+          // point de la case voisine, juste devant la face du mur
+          if (pointInPoly(poly, x + 0.5 + dx * 0.62, y + 0.5 + dy * 0.62)) {
+            out.push(x, y);
+            break;
+          }
+        }
+      }
+    return out;
+  }
+
+  render(st: SceneState) {
+    const { stage, world } = this;
+    const ctx = stage.ctx;
+    const t = st.t;
+    this.fx.update(st.dt);
+    const guards = world.guards.map((g) => ({ g, p: world.guardPose(g, t, st.dyn) }));
+    this.updateDoors(st, guards.map((x) => x.p));
+    for (const gt of world.gates) {
+      const target = world.gateOpen(gt, st.dyn) ? 1 : 0;
+      const k0 = this.gateK.get(gt.id) ?? target;
+      this.gateK.set(gt.id, k0 + Math.sign(target - k0) * Math.min(Math.abs(target - k0), st.dt * 4));
+    }
+
+    // Secousse d'écran
+    const sh = this.fx.shake;
+    const shx = sh > 0 ? (Math.random() - 0.5) * sh * 10 : 0;
+    const shy = sh > 0 ? (Math.random() - 0.5) * sh * 10 : 0;
+    stage.ox += shx;
+    stage.oy += shy;
+
+    stage.clear('#04070d');
+    const polys = st.fullVision ? [] : st.viewers.map((v, i) => this.viewerPoly(i, v.x, v.y));
+
+    // 1. Plan sombre + mémoire des dispositifs aperçus
+    if (!st.fullVision) {
+      stage.drawLayer(this.fog);
+      this.updateDiscovered(st, guards.map((g) => g.p));
+      stage.world(ctx);
+      ctx.globalAlpha = 0.55;
+      for (const id of this.discovered) drawBpDevice(ctx, world, id, 1 / stage.scale);
+      ctx.globalAlpha = 1;
+    }
+
+    // 2. Calque éclairé
+    const lit = this.lit;
+    const l = lit.getContext('2d')!;
+    l.setTransform(1, 0, 0, 1, 0, 0);
+    l.globalCompositeOperation = 'source-over';
+    l.clearRect(0, 0, lit.width, lit.height);
+    stage.drawLayer(this.litStatic, l);
+    stage.world(l);
+    this.drawDynamic(l, st, guards);
+    if (!st.fullVision) {
+      const m = this.mask.getContext('2d')!;
+      m.setTransform(1, 0, 0, 1, 0, 0);
+      m.globalCompositeOperation = 'source-over';
+      m.clearRect(0, 0, this.mask.width, this.mask.height);
+      const k = (stage.dpr * stage.scale) / 2;
+      m.setTransform(k, 0, 0, k, (stage.dpr * stage.ox) / 2, (stage.dpr * stage.oy) / 2);
+      m.globalCompositeOperation = 'lighter';
+      st.viewers.forEach((v, i) => {
+        const poly = polys[i];
+        if (poly.length < 6) return;
+        m.save();
+        m.beginPath();
+        m.moveTo(poly[0], poly[1]);
+        for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
+        m.closePath();
+        m.clip();
+        const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, VISION_NEAR);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
+        g.addColorStop(0.85, 'rgba(255,255,255,0.55)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        m.fillStyle = g;
+        m.fillRect(v.x - VISION_NEAR, v.y - VISION_NEAR, VISION_NEAR * 2, VISION_NEAR * 2);
+        m.restore();
+        const walls = this.polyCache[i]?.walls ?? [];
+        if (walls.length) {
+          m.fillStyle = g;
+          m.beginPath();
+          for (let j = 0; j < walls.length; j += 2) m.rect(walls[j], walls[j + 1], 1, 1);
+          m.fill();
+        }
+      });
+      l.setTransform(1, 0, 0, 1, 0, 0);
+      l.globalCompositeOperation = 'destination-in';
+      l.drawImage(this.mask, 0, 0, lit.width, lit.height);
+      l.globalCompositeOperation = 'source-over';
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(lit, 0, 0);
+
+    // 3. Lumières (additives), visibles en ligne de vue
+    stage.world(ctx);
+    ctx.save();
+    if (!st.fullVision) {
+      ctx.beginPath();
+      for (const poly of polys) {
+        if (poly.length < 6) continue;
+        ctx.moveTo(poly[0], poly[1]);
+        for (let j = 2; j < poly.length; j += 2) ctx.lineTo(poly[j], poly[j + 1]);
+        ctx.closePath();
+      }
+      ctx.clip();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    this.drawLights(ctx, st, guards);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
+
+    // 4. Au-dessus : IEM, repères, cambrioleurs, particules
+    this.drawOverlay(ctx, st, guards);
+
+    // 5. Post-traitement (écran)
+    stage.screen(ctx);
+    if (st.postFx !== false) this.post(ctx, st);
+    stage.ox -= shx;
+    stage.oy -= shy;
+  }
+
+  private updateDiscovered(st: SceneState, guardPos: { x: number; y: number }[]) {
+    const w = this.world;
+    const check = (id: string, x: number, y: number) => {
+      if (this.discovered.has(id)) return;
+      for (const v of st.viewers) {
+        if (Math.hypot(v.x - x, v.y - y) > VISION_NEAR * 0.85) continue;
+        if (losClear(w.block, v.x, v.y, x, y)) {
+          this.discovered.add(id);
+          return;
+        }
+      }
+    };
+    for (const c of w.cams) check(c.o.id, c.ox, c.oy);
+    for (const la of w.lasers) {
+      check(la.o.id, la.x1 + (la.x2 - la.x1) * 0.5, la.y1 + (la.y2 - la.y1) * 0.5);
+      check(la.o.id, la.o.x + 0.5, la.o.y + 0.5);
+    }
+    for (const g of w.gates) check(g.id, g.x + 0.5, g.y + 0.5);
+    for (const p of w.plates) check(p.id, p.x + 0.5, p.y + 0.5);
+    for (const tm of w.terminals) check(tm.id, tm.x + 0.5, tm.y + 0.5);
+    for (const lv of w.levers) check(lv.o.id, lv.ix, lv.iy);
+    for (const k of w.keycards) check(k.id, k.x + 0.5, k.y + 0.5);
+    for (const v of w.valuables) check(v.id, v.x + 0.5, v.y + 0.5);
+    check(w.vault.id, w.vault.x + 1, w.vault.y + 1);
+    void guardPos;
+  }
+
+  private drawDynamic(l: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number; moving: boolean } }[]) {
+    const w = this.world;
+    const t = st.t;
+    // Plaques
+    for (const p of w.plates) {
+      const cx = p.x + 0.5,
+        cy = p.y + 0.5;
+      let pressed = st.actors.some((a) => Math.abs(a.x - cx) < 0.5 && Math.abs(a.y - cy) < 0.5);
+      if (!pressed) pressed = guards.some(({ p: g }) => Math.abs(g.x - cx) < 0.5 && Math.abs(g.y - cy) < 0.5);
+      drawPlate(l, p.x, p.y, chColor(p.channel), p.channel, pressed);
+    }
+    for (const tm of w.terminals) {
+      const until = st.terms[tm.id] ?? -1;
+      const active = until > t;
+      drawTerminal(l, tm.x, tm.y, chColor(tm.channel), tm.channel, active, active ? (until - t) / 12 : 0, t);
+    }
+    for (const lv of w.levers) drawLever(l, lv.ix, lv.iy, lv.nx, lv.ny, !!st.levers[lv.o.id], chColor(lv.o.channel), lv.o.channel);
+    for (const la of w.lasers) {
+      const s = w.laserState(la, t, st.dyn);
+      const dx = la.x2 - la.x1,
+        dy = la.y2 - la.y1;
+      const len = Math.hypot(dx, dy) || 1;
+      drawLaserEmitter(l, la.x1, la.y1, dx / len, dy / len, s.on);
+      drawLaserEmitter(l, la.x2, la.y2, -dx / len, -dy / len, s.on);
+    }
+    w.doors.forEach((d, k) => {
+      drawDoor(l, d.x, d.y, d.horiz, this.doorK[k], d.lock ? { metal: true, color: keyColor(d.lock.color) } : {});
+    });
+    for (const g of w.gates) {
+      const horiz = w.doors.length >= 0 && gateHoriz(w, g.x, g.y);
+      drawGate(l, g.x, g.y, horiz, this.gateK.get(g.id) ?? 0, chColor(g.channel), t);
+    }
+    const diamond = st.items.find((i) => i.k === 'diamond');
+    const vx = w.vault.x + 1,
+      vy = w.vault.y + 1;
+    const diamondInVault = !!diamond && !diamond.c && !diamond.sec && Math.abs(diamond.x - vx) < 0.01 && Math.abs(diamond.y - vy) < 0.01;
+    drawVault(l, w.vault.x, w.vault.y, { progress: st.vault, open: st.vaultOpen, hasDiamond: diamondInVault, t, drilling: st.drilling });
+    for (const it of st.items) {
+      if (it.c || it.sec) continue;
+      if (it.k === 'diamond') {
+        if (!diamondInVault) {
+          l.fillStyle = 'rgba(0,0,0,0.35)';
+          ellipse(l, it.x + 0.03, it.y + 0.06, 0.2, 0.14);
+          l.fill();
+          drawDiamond(l, it.x, it.y, 0.2, t, false);
+        }
+        continue;
+      }
+      const home = w.valuables.find((v) => v.id === it.id);
+      const atHome = home && Math.abs(home.x + 0.5 - it.x) < 0.01 && Math.abs(home.y + 0.5 - it.y) < 0.01;
+      if (!atHome) {
+        l.fillStyle = 'rgba(0,0,0,0.35)';
+        ellipse(l, it.x + 0.03, it.y + 0.06, 0.28, 0.2);
+        l.fill();
+      }
+      drawValuableItem(l, it.type, it.x, it.y, atHome ? 0.56 : 0.48, Number(it.id.slice(1)) || 1);
+    }
+    for (const k of w.keycards) if (!st.cardsTaken.has(k.id)) drawKeycard(l, k.x + 0.5, k.y + 0.5, keyColor(k.color), t + k.x);
+    for (const c of w.cams) {
+      const s = w.camState(c, t, st.dyn);
+      drawCamera(l, c.ox, c.oy, s.a, c.wall, s.on, t);
+    }
+    const alarm = st.alarm > 0;
+    for (const { g, p } of guards) {
+      const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
+      drawGuard(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm });
+    }
+  }
+
+  private drawLights(ctx: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number } }[]) {
+    const w = this.world;
+    const t = st.t;
+    ctx.globalCompositeOperation = 'screen';
+    // Lampes torches des gardes
+    for (const { g, p } of guards) {
+      const poly = visibilityPolygon(p.x, p.y, this.segs, GUARD_RANGE + 0.5);
+      const seen = st.watchers.get(g.o.id) ?? 0;
+      ctx.save();
+      clipPoly(ctx, poly);
+      const grad = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, GUARD_RANGE);
+      const a0 = 0.26 + seen * 0.3;
+      grad.addColorStop(0, `rgba(255, 232, 160, ${a0})`);
+      grad.addColorStop(0.55, `rgba(255, 214, 130, ${a0 * 0.5})`);
+      grad.addColorStop(1, 'rgba(255, 200, 110, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.arc(p.x, p.y, GUARD_RANGE, p.a - GUARD_FOV / 2, p.a + GUARD_FOV / 2);
+      ctx.closePath();
+      ctx.fill();
+      if (seen > 0) {
+        ctx.strokeStyle = `rgba(255, 90, 60, ${0.35 + seen * 0.5})`;
+        ctx.lineWidth = 0.05;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Caméras
+    for (const c of w.cams) {
+      const s = w.camState(c, t, st.dyn);
+      if (!s.on) continue;
+      let cp = this.camPolys.get(c.o.id);
+      if (!cp) {
+        cp = { key: '', poly: visibilityPolygon(c.ox, c.oy, this.segs, CAMERA_RANGE + 0.5) };
+        this.camPolys.set(c.o.id, cp);
+      }
+      const seen = st.watchers.get(c.o.id) ?? 0;
+      ctx.save();
+      clipPoly(ctx, cp.poly);
+      ctx.globalCompositeOperation = 'source-over';
+      const grad = ctx.createRadialGradient(c.ox, c.oy, 0.1, c.ox, c.oy, CAMERA_RANGE);
+      const a0 = 0.3 + seen * 0.3;
+      grad.addColorStop(0, `rgba(255, 30, 60, ${a0})`);
+      grad.addColorStop(0.65, `rgba(255, 30, 60, ${a0 * 0.5})`);
+      grad.addColorStop(1, 'rgba(255, 30, 60, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(c.ox, c.oy);
+      ctx.arc(c.ox, c.oy, CAMERA_RANGE, s.a - CAMERA_FOV / 2, s.a + CAMERA_FOV / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255, 90, 120, ${0.25 + seen * 0.5})`;
+      ctx.lineWidth = 0.03;
+      ctx.stroke();
+      ctx.restore();
+      // LED
+      const gl = ctx.createRadialGradient(c.ox, c.oy, 0, c.ox, c.oy, 0.4);
+      gl.addColorStop(0, 'rgba(255, 50, 70, 0.5)');
+      gl.addColorStop(1, 'rgba(255, 50, 70, 0)');
+      ctx.fillStyle = gl;
+      circle(ctx, c.ox, c.oy, 0.4);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    // Lasers
+    for (const la of w.lasers) {
+      const s = w.laserState(la, t, st.dyn);
+      if (!s.on && !s.arming) continue;
+      const fl = 0.85 + 0.15 * Math.sin(t * 43 + la.x1 * 7);
+      if (s.on) {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(255, 40, 70, ${0.14 * fl})`;
+        ctx.lineWidth = 0.42;
+        line(ctx, la.x1, la.y1, la.x2, la.y2);
+        ctx.strokeStyle = `rgba(255, 50, 80, ${0.45 * fl})`;
+        ctx.lineWidth = 0.12;
+        line(ctx, la.x1, la.y1, la.x2, la.y2);
+        ctx.strokeStyle = `rgba(255, 220, 228, ${0.95 * fl})`;
+        ctx.lineWidth = 0.035;
+        line(ctx, la.x1, la.y1, la.x2, la.y2);
+        for (const [ex, ey] of [
+          [la.x1, la.y1],
+          [la.x2, la.y2],
+        ]) {
+          const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, 0.5);
+          g.addColorStop(0, 'rgba(255, 60, 90, 0.6)');
+          g.addColorStop(1, 'rgba(255, 60, 90, 0)');
+          ctx.fillStyle = g;
+          circle(ctx, ex, ey, 0.5);
+          ctx.fill();
+        }
+      } else if (Math.random() < 0.6) {
+        ctx.setLineDash([0.12, 0.18]);
+        ctx.strokeStyle = 'rgba(255, 60, 90, 0.35)';
+        ctx.lineWidth = 0.04;
+        line(ctx, la.x1, la.y1, la.x2, la.y2);
+        ctx.setLineDash([]);
+      }
+    }
+    // Terminaux actifs
+    for (const tm of w.terminals) {
+      if ((st.terms[tm.id] ?? -1) <= t) continue;
+      const col = chColor(tm.channel);
+      const g = ctx.createRadialGradient(tm.x + 0.5, tm.y + 0.4, 0, tm.x + 0.5, tm.y + 0.4, 1.3);
+      g.addColorStop(0, hexA(col, 0.4));
+      g.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = g;
+      circle(ctx, tm.x + 0.5, tm.y + 0.4, 1.3);
+      ctx.fill();
+    }
+    // Diamant
+    const d = st.items.find((i) => i.k === 'diamond');
+    if (d && !d.sec && (st.vaultOpen || d.c)) {
+      let dx = d.x,
+        dy = d.y;
+      if (d.c) {
+        const a = st.actors.find((x) => x.id === d.c);
+        if (a) {
+          dx = a.x;
+          dy = a.y;
+        }
+      }
+      const pulse = 0.75 + 0.25 * Math.sin(t * 3);
+      const g = ctx.createRadialGradient(dx, dy, 0, dx, dy, 1.6);
+      g.addColorStop(0, `rgba(140, 240, 255, ${0.45 * pulse})`);
+      g.addColorStop(1, 'rgba(140, 240, 255, 0)');
+      ctx.fillStyle = g;
+      circle(ctx, dx, dy, 1.6);
+      ctx.fill();
+    }
+  }
+
+  private drawOverlay(ctx: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number } }[]) {
+    const { stage } = this;
+    const t = st.t;
+    stage.world(ctx);
+    // IEM
+    for (const e of st.dyn.emps) {
+      if (t < e.t0 || t > e.t1 + 0.5) continue;
+      const age = t - e.t0;
+      if (age < 0.7) {
+        const k = age / 0.7;
+        ctx.strokeStyle = `rgba(120, 230, 255, ${1 - k})`;
+        ctx.lineWidth = 0.14 * (1 - k) + 0.02;
+        circle(ctx, e.x, e.y, EMP_RADIUS * easeOut(k));
+        ctx.stroke();
+      }
+      const remain = Math.max(0, (e.t1 - t) / (e.t1 - e.t0));
+      ctx.fillStyle = `rgba(90, 200, 255, ${0.05 + 0.03 * Math.sin(t * 9)})`;
+      circle(ctx, e.x, e.y, EMP_RADIUS);
+      ctx.fill();
+      ctx.setLineDash([0.2, 0.2]);
+      ctx.strokeStyle = `rgba(120, 230, 255, ${0.25 + 0.2 * remain})`;
+      ctx.lineWidth = 0.04;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, EMP_RADIUS, -Math.PI / 2, -Math.PI / 2 + remain * TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (Math.random() < 0.3) this.fx.spark(e.x + (Math.random() - 0.5) * EMP_RADIUS, e.y + (Math.random() - 0.5) * EMP_RADIUS, 2, '#9fe8ff');
+    }
+    // Repères (pings)
+    for (const p of st.pings) {
+      const age = (st.now - p.t0) / 1000;
+      if (age > 3) continue;
+      const k = (age % 1) / 1;
+      ctx.strokeStyle = hexA(p.color, 1 - k);
+      ctx.lineWidth = 0.06;
+      circle(ctx, p.x, p.y, 0.2 + k * 0.9);
+      ctx.stroke();
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - 0.18, p.y - 0.45);
+      ctx.lineTo(p.x + 0.18, p.y - 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Cible d'interaction
+    if (st.highlight) {
+      const h = st.highlight;
+      ctx.strokeStyle = `rgba(255, 214, 90, ${0.6 + 0.3 * Math.sin(t * 6)})`;
+      ctx.lineWidth = 0.05;
+      ctx.setLineDash([0.16, 0.12]);
+      ctx.lineDashOffset = -t * 0.6;
+      circle(ctx, h.x, h.y, h.r);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Cambrioleurs
+    for (const a of st.actors) {
+      const col = TEAMS[a.team].color;
+      if (a.local) {
+        ctx.strokeStyle = hexA(col, 0.55);
+        ctx.lineWidth = 0.04;
+        circle(ctx, a.x, a.y, 0.46);
+        ctx.stroke();
+      }
+      if (a.arrested) {
+        const ph = Math.floor(t * 4) % 2;
+        ctx.fillStyle = ph ? 'rgba(255, 40, 60, 0.28)' : 'rgba(60, 120, 255, 0.28)';
+        circle(ctx, a.x, a.y, 0.62);
+        ctx.fill();
+      }
+      drawRobber(ctx, a.x, a.y, a.a, col, a.look, { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.offline ? 0.45 : 1 });
+      if (a.act > 0 && !a.arrested) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 0.09;
+        circle(ctx, a.x, a.y, 0.5);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffcc4d';
+        ctx.lineWidth = 0.07;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, 0.5, -Math.PI / 2, -Math.PI / 2 + Math.min(1, a.act) * TAU);
+        ctx.stroke();
+      }
+    }
+    this.fx.draw(ctx);
+    // Indicateurs de détection au-dessus des gardes/caméras qui voient le joueur local
+    stage.screen(ctx);
+    for (const [id, lvl] of st.watchers) {
+      if (lvl <= 0) continue;
+      let px = 0,
+        py = 0;
+      const g = guards.find((x) => x.g.o.id === id);
+      const c = this.world.cams.find((x) => x.o.id === id);
+      if (g) {
+        px = g.p.x;
+        py = g.p.y;
+      } else if (c) {
+        px = c.ox;
+        py = c.oy;
+      } else continue;
+      const sp = stage.toScreen(px, py - 0.9);
+      drawAlert(ctx, sp.x, sp.y, lvl, t);
+    }
+    // Étiquettes de noms
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const a of st.labels === false ? [] : st.actors) {
+      const sp = stage.toScreen(a.x, a.y - 0.86);
+      const label = a.arrested && a.respawnIn > 0 ? `${a.name} · ${Math.ceil(a.respawnIn)}s` : a.name;
+      ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
+      const w = ctx.measureText(label).width + 14;
+      ctx.fillStyle = a.arrested ? 'rgba(120, 10, 25, 0.85)' : 'rgba(5, 8, 16, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(sp.x - w / 2, sp.y - 10, w, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = a.arrested ? '#ffd0d6' : TEAMS[a.team].color;
+      ctx.fillText(label, sp.x, sp.y + 0.5);
+      if (a.local && a.susp > 0.02 && !a.arrested) {
+        const bw = 44;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(sp.x - bw / 2, sp.y + 13, bw, 5);
+        ctx.fillStyle = a.susp > 0.66 ? '#ff4d5e' : a.susp > 0.33 ? '#ffb347' : '#ffe07a';
+        ctx.fillRect(sp.x - bw / 2, sp.y + 13, bw * Math.min(1, a.susp), 5);
+      }
+    }
+    this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
+  }
+
+  private post(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const { stage } = this;
+    const w = stage.w,
+      h = stage.h;
+    // Vignette
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Suspicion du joueur local
+    const me = st.actors.find((a) => a.local);
+    const susp = me && !me.arrested ? me.susp : 0;
+    if (susp > 0.02) {
+      const gs = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+      gs.addColorStop(0, 'rgba(255, 60, 40, 0)');
+      gs.addColorStop(1, `rgba(255, 60, 40, ${Math.min(0.55, susp * 0.6) * (0.8 + 0.2 * Math.sin(st.t * 12))})`);
+      ctx.fillStyle = gs;
+      ctx.fillRect(0, 0, w, h);
+    }
+    // Alarme
+    if (st.alarm > 0) {
+      const k = st.alarm * (0.5 + 0.5 * Math.sin(st.t * 7));
+      const ga = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+      ga.addColorStop(0, 'rgba(255, 30, 60, 0)');
+      ga.addColorStop(1, `rgba(255, 30, 60, ${0.38 * k})`);
+      ctx.fillStyle = ga;
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (this.fx.flash > 0) {
+      ctx.fillStyle = `rgba(${this.fx.flashColor}, ${this.fx.flash * 0.35})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    // Grain de pellicule
+    ctx.globalAlpha = 0.035;
+    ctx.globalCompositeOperation = 'overlay';
+    const gr = grain();
+    const ox = Math.random() * 256,
+      oy = Math.random() * 256;
+    ctx.fillStyle = ctx.createPattern(gr, 'repeat')!;
+    ctx.translate(-ox, -oy);
+    ctx.fillRect(ox, oy, w, h);
+    ctx.setTransform(stage.dpr, 0, 0, stage.dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+function pointInPoly(poly: number[], x: number, y: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) {
+    const xi = poly[i],
+      yi = poly[i + 1],
+      xj = poly[j],
+      yj = poly[j + 1];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function gateHoriz(w: World, x: number, y: number): boolean {
+  const lvl = w.level;
+  const solid = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < GRID_W && ty < GRID_H && (lvl.tiles[ty * GRID_W + tx] === 2 || lvl.tiles[ty * GRID_W + tx] === 3);
+  const lr = solid(x - 1, y) || solid(x + 1, y);
+  const ud = solid(x, y - 1) || solid(x, y + 1);
+  if (lr && !ud) return true;
+  if (ud && !lr) return false;
+  return true;
+}
+
+function clipPoly(ctx: CanvasRenderingContext2D, poly: number[]) {
+  if (poly.length < 6) return;
+  ctx.beginPath();
+  ctx.moveTo(poly[0], poly[1]);
+  for (let j = 2; j < poly.length; j += 2) ctx.lineTo(poly[j], poly[j + 1]);
+  ctx.closePath();
+  ctx.clip();
+}
+
+function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+function easeOut(k: number) {
+  return 1 - Math.pow(1 - k, 3);
+}
+
+/** « ? » qui se remplit puis « ! » */
+function drawAlert(ctx: CanvasRenderingContext2D, x: number, y: number, lvl: number, t: number) {
+  const r = 13;
+  const bounce = lvl > 0.95 ? Math.sin(t * 20) * 2 : 0;
+  ctx.save();
+  ctx.translate(x, y + bounce);
+  ctx.fillStyle = 'rgba(10, 10, 14, 0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.fill();
+  const col = lvl > 0.66 ? '#ff4d5e' : lvl > 0.33 ? '#ffb347' : '#ffe07a';
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 1.5, -Math.PI / 2, -Math.PI / 2 + lvl * TAU);
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.font = '800 15px "Space Grotesk Variable", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(lvl > 0.8 ? '!' : '?', 0, 1);
+  ctx.restore();
+}
