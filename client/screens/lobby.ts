@@ -10,7 +10,7 @@ import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { LOOKS } from '../render/theme';
 import { store } from '../store';
-import { clear, h, seg, toast } from '../ui/dom';
+import { clear, h, modal, seg, toast } from '../ui/dom';
 import { avatar, emblem, helpButton, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { logo } from './home';
@@ -225,42 +225,48 @@ export class LobbyScreen implements Screen {
     const s = room.settings;
     const n = room.players.length;
     const me = store.player;
-    const posts = seg(
-      POSTS.map((v) => ({ v, label: `${POST_INFO[v].emoji} ${POST_INFO[v].name}`, tip: `Niveau ${me?.talents[v] ?? 0}` })),
-      me?.post ?? 'runner',
-      (v) => {
-        sound.click();
-        net.send({ t: 'post', post: v });
-      },
+    const posts = h(
+      'div',
+      { class: 'post-pick' },
+      ...POSTS.map((v) =>
+        h(
+          'button',
+          {
+            class: 'post-tile' + (v === (me?.post ?? 'runner') ? ' on' : ''),
+            onclick: () => {
+              sound.click();
+              net.send({ t: 'post', post: v });
+            },
+          },
+          h('span', { class: 'pt-emoji' }, POST_INFO[v].emoji),
+          h('span', { class: 'pt-name' }, POST_INFO[v].name),
+          h('span', { class: 'pt-lvl' }, `niv. ${me?.talents[v] ?? 0}`),
+        ),
+      ),
     );
     const cur = room.catalog.find((e) => e.key === room.levelKey);
     const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
     const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
-      h('div', { class: 'kicker' }, 'Votre profil'),
-      h('div', { class: 'profile-row' }, this.nameInput),
-      looks,
-      h('div', { class: 'kicker' }, 'Votre poste'),
-      posts,
-      h('div', { class: 'divider' }),
-      h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
-      imposed
-        ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
-        : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
-      setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
-      h('div', { class: 'divider' }),
-      h('div', { class: 'kicker' }, 'Les rôles : le Coureur entre, les autres guident… ou le rejoignent'),
       h(
         'div',
-        { class: 'mini-steps' },
-        ...POSTS.map((v) =>
-          h(
-            'div',
-            { class: 'mini-step' + (v === me?.post ? ' mine' : '') },
-            h('div', { class: 'n' }, POST_INFO[v].emoji),
-            h('div', null, h('b', { style: { color: POST_INFO[v].color } }, POST_INFO[v].name), ...ROLE_DETAILS[v].map(([k, t]) => h('div', null, h('span', { class: 'role-k' }, k), ` ${t}`))),
-          ),
+        { class: 'lc-body' },
+        h('div', { class: 'kicker' }, 'Votre profil'),
+        h('div', { class: 'profile-row' }, this.nameInput),
+        looks,
+        h(
+          'div',
+          { class: 'row lc-head' },
+          h('div', { class: 'kicker' }, 'Votre poste'),
+          h('button', { class: 'btn small ghost', onclick: () => (sound.click(), showRoles(me?.post)) }, icon('help'), 'Détail des rôles'),
         ),
+        posts,
+        h('div', { class: 'divider' }),
+        h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
+        imposed
+          ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
+          : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
+        setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       ),
       h(
         'div',
@@ -302,6 +308,31 @@ export function lookButton(i: number, on: boolean, portrait: HTMLElement): HTMLB
   if (i < store.looks) return h('button', { class: 'look' + (on ? ' on' : ''), 'data-tip': name }, portrait);
   const n = i - START_LOOKS + 1;
   return h('button', { class: 'look locked', disabled: true, 'data-tip': `${name} · après ${n} casse${n > 1 ? 's' : ''} réussi${n > 1 ? 's' : ''}` }, portrait, h('span', { class: 'look-lock' }, icon('lock')));
+}
+
+/** Modale : ce que fait chaque poste, le sien mis en avant. */
+function showRoles(mine: Post | undefined) {
+  modal(
+    h(
+      'div',
+      { class: 'rules' },
+      h('div', { class: 'kicker' }, 'Les rôles'),
+      h('h2', null, 'Le Coureur entre, les autres guident… ou le rejoignent'),
+      h(
+        'div',
+        { class: 'mini-steps' },
+        ...POSTS.map((v) =>
+          h(
+            'div',
+            { class: 'mini-step' + (v === mine ? ' mine' : '') },
+            h('div', { class: 'n' }, POST_INFO[v].emoji),
+            h('div', null, h('b', { style: { color: POST_INFO[v].color } }, POST_INFO[v].name), ...ROLE_DETAILS[v].map(([k, t]) => h('div', null, h('span', { class: 'role-k' }, k), ` ${t}`))),
+          ),
+        ),
+      ),
+    ),
+    { width: '560px' },
+  );
 }
 
 function setting(label: string, desc: string, control: HTMLElement) {
