@@ -72,6 +72,11 @@ export class HomeScreen implements Screen {
       sound.click();
       joinRoom({ create: true });
     };
+    const atelier = () => {
+      if (!ensureName()) return;
+      sound.click();
+      joinRoom({ create: true, atelier: true });
+    };
     const join = () => {
       if (!ensureName()) return;
       const code = codeInput.value.trim().toUpperCase();
@@ -102,9 +107,9 @@ export class HomeScreen implements Screen {
       h(
         'div',
         { class: 'home-ui' },
-        h('div', { class: 'kicker home-kicker' }, 'Jeu de braquage multijoueur · en équipes'),
+        h('div', { class: 'kicker home-kicker' }, 'Jeu de braquage coopératif · en vocal'),
         logo(128),
-        h('p', { class: 'tagline' }, 'Concevez le bâtiment le plus retors. ', h('br'), 'Pillez celui de vos amis.'),
+        h('p', { class: 'tagline' }, 'Chacun ne voit qu’une partie de la sécurité. ', h('br'), 'Guidez-vous… ou tombez ensemble.'),
         h(
           'div',
           { class: 'home-card panel' },
@@ -132,7 +137,8 @@ export class HomeScreen implements Screen {
           'div',
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
-          h('span', { class: 'muted' }, '2 à 12 joueurs · on peut aussi s’entraîner en solo'),
+          h('button', { class: 'btn ghost small', 'data-tip': 'Créer et tester vos propres bâtiments, seul ou à plusieurs', onclick: atelier }, icon('wall'), 'Atelier de plans'),
+          h('span', { class: 'muted' }, '1 à 6 joueurs'),
         ),
       ),
     );

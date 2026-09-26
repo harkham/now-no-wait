@@ -1,0 +1,65 @@
+// Plans sauvegardés depuis l'Atelier : un fichier JSON sur la machine qui héberge le jeu.
+import fs from 'node:fs';
+import path from 'node:path';
+import { GRID_H, GRID_W } from '../shared/constants';
+import { cloneLevel, criticalIssue } from '../shared/level';
+import type { Level } from '../shared/types';
+
+export interface SavedPlan {
+  id: string;
+  name: string;
+  author: string;
+  savedAt: number;
+  level: Level;
+}
+
+const MAX_PLANS = 200;
+
+function file(): string {
+  return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'plans.json');
+}
+
+function isLevel(l: unknown): l is Level {
+  const v = l as Level;
+  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number';
+}
+
+let cache: SavedPlan[] | null = null;
+
+export function listPlans(): SavedPlan[] {
+  if (cache) return cache;
+  try {
+    const raw = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    cache = Array.isArray(raw) ? raw.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && isLevel(p.level) && !criticalIssue(p.level)) : [];
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Plans sauvegardés illisibles', e);
+    cache = [];
+  }
+  return cache;
+}
+
+export function getPlan(id: string): SavedPlan | undefined {
+  return listPlans().find((p) => p.id === id);
+}
+
+/** Enregistre un plan ; un plan du même nom est remplacé. */
+export function savePlan(name: string, author: string, level: Level): SavedPlan {
+  const plans = listPlans();
+  const same = plans.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+  const plan: SavedPlan = { id: same >= 0 ? plans[same].id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, author, savedAt: Date.now(), level: cloneLevel(level) };
+  if (same >= 0) plans[same] = plan;
+  else {
+    if (plans.length >= MAX_PLANS) throw new Error('Trop de plans sauvegardés');
+    plans.push(plan);
+  }
+  const f = file();
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f + '.tmp', JSON.stringify(plans));
+  fs.renameSync(f + '.tmp', f);
+  return plan;
+}
+
+/** Pour les tests : oublie le cache (changement de CT_DATA). */
+export function resetPlansCache() {
+  cache = null;
+}

@@ -1,13 +1,16 @@
-// Salle de jeu : lobby, phases (conception → casse → résultats), édition collaborative, tests.
+// Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
+// soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { DEFAULT_SETTINGS, SETTING_CHOICES, TEAMS } from '../shared/constants';
+import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { presetLevel, PRESET_SPECS } from '../shared/presets';
-import type { C2S, Phase, RoomState, RoundResult, S2C, Settings, TeamRoundResult } from '../shared/protocol';
+import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
+import { assignRoles } from '../shared/roles';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
+import { getPlan, listPlans, savePlan } from './plans';
 
 export interface SPlayer {
   id: string;
@@ -20,44 +23,71 @@ export interface SPlayer {
   lastSeen: number;
 }
 
-interface TeamState {
+interface PlanState {
   level: Level;
   version: number;
   validated: number;
-  levelName: string;
-  preset?: string;
+  name: string;
 }
 
 const DEBUG = process.env.CT_DEBUG === '1';
-const BRIEFING_MS = DEBUG ? 3000 : 7000;
+const BRIEFING_MS = DEBUG ? 3000 : 10000;
 const TEST_COUNTDOWN_MS = 2500;
 const ROUND_END_DELAY = 4500;
+const DEFAULT_LEVEL = 'preset:banque';
 
-function freshTeam(i: number): TeamState {
-  return { level: createBaseLevel(), version: 1, validated: -1, levelName: `QG des ${TEAMS[i].short}` };
+function freshPlan(): PlanState {
+  return { level: createBaseLevel(), version: 1, validated: -1, name: '' };
+}
+
+/** Catalogue des niveaux jouables : plans tout prêts puis plans de l'Atelier. */
+export function catalog(): CatalogEntry[] {
+  return [
+    ...Object.entries(PRESET_SPECS).map(([key, s]) => ({ key: `preset:${key}`, name: s.name })),
+    ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
+  ];
+}
+
+function resolveLevel(key: string): { level: Level; name: string } | null {
+  if (key.startsWith('preset:')) {
+    const k = key.slice(7);
+    return PRESET_SPECS[k] ? { level: presetLevel(k), name: PRESET_SPECS[k].name } : null;
+  }
+  if (key.startsWith('plan:')) {
+    const p = getPlan(key.slice(5));
+    return p ? { level: cloneLevel(p.level), name: p.name } : null;
+  }
+  return null;
 }
 
 export class Room {
   code: string;
+  kind: RoomKind;
   players = new Map<string, SPlayer>();
   hostId = '';
   phase: Phase = 'lobby';
   round = 0;
   settings: Settings = { ...DEFAULT_SETTINGS };
   phaseEndsAt = 0;
-  teams: TeamState[] = [freshTeam(0), freshTeam(1)];
-  heists: HeistInstance[] = [];
-  tests: (HeistInstance | null)[] = [null, null];
+  /** Atelier : plan en cours d'édition. */
+  plan: PlanState = freshPlan();
+  test: HeistInstance | null = null;
+  /** Partie : niveau choisi, casse en cours, historique et butin cumulé. */
+  levelKey = DEFAULT_LEVEL;
+  heist: HeistInstance | null = null;
   history: RoundResult[] = [];
-  scores = [0, 0];
-  solo = false;
+  score = 0;
   emptySince = 0;
+  /** Ordre des joueurs pour la rotation des rôles (tiré au début de la partie). */
+  private order: string[] = [];
   private hid = 0;
   private roundEndAt = 0;
   private pid = 0;
 
-  constructor(code: string) {
+  constructor(code: string, kind: RoomKind = 'game') {
     this.code = code;
+    this.kind = kind;
+    if (kind === 'atelier') this.phase = 'design';
   }
 
   // ── Connexions ────────────────────────────────────────────
@@ -73,15 +103,14 @@ export class Room {
       p.name = name || p.name;
       p.lastSeen = Date.now();
     } else {
-      if (this.phase !== 'lobby') return 'La partie a déjà commencé';
+      if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
       if (this.players.size >= 12) return 'La salle est pleine';
-      const counts = [0, 1].map((t) => [...this.players.values()].filter((q) => q.team === t).length);
       p = {
         id: 'P' + ++this.pid + Math.random().toString(36).slice(2, 6),
         session,
         name,
         look,
-        team: counts[0] <= counts[1] ? 0 : 1,
+        team: 0,
         ws,
         ready: false,
         lastSeen: Date.now(),
@@ -100,19 +129,14 @@ export class Room {
   /** Renvoie à un joueur (re)connecté tout ce dont il a besoin pour reprendre la partie. */
   private resync(p: SPlayer) {
     if (this.phase === 'design') {
-      const tm = this.teams[p.team];
-      this.send(p.id, { t: 'level', team: p.team, level: tm.level, version: tm.version });
-      const test = this.tests[p.team];
-      if (test) this.send(p.id, { t: 'heist', info: test.info(test.players.has(p.id) ? 'robber' : 'spectator', true) });
+      this.send(p.id, { t: 'level', team: 0, level: this.plan.level, version: this.plan.version });
+      const test = this.test;
+      if (test) this.send(p.id, { t: 'heist', info: test.info(test.players.has(p.id) ? 'robber' : 'spectator') });
     }
-    if (this.phase === 'heist') {
-      const mine = this.heists.find((h) => h.players.has(p.id));
-      if (mine) {
-        this.send(p.id, { t: 'heist', info: mine.info('robber', this.validated(mine.target)) });
-        if (mine.done) this.send(p.id, { t: 'hend', h: mine.id, result: mine.result(), mode: 'real', validated: this.validated(mine.target) });
-      }
-      const watching = this.heists.find((h) => h.spectators.has(p.id));
-      if (watching) this.send(p.id, { t: 'heist', info: watching.info('spectator', this.validated(watching.target)) });
+    if (this.phase === 'heist' && this.heist) {
+      const h = this.heist;
+      this.send(p.id, { t: 'heist', info: h.info(h.players.has(p.id) ? 'robber' : 'spectator') });
+      if (h.done) this.send(p.id, { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
     }
     if (this.phase === 'results' || this.phase === 'final') {
       const last = this.history[this.history.length - 1];
@@ -127,8 +151,7 @@ export class Room {
     if (this.phase === 'lobby') {
       this.players.delete(p.id);
     } else {
-      const test = this.tests[p.team];
-      if (test?.players.has(p.id)) this.leaveTest(p);
+      if (this.test?.players.has(p.id)) this.leaveTest(p);
       this.instanceOf(p.id)?.playerOffline(p.id);
     }
     if (this.hostId === p.id) {
@@ -153,26 +176,17 @@ export class Room {
     }
   }
 
-  sendTeam(team: number, msg: S2C, except?: string) {
+  broadcast(msg: S2C, except?: string) {
     this.sendMany(
-      this.members(team)
-        .map((p) => p.id)
-        .filter((id) => id !== except),
+      [...this.players.keys()].filter((id) => id !== except),
       msg,
     );
-  }
-
-  broadcast(msg: S2C) {
-    this.sendMany([...this.players.keys()], msg);
-  }
-
-  members(team: number): SPlayer[] {
-    return [...this.players.values()].filter((p) => p.team === team);
   }
 
   state(): RoomState {
     return {
       code: this.code,
+      kind: this.kind,
       phase: this.phase,
       round: this.round,
       settings: this.settings,
@@ -186,29 +200,17 @@ export class Room {
         ready: p.ready,
       })),
       phaseEndsAt: this.phaseEndsAt,
-      teams: this.teams.map((t, i) => ({
-        score: this.scores[i],
-        validated: t.validated,
-        version: t.version,
-        testers: this.tests[i] ? [...this.tests[i]!.players.keys()] : [],
-        levelName: t.levelName,
-      })),
-      history: this.history.map((r) => ({
-        ...r,
-        levels: [],
-        teams: r.teams.map((t) => ({ ...t, heist: t.heist ? { ...t.heist, replay: { dt: 0, ids: [], frames: [], events: [] } } : null })),
-      })),
-      solo: this.solo,
+      levelKey: this.levelKey,
+      levelName: resolveName(this.levelKey),
+      score: this.score,
+      plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
+      catalog: catalog(),
+      history: this.history.map((r) => ({ ...r, level: null, heist: { ...r.heist, replay: { dt: 0, ids: [], frames: [], events: [] } } })),
     };
   }
 
   broadcastRoom() {
     this.broadcast({ t: 'room', room: this.state() });
-  }
-
-  validated(team: number): boolean {
-    const t = this.teams[team];
-    return t.validated === t.version;
   }
 
   // ── Messages ──────────────────────────────────────────────
@@ -217,12 +219,6 @@ export class Room {
     switch (m.t) {
       case 'ping':
         this.send(p.id, { t: 'pong', c: m.c, s: Date.now() });
-        return;
-      case 'team':
-        if (this.phase !== 'lobby' || (m.team !== 0 && m.team !== 1)) return;
-        p.team = m.team;
-        p.ready = false;
-        this.broadcastRoom();
         return;
       case 'name':
         p.name = cleanName(m.name) || p.name;
@@ -243,8 +239,14 @@ export class Room {
         this.broadcastRoom();
         return;
       }
+      case 'pick':
+        if (this.kind !== 'game' || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
+        if (!resolveLevel(String(m.key ?? ''))) return;
+        this.levelKey = String(m.key);
+        this.broadcastRoom();
+        return;
       case 'start':
-        if (p.id !== this.hostId || this.phase !== 'lobby') return;
+        if (this.kind !== 'game' || p.id !== this.hostId || this.phase !== 'lobby') return;
         this.startGame();
         return;
       case 'edit':
@@ -254,21 +256,30 @@ export class Room {
         return;
       case 'preset': {
         if (this.phase !== 'design') return;
-        const level = m.key === 'vide' ? createBaseLevel() : PRESET_SPECS[m.key] ? presetLevel(m.key) : null;
+        const key = String(m.key ?? '');
+        const saved = key.startsWith('plan:') ? getPlan(key.slice(5)) : undefined;
+        const level = key === 'vide' ? createBaseLevel() : saved ? cloneLevel(saved.level) : PRESET_SPECS[key] ? presetLevel(key) : null;
         if (!level) return;
+        const name = key === 'vide' ? 'Terrain vierge' : (saved?.name ?? PRESET_SPECS[key].name);
         this.onEdit(p, { t: 'load', level }, -1);
-        this.sendTeam(p.team, { t: 'toast', msg: `${p.name} a chargé le modèle « ${m.key === 'vide' ? 'Terrain vierge' : PRESET_SPECS[m.key].name} »`, kind: 'info' });
+        this.plan.name = saved?.name ?? '';
+        this.broadcastRoom();
+        this.broadcast({ t: 'toast', msg: `${p.name} a chargé « ${name} »`, kind: 'info' });
         return;
       }
+      case 'save':
+        if (this.phase !== 'design') return;
+        this.onSave(p, cleanPlanName(m.name));
+        return;
       case 'cursor':
         if (this.phase !== 'design') return;
-        this.sendTeam(p.team, { t: 'cursor', id: p.id, x: +m.x || 0, y: +m.y || 0, tool: String(m.tool ?? '').slice(0, 16) }, p.id);
+        this.broadcast({ t: 'cursor', id: p.id, x: +m.x || 0, y: +m.y || 0, tool: String(m.tool ?? '').slice(0, 16) }, p.id);
         return;
       case 'mark':
-        this.sendTeam(p.team, { t: 'mark', id: p.id, x: +m.x || 0, y: +m.y || 0 });
+        this.broadcast({ t: 'mark', id: p.id, x: +m.x || 0, y: +m.y || 0 });
         return;
       case 'ready':
-        if (this.phase !== 'design' && this.phase !== 'results') return;
+        if (this.phase !== 'results') return;
         p.ready = !!m.ready;
         this.broadcastRoom();
         this.checkReady();
@@ -305,194 +316,128 @@ export class Room {
   }
 
   private instanceOf(id: string): HeistInstance | undefined {
-    for (const h of this.heists) if (h.players.has(id)) return h;
-    for (const h of this.tests) if (h?.players.has(id)) return h;
+    if (this.heist?.players.has(id)) return this.heist;
+    if (this.test?.players.has(id)) return this.test;
     return undefined;
   }
 
   private onEdit(p: SPlayer, op: EditOp, opId: number) {
     if (this.phase !== 'design' || !op || typeof op !== 'object') return;
-    const team = this.teams[p.team];
+    const plan = this.plan;
     let res;
     try {
-      res = applyEdit(team.level, op, this.settings.budget);
+      res = applyEdit(plan.level, op, this.settings.budget);
     } catch (e) {
       console.error('edit error', e);
       res = { patch: null, error: 'Opération invalide' };
     }
     if (res.patch) {
-      team.version++;
-      this.sendTeam(p.team, { t: 'patch', team: p.team, patch: res.patch, version: team.version, by: p.id, opId });
+      plan.version++;
+      this.broadcast({ t: 'patch', team: 0, patch: res.patch, version: plan.version, by: p.id, opId });
       if (res.error) this.send(p.id, { t: 'toast', msg: res.error, kind: 'warn' });
-      // La validation dépend de la version : on notifie l'équipe si elle devient caduque.
-      if (team.validated === team.version - 1) this.broadcastRoom();
+      // La validation dépend de la version : on prévient si elle devient caduque.
+      if (plan.validated === plan.version - 1) this.broadcastRoom();
     } else {
       this.send(p.id, { t: 'reject', opId, msg: res.error ?? '' });
     }
   }
 
-  // ── Déroulement ───────────────────────────────────────────
+  /** Sauvegarde : seul un plan réussi au moins une fois (version exacte) entre au catalogue. */
+  private onSave(p: SPlayer, name: string) {
+    const plan = this.plan;
+    if (!name) return this.send(p.id, { t: 'toast', msg: 'Donnez un nom au plan', kind: 'warn' });
+    if (plan.validated !== plan.version) return this.send(p.id, { t: 'toast', msg: 'Réussissez d’abord un test de cette version du plan', kind: 'warn' });
+    try {
+      savePlan(name, p.name, plan.level);
+    } catch (e) {
+      console.error('Sauvegarde impossible', e);
+      return this.send(p.id, { t: 'toast', msg: 'Sauvegarde impossible sur le serveur', kind: 'bad' });
+    }
+    plan.name = name;
+    this.broadcastRoom();
+    this.broadcast({ t: 'toast', msg: `« ${name} » sauvegardé par ${p.name} : il est jouable dans les parties !`, kind: 'good' });
+  }
+
+  // ── Déroulement d'une partie ──────────────────────────────
   private startGame() {
     const online = [...this.players.values()].filter((p) => p.ws);
     if (!online.length) return;
-    const counts = [0, 1].map((t) => this.members(t).length);
-    this.solo = counts[0] === 0 || counts[1] === 0;
     this.round = 1;
-    this.scores = [0, 0];
+    this.score = 0;
     this.history = [];
-    this.teams = [freshTeam(0), freshTeam(1)];
-    if (this.solo) {
-      const keys = Object.keys(PRESET_SPECS);
-      this.setPresetOpponent(keys[Math.floor(Math.random() * keys.length)]);
-    }
-    this.startDesign();
-  }
-
-  private startDesign() {
-    this.phase = 'design';
-    this.phaseEndsAt = Date.now() + this.settings.designTime * 1000;
-    this.heists = [];
-    this.roundEndAt = 0;
-    for (const p of this.players.values()) p.ready = false;
-    if (this.solo && this.round > 1) {
-      // Nouveau bâtiment adverse à chaque manche en solo.
-      const keys = Object.keys(PRESET_SPECS);
-      const empty = this.members(0).length === 0 ? 0 : 1;
-      const cur = keys.indexOf(this.teams[empty].preset ?? keys[0]);
-      this.setPresetOpponent(keys[(cur + 1) % keys.length]);
-    }
-    for (const t of [0, 1]) {
-      const tm = this.teams[t];
-      this.sendTeam(t, { t: 'level', team: t, level: tm.level, version: tm.version });
-    }
-    this.broadcastRoom();
-  }
-
-  private setPresetOpponent(key: string) {
-    const empty = this.members(0).length === 0 ? 0 : 1;
-    this.teams[empty] = { level: presetLevel(key), version: 1, validated: 1, levelName: PRESET_SPECS[key].name, preset: key };
-  }
-
-  private checkReady() {
-    const online = [...this.players.values()].filter((p) => p.ws);
-    if (!online.length || !online.every((p) => p.ready)) return;
-    if (this.phase === 'design') {
-      this.phaseEndsAt = Math.min(this.phaseEndsAt, Date.now() + 3000);
-      this.broadcastRoom();
-    } else if (this.phase === 'results') this.nextRound();
-  }
-
-  private endDesign() {
-    for (const t of [0, 1]) {
-      const test = this.tests[t];
-      if (test) {
-        this.tests[t] = null;
-        test.finish(false);
-      }
+    this.order = [...this.players.keys()];
+    for (let i = this.order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
     }
     this.startHeist();
   }
 
   private startHeist() {
+    const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + BRIEFING_MS;
-    this.heists = [];
-    for (const team of [0, 1]) {
-      const robbers = this.members(team);
-      if (!robbers.length) continue;
-      const target = 1 - team;
-      const h = this.makeHeist(team, target, robbers, startAt);
-      this.heists.push(h);
-      for (const p of robbers) if (!p.ws) h.playerOffline(p.id);
-    }
+    const robbers = this.order.map((id) => this.players.get(id)).filter((p): p is SPlayer => !!p);
+    this.roundEndAt = 0;
+    const h = new HeistInstance({
+      id: `h${this.round}-${++this.hid}`,
+      mode: 'real',
+      level: lv.level,
+      levelName: lv.name,
+      team: 0,
+      startAt,
+      duration: this.settings.heistTime,
+      players: robbers.map((p) => ({ id: p.id, name: p.name, look: p.look, team: p.team })),
+      version: 1,
+      // Les rôles tournent d'une manche à l'autre : chacun essaie tous les postes.
+      layers: assignRoles(
+        robbers.map((p) => p.id),
+        this.round - 1,
+      ),
+      send: (ids, msg) => this.sendMany(ids, msg),
+      onEnd: (inst) => this.onHeistEnd(inst),
+    });
+    this.heist = h;
+    for (const p of robbers) if (!p.ws) h.playerOffline(p.id);
     this.phase = 'heist';
-    for (const h of this.heists) for (const id of h.players.keys()) this.send(id, { t: 'heist', info: h.info('robber', this.validated(h.target)) });
+    for (const id of h.players.keys()) this.send(id, { t: 'heist', info: h.info('robber') });
     this.phaseEndsAt = startAt + this.settings.heistTime * 1000;
     for (const p of this.players.values()) p.ready = false;
     this.broadcastRoom();
   }
 
-  /** Crée l'instance de casse ; si le plan ciblé est inutilisable, on le remplace par un plan vierge. */
-  private makeHeist(team: number, target: number, robbers: SPlayer[], startAt: number): HeistInstance {
-    try {
-      return this.newHeist(team, target, robbers, startAt);
-    } catch (e) {
-      console.error(`[salle ${this.code}] plan inutilisable, remplacé par un plan vierge`, e);
-      this.teams[target] = { ...freshTeam(target), validated: -1 };
-      return this.newHeist(team, target, robbers, startAt);
-    }
-  }
-
-  private newHeist(team: number, target: number, robbers: SPlayer[], startAt: number): HeistInstance {
-    return new HeistInstance({
-      id: `h${this.round}-${team}-${++this.hid}`,
-      mode: 'real',
-      level: this.teams[target].level,
-      team,
-      target,
-      startAt,
-      duration: this.settings.heistTime,
-      players: robbers.map((p) => ({ id: p.id, name: p.name, look: p.look, team: p.team })),
-      version: this.teams[target].version,
-      send: (ids, msg) => this.sendMany(ids, msg),
-      onEnd: (inst) => this.onHeistEnd(inst),
-      observers: () => this.members(target).map((p) => p.id),
-    });
-  }
-
-
   private onHeistEnd(h: HeistInstance) {
     if (h.mode === 'test') {
-      const team = h.team;
-      const tm = this.teams[team];
-      const ok = h.done === 1 && h.version === tm.version;
-      if (ok) tm.validated = h.version;
+      const plan = this.plan;
+      const ok = h.done === 1 && h.version === plan.version;
+      if (ok) plan.validated = h.version;
       this.sendMany([...h.players.keys(), ...h.spectators], { t: 'hend', h: h.id, result: h.result(), mode: 'test', validated: ok });
       if (h.done === 1) {
         const names = [...h.players.values()].map((p) => p.info.name).join(', ');
-        this.sendTeam(team, {
+        this.broadcast({
           t: 'toast',
-          msg: ok ? `Plan validé par ${names} !` : 'Casse réussi, mais le plan a changé depuis : relancez un test',
+          msg: ok ? `Plan réussi par ${names} : vous pouvez le sauvegarder !` : 'Casse réussi, mais le plan a changé depuis : relancez un test',
           kind: ok ? 'good' : 'warn',
         });
       }
-      if (this.tests[team] === h) this.tests[team] = null;
+      if (this.test === h) this.test = null;
       this.broadcastRoom();
       return;
     }
-    this.sendMany(h.audience(), { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: this.validated(h.target) });
-    // Les cambrioleurs qui ont fini regardent l'autre casse (leur propre bâtiment).
-    for (const other of this.heists) {
-      if (other === h || other.done) continue;
-      for (const id of h.players.keys()) {
-        other.spectators.add(id);
-        this.send(id, { t: 'heist', info: other.info('spectator', this.validated(other.target)) });
-      }
-    }
-    if (this.heists.every((x) => x.done)) this.roundEndAt = Date.now() + ROUND_END_DELAY;
+    this.sendMany(h.audience(), { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
+    this.roundEndAt = Date.now() + ROUND_END_DELAY;
   }
 
   private computeResults() {
+    const h = this.heist!;
     this.roundEndAt = 0;
-    const teams: TeamRoundResult[] = [];
     const names: RoundResult['names'] = {};
     for (const p of this.players.values()) names[p.id] = { name: p.name, team: p.team, look: p.look };
-    for (const team of [0, 1]) {
-      const h = this.heists.find((x) => x.team === team);
-      const target = 1 - team;
-      const targetValidated = this.validated(target);
-      const heist = h ? h.result() : null;
-      const { lines, total } = scoreHeist(heist, this.settings.heistTime, targetValidated);
-      teams.push({ team, target, played: !!h, heist, lines, total, targetValidated });
-      this.scores[team] += total;
-    }
-    const result: RoundResult = {
-      round: this.round,
-      teams,
-      levels: [cloneLevel(this.teams[0].level), cloneLevel(this.teams[1].level)],
-      names,
-    };
+    const heist = h.result();
+    const { lines, total } = scoreHeist(heist, this.settings.heistTime, true);
+    this.score += total;
+    const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };
     this.history.push(result);
-    this.heists = [];
+    this.heist = null;
     this.phase = 'results';
     this.phaseEndsAt = 0;
     for (const p of this.players.values()) p.ready = false;
@@ -500,11 +445,15 @@ export class Room {
     this.broadcastRoom();
   }
 
+  private checkReady() {
+    const online = [...this.players.values()].filter((p) => p.ws);
+    if (online.length && online.every((p) => p.ready) && this.phase === 'results') this.nextRound();
+  }
+
   private nextRound() {
     if (this.round < this.settings.rounds) {
       this.round++;
-      // La validation reste acquise tant que le plan n'est pas modifié.
-      this.startDesign();
+      this.startHeist();
     } else {
       this.phase = 'final';
       this.phaseEndsAt = 0;
@@ -515,12 +464,9 @@ export class Room {
   private resetToLobby() {
     this.phase = 'lobby';
     this.round = 0;
-    this.scores = [0, 0];
+    this.score = 0;
     this.history = [];
-    this.heists = [];
-    this.tests = [null, null];
-    this.teams = [freshTeam(0), freshTeam(1)];
-    this.solo = false;
+    this.heist = null;
     this.phaseEndsAt = 0;
     for (const p of [...this.players.values()]) {
       p.ready = false;
@@ -529,56 +475,46 @@ export class Room {
     this.broadcastRoom();
   }
 
-  // ── Tests de plan ─────────────────────────────────────────
-  private maxTesters(team: number): number {
-    if (this.solo) return Math.max(1, this.members(team).length);
-    return Math.max(1, this.members(1 - team).length);
-  }
-
+  // ── Tests de plan (Atelier) ───────────────────────────────
   private joinTest(p: SPlayer) {
-    const team = p.team;
-    let test = this.tests[team];
+    let test = this.test;
     if (test?.players.has(p.id)) return;
     if (test) {
-      if (test.players.size >= this.maxTesters(team)) {
-        this.send(p.id, { t: 'toast', msg: `Test limité à ${this.maxTesters(team)} joueur(s) : la taille de l’équipe adverse`, kind: 'warn' });
-        return;
-      }
       test.spectators.delete(p.id);
-      test.addPlayer({ id: p.id, name: p.name, look: p.look, team });
-      this.send(p.id, { t: 'heist', info: test.info('robber', true) });
+      test.addPlayer({ id: p.id, name: p.name, look: p.look, team: 0 });
+      this.send(p.id, { t: 'heist', info: test.info('robber') });
       this.broadcastRoom();
       return;
     }
-    const tm = this.teams[team];
+    const plan = this.plan;
     test = new HeistInstance({
-      id: `t${team}-${++this.hid}`,
+      id: `t-${++this.hid}`,
       mode: 'test',
-      level: tm.level,
-      team,
-      target: team,
+      level: plan.level,
+      levelName: plan.name || 'Votre plan',
+      team: 0,
       startAt: Date.now() + TEST_COUNTDOWN_MS,
       duration: this.settings.heistTime,
-      players: [{ id: p.id, name: p.name, look: p.look, team }],
-      version: tm.version,
+      players: [{ id: p.id, name: p.name, look: p.look, team: 0 }],
+      version: plan.version,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
-    this.tests[team] = test;
-    for (const q of this.members(team)) if (q.id !== p.id) test.spectators.add(q.id);
-    this.send(p.id, { t: 'heist', info: test.info('robber', true) });
-    for (const id of test.spectators) this.send(id, { t: 'heist', info: test.info('spectator', true) });
-    this.sendTeam(team, { t: 'toast', msg: `${p.name} teste le plan (v${tm.version})`, kind: 'info' }, p.id);
+    this.test = test;
+    for (const q of this.players.values()) if (q.id !== p.id) test.spectators.add(q.id);
+    this.send(p.id, { t: 'heist', info: test.info('robber') });
+    for (const id of test.spectators) this.send(id, { t: 'heist', info: test.info('spectator') });
+    this.broadcast({ t: 'toast', msg: `${p.name} teste le plan (v${plan.version})`, kind: 'info' }, p.id);
     this.broadcastRoom();
   }
 
   private leaveTest(p: SPlayer) {
-    const test = this.tests[p.team];
+    const test = this.test;
     if (!test || !test.players.has(p.id)) return;
     test.removePlayer(p.id);
     test.spectators.add(p.id);
     if (test.players.size === 0) {
-      this.tests[p.team] = null;
+      this.test = null;
       test.finish(false);
     }
     this.broadcastRoom();
@@ -587,14 +523,17 @@ export class Room {
   // ── Horloge ───────────────────────────────────────────────
   tick() {
     const now = Date.now();
-    for (const h of this.heists) h.tick();
-    for (const h of this.tests) h?.tick();
-    if (this.phase === 'design' && now >= this.phaseEndsAt) this.endDesign();
-    if (this.phase === 'heist') {
-      if (now >= this.phaseEndsAt + 3000) for (const h of this.heists) if (!h.done) h.finish(false);
-      if ((this.roundEndAt && now >= this.roundEndAt) || !this.heists.length) this.computeResults();
+    this.heist?.tick();
+    this.test?.tick();
+    if (this.phase === 'heist' && this.heist) {
+      if (now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
+      if (this.roundEndAt && now >= this.roundEndAt) this.computeResults();
     }
   }
+}
+
+function resolveName(key: string): string {
+  return catalog().find((c) => c.key === key)?.name ?? '';
 }
 
 export function cleanName(s: unknown): string {
@@ -602,4 +541,11 @@ export function cleanName(s: unknown): string {
     .replace(/[\u0000-\u001f<>]/g, '')
     .trim()
     .slice(0, 16);
+}
+
+export function cleanPlanName(s: unknown): string {
+  return String(s ?? '')
+    .replace(/[\u0000-\u001f<>]/g, '')
+    .trim()
+    .slice(0, 32);
 }

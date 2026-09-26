@@ -41,7 +41,7 @@ function join(room: Room, name: string) {
 
 /** Déplace un joueur par petits pas (≤ 0.5 case / 50 ms), sans tenir compte des murs. */
 function walk(room: Room, pl: ReturnType<typeof join>, x: number, y: number) {
-  const inst = [...room.heists, ...room.tests].find((h) => h?.players.has(pl.p.id))!;
+  const inst = [room.heist, room.test].find((h) => h?.players.has(pl.p.id))!;
   const me = inst.players.get(pl.p.id)!;
   let cx = me.x,
     cy = me.y;
@@ -59,11 +59,9 @@ function walk(room: Room, pl: ReturnType<typeof join>, x: number, y: number) {
 }
 
 test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, van', () => {
-  const room = new Room('TEST');
+  const room = new Room('TEST', 'atelier');
   const a = join(room, 'Alice');
-  a.send({ t: 'start' });
-  assert.equal(room.phase, 'design');
-  assert.ok(room.solo);
+  assert.equal(room.phase, 'design', 'l’Atelier s’ouvre directement sur l’éditeur');
   const edit = (op: object) => a.send({ t: 'edit', op: op as never, opId: 1 });
   // Enceinte autour du coffre (15..16, 4..5) avec une grille en (15,6)
   const ring: [number, number][] = [];
@@ -75,13 +73,13 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   edit({ t: 'place', kind: 'terminal', x: 10, y: 10, props: { channel: 0 } });
   edit({ t: 'place', kind: 'lever', x: 14, y: 5, props: { channel: 1 } });
   edit({ t: 'place', kind: 'laser', x: 15, y: 9, props: { channel: 1, mode: 0 } });
-  const lvl = room.teams[0].level;
+  const lvl = room.plan.level;
   assert.equal(lvl.objects.filter((o) => o.kind === 'gate').length, 1, 'grille posée');
   assert.equal(lvl.objects.filter((o) => o.kind === 'lever').length, 1, 'levier posé');
-  const versionBefore = room.teams[0].version;
+  const versionBefore = room.plan.version;
 
   a.send({ t: 'test', action: 'start' });
-  const test = room.tests[0]!;
+  const test = room.test!;
   assert.ok(test, 'test lancé');
   advance(room, 2600);
   // Terminal → circuit ▲ → la grille s'ouvre
@@ -113,13 +111,13 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   walk(room, a, sx, sy);
   advance(room, 100);
   assert.equal(test.done, 1, 'casse réussi');
-  assert.equal(room.tests[0], null, 'test terminé');
-  assert.equal(room.teams[0].validated, versionBefore, 'plan validé');
+  assert.equal(room.test, null, 'test terminé');
+  assert.equal(room.plan.validated, versionBefore, 'plan validé');
   const hend = a.ws.last('hend')!;
   assert.equal(hend.validated, true);
   // Une modification invalide la validation
   edit({ t: 'place', kind: 'plate', x: 5, y: 12, props: { channel: 2 } });
-  assert.notEqual(room.teams[0].validated, room.teams[0].version);
+  assert.notEqual(room.plan.validated, room.plan.version);
 });
 
 test('arrestation, libération par un coéquipier, retour au van', () => {
@@ -127,22 +125,14 @@ test('arrestation, libération par un coéquipier, retour au van', () => {
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
   const c = join(room, 'Chloé');
-  // Alice et Chloé chez les Renards, Bob seul chez les Hiboux
-  a.send({ t: 'team', team: 0 });
-  c.send({ t: 'team', team: 0 });
-  b.send({ t: 'team', team: 1 });
+  // Pas de conception : le casse démarre directement, toute l'équipe ensemble
   a.send({ t: 'start' });
-  assert.equal(room.phase, 'design');
-  assert.equal(room.solo, false);
-  // Fin anticipée de la conception
-  a.send({ t: 'ready', ready: true });
-  b.send({ t: 'ready', ready: true });
-  c.send({ t: 'ready', ready: true });
-  advance(room, 3100);
   assert.equal(room.phase, 'heist');
-  assert.equal(room.heists.length, 2);
-  advance(room, 7100);
-  const hA = room.heists.find((h) => h.team === 0)!;
+  const hA = room.heist!;
+  assert.equal(hA.players.size, 3, 'une seule équipe de trois');
+  assert.equal(hA.levelName, 'Banque Centrale');
+  const roles1 = { ...hA.layers };
+  advance(room, 10100);
   // Alice se fait prendre
   walk(room, a, 15.5, 15.5);
   a.send({ t: 'caught', by: 'camera' });
@@ -161,50 +151,52 @@ test('arrestation, libération par un coéquipier, retour au van', () => {
   const pa = hA.players.get(a.p.id)!;
   assert.equal(pa.st, 0, 'retour au van');
   assert.ok(hA.world.isOutside(pa.x, pa.y), 'dehors, près du van');
-  // Bob (Hiboux) reçoit les événements marquants du casse dans son bâtiment
-  assert.ok(b.ws.all('hev').some((m) => m.ev.k === 'arrest'), 'Bob est prévenu des arrestations chez lui');
+  assert.ok(b.ws.all('hev').some((m) => m.ev.k === 'arrest'), 'Bob voit les arrestations de l’équipe');
   // Fin du temps : un seul calcul des résultats
   advance(room, room.settings.heistTime * 1000 + 8000);
   assert.equal(room.phase, 'results');
   assert.equal(room.history.length, 1, 'résultats calculés une seule fois');
   const r = room.history[0];
-  assert.ok(r.teams.every((t) => t.played), 'les deux équipes ont joué');
-  // Plans non validés : compensation d'1 M€ chacun, moins les frais d'avocat
-  assert.equal(r.teams[0].total, 1_000_000 - 2 * 50_000);
-  assert.equal(r.teams[1].total, 1_000_000);
-  assert.equal(room.scores[0], r.teams[0].total);
+  // Rien volé, deux arrestations : le butin ne descend pas sous zéro
+  assert.equal(r.total, 0);
+  assert.equal(room.score, 0);
+  assert.equal(r.heist.arrests, 2);
   const rounds = a.ws.all('round');
   assert.equal(rounds.length, 1, 'un seul message de fin de manche');
-  // Manche suivante puis podium
+  // L'hôte choisit un autre niveau, manche suivante : les rôles ont tourné
+  a.send({ t: 'pick', key: 'preset:musee' });
+  b.send({ t: 'pick', key: 'preset:labo' });
+  assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
   a.send({ t: 'next' });
-  assert.equal(room.phase, 'design');
+  assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);
+  const roles2 = room.heist!.layers;
+  for (const id of Object.keys(roles1)) assert.notEqual(roles2[id], roles1[id], 'chacun change de rôle');
+  assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
 });
 
 test('reconnexion : même session, même joueur', () => {
   const room = new Room('RECO');
   const a = join(room, 'Alice');
-  const b = join(room, 'Bob');
-  b.send({ t: 'team', team: 1 });
+  join(room, 'Bob');
   a.send({ t: 'start' });
   room.disconnect(a.p, a.ws as never);
   assert.equal(room.players.get(a.p.id)!.ws, null);
   const ws2 = new FakeWS();
   const again = room.join('s-Alice', 'Alice', 0, ws2 as never) as SPlayer;
   assert.equal(again.id, a.p.id, 'même identifiant');
-  assert.ok(ws2.last('level'), 'le plan est renvoyé à la reconnexion');
+  assert.equal(ws2.last('heist')?.info.role, 'robber', 'le casse est renvoyé à la reconnexion');
   // Un inconnu ne peut pas rejoindre en cours de partie
   const late = room.join('s-Zoé', 'Zoé', 0, new FakeWS() as never);
   assert.equal(typeof late, 'string');
 });
 
 test('Laboratoire Zéro : badge → porte à badge → levier → grille du coffre', () => {
-  const room = new Room('LABO');
+  const room = new Room('LABO', 'atelier');
   const a = join(room, 'Alice');
-  a.send({ t: 'start' });
   a.send({ t: 'preset', key: 'labo' });
   a.send({ t: 'test', action: 'start' });
-  const test = room.tests[0]!;
+  const test = room.test!;
   advance(room, 2600);
   const w = test.world;
   const card = w.keycards[0];

@@ -1,11 +1,11 @@
 # 🦊 CASSE-TÊTE 🦉
 
-**Jeu de braquage multijoueur en équipes, dans le navigateur.**
-À chaque manche, chaque équipe dessine en secret le plan de son bâtiment (murs, gardes et leurs rondes, caméras, lasers, grilles, mécanismes…), puis cambriole celui de l'autre équipe. Les deux casses se jouent **en même temps**. L'équipe qui ramène le plus gros butin gagne.
+**Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
+Toute l'équipe braque le même bâtiment, mais **chacun ne voit qu'une partie de la sécurité** : le Guetteur voit les gardes, le Hacker les caméras, le Technicien les lasers. Les autres menaces sont bien là, invisibles pour vous. Il faut se guider à la voix.
 
-- 2 à 12 joueurs, deux équipes (les Renards et les Hiboux), ou en solo contre des plans tout prêts
-- Éditeur collaboratif en temps réel (on voit les curseurs de ses coéquipiers)
-- Plan **validé par un test** : un plan jamais réussi offre 1 000 000 € à l'adversaire, ce qui décourage les pièges impossibles
+- 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
+- Les rôles tournent à chaque manche, l'hôte choisit le bâtiment
+- **Atelier** : dessinez vos propres bâtiments, seul ou à plusieurs (éditeur collaboratif en temps réel), puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
@@ -65,11 +65,27 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre équipe, votre nom de code et votre dégaine. L'hôte règle les durées, le nombre de manches et le budget.
-2. **Conception** (en secret, en équipe) : construisez, posez la sécurité, tracez les rondes. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection. Ils doivent rester accessibles.
-3. **Test** : « Tester le plan » lance un casse de votre propre bâtiment. S'il réussit, la version actuelle du plan est validée.
-4. **Le casse** : percez le coffre, prenez le diamant, ramenez-le au van. Détecté, vous êtes arrêté. Un coéquipier peut vous libérer, sinon retour au van.
-5. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun, frais d'avocat −50 000 € par arrestation.
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (plans tout prêts ou plans de l'Atelier), la durée du casse et le nombre de manches.
+2. **Le casse** : percez le coffre, prenez le diamant, ramenez-le au van. Détecté, vous êtes arrêté. Un coéquipier peut vous libérer, sinon retour au van.
+3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun, frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
+
+### L'Atelier
+
+Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono. Partagez le lien pour construire à plusieurs. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
+
+Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la variable d'environnement `CT_DATA`). Sur un hébergeur sans disque persistant, ils disparaissent au redémarrage.
+
+### Rôles « Oreillette » (casse à plusieurs)
+
+Dès que vous êtes au moins deux à cambrioler, chacun ne voit qu'**une partie de la sécurité**. Les autres menaces sont bien là, mais invisibles pour vous : il faut se guider à la voix.
+
+| Rôle | Voit | Atout |
+|---|---|---|
+| 👁 Guetteur | les gardes | les repère même à travers les murs |
+| 📡 Hacker | les caméras | seul à porter des brouilleurs IEM (×2) |
+| 🔧 Technicien | les lasers | perce le coffre et pirate les terminaux 2× plus vite |
+
+À deux, l'un est Guetteur et l'autre voit caméras et lasers. Les rôles tournent à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
 
 ### Commandes
 

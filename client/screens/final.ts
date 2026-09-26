@@ -1,4 +1,4 @@
-// Podium final : l'équipe au plus gros butin cumulé remporte « le casse du siècle ».
+// Bilan final : butin cumulé de l'équipe, manche par manche, et distinctions.
 import { TEAMS } from '../../shared/constants';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
@@ -18,23 +18,17 @@ export class FinalScreen implements Screen {
 
   constructor() {
     const room = store.room!;
-    const s = room.teams.map((t) => t.score);
-    const counts = [0, 1].map((t) => room.players.filter((p) => p.team === t).length);
-    const solo = room.solo;
-    const winner = solo ? (counts[0] ? 0 : 1) : s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1;
+    const won = room.history.filter((r) => r.heist.success).length;
     this.canvas = h('canvas', { class: 'confetti-layer' }) as HTMLCanvasElement;
     const awards = computeAwards(room.history);
-    const hero =
-      winner >= 0
-        ? h(
-            'div',
-            { class: 'final-hero' },
-            h('div', { class: 'emblem', style: { width: '150px', height: '150px' } }, emblem(winner, 150)),
-            h('div', { class: 'kicker' }, solo ? 'Entraînement terminé' : 'Vainqueurs'),
-            h('div', { class: 'ft', style: { color: TEAMS[winner].color } }, TEAMS[winner].name),
-            h('div', { style: { fontSize: '20px', fontWeight: '700', marginTop: '8px' } }, solo ? `Butin total : ${fmtMoney(s[winner])}` : 'remportent le casse du siècle !'),
-          )
-        : h('div', { class: 'final-hero' }, h('div', { class: 'ft' }, 'ÉGALITÉ PARFAITE'), h('div', { style: { fontSize: '20px', fontWeight: '700' } }, 'Les deux équipes repartent… avec exactement le même butin.'));
+    const hero = h(
+      'div',
+      { class: 'final-hero' },
+      h('div', { class: 'emblem', style: { width: '150px', height: '150px' } }, emblem(0, 150)),
+      h('div', { class: 'kicker' }, `${won} casse${won > 1 ? 's' : ''} réussi${won > 1 ? 's' : ''} sur ${room.history.length}`),
+      h('div', { class: 'ft', style: { color: 'var(--gold)' } }, fmtMoney(room.score)),
+      h('div', { style: { fontSize: '20px', fontWeight: '700', marginTop: '8px' } }, 'Butin total de l’équipe'),
+    );
     const table = h(
       'div',
       { class: 'panel', style: { padding: '18px 22px' } },
@@ -43,20 +37,11 @@ export class FinalScreen implements Screen {
         h(
           'div',
           { class: 'r-line' },
-          h('div', { class: 'rl' }, `Manche ${r.round}`),
-          h(
-            'div',
-            { class: 'ra', style: { display: 'flex', gap: '18px' } },
-            ...r.teams.map((t) => h('span', { style: { color: TEAMS[t.team].color } }, t.played ? fmtMoney(t.total) : '—')),
-          ),
+          h('div', { class: 'rl' }, `Manche ${r.round} · ${r.levelName}`),
+          h('div', { class: 'ra', style: { color: r.heist.success ? 'var(--gold)' : '#ff8a95' } }, `${r.heist.success ? '💎' : '✗'} ${fmtMoney(r.total)}`),
         ),
       ),
-      h(
-        'div',
-        { class: 'r-line', style: { borderBottom: '0' } },
-        h('div', { class: 'rl', style: { fontSize: '16px' } }, 'Total'),
-        h('div', { class: 'ra', style: { display: 'flex', gap: '18px', fontSize: '16px' } }, ...[0, 1].map((t) => h('span', { style: { color: TEAMS[t].color } }, fmtMoney(s[t])))),
-      ),
+      h('div', { class: 'r-line', style: { borderBottom: '0' } }, h('div', { class: 'rl', style: { fontSize: '16px' } }, 'Total'), h('div', { class: 'ra', style: { fontSize: '16px', color: 'var(--gold)' } }, fmtMoney(room.score))),
     );
     this.el = h(
       'div',
@@ -80,7 +65,7 @@ export class FinalScreen implements Screen {
     );
     sound.music('results');
     sound.success();
-    this.confetti(winner >= 0 ? TEAMS[winner].color : '#ffcc4d');
+    this.confetti(TEAMS[0].color);
     this.renderActions();
     this.off = store.on('room', () => this.renderActions());
   }

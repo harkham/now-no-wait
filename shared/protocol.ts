@@ -4,6 +4,9 @@ import type { Emp, Level } from './types';
 
 export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
 
+/** « game » : partie en équipe sur un niveau tout prêt ; « atelier » : création de plans. */
+export type RoomKind = 'game' | 'atelier';
+
 export interface Settings {
   designTime: number;
   heistTime: number;
@@ -21,25 +24,38 @@ export interface PlayerInfo {
   ready: boolean;
 }
 
-export interface TeamPub {
-  score: number;
+/** Plan en cours d'édition dans l'Atelier. */
+export interface PlanPub {
+  name: string;
   /** version validée par un test réussi (-1 si aucune) */
   validated: number;
   version: number;
   testers: string[];
-  levelName: string;
+}
+
+/** Niveau jouable : « preset:<clé> » (plan tout prêt) ou « plan:<id> » (sauvegardé depuis l'Atelier). */
+export interface CatalogEntry {
+  key: string;
+  name: string;
+  author?: string;
 }
 
 export interface RoomState {
   code: string;
+  kind: RoomKind;
   phase: Phase;
   round: number;
   settings: Settings;
   players: PlayerInfo[];
   phaseEndsAt: number;
-  teams: TeamPub[];
+  /** niveau choisi par l'hôte pour la prochaine manche */
+  levelKey: string;
+  levelName: string;
+  /** butin cumulé de l'équipe */
+  score: number;
+  plan: PlanPub;
+  catalog: CatalogEntry[];
   history: RoundResult[];
-  solo: boolean;
 }
 
 export interface HeistPlayerInfo {
@@ -55,14 +71,15 @@ export interface HeistInfo {
   level: Level;
   /** équipe qui cambriole */
   team: number;
-  /** équipe propriétaire du bâtiment */
-  target: number;
+  /** nom du bâtiment cambriolé */
+  levelName: string;
   startAt: number;
   duration: number;
   players: HeistPlayerInfo[];
   role: 'robber' | 'spectator';
-  validated: boolean;
   version: number;
+  /** couches de sécurité visibles par cambrioleur (voir shared/roles.ts) */
+  layers: Record<string, number>;
 }
 
 export interface PSnap {
@@ -131,6 +148,8 @@ export interface PlayerStats {
   emps: number;
   dist: number;
   hacks: number;
+  /** arrestations par une menace que le joueur ne pouvait pas voir */
+  blind: number;
 }
 
 export interface Replay {
@@ -159,33 +178,29 @@ export interface ScoreLine {
   detail?: string;
 }
 
-export interface TeamRoundResult {
-  team: number;
-  target: number;
-  played: boolean;
-  heist: HeistResult | null;
-  lines: ScoreLine[];
-  total: number;
-  targetValidated: boolean;
-}
-
 export interface RoundResult {
   round: number;
-  teams: TeamRoundResult[];
-  /** niveaux joués, pour les rediffusions */
-  levels: Level[];
+  levelName: string;
+  heist: HeistResult;
+  lines: ScoreLine[];
+  total: number;
+  /** rôles de la manche (voir shared/roles.ts) */
+  layers: Record<string, number>;
+  /** niveau joué, pour la rediffusion (vide dans l'historique du salon) */
+  level: Level | null;
   names: Record<string, { name: string; team: number; look: number }>;
 }
 
 export type C2S =
-  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean }
-  | { t: 'team'; team: number }
+  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
   | { t: 'settings'; settings: Partial<Settings> }
   | { t: 'start' }
   | { t: 'edit'; op: EditOp; opId: number }
   | { t: 'preset'; key: string }
+  | { t: 'pick'; key: string }
+  | { t: 'save'; name: string }
   | { t: 'cursor'; x: number; y: number; tool: string }
   | { t: 'ready'; ready: boolean }
   | { t: 'test'; action: 'start' | 'join' | 'leave' }

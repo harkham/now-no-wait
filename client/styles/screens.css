@@ -1275,6 +1275,98 @@
   text-shadow: 0 0 40px rgba(255, 204, 77, 0.5);
 }
 
+/* Rôles « Oreillette » */
+.role-card {
+  margin: 4px 0 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 2px solid;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+  animation: role-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s both;
+}
+
+.role-card .rc-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.role-card .rc-name {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  margin: 4px 0 8px;
+}
+
+.role-card .rc-blind {
+  color: #ff8a95;
+  font-weight: 700;
+}
+
+.role-card .rc-perk {
+  margin-top: 6px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.role-card .rc-mates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.role-card .rc-tip {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+@keyframes role-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.role-chip {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.unseen-warn {
+  position: absolute;
+  z-index: 6;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(60, 8, 16, 0.9);
+  border: 1px solid rgba(255, 77, 94, 0.6);
+  color: #ffd0d6;
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: unseen-blink 0.6s infinite alternate;
+}
+
+@keyframes unseen-blink {
+  to {
+    opacity: 0.55;
+  }
+}
+
 .spectate-tag {
   top: 88px;
   left: 50%;
@@ -1701,4 +1793,66 @@ input[type='range'] {
   font-size: 17px;
   font-weight: 600;
   color: #c9d8ee;
+}
+
+/* Choix du niveau (salon, résultats) */
+.level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+  position: relative;
+}
+
+.level-card {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.level-card:hover:not(:disabled) {
+  border-color: rgba(92, 200, 255, 0.5);
+}
+
+.level-card:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.level-card.on {
+  border-color: var(--owl);
+  background: rgba(92, 200, 255, 0.12);
+  opacity: 1;
+}
+
+.level-card .lc-ic {
+  grid-row: span 2;
+  color: var(--owl);
+}
+
+.level-card .lc-ic svg {
+  width: 24px;
+  height: 24px;
+}
+
+.level-card .lc-name {
+  font-weight: 800;
+  font-size: 14.5px;
+}
+
+.level-card .lc-by {
+  font-size: 11.5px;
+  color: var(--muted);
 }

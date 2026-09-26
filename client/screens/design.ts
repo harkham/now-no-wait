@@ -1,4 +1,4 @@
-// Phase de conception : éditeur collaboratif + palette + inspecteur + tests du plan.
+// Atelier : éditeur collaboratif + palette + inspecteur + tests et sauvegarde du plan.
 import { CAMERA_SWEEPS, CHANNELS, COSTS, DECOR_TYPES, KEY_COLORS, PAINTS, SCORE, TEAMS, VALUABLE_TYPES } from '../../shared/constants';
 import { levelCost, levelIssues } from '../../shared/level';
 import { PRESETS } from '../../shared/presets';
@@ -9,12 +9,12 @@ import { sound } from '../audio/sound';
 import { Editor, KIND_LABEL, TOOLS, type ToolId } from '../game/editor';
 import { HeistView } from '../game/heistview';
 import { isTyping } from '../game/input';
-import type { Screen } from '../main';
+import { leaveRoom, type Screen } from '../main';
 import { net } from '../net';
 import { Stage } from '../render/stage';
 import { store } from '../store';
 import { clear, h, modal, seg, toast } from '../ui/dom';
-import { emblem, fmtClock, helpButton, icon, soundButton } from '../ui/common';
+import { emblem, helpButton, icon, soundButton } from '../ui/common';
 
 const DIR_ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 const COMPASS_ORDER = [5, 6, 7, 4, -1, 0, 3, 2, 1];
@@ -27,10 +27,10 @@ export class DesignScreen implements Screen {
   private t0 = performance.now();
   private last = performance.now();
   private offs: (() => void)[] = [];
-  private timerEl: HTMLElement;
+  private titleEl: HTMLElement;
   private budgetEl: HTMLElement;
   private validEl: HTMLElement;
-  private readyEl: HTMLElement;
+  private saveEl: HTMLElement;
   private palette: HTMLElement;
   private inspector: HTMLElement;
   private hint: HTMLElement;
@@ -40,15 +40,14 @@ export class DesignScreen implements Screen {
   private testCloseTimer = 0;
   private destroyed = false;
   private watchTest: string | null = null;
-  private uiTimer = 0;
   private inspectorKey = '';
 
   constructor() {
     const team = store.team;
-    this.timerEl = h('div', { class: 'timer' }, '--:--');
+    this.titleEl = h('div', { class: 't1', style: { color: TEAMS[team].color } });
     this.budgetEl = h('div', { class: 'budget' });
     this.validEl = h('div', { class: 'validate-box' });
-    this.readyEl = h('div');
+    this.saveEl = h('div');
     this.palette = h('div', { class: 'd-palette panel scroll' });
     this.inspector = h('div', { class: 'd-inspector panel scroll' });
     this.hint = h('div', { class: 'd-hint' });
@@ -69,18 +68,19 @@ export class DesignScreen implements Screen {
           h(
             'div',
             null,
-            h('div', { class: 't1', style: { color: TEAMS[team].color } }, `Plan des ${TEAMS[team].short}`),
-            h('div', { class: 't2' }, `Manche ${room.round} / ${room.settings.rounds} · Conception en secret${room.solo ? ' · entraînement' : ''}`),
+            this.titleEl,
+            h('div', { class: 't2' }, `Atelier · code ${room.code} · invitez des amis pour construire ensemble`),
           ),
         ),
         h('div', { class: 'grow' }),
-        this.timerEl,
+        h('button', { class: 'btn small ghost', 'data-tip': 'Copier le lien d’invitation de l’Atelier', onclick: () => this.copyInvite() }, icon('link'), 'Inviter'),
         h('div', { class: 'grow' }),
         this.budgetEl,
         this.validEl,
-        this.readyEl,
+        this.saveEl,
         helpButton(),
         soundButton(),
+        h('button', { class: 'btn small ghost', 'data-tip': 'Quitter l’Atelier', onclick: () => leaveRoom() }, icon('exit')),
       ),
       this.body,
     );
@@ -97,6 +97,7 @@ export class DesignScreen implements Screen {
       }),
       store.on('room', () => {
         this.refreshTop();
+        this.renderInspector();
         this.checkOrphanTest();
       }),
       store.on('heist', () => this.onHeistInfo()),
@@ -125,22 +126,18 @@ export class DesignScreen implements Screen {
     this.refresh();
     this.onHeistInfo();
     this.raf = requestAnimationFrame(() => this.loop());
-    this.uiTimer = window.setInterval(() => this.tickUi(), 250);
-    this.tickUi();
     sound.music('design');
     this.intro();
   }
 
-  /** Bandeau d'ouverture de la phase de conception. */
+  /** Bandeau d'ouverture de l'Atelier. */
   private intro() {
-    const room = store.room!;
-    const mins = Math.round(room.settings.designTime / 60);
     const el = h(
       'div',
       { class: 'phase-intro' },
-      h('div', { class: 'kicker' }, `Manche ${room.round} / ${room.settings.rounds}`),
-      h('div', { class: 'pi-title' }, 'Conception'),
-      h('div', { class: 'pi-sub' }, `${mins} minute${mins > 1 ? 's' : ''} pour dessiner un bâtiment imprenable… mais faisable.`),
+      h('div', { class: 'kicker' }, 'Sans chrono'),
+      h('div', { class: 'pi-title' }, 'Atelier'),
+      h('div', { class: 'pi-sub' }, 'Dessinez un bâtiment, réussissez-le une fois, sauvegardez-le : il rejoint la liste des niveaux.'),
     );
     this.body.append(el);
     setTimeout(() => el.classList.add('out'), 2600);
@@ -156,13 +153,54 @@ export class DesignScreen implements Screen {
     this.editor.render((now - this.t0) / 1000, dt);
   }
 
-  private tickUi() {
-    const room = store.room;
-    if (!room) return;
-    const ms = room.phaseEndsAt - net.now();
-    this.timerEl.textContent = fmtClock(ms);
-    this.timerEl.classList.toggle('warn', ms < 60000 && ms >= 20000);
-    this.timerEl.classList.toggle('urgent', ms < 20000);
+  private async copyInvite() {
+    const url = `${location.origin}${location.pathname}#${store.room!.code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Lien de l’Atelier copié : vos amis pourront construire avec vous.', 'good');
+    } catch {
+      toast(url, 'info', 8000);
+    }
+    sound.click();
+  }
+
+  /** Nom sous lequel sauvegarder le plan (remplace un plan du même nom). */
+  private askSave() {
+    const input = h('input', { class: 'input', maxlength: 32, value: store.room?.plan.name ?? '', placeholder: 'Nom du plan', spellcheck: 'false' }) as HTMLInputElement;
+    const close = modal(
+      h(
+        'div',
+        null,
+        h('h2', null, 'Sauvegarder le plan'),
+        h('p', null, 'Il sera jouable dans toutes les parties lancées sur ce serveur. Un plan du même nom sera remplacé.'),
+        input,
+        h(
+          'div',
+          { class: 'row', style: { justifyContent: 'flex-end', marginTop: '18px' } },
+          h('button', { class: 'btn', onclick: () => close() }, 'Annuler'),
+          h(
+            'button',
+            {
+              class: 'btn primary',
+              onclick: () => {
+                net.send({ t: 'save', name: input.value });
+                close();
+              },
+            },
+            icon('save'),
+            'Sauvegarder',
+          ),
+        ),
+      ),
+      { width: 'min(480px, 92vw)' },
+    );
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        net.send({ t: 'save', name: input.value });
+        close();
+      }
+    });
+    setTimeout(() => input.focus(), 30);
   }
 
   // ── Palette ────────────────────────────────────────────
@@ -221,43 +259,27 @@ export class DesignScreen implements Screen {
       h('div', { class: 'bl' }, h('span', null, 'Budget sécurité'), h('b', null, `${used} / ${budget}`)),
       h('div', { class: 'bar' + (used >= budget ? ' full' : '') }, h('i', { style: { width: `${Math.min(100, (used / budget) * 100)}%` } })),
     );
+    this.titleEl.textContent = room.plan.name || 'Nouveau plan';
     // Validation
-    const tp = room.teams[team];
+    const tp = room.plan;
     clear(this.validEl);
     const validated = tp.validated === tp.version;
     const chip = validated
-      ? h('span', { class: 'chip good', 'data-tip': 'Un casse réussi a validé cette version exacte du plan.' }, icon('check'), 'Plan validé')
+      ? h('span', { class: 'chip good', 'data-tip': 'Un casse réussi a validé cette version exacte du plan.' }, icon('check'), 'Plan réussi')
       : tp.validated >= 0
         ? h('span', { class: 'chip warn', 'data-tip': 'Le plan a changé depuis le dernier test réussi : relancez un test.' }, 'Modifié depuis le test')
-        : h(
-            'span',
-            { class: 'chip bad', 'data-tip': `Sans test réussi, l’équipe adverse touchera d’office ${fmtMoney(SCORE.diamond)} si elle ne vole pas le diamant.` },
-            'Plan non testé',
-          );
+        : h('span', { class: 'chip bad', 'data-tip': 'Réussissez un casse de ce plan pour pouvoir le sauvegarder.' }, 'Plan non testé');
     const testers = tp.testers;
-    const enemies = room.players.filter((p) => p.team !== team).length;
-    const mates = room.players.filter((p) => p.team === team).length;
-    const maxT = room.solo ? mates : Math.max(1, enemies);
     let btn: HTMLElement;
     if (testers.length && !testers.includes(store.me)) {
       const names = testers.map((id) => room.players.find((p) => p.id === id)?.name ?? '?').join(', ');
-      btn = h(
-        'button',
-        {
-          class: 'btn small',
-          disabled: testers.length >= maxT,
-          'data-tip': testers.length >= maxT ? `Test limité à ${maxT} joueur(s) (taille de l’équipe adverse)` : 'Rejoindre le test en cours',
-          onclick: () => net.send({ t: 'test', action: 'join' }),
-        },
-        icon('play'),
-        `${names} teste…`,
-      );
+      btn = h('button', { class: 'btn small', 'data-tip': 'Rejoindre le test en cours', onclick: () => net.send({ t: 'test', action: 'join' }) }, icon('play'), `${names} teste…`);
     } else
       btn = h(
         'button',
         {
           class: 'btn small good',
-          'data-tip': 'Lancez un casse de votre propre plan. S’il réussit, le plan est validé.',
+          'data-tip': 'Lancez un casse de votre plan. S’il réussit, vous pourrez le sauvegarder.',
           onclick: () => {
             sound.click();
             net.send({ t: 'test', action: 'start' });
@@ -267,24 +289,22 @@ export class DesignScreen implements Screen {
         'Tester le plan',
       );
     this.validEl.append(chip, btn);
-    // Prêt
-    const me = store.player;
-    const online = room.players.filter((p) => p.online);
-    const readyN = online.filter((p) => p.ready).length;
-    clear(this.readyEl);
-    this.readyEl.append(
+    // Sauvegarde
+    clear(this.saveEl);
+    this.saveEl.append(
       h(
         'button',
         {
-          class: 'btn small' + (me?.ready ? ' primary' : ''),
-          'data-tip': 'Quand tout le monde a fini, la phase se termine en avance.',
+          class: 'btn small' + (validated ? ' primary' : ''),
+          disabled: !validated,
+          'data-tip': validated ? 'Ajouter ce plan à la liste des niveaux' : 'Réussissez d’abord un test de cette version',
           onclick: () => {
             sound.click();
-            net.send({ t: 'ready', ready: !me?.ready });
+            this.askSave();
           },
         },
-        icon(me?.ready ? 'check' : 'flag'),
-        me?.ready ? `Prêt (${readyN}/${online.length})` : 'J’ai fini',
+        icon('save'),
+        'Sauvegarder',
       ),
     );
     this.refreshPalette();
@@ -365,7 +385,7 @@ export class DesignScreen implements Screen {
   private renderInspector() {
     const ed = this.editor;
     const o = ed.selectedObj;
-    const key = JSON.stringify([o ?? null, ed.tool, ed.opts, ed.routeEdit, store.levelVersion]);
+    const key = JSON.stringify([o ?? null, ed.tool, ed.opts, ed.routeEdit, store.levelVersion, store.room?.catalog.length]);
     if (key === this.inspectorKey) return;
     this.inspectorKey = key;
     const box = this.inspector;
@@ -389,7 +409,7 @@ export class DesignScreen implements Screen {
       h(
         'div',
         { class: 'presets' },
-        ...PRESETS.map((p) =>
+        ...[...PRESETS, ...(store.room?.catalog ?? []).filter((c) => c.key.startsWith('plan:')).map((c) => ({ key: c.key, name: c.name }))].map((p) =>
           h(
             'button',
             {
@@ -400,7 +420,7 @@ export class DesignScreen implements Screen {
                     'div',
                     null,
                     h('h2', null, 'Remplacer le plan ?'),
-                    h('p', null, `Le plan actuel de votre équipe sera remplacé par « ${p.name} » pour tout le monde. Vous pourrez ensuite le modifier.`),
+                    h('p', null, `Le plan actuel sera remplacé par « ${p.name} » pour tout le monde. Vous pourrez ensuite le modifier.`),
                     h(
                       'div',
                       { class: 'row', style: { justifyContent: 'flex-end', marginTop: '18px' } },
@@ -422,7 +442,7 @@ export class DesignScreen implements Screen {
                 );
               },
             },
-            icon(p.key === 'vide' ? 'template' : 'map'),
+            icon(p.key === 'vide' ? 'template' : p.key.startsWith('plan:') ? 'save' : 'map'),
             p.name,
           ),
         ),
@@ -443,7 +463,7 @@ export class DesignScreen implements Screen {
       step('1', 'Tracez des murs et des portes pour créer des pièces (outils 1 à 3).'),
       step('2', 'Protégez le coffre : gardes (cliquez pour tracer leur ronde), caméras, lasers.'),
       step('3', 'Ajoutez des mécanismes : un terminal ou un levier qui ouvre une grille…'),
-      step('4', 'Testez votre plan : un casse réussi le valide. Sinon, l’adversaire touche 1 M€.'),
+      step('4', 'Testez votre plan : une fois réussi, sauvegardez-le pour y jouer en partie.'),
       h(
         'button',
         {
@@ -683,7 +703,7 @@ export class DesignScreen implements Screen {
     const v = this.testView;
     const room = store.room;
     if (!v || !room || v.isEnded) return;
-    if (!room.teams[store.team]?.testers.includes(store.me)) this.closeTest();
+    if (!room.plan.testers.includes(store.me)) this.closeTest();
   }
 
   // ── Clavier ────────────────────────────────────────────
@@ -731,7 +751,6 @@ export class DesignScreen implements Screen {
   destroy() {
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
-    clearInterval(this.uiTimer);
     clearTimeout(this.testCloseTimer);
     this.offs.forEach((o) => o());
     this.testView?.destroy();

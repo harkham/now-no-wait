@@ -14,6 +14,7 @@ import {
   VAULT_TIME,
 } from '../shared/constants';
 import { cloneLevel } from '../shared/level';
+import { ALL_LAYERS, deviceLayer, empCharges, workSpeed } from '../shared/roles';
 import type { HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { World } from '../shared/world';
@@ -49,16 +50,16 @@ export interface HeistOpts {
   id: string;
   mode: 'real' | 'test';
   level: Level;
+  levelName: string;
   team: number;
-  target: number;
   startAt: number;
   duration: number;
   players: HeistPlayerInfo[];
   version: number;
+  /** couches de sécurité visibles par cambrioleur (rôles) ; par défaut, tout est visible */
+  layers?: Record<string, number>;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
-  /** Joueurs extérieurs prévenus des événements marquants (propriétaires du bâtiment). */
-  observers?: () => string[];
 }
 
 const REPLAY_DT = 0.25;
@@ -68,8 +69,8 @@ export class HeistInstance {
   mode: 'real' | 'test';
   level: Level;
   world: World;
+  levelName: string;
   team: number;
-  target: number;
   startAt: number;
   duration: number;
   version: number;
@@ -86,9 +87,10 @@ export class HeistInstance {
   endT = 0;
   vaultOpened = false;
   diamondTouched = false;
+  /** couches de sécurité visibles par cambrioleur (rôles, vrais casses uniquement) */
+  layers: Record<string, number> = {};
   private send: HeistOpts['send'];
   private onEnd: HeistOpts['onEnd'];
-  private observers: HeistOpts['observers'];
   private lastT = 0;
   private replayFrames: number[][] = [];
   private replayIds: string[] = [];
@@ -102,14 +104,13 @@ export class HeistInstance {
     this.mode = o.mode;
     this.level = cloneLevel(o.level);
     this.world = new World(this.level);
+    this.levelName = o.levelName;
     this.team = o.team;
-    this.target = o.target;
     this.startAt = o.startAt;
     this.duration = o.duration;
     this.version = o.version;
     this.send = o.send;
     this.onEnd = o.onEnd;
-    this.observers = o.observers;
     const v = this.world.vault;
     this.items.push({ id: 'diamond', k: 'diamond', type: 0, x: v.x + 1, y: v.y + 1, c: null, sec: false });
     for (const o of this.world.valuables) this.items.push({ id: o.id, k: 'valuable', type: o.type, x: o.x + 0.5, y: o.y + 0.5, c: null, sec: false });
@@ -117,6 +118,7 @@ export class HeistInstance {
     const colors = new Set(this.world.keycards.map((k) => k.color));
     for (const d of this.world.lockdoors) if (!colors.has(d.color)) this.dyn.unlocked[d.id] = true;
     for (const l of this.world.levers) this.levers[l.o.id] = false;
+    this.layers = { ...o.layers };
     for (const p of o.players) this.addPlayer(p);
   }
 
@@ -136,6 +138,7 @@ export class HeistInstance {
       return;
     }
     const [x, y] = this.world.entry.spawns[this.spawnIdx++ % this.world.entry.spawns.length];
+    this.layers[info.id] ??= ALL_LAYERS;
     this.players.set(info.id, {
       info,
       x,
@@ -147,10 +150,10 @@ export class HeistInstance {
       arrestedAt: 0,
       rt: 0,
       carry: null,
-      emp: EMP_CHARGES,
+      emp: empCharges(this.layers[info.id], EMP_CHARGES),
       act: null,
       immuneUntil: 0,
-      stats: { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0 },
+      stats: { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0 },
     });
     if (!this.replayIds.includes(info.id)) this.replayIds.push(info.id);
   }
@@ -179,19 +182,19 @@ export class HeistInstance {
     this.departed.set(id, p);
   }
 
-  info(role: 'robber' | 'spectator', validated: boolean): HeistInfo {
+  info(role: 'robber' | 'spectator'): HeistInfo {
     return {
       id: this.id,
       mode: this.mode,
       level: this.level,
       team: this.team,
-      target: this.target,
+      levelName: this.levelName,
       startAt: this.startAt,
       duration: this.duration,
       players: [...this.players.values()].map((p) => p.info),
       role,
-      validated,
       version: this.version,
+      layers: this.layers,
     };
   }
 
@@ -202,13 +205,7 @@ export class HeistInstance {
   private emit(ev: HeistEvent) {
     const t = Math.max(0, this.t);
     this.replayEvents.push([Math.round(t * 100) / 100, ev]);
-    const aud = this.audience();
-    this.send(aud, { t: 'hev', h: this.id, ev });
-    const loud = ev.k === 'arrest' || ev.k === 'vault' || ev.k === 'secure' || ev.k === 'end' || (ev.k === 'pick' && ev.kind === 'diamond');
-    if (loud && this.observers) {
-      const extra = this.observers().filter((id) => !aud.includes(id));
-      if (extra.length) this.send(extra, { t: 'hev', h: this.id, ev });
-    }
+    this.send(this.audience(), { t: 'hev', h: this.id, ev });
   }
 
   private deny(p: HP, msg: string) {
@@ -329,6 +326,8 @@ export class HeistInstance {
     p.m = 0;
     p.s = 1;
     p.stats.arrests++;
+    const layer = deviceLayer(this.level.objects.find((o) => o.id === by)?.kind);
+    if (layer && !(this.layers[id] & layer)) p.stats.blind++;
     this.dropCarry(p);
     this.addAlarm(t);
     this.emit({ k: 'arrest', id, by: String(by).slice(0, 40), x: p.x, y: p.y });
@@ -414,7 +413,8 @@ export class HeistInstance {
     if (this.running()) {
       this.updateChannels(t);
       // Coffre : progression partagée.
-      let drillers = 0;
+      let drillers = 0,
+        drillSpeed = 1;
       for (const p of this.players.values()) {
         if (p.st !== 0 || !p.act) continue;
         const pt = this.targetPoint(p.act.target);
@@ -422,10 +422,13 @@ export class HeistInstance {
           p.act = null;
           continue;
         }
-        if (p.act.target === 'vault') drillers++;
+        if (p.act.target === 'vault') {
+          drillers++;
+          drillSpeed = Math.max(drillSpeed, workSpeed(this.layers[p.info.id]));
+        }
       }
       if (drillers > 0 && !this.dyn.vaultOpen) {
-        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1));
+        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * Math.max(drillers >= 2 ? 1.8 : 1, drillSpeed));
         if (this.vaultProgress >= 1) {
           this.dyn.vaultOpen = true;
           this.vaultOpened = true;
@@ -442,7 +445,7 @@ export class HeistInstance {
         }
         const term = this.world.terminals.find((tm) => tm.id === p.act!.target);
         if (term) {
-          p.act.p += dt / TERMINAL_HACK;
+          p.act.p += (dt / TERMINAL_HACK) * workSpeed(this.layers[p.info.id]);
           if (p.act.p >= 1) {
             this.terms[term.id] = t + TERMINAL_ACTIVE;
             p.act = null;

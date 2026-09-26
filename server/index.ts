@@ -126,9 +126,9 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         const session = str(msg.session, 64) || Math.random().toString(36).slice(2);
         let r: Room | undefined;
         if (msg.create === true) {
-          r = new Room(newCode());
+          r = new Room(newCode(), msg.atelier === true ? 'atelier' : 'game');
           rooms.set(r.code, r);
-          console.log(`[salle ${r.code}] créée par ${name}`);
+          console.log(`[${r.kind === 'atelier' ? 'atelier' : 'salle'} ${r.code}] créé par ${name}`);
         } else {
           r = rooms.get(str(msg.room, 8).toUpperCase().trim());
           if (!r) {

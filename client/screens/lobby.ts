@@ -1,6 +1,7 @@
-// Salon : composition des équipes, réglages de l'hôte, lien d'invitation.
-import { SETTING_CHOICES, TEAMS } from '../../shared/constants';
+// Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
+import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
+import { ROLE_LIST } from '../../shared/roles';
 import { sound } from '../audio/sound';
 import { leaveRoom, type Screen } from '../main';
 import { net } from '../net';
@@ -12,9 +13,37 @@ import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
 
+/** Liste des niveaux jouables ; seul l'hôte peut choisir. */
+export function levelList(): HTMLElement {
+  const room = store.room!;
+  const host = store.isHost;
+  return h(
+    'div',
+    { class: 'level-list' },
+    ...room.catalog.map((c) =>
+      h(
+        'button',
+        {
+          class: 'level-card' + (c.key === room.levelKey ? ' on' : ''),
+          disabled: !host && c.key !== room.levelKey,
+          onclick: () => {
+            if (!host) return;
+            sound.click();
+            net.send({ t: 'pick', key: c.key });
+          },
+        },
+        h('span', { class: 'lc-ic' }, icon(c.key.startsWith('plan:') ? 'save' : 'map')),
+        h('span', { class: 'lc-name' }, c.name),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : 'plan tout prêt'),
+      ),
+    ),
+  );
+}
+
 export class LobbyScreen implements Screen {
   el: HTMLElement;
-  private cols: HTMLElement[] = [];
+  private crew: HTMLElement;
+  private levels: HTMLElement;
   private center: HTMLElement;
   private unsub: (() => void)[] = [];
   private nameInput: HTMLInputElement;
@@ -41,7 +70,8 @@ export class LobbyScreen implements Screen {
     this.nameInput.addEventListener('blur', commitName);
     this.nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && (this.nameInput.blur(), commitName()));
 
-    this.cols = [0, 1].map((t) => h('div', { class: `team-col panel t${t}` }));
+    this.crew = h('div', { class: 'team-col panel t0' });
+    this.levels = h('div', { class: 'team-col panel t1' });
     this.center = h('div', { class: 'lobby-center panel' });
     this.el = h(
       'div',
@@ -66,7 +96,7 @@ export class LobbyScreen implements Screen {
           h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie', onclick: () => leaveRoom() }, icon('exit')),
         ),
       ),
-      h('div', { class: 'lobby-main' }, this.cols[0], this.center, this.cols[1]),
+      h('div', { class: 'lobby-main' }, this.crew, this.center, this.levels),
     );
     this.unsub.push(store.on('room', () => this.render()));
     this.render();
@@ -74,29 +104,23 @@ export class LobbyScreen implements Screen {
   }
 
   private render() {
-    const room = store.room;
-    if (!room) return;
-    for (const t of [0, 1]) this.renderTeam(t);
+    if (!store.room) return;
+    this.renderCrew();
+    this.renderLevels();
     this.renderCenter();
   }
 
-  private renderTeam(t: number) {
+  private renderCrew() {
     const room = store.room!;
-    const col = this.cols[t];
+    const col = this.crew;
     clear(col);
-    const members = room.players.filter((p) => p.team === t);
-    const mine = store.team === t;
+    const members = room.players;
     col.append(
       h(
         'div',
         { class: 'team-head' },
-        emblem(t, 58),
-        h(
-          'div',
-          null,
-          h('div', { class: 'team-name' }, TEAMS[t].name),
-          h('div', { class: 'team-sub' }, members.length ? `${members.length} cambrioleur${members.length > 1 ? 's' : ''}` : 'Aucun membre'),
-        ),
+        emblem(0, 58),
+        h('div', null, h('div', { class: 'team-name' }, 'L’équipe'), h('div', { class: 'team-sub' }, `${members.length} cambrioleur${members.length > 1 ? 's' : ''}`)),
       ),
     );
     const roster = h('div', { class: 'roster' });
@@ -117,25 +141,19 @@ export class LobbyScreen implements Screen {
         ),
       );
     }
-    if (!members.length) roster.append(h('div', { class: 'empty-slot' }, 'En attente de cambrioleurs…', h('br'), h('span', { style: { fontWeight: 500 } }, 'Sans adversaires, vous jouerez en solo contre un plan tout prêt.')));
-    for (let i = members.length; i < 4; i++) roster.append(h('div', { class: 'empty-slot free' }, h('div', { class: 'ph' }, '?'), 'Place libre'));
+    for (let i = members.length; i < 3; i++) roster.append(h('div', { class: 'empty-slot free' }, h('div', { class: 'ph' }, '?'), 'Place libre'));
     col.append(roster);
-    if (!mine)
-      col.append(
-        h(
-          'button',
-          {
-            class: 'btn big',
-            style: { borderColor: TEAMS[t].color },
-            onclick: () => {
-              sound.click();
-              net.send({ t: 'team', team: t });
-            },
-          },
-          icon('users'),
-          `Rejoindre ${TEAMS[t].name}`,
-        ),
-      );
+  }
+
+  private renderLevels() {
+    const room = store.room!;
+    const col = this.levels;
+    clear(col);
+    col.append(
+      h('div', { class: 'kicker' }, 'Le bâtiment'),
+      h('div', { class: 'muted', style: { fontSize: '12.5px' } }, store.isHost ? 'Choisissez la cible. Les plans de l’Atelier apparaissent ici.' : `Choisi par l’hôte : ${room.levelName}`),
+      levelList(),
+    );
   }
 
   private renderCenter() {
@@ -158,27 +176,19 @@ export class LobbyScreen implements Screen {
       });
       looks.append(b);
     });
-    const counts = [0, 1].map((t) => room.players.filter((p) => p.team === t).length);
-    const solo = counts[0] === 0 || counts[1] === 0;
     const s = room.settings;
+    const n = room.players.length;
     c.append(
       h('div', { class: 'kicker' }, 'Votre profil'),
       h('div', { class: 'profile-row' }, this.nameInput),
       looks,
       h('div', { class: 'divider' }),
       h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
-      setting('Conception', 'Temps pour dessiner le plan', seg(SETTING_CHOICES.designTime.map((v) => ({ v, label: fmtMin(v) })), s.designTime, host ? set('designTime') : null)),
       setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
-      setting('Manches', 'Chaque manche : concevoir puis braquer', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
-      setting('Budget', 'Crédits de sécurité par plan', seg(SETTING_CHOICES.budget.map((v) => ({ v, label: String(v) })), s.budget, host ? set('budget') : null)),
+      setting('Manches', 'Un casse par manche, les rôles tournent', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       h('div', { class: 'divider' }),
-      h(
-        'div',
-        { class: 'mini-steps' },
-        miniStep('1', 'Concevez', 'votre bâtiment en secret, en équipe : murs, gardes, caméras, lasers, pièges.'),
-        miniStep('2', 'Testez', 'votre plan : un casse réussi le valide. Sinon, l’adversaire touche 1 M€ d’office.'),
-        miniStep('3', 'Braquez', 'le bâtiment adverse pendant qu’ils braquent le vôtre. Le plus gros butin gagne.'),
-      ),
+      h('div', { class: 'kicker' }, 'Chacun ne voit qu’une partie de la sécurité'),
+      h('div', { class: 'mini-steps' }, ...ROLE_LIST.map((r) => h('div', { class: 'mini-step' }, h('div', { class: 'n', style: { color: r.color } }, r.emoji), h('div', null, h('b', null, r.name), ` voit ${r.sees}. ${r.perk}`)))),
       h(
         'div',
         { class: 'start-zone' },
@@ -193,15 +203,13 @@ export class LobbyScreen implements Screen {
                 },
               },
               icon('play'),
-              solo ? 'Lancer en solo (entraînement)' : 'Lancer la partie',
+              n > 1 ? 'Lancer le casse' : 'Lancer en solo',
             )
           : h('button', { class: 'btn big', disabled: true }, h('div', { class: 'spinner' }), 'En attente de l’hôte…'),
         h(
           'div',
           { class: 'hint' },
-          solo
-            ? 'Une seule équipe : vous concevrez votre plan puis braquerez un bâtiment préparé par nos soins.'
-            : `${counts[0]} contre ${counts[1]} · ${s.rounds} manche${s.rounds > 1 ? 's' : ''}`,
+          n > 1 ? `${room.levelName} · ${n} cambrioleurs · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
         ),
       ),
     );
@@ -215,8 +223,4 @@ export class LobbyScreen implements Screen {
 
 function setting(label: string, desc: string, control: HTMLElement) {
   return h('div', { class: 'setting' }, h('div', null, h('div', { class: 'sl' }, label), h('div', { class: 'sd' }, desc)), control);
-}
-
-function miniStep(n: string, title: string, text: string) {
-  return h('div', { class: 'mini-step' }, h('div', { class: 'n' }, n), h('div', null, h('b', null, title), ' ', text));
 }

@@ -74,24 +74,22 @@ test('barème : ramener le diamant rapporte toujours plus que s’arrêter au co
 test('salle : un client ne peut pas charger un plan arbitraire ; état conservé au retour dans un test ; plaques', () => {
   Date.now = () => now;
   try {
-    const room = new Room('REGR');
+    const room = new Room('REGR', 'atelier');
     const wa = new FakeWS(),
       wb = new FakeWS();
     const a = room.join('sa', 'Alice', 0, wa as never) as SPlayer;
     const b = room.join('sb', 'Bob', 0, wb as never) as SPlayer;
-    room.handle(b, { t: 'team', team: 0 });
-    room.handle(a, { t: 'start' });
-    const before = JSON.stringify(room.teams[0].level);
+    const before = JSON.stringify(room.plan.level);
     const evil = createBaseLevel();
     evil.objects = evil.objects.filter((o) => o.kind !== 'valuable');
     room.handle(a, { t: 'edit', op: { t: 'load', level: evil }, opId: 1 });
-    assert.equal(JSON.stringify(room.teams[0].level), before, 'chargement refusé');
+    assert.equal(JSON.stringify(room.plan.level), before, 'chargement refusé');
     // Plaque sur le chemin
     room.handle(a, { t: 'edit', op: { t: 'place', kind: 'plate', x: 15, y: 15, props: { channel: 2 } }, opId: 2 });
-    // Test à deux (solo : taille de l'équipe)
+    // Test à deux
     room.handle(a, { t: 'test', action: 'start' });
     room.handle(b, { t: 'test', action: 'join' });
-    const test = room.tests[0]!;
+    const test = room.test!;
     advance(room, 2600);
     room.handle(a, { t: 'caught', by: 'x' });
     room.handle(a, { t: 'emp' });
@@ -123,20 +121,16 @@ test('reconnexion après la fin de son casse : le serveur renvoie la fin', () =>
       wb = new FakeWS();
     const a = room.join('sa', 'Alice', 0, wa as never) as SPlayer;
     const b = room.join('sb', 'Bob', 0, wb as never) as SPlayer;
-    room.handle(b, { t: 'team', team: 1 });
-    room.handle(a, { t: 'team', team: 0 });
     room.handle(a, { t: 'settings', settings: { heistTime: 150 } });
     room.handle(a, { t: 'start' });
-    room.handle(a, { t: 'ready', ready: true });
-    room.handle(b, { t: 'ready', ready: true });
-    advance(room, 3100 + 7100);
-    const hA = room.heists.find((h) => h.team === 0)!;
+    advance(room, 10100);
+    const hA = room.heist!;
     hA.finish(true);
     room.disconnect(a, wa as never);
     const w2 = new FakeWS();
     room.join('sa', 'Alice', 0, w2 as never);
     assert.ok(w2.msgs.some((m) => m.t === 'hend' && m.h === hA.id), 'fin du casse renvoyée');
-    assert.ok(w2.msgs.some((m) => m.t === 'heist' && m.info.role === 'spectator'), 'vue spectateur renvoyée');
+    assert.ok(w2.msgs.some((m) => m.t === 'heist' && m.info.id === hA.id), 'vue du casse renvoyée');
   } finally {
     Date.now = realNow;
   }

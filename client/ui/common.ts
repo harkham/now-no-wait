@@ -1,5 +1,6 @@
 // Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
 import { EMP_DURATION, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
+import { ROLE_LIST } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { drawPortrait } from '../render/portrait';
@@ -97,26 +98,23 @@ export function showRules() {
       h(
         'p',
         null,
-        'Deux équipes, deux bâtiments. À chaque manche, chaque équipe dessine en secret le plan de son bâtiment… puis cambriole celui de l’autre. Les deux casses se jouent ',
-        h('b', null, 'en même temps'),
-        '.',
+        'Toute l’équipe braque le même bâtiment, ensemble. Mais ',
+        h('b', null, 'chacun ne voit qu’une partie de la sécurité'),
+        ' : les autres menaces sont bien là, invisibles pour vous. Parlez-vous !',
       ),
       h(
         'div',
         { class: 'rules-steps' },
-        step('1', 'Concevoir', 'Murs, vitres, portes, gardes et leur ronde, caméras, lasers, grilles, mécanismes. Le coffre et les objets de valeur doivent rester accessibles. Le budget est limité.'),
-        step('2', 'Braquer', 'Entrez, percez le coffre, prenez le diamant et ramenez-le au van. Vous ne voyez que ce que voit votre équipe.'),
-        step('3', 'Encaisser', 'L’équipe qui ramène le plus gros butin remporte la manche. Le butin cumulé désigne les vainqueurs.'),
+        ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk}`)),
       ),
-      h('h3', null, 'Validez votre plan'),
+      h('p', null, 'À deux, l’un est Guetteur et l’autre voit caméras et lasers. Seul, on voit tout. Les rôles tournent à chaque manche.'),
+      h('h3', null, 'L’Atelier'),
       h(
         'p',
         null,
-        'Pendant la conception, lancez un ',
-        h('b', null, 'test'),
-        ' : un casse réussi valide la version actuelle du plan. Un plan non validé offre d’office ',
-        h('b', null, fmtMoney(SCORE.diamond)),
-        ' à l’équipe adverse si elle ne parvient pas à voler le diamant. Impossible, donc, de piéger ses amis avec un plan infaisable !',
+        'Depuis l’accueil, l’',
+        h('b', null, 'Atelier'),
+        ' permet de dessiner vos propres bâtiments, seul ou à plusieurs. Réussissez un test du plan pour pouvoir le sauvegarder : il apparaît alors dans la liste des niveaux des parties.',
       ),
       h('h3', null, 'Pendant le casse'),
       h(
@@ -125,7 +123,7 @@ export function showRules() {
         h('li', null, 'Les gardes voient devant eux (lampe torche) et vous sentent si vous les frôlez. Les caméras balaient leur zone. Toucher un laser déclenche l’alarme.'),
         h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté. Un coéquipier peut vous libérer en restant près de vous, sinon retour au van après quelques secondes.'),
         h('li', null, 'Chaque arrestation déclenche l’alarme : les gardes accélèrent pendant quelques secondes.'),
-        h('li', null, `Chaque cambrioleur dispose d’un brouilleur (IEM) qui coupe caméras et lasers alentour pendant ${EMP_DURATION} s.`),
+        h('li', null, `Le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. Seul le Hacker en a (un seul en solo).`),
         h('li', null, 'Percer le coffre à plusieurs va presque deux fois plus vite.'),
       ),
       h('h3', null, 'Mécanismes'),

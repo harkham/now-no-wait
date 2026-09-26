@@ -175,9 +175,9 @@ net.onStatus = (s) => {
 };
 
 // ── Démarrage ────────────────────────────────────────────
-export function joinRoom(opts: { create?: boolean; code?: string }) {
+export function joinRoom(opts: { create?: boolean; atelier?: boolean; code?: string }) {
   sound.unlock();
-  net.connect({ t: 'hello', session: store.session, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, room: opts.code });
+  net.connect({ t: 'hello', session: store.session, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, atelier: !!opts.atelier, room: opts.code });
 }
 
 export function leaveRoom() {

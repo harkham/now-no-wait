@@ -3,6 +3,7 @@
 import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, TEAMS, VISION_NEAR } from '../../shared/constants';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap } from '../../shared/protocol';
+import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
 import { drawBpDevice } from './bpicons';
@@ -96,6 +97,10 @@ export class Scene {
   discovered = new Set<string>();
   doorK: number[];
   gateK = new Map<string, number>();
+  /** Couches de sécurité affichées (rôle du joueur local). */
+  layers: number = ALL_LAYERS;
+  /** Gardes visibles à travers les murs (Guetteur). */
+  xray = false;
   private litStatic!: HTMLCanvasElement;
   private fog!: HTMLCanvasElement;
   private lit!: HTMLCanvasElement;
@@ -222,6 +227,7 @@ export class Scene {
       ctx.globalAlpha = 0.55;
       for (const id of this.discovered) drawBpDevice(ctx, world, id, 1 / stage.scale);
       ctx.globalAlpha = 1;
+      if (this.xray) this.drawXray(ctx, st, guards);
     }
 
     // 2. Calque éclairé
@@ -314,11 +320,12 @@ export class Scene {
         }
       }
     };
-    for (const c of w.cams) check(c.o.id, c.ox, c.oy);
-    for (const la of w.lasers) {
-      check(la.o.id, la.x1 + (la.x2 - la.x1) * 0.5, la.y1 + (la.y2 - la.y1) * 0.5);
-      check(la.o.id, la.o.x + 0.5, la.o.y + 0.5);
-    }
+    if (this.layers & LAYER.CAMERAS) for (const c of w.cams) check(c.o.id, c.ox, c.oy);
+    if (this.layers & LAYER.LASERS)
+      for (const la of w.lasers) {
+        check(la.o.id, la.x1 + (la.x2 - la.x1) * 0.5, la.y1 + (la.y2 - la.y1) * 0.5);
+        check(la.o.id, la.o.x + 0.5, la.o.y + 0.5);
+      }
     for (const g of w.gates) check(g.id, g.x + 0.5, g.y + 0.5);
     for (const p of w.plates) check(p.id, p.x + 0.5, p.y + 0.5);
     for (const tm of w.terminals) check(tm.id, tm.x + 0.5, tm.y + 0.5);
@@ -346,7 +353,7 @@ export class Scene {
       drawTerminal(l, tm.x, tm.y, chColor(tm.channel), tm.channel, active, active ? (until - t) / 12 : 0, t);
     }
     for (const lv of w.levers) drawLever(l, lv.ix, lv.iy, lv.nx, lv.ny, !!st.levers[lv.o.id], chColor(lv.o.channel), lv.o.channel);
-    for (const la of w.lasers) {
+    for (const la of this.layers & LAYER.LASERS ? w.lasers : []) {
       const s = w.laserState(la, t, st.dyn);
       const dx = la.x2 - la.x1,
         dy = la.y2 - la.y1;
@@ -387,12 +394,12 @@ export class Scene {
       drawValuableItem(l, it.type, it.x, it.y, atHome ? 0.56 : 0.48, Number(it.id.slice(1)) || 1);
     }
     for (const k of w.keycards) if (!st.cardsTaken.has(k.id)) drawKeycard(l, k.x + 0.5, k.y + 0.5, keyColor(k.color), t + k.x);
-    for (const c of w.cams) {
+    for (const c of this.layers & LAYER.CAMERAS ? w.cams : []) {
       const s = w.camState(c, t, st.dyn);
       drawCamera(l, c.ox, c.oy, s.a, c.wall, s.on, t);
     }
     const alarm = st.alarm > 0;
-    for (const { g, p } of guards) {
+    for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
       const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
       drawGuard(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm });
     }
@@ -403,7 +410,7 @@ export class Scene {
     const t = st.t;
     ctx.globalCompositeOperation = 'screen';
     // Lampes torches des gardes
-    for (const { g, p } of guards) {
+    for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
       const poly = visibilityPolygon(p.x, p.y, this.segs, GUARD_RANGE + 0.5);
       const seen = st.watchers.get(g.o.id) ?? 0;
       ctx.save();
@@ -427,7 +434,7 @@ export class Scene {
       ctx.restore();
     }
     // Caméras
-    for (const c of w.cams) {
+    for (const c of this.layers & LAYER.CAMERAS ? w.cams : []) {
       const s = w.camState(c, t, st.dyn);
       if (!s.on) continue;
       let cp = this.camPolys.get(c.o.id);
@@ -464,7 +471,7 @@ export class Scene {
     }
     ctx.globalCompositeOperation = 'lighter';
     // Lasers
-    for (const la of w.lasers) {
+    for (const la of this.layers & LAYER.LASERS ? w.lasers : []) {
       const s = w.laserState(la, t, st.dyn);
       if (!s.on && !s.arming) continue;
       const fl = 0.85 + 0.15 * Math.sin(t * 43 + la.x1 * 7);
@@ -624,10 +631,10 @@ export class Scene {
         py = 0;
       const g = guards.find((x) => x.g.o.id === id);
       const c = this.world.cams.find((x) => x.o.id === id);
-      if (g) {
+      if (g && this.layers & LAYER.GUARDS) {
         px = g.p.x;
         py = g.p.y;
-      } else if (c) {
+      } else if (c && this.layers & LAYER.CAMERAS) {
         px = c.ox;
         py = c.oy;
       } else continue;
@@ -657,6 +664,28 @@ export class Scene {
       }
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
+  }
+
+  /** Silhouettes des gardes hors du champ de vision (sous le calque éclairé). */
+  private drawXray(ctx: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number; moving: boolean } }[]) {
+    const t = st.t;
+    const pulse = 0.5 + 0.15 * Math.sin(t * 4);
+    for (const { g, p } of guards) {
+      ctx.fillStyle = `rgba(255, 209, 102, ${0.1 * pulse})`;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.arc(p.x, p.y, GUARD_RANGE * 0.6, p.a - GUARD_FOV / 2, p.a + GUARD_FOV / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = pulse;
+      const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
+      drawGuard(ctx, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm: st.alarm > 0 });
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = `rgba(255, 209, 102, ${0.6 * pulse})`;
+      ctx.lineWidth = 0.05;
+      circle(ctx, p.x, p.y, 0.5);
+      ctx.stroke();
+    }
   }
 
   private post(ctx: CanvasRenderingContext2D, st: SceneState) {

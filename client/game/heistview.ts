@@ -21,6 +21,7 @@ import {
 } from '../../shared/constants';
 import { lerpAngle } from '../../shared/geometry';
 import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../../shared/protocol';
+import { ALL_LAYERS, blindTo, deviceLayer, hasRole, LAYER, roleInfo } from '../../shared/roles';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
@@ -98,6 +99,10 @@ export class HeistView {
   private lastVault = 0;
   private bannerTimer = 0;
   private perf = { acc: 0, n: 0 };
+  /** Couches de sécurité visibles par le joueur local. */
+  private layers = ALL_LAYERS;
+  /** Repéré par quelque chose d'invisible pour soi. */
+  private unseenWatch = false;
   private hud!: {
     timer: HTMLElement;
     timerBox: HTMLElement;
@@ -109,6 +114,7 @@ export class HeistView {
     banner: HTMLElement;
     brief: HTMLElement;
     briefCount: HTMLElement;
+    unseen: HTMLElement;
   };
 
   constructor(
@@ -127,6 +133,9 @@ export class HeistView {
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan.
     this.scene.discovered.add(this.world.vault.id);
+    if (info.role === 'robber') this.layers = info.layers?.[store.me] ?? ALL_LAYERS;
+    this.scene.layers = this.layers;
+    this.scene.xray = hasRole(this.layers) && !!(this.layers & LAYER.GUARDS);
     this.stage.onResize = () => {
       this.fitPads();
       this.scene.rebuild();
@@ -199,7 +208,11 @@ export class HeistView {
     const banner = h('div', { class: 'banner hidden' });
     const briefCount = h('div', { class: 'brief-count' }, '');
     const brief = this.buildBriefing(briefCount);
-    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, brief);
+    const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
+    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief);
+    const role = roleInfo(this.layers);
+    if (role && this.isRobberInfo())
+      timerBox.append(h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`));
     if (this.opts.onLeave) {
       const b = h(
         'div',
@@ -226,7 +239,7 @@ export class HeistView {
       this.el.append(tag);
       keybar.classList.add('hidden');
     }
-    this.hud = { timer, timerBox, team, obj, feed, prompt, keybar, banner, brief, briefCount };
+    this.hud = { timer, timerBox, team, obj, feed, prompt, keybar, banner, brief, briefCount, unseen };
     this.updateHud();
   }
 
@@ -235,8 +248,7 @@ export class HeistView {
   }
 
   private buildBriefing(count: HTMLElement): HTMLElement {
-    const own = this.info.target === this.info.team;
-    const targetName = own ? 'Votre propre plan' : store.room?.teams[this.info.target]?.levelName ?? 'Bâtiment adverse';
+    const targetName = this.info.levelName;
     const isTest = this.info.mode === 'test';
     const obj = (ic: Parameters<typeof icon>[0], text: string) => h('div', { class: 'brief-obj' }, h('div', { class: 'ic' }, icon(ic)), text);
     const el = h(
@@ -246,16 +258,8 @@ export class HeistView {
         'div',
         { class: 'brief-card panel' },
         h('div', { class: 'kicker' }, isTest ? 'Répétition générale' : 'Briefing — cible'),
-        h('div', { class: 'target', style: { color: TEAMS[this.info.target].color } }, targetName),
-        h(
-          'div',
-          { class: 'muted' },
-          isTest
-            ? 'Réussissez le casse de votre propre plan pour le valider.'
-            : !this.info.validated
-              ? 'Leur plan n’a pas été validé : même en cas d’échec, vous toucherez 1 000 000 €.'
-              : 'Le plan de ce bâtiment a été validé par ses concepteurs : c’est faisable.',
-        ),
+        h('div', { class: 'target', style: { color: TEAMS[this.info.team].color } }, targetName),
+        h('div', { class: 'muted' }, isTest ? 'Réussissez le casse de votre plan : c’est la condition pour le sauvegarder.' : 'Toute l’équipe entre ensemble. Ramenez le diamant au van.'),
         h(
           'div',
           { class: 'brief-objs' },
@@ -264,10 +268,34 @@ export class HeistView {
           obj('exit', 'Ramenez-le au van'),
         ),
         h('div', { class: 'muted', style: { fontSize: '13px', marginBottom: '8px' } }, `Bonus : ${VALUABLE_COUNT} objets de valeur, ${fmtMoney(SCORE.valuable)} chacun s’ils sont au van avant le diamant.`),
+        this.buildRoleCard(),
         count,
       ),
     );
     return el;
+  }
+
+  /** Rôle du joueur (« Oreillette ») : ce qu'il voit, ce qu'il ne voit pas, et qui voit quoi dans l'équipe. */
+  private buildRoleCard(): HTMLElement | null {
+    const role = roleInfo(this.layers);
+    if (!role || !this.isRobberInfo()) return null;
+    const mates = this.info.players
+      .filter((p) => p.id !== store.me)
+      .map((p) => {
+        const r = roleInfo(this.info.layers[p.id] ?? ALL_LAYERS);
+        return r ? h('span', { class: 'rc-mate', style: { color: r.color } }, `${r.emoji} ${p.name} voit ${r.sees}`) : null;
+      });
+    return h(
+      'div',
+      { class: 'role-card', style: { borderColor: role.color } },
+      h('div', { class: 'rc-kicker' }, 'Votre rôle'),
+      h('div', { class: 'rc-name', style: { color: role.color } }, `${role.emoji} ${role.name}`),
+      h('div', { class: 'rc-sees' }, 'Vous voyez ', h('b', null, role.sees), '.'),
+      h('div', { class: 'rc-blind' }, '🙈 Vous ne voyez PAS ', h('b', null, blindTo(this.layers).join(' ni ')), ' : ils sont là quand même !'),
+      h('div', { class: 'rc-perk' }, role.perk),
+      h('div', { class: 'rc-mates' }, ...mates),
+      h('div', { class: 'rc-tip' }, '🎧 Parlez-vous : prévenez les autres de ce que vous seul voyez.'),
+    );
   }
 
   private updateHud() {
@@ -292,7 +320,7 @@ export class HeistView {
           'div',
           { class: 'hm' + (p.st === 1 ? ' arrested' : '') },
           avatar(n.look, n.team, 34),
-          h('div', null, h('div', null, n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
+          h('div', null, h('div', null, (roleInfo(this.info.layers?.[p.id] ?? ALL_LAYERS)?.emoji ?? '') + ' ' + n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
           h('span', { 'data-tip': 'Brouilleur IEM', style: { opacity: p.e > 0 ? '1' : '0.25', color: '#5ce1ff' } }, icon('bolt')),
         ),
       );
@@ -330,7 +358,7 @@ export class HeistView {
       kb.append(
         h('span', null, h('kbd', null, 'E'), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
-        h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`),
+        ...(hasRole(this.layers) && !(this.layers & LAYER.CAMERAS) ? [] : [h('span', { class: this.me.emp > 0 ? '' : 'off' }, h('kbd', null, 'F'), `Brouilleur ×${this.me.emp}`)]),
         h('span', null, 'Clic', ' Signaler'),
       );
     }
@@ -438,15 +466,22 @@ export class HeistView {
         this.scene.fx.flash = 0.7;
         this.scene.fx.flashColor = '255, 40, 70';
         this.scene.fx.ring(ev.x, ev.y, '#ff4d5e', 2.2);
+        const kind = this.world.level.objects.find((o) => o.id === ev.by)?.kind;
+        const layer = deviceLayer(kind);
+        const victim = isMe ? this.layers : (this.info.layers?.[ev.id] ?? ALL_LAYERS);
+        const blind = !!layer && !(victim & layer);
+        const cause = CAUSES[kind ?? ''] ?? '';
         if (isMe && me) {
           me.st = 1;
           me.pendingCaught = 0;
           me.susp = 1;
           this.releaseHold();
           const alone = (this.snap?.p.length ?? this.info.players.length) <= 1;
-          this.banner('ARRÊTÉ !', alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.', '#ff4d5e');
+          const sub = alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.';
+          if (blind) this.banner('ARRÊTÉ !', `Par ${cause} que vous ne pouviez pas voir… personne ne vous a prévenu ?`, '#ff4d5e', 3200);
+          else this.banner('ARRÊTÉ !', sub, '#ff4d5e');
         }
-        this.feed(`🚨 ${this.who(ev.id)} ${isMe ? 'vous êtes fait' : 's’est fait'} pincer !`, 'bad');
+        this.feed(`🚨 ${this.who(ev.id)} ${isMe ? 'vous êtes fait' : 's’est fait'} pincer${cause ? ` par ${cause}` : ''}${blind ? ' hors de sa vue 🙈' : ' !'}`, 'bad');
         break;
       }
       case 'free':
@@ -547,7 +582,7 @@ export class HeistView {
       this.scene.fx.confetti(v.x, v.y, 90);
       this.banner(
         isTest ? (validated ? 'PLAN VALIDÉ !' : 'CASSE RÉUSSI') : 'CASSE RÉUSSI !',
-        isTest ? (validated ? 'Votre plan est faisable : l’adversaire ne touchera pas de compensation.' : 'Mais le plan a été modifié entre-temps : relancez un test.') : `en ${fmtTime(r.time)} · ${r.valuables} objet${r.valuables > 1 ? 's' : ''} de valeur`,
+        isTest ? (validated ? 'Votre plan est faisable : vous pouvez le sauvegarder.' : 'Mais le plan a été modifié entre-temps : relancez un test.') : `en ${fmtTime(r.time)} · ${r.valuables} objet${r.valuables > 1 ? 's' : ''} de valeur`,
         '#ffcc4d',
         0,
       );
@@ -579,7 +614,7 @@ export class HeistView {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       if (me.emp > 0) net.send({ t: 'emp' });
       else {
-        toast('Brouilleur déjà utilisé', 'warn');
+        toast(hasRole(this.layers) && !(this.layers & LAYER.CAMERAS) ? 'Seul le Hacker a des brouilleurs' : 'Brouilleur déjà utilisé', 'warn');
         sound.error();
       }
     }
@@ -721,11 +756,14 @@ export class HeistView {
       if (rate > 0) me.susp = Math.min(1, me.susp + rate * dt);
       else me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
       for (const k of this.watchers.keys()) this.watchers.set(k, me.susp);
+      this.unseenWatch = rate > 0 && [...this.watchers.keys()].every((id) => !this.canSee(id));
       if (me.susp >= 1) {
         this.caught(by);
         return;
       }
     } else if (me.st === 0 && !me.pendingCaught) me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
+    if (!canAct) this.unseenWatch = false;
+    this.hud.unseen.classList.toggle('hidden', !this.unseenWatch);
     sound.suspicion(canAct ? me.susp : 0);
     // Interactions
     this.target = canAct ? this.findTarget() : null;
@@ -751,6 +789,12 @@ export class HeistView {
       me.lastSend = nowMs;
       net.send({ t: 'pos', x: me.x, y: me.y, a: me.a, m: me.moving ? 1 : 0, s: me.susp });
     }
+  }
+
+  /** Le joueur local voit-il ce dispositif (garde, caméra) ? */
+  private canSee(id: string): boolean {
+    const layer = deviceLayer(this.world.level.objects.find((o) => o.id === id)?.kind);
+    return !layer || !!(this.layers & layer);
   }
 
   private caught(by: string) {
@@ -892,6 +936,8 @@ export class HeistView {
     this.el.remove();
   }
 }
+
+const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra', laser: 'un laser' };
 
 function interp(buf: Remote['buf'], t: number) {
   if (!buf.length) return { x: 0, y: 0, a: 0, m: 0 };
