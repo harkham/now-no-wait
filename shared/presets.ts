@@ -140,7 +140,7 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
       '########......G.....########',
       '#T.....#............#.....3#',
       '#......D............R......#',
-      '#..p...#............#..cv..#',
+      '#..p...#.G..........#.Gcv..#',
       '#.....S#....p..p....#......#',
       '#############E##############',
     ],
@@ -174,6 +174,8 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
         speed: 1,
         wait: 1,
       },
+      { route: [[18, 13]], loop: false, speed: 0, wait: 1 },
+      { route: [[22, 11]], loop: false, speed: 0, wait: 2 },
     ],
     cameras: [
       { dir: 3, sweep: 2, speed: 0 },
@@ -201,11 +203,11 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
       '#...1....g....c...g......2.#',
       '#........D...uu...g........#',
       '#S.G.....g...uu...D.....G..#',
-      '#........g......3.g........#',
+      '#........g.G....3.g........#',
       '#v......v#u......u#v......v#',
       '##########gg#D#gg###########',
       '         #.c......#         ',
-      '         #p......p#         ',
+      '         #p....G.p#         ',
       '         #e......e#         ',
       '         ####E#####         ',
     ],
@@ -236,6 +238,8 @@ export const PRESET_SPECS: Record<string, PresetSpec> = {
         speed: 1,
         wait: 1,
       },
+      { route: [[11, 6], [16, 6], [16, 9]], loop: true, speed: 0, wait: 1 },
+      { route: [[12, 13]], loop: false, speed: 0, wait: 2 },
     ],
     cameras: [
       { dir: 6, sweep: 2, speed: 1 },
@@ -256,7 +260,7 @@ PRESET_SPECS.labo = {
   // En Z : laboratoires au nord-ouest, salle blanche traversante, accueil au sud-est.
   rows: [
     '##################          ',
-    '#.....#.....#....#          ',
+    '#.....#.G...#....#          ',
     '#.VV..#..k..#.1..#          ',
     '#.VV..#.....#..G.#          ',
     '#...2.#..L..#..c.#          ',
@@ -266,7 +270,7 @@ PRESET_SPECS.labo = {
     'C.....L......G........L....#',
     '#..........................#',
     '###########D######D#####R###',
-    '          #...S#......#....#',
+    '          #...S#......#...G#',
     '          #.T..D......#..3.#',
     '          #....#..c...#....K',
     '          #p..e#p....p#e..e#',
@@ -282,6 +286,7 @@ PRESET_SPECS.labo = {
     [23, 11, 26, 14, 2],
   ],
   guards: [
+    { route: [[10, 1], [10, 3], [8, 3]], loop: true, speed: 0, wait: 1 },
     {
       route: [
         [15, 8],
@@ -300,6 +305,7 @@ PRESET_SPECS.labo = {
       speed: 1,
       wait: 1,
     },
+    { route: [[24, 11]], loop: false, speed: 0, wait: 2 },
   ],
   cameras: [
     { dir: 5, sweep: 2, speed: 0 },
@@ -374,7 +380,7 @@ PRESET_SPECS.entrainement = {
     [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
     [1, 5, 7, 6, '⬆️ Montez à gauche : le coffre est au bout du couloir du haut.'],
     [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
-    [18, 1, 26, 3, `🔐 Coffre : maintenez E pour le percer. Dès qu’il s’ouvre, l’alarme sonne : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
+    [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Puis maintenez E pour percer : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
   ],
 };
@@ -391,7 +397,7 @@ PRESET_SPECS.boutique = {
     '        ############        ',
     '        #1...VV...2#        ',
     '        #....VV....#        ',
-    '        #..........#        ',
+    '        #G........S#        ',
     '        ####D#######        ',
     '        #..........#        ',
     '        #.v......v.#        ',
@@ -405,6 +411,7 @@ PRESET_SPECS.boutique = {
     [9, 5, 18, 7, 1],
     [9, 9, 18, 14, 0],
   ],
+  guards: [{ route: [[17, 7]], loop: false, speed: 0, wait: 2 }],
   cameras: [{ dir: 4, sweep: 1, speed: 0 }],
   lasers: [{ mode: 1, phase: 0 }],
 };
@@ -424,9 +431,9 @@ PRESET_SPECS.pharmacie = {
     '     #...1...........#      ',
     '     #..............e#      ',
     '########D#############      ',
-    '#....................#      ',
+    '#.................G..#      ',
     '#...2.........b......C      ',
-    '#....................#      ',
+    '#...................S#      ',
     '#.p..................#      ',
     '##########E###########      ',
   ],
@@ -435,7 +442,10 @@ PRESET_SPECS.pharmacie = {
     [6, 6, 20, 9, 3],
     [1, 11, 20, 14, 0],
   ],
-  guards: [{ route: [[7, 7]], loop: false, speed: 0, wait: 2 }],
+  guards: [
+    { route: [[7, 7]], loop: false, speed: 0, wait: 2 },
+    { route: [[3, 11], [3, 13], [18, 13]], loop: true, speed: 0, wait: 1 },
+  ],
   cameras: [{ dir: 4, sweep: 2, speed: 0 }],
   lasers: [{ mode: 1, phase: 0 }],
 };
@@ -452,7 +462,7 @@ PRESET_SPECS.poste = {
     '  C......#        #......#  ',
     '  #......#        #......#  ',
     '  #..L...##########....L.#  ',
-    '  #......#.b.1..b.#......#  ',
+    '  #.G....#Sb.1..b.#....G.#  ',
     '  #......D........D......#  ',
     '  ###D################D###  ',
     '  #......................#  ',
@@ -468,6 +478,8 @@ PRESET_SPECS.poste = {
     [3, 11, 24, 14, 1],
   ],
   guards: [
+    { route: [[7, 5]], loop: false, speed: 0, wait: 2 },
+    { route: [[20, 4]], loop: false, speed: 0, wait: 2 },
     {
       route: [
         [4, 12],
@@ -494,12 +506,12 @@ PRESET_SPECS.bijouterie = {
   rows: [
     '################            ',
     '#e....e#......e#            ',
-    '#......#.VV....#            ',
+    '#.G....#.VV....#            ',
     '#..1...#.VV....#            ',
     '#......D...L...#            ',
     '#e...c.#.......#            ',
     '###D######C#D###############',
-    '#.........#.......#........#',
+    '#.........#.......#..G....S#',
     '#.v...v...#.......#..2.....C',
     '#.........D...u...DL.......#',
     '#.v...v...#.......#e...b..e#',
@@ -518,6 +530,8 @@ PRESET_SPECS.bijouterie = {
     [19, 12, 26, 14, 3],
   ],
   guards: [
+    { route: [[5, 2], [5, 4], [2, 4]], loop: true, speed: 0, wait: 1 },
+    { route: [[25, 7], [25, 9], [21, 9]], loop: true, speed: 0, wait: 1 },
     {
       route: [
         [13, 8],
@@ -547,7 +561,7 @@ PRESET_SPECS.horlogerie = {
   rows: [
     '############################',
     '#e...e#........#...........#',
-    '#.....#..VV....#..1........#',
+    '#.G...#..VV....#..1........#',
     '#..2..D..VV....D...........#',
     '#.....#........#.G....c....#',
     '#e...e#...L....#...........#',
@@ -557,8 +571,8 @@ PRESET_SPECS.horlogerie = {
     '#......#             #.....#',
     '#....s.g             g.....#',
     '###D####             ##D####',
-    '#......#             #..3..#',
-    '#......C             #.....#',
+    '#......#             #..3.S#',
+    '#......C             #G....#',
     '#p....p#             #e..ce#',
     '####E###             #######',
   ],
@@ -573,6 +587,7 @@ PRESET_SPECS.horlogerie = {
     [22, 12, 26, 14, 2],
   ],
   guards: [
+    { route: [[4, 4]], loop: false, speed: 0, wait: 2 },
     {
       route: [
         [25, 4],
@@ -584,6 +599,7 @@ PRESET_SPECS.horlogerie = {
       wait: 1,
     },
     { route: [[26, 7]], loop: false, speed: 0, wait: 1 },
+    { route: [[25, 13]], loop: false, speed: 0, wait: 2 },
   ],
   cameras: [
     { dir: 4, sweep: 3, speed: 0 },
@@ -602,7 +618,7 @@ PRESET_SPECS.galerie = {
   // Galeries en anneau autour d'un patio : le coffre ne s'atteint que par les salles d'angle.
   rows: [
     '##########C#################',
-    '#......#............#......#',
+    '#....G.#............#......#',
     '#.1....#.....VV.....#...2..#',
     'C......D.....VV.....D......#',
     '#u....u#.L........L.#u....u#',
@@ -613,9 +629,9 @@ PRESET_SPECS.galerie = {
     '#.......g          g.......#',
     '#.......gggggggggggg.......#',
     '#####D###..........###D#####',
-    '#..v...c#.L........#......e#',
+    '#..v...c#.L........#.....Se#',
     '#.3.....D..........D...s...#',
-    '#e.....e#..p....p..#e.....e#',
+    '#e.....e#..p....p..#eG....e#',
     '#############E##############',
   ],
   paint: [
@@ -629,6 +645,7 @@ PRESET_SPECS.galerie = {
     [20, 12, 26, 14, 2],
   ],
   guards: [
+    { route: [[1, 1]], loop: false, speed: 0, wait: 1 },
     {
       route: [
         [6, 7],
@@ -648,6 +665,7 @@ PRESET_SPECS.galerie = {
       speed: 1,
       wait: 1,
     },
+    { route: [[23, 12]], loop: false, speed: 0, wait: 2 },
   ],
   cameras: [
     { dir: 2, sweep: 2, speed: 1 },
@@ -678,7 +696,7 @@ PRESET_SPECS.casino = {
     '#.T...#L.s...b...s...#.....#',
     '#.....#........G.....#.....#',
     '#..c..#..b...b...b...#.....#',
-    '#.....#..............#.....#',
+    '#...G.#.....G........#.....#',
     '#e...e#p....p...p...p#e...S#',
     '#############E##############',
   ],
@@ -702,6 +720,8 @@ PRESET_SPECS.casino = {
     },
     { route: [[24, 13]], loop: false, speed: 1, wait: 1 },
     { route: [[10, 11]], loop: false, speed: 2, wait: 1 },
+    { route: [[4, 8]], loop: false, speed: 0, wait: 1 },
+    { route: [[12, 9]], loop: false, speed: 1, wait: 1 },
   ],
   cameras: [
     { dir: 6, sweep: 1, speed: 0 },
@@ -723,7 +743,7 @@ PRESET_SPECS.ambassade = {
   rows: [
     '#########          #########',
     '#e..k..e#          #e.2...e#',
-    '#.......#          #....VV.C',
+    '#.G.....#          #....VV.C',
     '#..3..s.#          #....VV.#',
     '#.....c.#          #.L.....#',
     '###D#####gggggggggg####R####',
@@ -734,7 +754,7 @@ PRESET_SPECS.ambassade = {
     '###D#####gggggggggg####R####',
     '#.......#          #.L.....#',
     '#.......#          #..1....C',
-    '#.....c.#          #.......#',
+    '#.....c.#          #.....G.#',
     '#e.....e#          #e.....e#',
     '####E####          #########',
   ],
@@ -748,6 +768,7 @@ PRESET_SPECS.ambassade = {
     [20, 11, 26, 14, 0],
   ],
   guards: [
+    { route: [[6, 2]], loop: false, speed: 0, wait: 2 },
     {
       route: [
         [6, 6],
@@ -769,6 +790,7 @@ PRESET_SPECS.ambassade = {
       speed: 1,
       wait: 1,
     },
+    { route: [[21, 13]], loop: false, speed: 0, wait: 2 },
   ],
   cameras: [
     { dir: 4, sweep: 2, speed: 0 },
@@ -794,12 +816,12 @@ PRESET_SPECS.reserve = {
     ' ##....#G...........#....## ',
     '##...c.#............#.G...##',
     '#..k...D............D......#',
-    '#......#..########..#...2..#',
+    '#.G....#..########..#...2..#',
     '#...1..#..g.L....g..#.....e#',
     '#.e...e#..X..VV..g..#e.....#',
     '########L.g..VV..g.L########',
     '#.....S#..g.....cg..#......#',
-    '#.T....#..########..#......C',
+    '#.T....#..########..#.G....C',
     '#......D............R...3..#',
     '##b..G.#...L........#.u...##',
     ' ##....#....p..p...G#....e# ',
@@ -835,6 +857,8 @@ PRESET_SPECS.reserve = {
       speed: 1,
       wait: 1,
     },
+    { route: [[5, 5], [5, 2]], loop: true, speed: 0, wait: 1 },
+    { route: [[25, 10], [25, 12]], loop: true, speed: 0, wait: 1 },
     {
       route: [
         [5, 9],
@@ -867,7 +891,7 @@ PRESET_SPECS.forteresse = {
   // Fort à quatre bastions : le sanctuaire au cœur du donjon, la poterne au sud.
   rows: [
     '#######              #######',
-    '#.....#              #.....#',
+    '#..G..#              #...G.#',
     '#.k...#              #..2..#',
     '#.....################.....K',
     '#...e.D..#...VV..c#..R.....#',
@@ -893,6 +917,8 @@ PRESET_SPECS.forteresse = {
     [11, 12, 16, 14, 1],
   ],
   guards: [
+    { route: [[3, 3]], loop: false, speed: 0, wait: 2 },
+    { route: [[25, 4], [22, 4]], loop: true, speed: 0, wait: 1 },
     { route: [[23, 8]], loop: false, speed: 2, wait: 1 },
     { route: [[14, 10]], loop: false, speed: 0, wait: 3 },
     { route: [[20, 4]], loop: false, speed: 1, wait: 1 },
@@ -951,20 +977,17 @@ export const REQUIREMENTS: Record<string, Requirement> = {
   forteresse: { hacker: 5, guard: 5 },
 };
 
-/** Premier bâtiment de la campagne où chaque mécanique d'équipe apparaît (ensuite, elle reste). */
-export const FEATURE_FROM: Record<Exclude<keyof Features, 'console'>, string> = { keypad: 'bijouterie', radio: 'horlogerie', field: 'galerie' };
-
 /**
- * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> »). Les plans de l'Atelier ont
- * toutes les mécaniques ; le local technique n'existe que si le plan a une console.
+ * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> ») : toutes, sur toute la campagne et
+ * dans l'Atelier ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
+ * n'a que le coffre à cadran.
  */
 export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
-  if (key.startsWith('plan:')) return { keypad: true, radio: true, field: true, console };
-  const i = CAMPAIGN.indexOf(key.replace(/^preset:/, ''));
-  if (i < 0) return { ...NO_FEATURES };
-  const from = (k: keyof typeof FEATURE_FROM) => i >= CAMPAIGN.indexOf(FEATURE_FROM[k]);
-  return { keypad: from('keypad'), radio: from('radio'), field: from('field'), console };
+  const k = key.replace(/^preset:/, '');
+  if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k)) return { dial: true, radio: true, field: true, console };
+  return { ...NO_FEATURES };
 }
 
 export const PRESETS: { key: string; name: string }[] = [

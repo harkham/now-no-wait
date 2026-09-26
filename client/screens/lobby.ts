@@ -226,7 +226,7 @@ export class LobbyScreen implements Screen {
       h(
         'div',
         { class: 'mini-steps' },
-        h('div', { class: 'mini-step' }, h('div', { class: 'n' }, RUNNER_INFO.emoji), h('div', null, h('b', null, RUNNER_INFO.name), ' : seul dans le bâtiment, il ne voit aucune menace.')),
+        h('div', { class: 'mini-step' }, h('div', { class: 'n' }, RUNNER_INFO.emoji), h('div', null, h('b', null, RUNNER_INFO.name), ' : il entre dans le bâtiment, voit les gardes devant lui, mais ni les caméras ni les lasers.')),
         ...ROLE_LIST.map((r) => h('div', { class: 'mini-step' }, h('div', { class: 'n', style: { color: r.color } }, r.emoji), h('div', null, h('b', null, r.name), ` (au van) voit ${r.sees} sur tout le plan. ${r.perk}`))),
       ),
       h(

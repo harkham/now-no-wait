@@ -2223,98 +2223,6 @@ input[type='range'] {
   pointer-events: auto;
 }
 
-.kp-panel {
-  left: 50%;
-  bottom: 70px;
-  transform: translateX(-50%);
-  padding: 12px 16px;
-  pointer-events: auto;
-  text-align: center;
-  width: 360px;
-}
-
-.kp-dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin: 6px 0 10px;
-}
-
-.kp-dots span {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid var(--line-2);
-}
-
-.kp-dots span.on {
-  background: var(--green);
-  box-shadow: 0 0 10px var(--green);
-}
-
-.kp-keys {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.kp-key {
-  position: relative;
-  height: 70px;
-  border-radius: 12px;
-  border: 1px solid var(--line-2);
-  background: linear-gradient(180deg, #2a3140, #171b24);
-  color: #f3ead2;
-  cursor: pointer;
-}
-
-.kp-key:hover {
-  border-color: var(--gold);
-}
-
-.kp-key .sym {
-  font-size: 34px;
-  line-height: 1;
-}
-
-.kp-key kbd {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  font-size: 10px;
-  opacity: 0.6;
-}
-
-.manual-panel {
-  left: 14px;
-  bottom: 110px;
-  width: 300px;
-  padding: 12px 14px;
-  pointer-events: auto;
-}
-
-.man-cols {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.man-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 0;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 22px;
-  line-height: 1.15;
-  color: #f3ead2;
-}
-
 .radio-panel {
   left: 50%;
   top: 96px;
@@ -2380,8 +2288,8 @@ input[type='range'] {
   color: var(--text);
 }
 
-.kp-panel .small,
-.manual-panel .small,
+.dial-panel .small,
+.sensor-panel .small,
 .radio-panel .small {
   font-size: 12px;
   line-height: 1.4;
@@ -2392,4 +2300,112 @@ input[type='range'] {
   padding-left: 20px;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.dial-panel {
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  width: 320px;
+  padding: 12px 16px;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.sensor-panel {
+  left: 14px;
+  bottom: 110px;
+  width: 320px;
+  padding: 12px 14px;
+  pointer-events: auto;
+}
+
+.dial-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+
+.dial-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--line-2);
+}
+
+.dial-dots span.on {
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+}
+
+.dial {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  margin: 0 auto 8px;
+}
+
+.dial-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dial-rim {
+  fill: #2a2f38;
+  stroke: #6b717c;
+  stroke-width: 3;
+}
+
+.dial-disc {
+  fill: #171b22;
+  stroke: #3a404c;
+  stroke-width: 2;
+}
+
+.dial-tick {
+  stroke: #9aa7c2;
+  stroke-width: 1.2;
+}
+
+.dial-tick.big {
+  stroke: #eaf0fb;
+  stroke-width: 2.4;
+}
+
+.dial-lbl {
+  fill: #c9d4ea;
+  font: 700 14px var(--font-ui);
+  text-anchor: middle;
+}
+
+.dial-knob {
+  fill: #2a2f38;
+  stroke: #6b717c;
+  stroke-width: 2;
+}
+
+.dial-mark {
+  fill: var(--gold);
+}
+
+.dial-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 34px var(--font-display);
+  color: var(--gold);
+  pointer-events: none;
+}
+
+.dial-panel .sensor,
+.sensor-panel .sensor {
+  display: block;
+  width: 100%;
+  height: 75px;
+  margin: 6px 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(92, 240, 200, 0.3);
 }

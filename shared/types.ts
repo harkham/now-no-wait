@@ -111,8 +111,10 @@ export interface Dyn {
   stops: Record<string, [number, number, number, number][]>;
   /** caméras orientées depuis la console : [angle, fin] */
   aim: Record<string, [number, number]>;
+  /** gardes assommés (ils ne patrouillent plus : leur corps est un objet) */
+  ko: Record<string, true>;
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, aim: {} };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, aim: {}, ko: {} };
 }

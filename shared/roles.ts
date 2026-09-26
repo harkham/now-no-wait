@@ -1,12 +1,16 @@
-// Rôles « Oreillette » : un seul cambrioleur (le Coureur) entre dans le bâtiment et ne voit aucune menace.
-// Les autres joueurs restent au van comme opérateurs : chacun voit une partie de la sécurité sur tout
-// le plan, guide le Coureur à la voix et dispose d'un pouvoir sur les dispositifs de sa couche.
+// Rôles « Oreillette » : le Coureur entre dans le bâtiment ; il voit les gardes qui sont devant lui, mais
+// ni les caméras dissimulées ni les lasers infrarouges. Les autres joueurs commencent au van comme
+// opérateurs : chacun voit une partie de la sécurité sur tout le plan, guide le Coureur à la voix et
+// dispose d'un pouvoir sur les dispositifs de sa couche.
 
 /** Couches de sécurité (masque de bits). */
 export const LAYER = { GUARDS: 1, CAMERAS: 2, LASERS: 4 } as const;
 export const ALL_LAYERS = LAYER.GUARDS | LAYER.CAMERAS | LAYER.LASERS;
-/** Masque du Coureur quand il a des opérateurs : il ne voit aucune menace. */
-export const RUNNER = 0;
+/**
+ * Masque du Coureur quand il a des opérateurs : les gardes, seulement dans son champ de vision (le plan
+ * reste dans l'ombre au-delà) ; caméras et lasers lui sont invisibles.
+ */
+export const RUNNER = LAYER.GUARDS;
 
 /** Durée d'effet des pouvoirs, par type de dispositif ciblé (s). */
 export const POWER_TIME: Record<string, number> = { guard: 3, camera: 5, laser: 5, gate: 5 };
@@ -21,8 +25,23 @@ export interface RoleInfo {
   perk: string;
 }
 
+export const RUNNER_INFO: RoleInfo = {
+  name: 'Coureur',
+  emoji: '🏃',
+  color: '#ffffff',
+  sees: 'les gardes qui sont devant lui',
+  perk: 'Caméras et lasers vous sont invisibles : écoutez vos opérateurs.',
+};
+
+/** Ce que fait un opérateur entré dans le bâtiment. */
+const FIELD_PERK: Record<Post, string> = {
+  runner: RUNNER_INFO.perk,
+  guard: 'Déguisé : maintenez E près d’un garde pour le baratiner.',
+  hacker: 'Branchez-vous à la console du local technique pour piloter les caméras.',
+  tech: 'Maintenez E près d’un laser pour le couper à la pince.',
+};
+
 const ROLE_INFO: Record<number, RoleInfo> = {
-  [RUNNER]: { name: 'Coureur', emoji: '🏃', color: '#ffffff', sees: 'aucune menace', perk: 'Seul dans le bâtiment : écoutez vos opérateurs.' },
   [LAYER.GUARDS]: { name: 'Guetteur', emoji: '👁', color: '#ffd166', sees: 'les gardes', perk: `Clic sur un garde : il se retourne ${POWER_TIME.guard} s.` },
   [LAYER.CAMERAS]: { name: 'Hacker', emoji: '📡', color: '#ff5c8a', sees: 'les caméras', perk: `Clic sur une caméra : coupée ${POWER_TIME.camera} s.` },
   [LAYER.LASERS]: { name: 'Technicien', emoji: '🔧', color: '#5cf0c8', sees: 'les lasers', perk: `Clic sur un laser ou une grille : coupé ou ouverte ${POWER_TIME.laser} s.` },
@@ -44,7 +63,6 @@ const ROLE_INFO: Record<number, RoleInfo> = {
 
 /** Les trois postes d'opérateur, pour les explications. */
 export const ROLE_LIST: RoleInfo[] = [ROLE_INFO[LAYER.GUARDS], ROLE_INFO[LAYER.CAMERAS], ROLE_INFO[LAYER.LASERS]];
-export const RUNNER_INFO = ROLE_INFO[RUNNER];
 
 /** Poste choisi au salon : le Coureur entre, les autres restent au van. */
 export type Post = 'runner' | 'guard' | 'hacker' | 'tech';
@@ -59,8 +77,11 @@ export const POST_INFO: Record<Post, RoleInfo> = { runner: RUNNER_INFO, guard: R
  */
 export function roleInfo(layers: number, operator: boolean, post?: Post): RoleInfo | null {
   if (!operator && layers === ALL_LAYERS) return null;
+  // Dans le bâtiment : on ne voit que ce qui est devant soi.
+  if (post === 'runner' || (!operator && !post)) return layers === RUNNER ? RUNNER_INFO : { ...RUNNER_INFO, sees: `${seesText(layers)} devant lui` };
+  if (!operator) return { ...POST_INFO[post!], sees: `${seesText(layers)} devant lui`, perk: FIELD_PERK[post!] };
   const base = ROLE_INFO[layers];
-  if (!operator || !post || post === 'runner') return base ?? null;
+  if (!post) return base ?? null;
   return { ...POST_INFO[post], sees: seesText(layers), perk: base?.perk ?? ROLE_INFO[ALL_LAYERS].perk };
 }
 

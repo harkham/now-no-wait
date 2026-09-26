@@ -1,11 +1,12 @@
 // Mécaniques d'équipe : « van ou terrain », Leurre déguisé, local technique, pince,
 // coffre à combinaison et radio des gardes. Données partagées client / serveur.
+import { GUARD_FOV } from './constants';
 import { ALL_LAYERS, LAYER, POST_LAYER, postLayers, RUNNER, type Post } from './roles';
 
 /** Mécaniques actives sur un bâtiment (introduites progressivement dans la campagne). */
 export interface Features {
-  /** coffre à combinaison : le Coureur décrit les symboles, la notice est au van */
-  keypad: boolean;
+  /** coffre à cadran : le Coureur tourne le cadran, le van voit les vibrations du mécanisme */
+  dial: boolean;
   /** radio : repéré par un garde, un bluff de la centrale peut vous sauver */
   radio: boolean;
   /** les opérateurs peuvent quitter le van et entrer dans le bâtiment */
@@ -14,7 +15,7 @@ export interface Features {
   console: boolean;
 }
 
-export const NO_FEATURES: Features = { keypad: false, radio: false, field: false, console: false };
+export const NO_FEATURES: Features = { dial: false, radio: false, field: false, console: false };
 
 // ── Terrain ─────────────────────────────────────────────────
 
@@ -29,8 +30,8 @@ export interface CrewMember {
 
 /**
  * Couches de sécurité visibles par chacun. Au van : la couche de son poste (plus celles qu'aucun
- * autre opérateur au van ne couvre). Sur le terrain : le Coureur ne voit rien, un spécialiste voit sa
- * couche dans son champ de vision ; branché à la console, on voit toutes les caméras.
+ * autre opérateur au van ne couvre). Sur le terrain, chacun voit les gardes qui sont devant lui (un
+ * spécialiste voit aussi sa couche dans son champ de vision) ; branché à la console, toutes les caméras.
  */
 export function crewLayers(crew: CrewMember[]): Record<string, number> {
   if (crew.length <= 1) return Object.fromEntries(crew.map((c) => [c.id, ALL_LAYERS]));
@@ -38,43 +39,37 @@ export function crewLayers(crew: CrewMember[]): Record<string, number> {
   const out = postLayers(van);
   for (const c of crew) {
     if (!c.field) continue;
-    const own = !c.post || c.post === 'runner' ? RUNNER : POST_LAYER[c.post];
+    const own = RUNNER | (!c.post || c.post === 'runner' ? 0 : POST_LAYER[c.post]);
     out[c.id] = own | (c.plugged ? LAYER.CAMERAS : 0);
   }
   return out;
 }
 
-// ── Coffre à combinaison ────────────────────────────────────
+// ── Coffre à cadran ─────────────────────────────────────────
 
-/** Symboles gravés sur les claviers de coffre. */
-export const KEYPAD_SYMBOLS = ['Ϙ', 'Ѧ', 'ƛ', 'Ϟ', 'Ѭ', 'ϗ', 'Ͽ', 'Ӭ', 'Ҩ', '☆', '¿', '©', 'Ѽ', 'Җ', 'Ԇ', 'б', '¶', 'ѣ', 'ټ', 'ψ', 'Ͼ', 'Ѯ', '★', '҂', 'æ', 'Ҋ', 'Ω'];
+/** Graduations du cadran (0 à 99) et nombres de la combinaison. */
+export const DIAL_SIZE = 100;
+export const DIAL_STEPS = 3;
 
-/** Notice du fabricant : six colonnes ; les quatre symboles du clavier sont tous dans une seule colonne. */
-export const KEYPAD_COLUMNS: number[][] = [
-  ['Ϙ', 'Ѧ', 'ƛ', 'Ϟ', 'Ѭ', 'ϗ', 'Ͽ'],
-  ['Ӭ', 'Ϙ', 'Ͽ', 'Ҩ', '☆', 'ϗ', '¿'],
-  ['©', 'Ѽ', 'Ҩ', 'Җ', 'Ԇ', 'ƛ', '☆'],
-  ['б', '¶', 'ѣ', 'Ѭ', 'Җ', '¿', 'ټ'],
-  ['ψ', 'ټ', 'ѣ', 'Ͼ', '¶', 'Ѯ', '★'],
-  ['б', 'Ӭ', '҂', 'æ', 'ψ', 'Ҋ', 'Ω'],
-].map((col) => col.map((s) => KEYPAD_SYMBOLS.indexOf(s)));
-
-export interface Keypad {
-  /** symboles sur le clavier, dans l'ordre d'affichage */
-  shown: number[];
-  /** ordre à composer (celui de la colonne de la notice) */
-  solution: number[];
+/** Combinaison : trois nombres bien espacés sur le cadran. */
+export function makeCombination(rnd: () => number = Math.random): number[] {
+  for (;;) {
+    const c = Array.from({ length: DIAL_STEPS }, () => Math.floor(rnd() * DIAL_SIZE));
+    if (c.every((a, i) => c.every((b, k) => i === k || dialDistance(a, b) >= 15))) return c;
+  }
 }
 
-/** Tire un clavier : quatre symboles d'une colonne, qu'aucune autre colonne ne contient tous. */
-export function makeKeypad(rnd: () => number = Math.random): Keypad {
-  for (;;) {
-    const col = KEYPAD_COLUMNS[Math.floor(rnd() * KEYPAD_COLUMNS.length)];
-    const pick = shuffle([...col], rnd).slice(0, 4);
-    const others = KEYPAD_COLUMNS.filter((c) => c !== col && pick.every((s) => c.includes(s)));
-    if (others.length) continue;
-    return { shown: pick, solution: col.filter((s) => pick.includes(s)) };
-  }
+/** Écart entre deux graduations, en faisant le tour du cadran. */
+export function dialDistance(a: number, b: number): number {
+  const d = Math.abs(a - b) % DIAL_SIZE;
+  return Math.min(d, DIAL_SIZE - d);
+}
+
+/** Vibration captée (0 à 1) : un pic net sur le bon nombre, qui s'élargit en approchant. */
+export function dialSignal(value: number, target: number): number {
+  const d = dialDistance(value, target);
+  if (d === 0) return 1;
+  return Math.max(0, 1 - d / 14) ** 2 * 0.75;
 }
 
 // ── Radio des gardes ────────────────────────────────────────
@@ -113,6 +108,15 @@ export function makeRadio(guardIds: string[], rnd: () => number = Math.random): 
 export function radioAnswer(radio: RadioBook, guardId: string): string {
   const sign = (radio.calls[guardId] ?? '').split(' ')[0];
   return radio.book.find(([s]) => s === sign)?.[1] ?? '';
+}
+
+// ── Assommer ────────────────────────────────────────────────
+
+/** Le point (x, y) est-il dans le dos du garde (hors de son champ de vision) ? */
+export function behindGuard(pose: { x: number; y: number; a: number }, x: number, y: number): boolean {
+  let d = Math.atan2(y - pose.y, x - pose.x) - pose.a;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  return Math.abs(d) > GUARD_FOV / 2 + 0.25;
 }
 
 // ── Leurre ──────────────────────────────────────────────────

@@ -100,7 +100,7 @@ export function showRules() {
         null,
         'Le ',
         h('b', null, 'Coureur'),
-        ' entre dans le bâtiment… et ne voit aucune menace. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan et le guide à la voix. Sur certains bâtiments, ils peuvent le rejoindre à l’intérieur, mais n’y voient plus rien.',
+        ' entre dans le bâtiment. Il voit les gardes qui sont devant lui… mais ni les caméras dissimulées ni les lasers infrarouges. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan, même derrière les murs, et le guide à la voix. Sur certains bâtiments, ils peuvent le rejoindre à l’intérieur, mais n’y voient plus que ce qui est devant eux.',
       ),
       h(
         'div',
@@ -130,14 +130,15 @@ export function showRules() {
       h(
         'ul',
         null,
-        h('li', null, h('b', null, '🔢 Coffre à code'), ' : devant le coffre, le Coureur voit 4 symboles. Le Technicien a la notice : les 4 symboles sont dans une seule colonne, à composer de haut en bas (touches 1 à 4). Une erreur déclenche l’alarme.'),
+        h('li', null, h('b', null, '🔐 Coffre à cadran'), ' : devant le coffre, E pour s’installer au cadran, ← → pour le tourner, Espace pour valider un nombre. Le Coureur ne sent rien : c’est le Technicien, au van, qui voit les vibrations du mécanisme. Le pic, c’est le bon nombre : il y en a 3. Un mauvais nombre déclenche l’alarme et tout est à refaire.'),
         h('li', null, h('b', null, '📻 Radio'), ' : repéré par un garde, le Coureur est interpellé. Il lit l’insigne du garde (« Castor 4 ») ; le Guetteur trouve la réponse dans son carnet de codes et bluffe la centrale. Deux bluffs par casse.'),
         h('li', null, h('b', null, '🚪 Van ou terrain'), ' : un opérateur peut entrer dans le bâtiment (bouton « Entrer ») et remonter dans le van depuis le trottoir. Sur le terrain, il ne voit plus que ce qui est dans son champ de vision : s’il n’y a plus personne au van, l’équipe joue à l’aveugle.'),
         h('li', null, h('b', null, '🎭 Le Leurre'), ' : le Guetteur entre déguisé. Gardes et caméras le laissent passer tant qu’il reste crédible : porter du butin, s’activer ou rôder près du coffre le trahit. Maintenez E près d’un garde pour le baratiner : il s’arrête et le regarde.'),
+        h('li', null, h('b', null, '💫 Assommer'), ' : dans le bâtiment, arrivez dans le dos d’un garde et maintenez E : il est assommé pour le reste du casse. Portez son corps (E) et cachez-le (G pour le déposer) : si un autre garde voit un corps, l’alerte générale est donnée et le casse est raté. Astuce : pendant que le Leurre baratine un garde, un coéquipier peut l’assommer par derrière.'),
         h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source ou cale une grille ouverte, pour tout le casse.'),
         h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console. Branché, on voit tout le réseau vidéo : clic pour couper une caméra, clic droit pour l’orienter.'),
       ),
-      h('p', { class: 'muted' }, 'Ces mécaniques arrivent une à une dans la campagne : coffre à code à la Bijouterie, radio à l’Horlogerie, terrain à la Galerie, local technique au Musée.'),
+      h('p', { class: 'muted' }, 'Ces mécaniques sont actives sur tous les bâtiments. L’entraînement, joué seul, n’a que le coffre à cadran (on y voit soi-même les vibrations).'),
       h('h3', null, 'Mécanismes'),
       h(
         'p',

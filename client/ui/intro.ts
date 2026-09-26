@@ -38,7 +38,7 @@ export function showIntro(): Promise<void> {
     const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
     const canvas = h('canvas', { class: 'intro-canvas' }) as HTMLCanvasElement;
     const title = h('div', { class: 'intro-title logo' }, h('span', { class: 'blind' }, 'BLIND'), h('span', { class: 'heist' }, 'HEIST'));
-    const tag = h('p', { class: 'intro-tag' }, 'Dedans, on ne voit rien. Au van, on voit tout.');
+    const tag = h('p', { class: 'intro-tag' }, 'Dedans, on voit mal. Au van, on voit tout.');
     const prompt = h('p', { class: 'intro-prompt' }, touch ? 'Touchez l’écran pour commencer' : 'Appuyez sur une touche pour commencer');
     const el = h('div', { class: 'intro', role: 'dialog', 'aria-label': 'BlindHeist' }, canvas, h('div', { class: 'intro-center' }, title, tag, prompt), h('div', { class: 'intro-grain' }));
     document.body.appendChild(el);

@@ -1,9 +1,10 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, radio.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CUT_TIME, FOREVER, KEYPAD_ALARM, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
-import { crewLayers, KEYPAD_COLUMNS, makeKeypad, makeRadio, radioAnswer } from '../shared/crew';
-import { levelFeatures, presetLevel } from '../shared/presets';
+import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
+import { crewLayers, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
+import { createBaseLevel } from '../shared/level';
+import { CAMPAIGN, levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, RUNNER } from '../shared/roles';
 import { HeistInstance } from '../server/heist';
@@ -70,18 +71,13 @@ function heist() {
   return { h, advance, at, enter, events, infos };
 }
 
-test('mécaniques introduites une à une dans la campagne, toutes dans les plans de l’Atelier', () => {
-  const f = (k: string) => levelFeatures(`preset:${k}`, presetLevel(k));
-  assert.deepEqual(f('boutique'), { keypad: false, radio: false, field: false, console: false });
-  assert.deepEqual(f('bijouterie'), { keypad: true, radio: false, field: false, console: false });
-  assert.deepEqual(f('horlogerie'), { keypad: true, radio: true, field: false, console: false });
-  assert.deepEqual(f('galerie'), { keypad: true, radio: true, field: true, console: false });
-  assert.deepEqual(f('musee'), { keypad: true, radio: true, field: true, console: true });
-  assert.deepEqual(levelFeatures('plan:x', presetLevel('boutique')), { keypad: true, radio: true, field: true, console: false });
-  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')).field, false);
+test('toutes les mécaniques sur toute la campagne et dans l’Atelier ; l’entraînement n’a que le coffre à code', () => {
+  for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, radio: true, field: true, console: true }, k);
+  assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, radio: true, field: true, console: false }, 'sans console, pas de local technique');
+  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, radio: false, field: false, console: false });
 });
 
-test('couches : au van sa couche, sur le terrain sa couche (dans son champ de vision), branché les caméras', () => {
+test('couches : au van sa couche ; sur le terrain les gardes et sa couche (dans son champ de vision) ; branché, les caméras', () => {
   const l = crewLayers([
     { id: 'run', post: 'runner', field: true },
     { id: 'gu', post: 'guard', field: true },
@@ -90,39 +86,46 @@ test('couches : au van sa couche, sur le terrain sa couche (dans son champ de vi
   ]);
   assert.equal(l.run, RUNNER);
   assert.equal(l.gu, LAYER.GUARDS);
-  assert.equal(l.ha, LAYER.CAMERAS);
+  assert.equal(l.ha, LAYER.GUARDS | LAYER.CAMERAS);
   assert.equal(l.te, ALL_LAYERS, 'seul au van : il voit toute la sécurité');
   assert.equal(crewLayers([{ id: 'solo', post: 'runner', field: true }]).solo, ALL_LAYERS);
 });
 
-test('coffre à combinaison : quatre symboles d’une seule colonne, dans l’ordre de la notice', () => {
+test('cadran : trois nombres bien espacés ; la vibration culmine sur le bon nombre', () => {
   for (let i = 0; i < 200; i++) {
-    const k = makeKeypad();
-    assert.equal(new Set(k.shown).size, 4);
-    assert.deepEqual([...k.solution].sort(), [...k.shown].sort());
-    const cols = KEYPAD_COLUMNS.filter((c) => k.shown.every((s) => c.includes(s)));
-    assert.equal(cols.length, 1, 'une seule colonne possible');
-    assert.deepEqual(k.solution, cols[0].filter((s) => k.shown.includes(s)));
+    const c = makeCombination();
+    assert.equal(c.length, 3);
+    for (const a of c) for (const b of c) if (a !== b) assert.ok(dialDistance(a, b) >= 15);
   }
+  assert.equal(dialSignal(42, 42), 1);
+  assert.ok(dialSignal(41, 42) < 1 && dialSignal(41, 42) > dialSignal(45, 42), 'le signal monte en approchant');
+  assert.equal(dialSignal(70, 42), 0, 'loin : rien');
+  assert.ok(dialSignal(99, 1) > 0, 'le cadran fait le tour');
 });
 
-test('coffre à combinaison : erreur = alarme et on recommence ; code bon = on peut percer', () =>
+test('cadran : mauvais nombre = alarme et on recommence ; combinaison trouvée = on peut percer', () =>
   withClock(() => {
     const { h, at, events } = heist();
     const run = h.players.get('run')!;
     at('run', 'vault');
     h.onAct('run', 'vault');
-    assert.equal(run.act, null, 'pas de perçage avant le code');
-    const sol = h.keypad!.solution;
-    h.onCode('run', sol[0]);
-    h.onCode('run', sol[2]);
-    assert.equal(h.kp, 0, 'erreur : on recommence');
-    assert.ok(h.dyn.alarms.some(([a, b]) => b - a >= KEYPAD_ALARM - 0.01), 'erreur : alarme');
-    for (const s of sol) h.onCode('run', s);
-    assert.equal(h.kp, 4);
-    assert.ok(events.some((e) => e.k === 'code' && e.done));
+    assert.equal(run.act, null, 'pas de perçage avant la combinaison');
+    const combo = h.combo!;
+    const crack = (v: number) => {
+      h.onDial('run', v);
+      h.onCrack('run');
+    };
+    crack(combo[0]);
+    assert.equal(h.cracked, 1);
+    assert.equal(h.snapshot().dial!.sig, dialSignal(combo[0], combo[1]), 'le van capte la vibration du nombre suivant');
+    crack((combo[1] + 50) % 100);
+    assert.equal(h.cracked, 0, 'erreur : on recommence');
+    assert.ok(h.dyn.alarms.some(([a, b]) => b - a >= DIAL_ALARM - 0.01), 'erreur : alarme');
+    for (const v of combo) crack(v);
+    assert.equal(h.cracked, 3);
+    assert.ok(events.some((e) => e.k === 'crack' && e.done));
     h.onAct('run', 'vault');
-    assert.equal(h.players.get('run')!.act?.target, 'vault', 'code bon : perçage');
+    assert.equal(h.players.get('run')!.act?.target, 'vault', 'combinaison trouvée : perçage');
   }));
 
 test('van ou terrain : l’opérateur entre (et perd sa vue du van), puis remonte depuis le trottoir', () =>
@@ -131,7 +134,7 @@ test('van ou terrain : l’opérateur entre (et perd sa vue du van), puis remont
     assert.equal(h.layers.run, RUNNER);
     const te = enter('te');
     assert.ok(h.players.has('te') && !h.operators.has('te'));
-    assert.equal(h.layers.te, LAYER.LASERS, 'sur le terrain : sa couche, dans son champ de vision');
+    assert.equal(h.layers.te, LAYER.GUARDS | LAYER.LASERS, 'sur le terrain : les gardes et sa couche, dans son champ de vision');
     assert.equal(h.layers.gu & LAYER.LASERS, LAYER.LASERS, 'plus de Technicien au van : les autres voient les lasers');
     assert.ok(infos.includes('run') && infos.includes('gu'), 'tout le monde reçoit la nouvelle composition');
     // Dans le bâtiment : impossible de remonter.
@@ -163,7 +166,13 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
     assert.equal(gu.st, 0, 'déguisé : pas d’arrestation par un garde');
     // Baratin : le garde s'arrête et regarde le Leurre.
     advance(1.5);
-    at('gu', g.o.id);
+    // Face au garde (dans son dos, on l'assommerait).
+    const inFront = () => {
+      const pose = h.world.guardPose(g, h.t, h.dyn);
+      gu.x = pose.x + Math.cos(pose.a) * 0.9;
+      gu.y = pose.y + Math.sin(pose.a) * 0.9;
+    };
+    inFront();
     const before = h.world.guardPose(g, h.t, h.dyn);
     h.onAct('gu', g.o.id);
     assert.equal(gu.act?.target, g.o.id);
@@ -175,6 +184,7 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
     advance(BARATIN_TIME);
     assert.equal(gu.act, null, 'baratin limité dans le temps');
     // Même garde : il se méfie.
+    inFront();
     h.onAct('gu', g.o.id);
     assert.equal(gu.act, null);
     assert.ok(events.some((e) => e.k === 'deny' && e.id === 'gu'));
@@ -275,3 +285,84 @@ test('radio : indicatifs distincts et carnet complet', () => {
   assert.equal(new Set(signs).size, 3);
   for (const id of ['a', 'b', 'c']) assert.ok(radioAnswer(r, id));
 });
+
+test('assommer : par derrière seulement ; le corps se porte et se dépose', () =>
+  withClock(() => {
+    const { h, advance, events } = heist();
+    const run = h.players.get('run')!;
+    const g = h.world.guards[0];
+    advance(1);
+    const place = (behind: boolean) => {
+      const pose = h.world.guardPose(g, h.t, h.dyn);
+      const k = behind ? -0.9 : 0.9;
+      run.x = pose.x + Math.cos(pose.a) * k;
+      run.y = pose.y + Math.sin(pose.a) * k;
+    };
+    place(false);
+    h.onAct('run', g.o.id);
+    assert.equal(run.act, null, 'de face : impossible');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'));
+    // Le garde est figé pour le test (sinon il s'éloigne pendant l'action).
+    (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);
+    advance(0.1);
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    run.x = pose.x - Math.cos(pose.a) * 0.9;
+    run.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('run', g.o.id);
+    assert.equal(h.players.get('run')!.act?.target, 'ko:' + g.o.id, 'par derrière : on l’assomme');
+    advance(1.2);
+    assert.ok(h.dyn.ko[g.o.id], 'garde assommé');
+    assert.ok(events.some((e) => e.k === 'takedown'));
+    const body = h.items.find((i) => i.id === 'body:' + g.o.id)!;
+    h.onCaught('run', g.o.id);
+    assert.equal(run.st, 0, 'un garde assommé n’arrête personne');
+    run.x = body.x;
+    run.y = body.y;
+    h.onAct('run', body.id);
+    assert.equal(run.carry, body.id, 'on porte le corps');
+    run.x += 1;
+    h.onDrop('run');
+    assert.equal(body.c, null);
+    assert.ok(Math.abs(body.x - run.x) < 1e-9, 'déposé là où l’on est');
+  }));
+
+test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien', () =>
+  withClock(() => {
+    const { h, advance, events } = heist();
+    const [g1, g2] = h.world.guards;
+    advance(1);
+    const p1 = h.world.guardPose(g1, h.t, h.dyn);
+    // Premier garde assommé, corps posé juste devant le second.
+    (h as unknown as { takedown: (g: string, x: number, y: number, by: string) => void }).takedown(g1.o.id, p1.x, p1.y, 'run');
+    const body = h.items.find((i) => i.k === 'body')!;
+    body.x = 1.5;
+    body.y = 1.5; // hors du bâtiment, invisible
+    advance(0.5);
+    assert.equal(h.done, 0, 'personne ne le voit');
+    const p2 = h.world.guardPose(g2, h.t, h.dyn);
+    body.x = p2.x + Math.cos(p2.a) * 1.5;
+    body.y = p2.y + Math.sin(p2.a) * 1.5;
+    advance(0.6);
+    assert.equal(h.done, 2, 'casse raté');
+    assert.equal(h.result().body, true);
+    assert.ok(events.some((e) => e.k === 'body'));
+  }));
+
+test('radio : assommer le garde qui appelle la centrale libère l’interpellé sans consommer de bluff', () =>
+  withClock(() => {
+    const { h, advance, enter } = heist();
+    const run = h.players.get('run')!;
+    const g = h.world.guards[0];
+    advance(2);
+    h.onCaught('run', g.o.id);
+    assert.equal(run.st, 2);
+    const te = enter('te');
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    te.x = pose.x - Math.cos(pose.a) * 0.9;
+    te.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('te', g.o.id);
+    advance(1.2);
+    assert.ok(h.dyn.ko[g.o.id]);
+    assert.equal(run.st, 0, 'libéré');
+    assert.equal(h.bluffs, RADIO_BLUFFS, 'aucun bluff consommé');
+  }));

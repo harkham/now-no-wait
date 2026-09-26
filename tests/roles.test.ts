@@ -104,7 +104,8 @@ test('pouvoirs : seulement sur sa couche, effet temporaire, puis recharge', () =
 
 test('arrestation du Coureur par une menace invisible : comptée pour la distinction', () => {
   const h = heist(2);
-  const guard = h.level.objects.find((o) => o.kind === 'guard')!;
-  h.onCaught('run', guard.id);
+  // Le Coureur voit les gardes devant lui, mais pas les caméras.
+  const cam = h.level.objects.find((o) => o.kind === 'camera')!;
+  h.onCaught('run', cam.id);
   assert.equal(h.players.get('run')!.stats.blind, 1);
 });

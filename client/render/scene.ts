@@ -11,6 +11,7 @@ import { drawBpDevice } from './bpicons';
 import { FX } from './fx';
 import {
   circle,
+  drawBody,
   drawCamera,
   drawConsole,
   drawDiamond,
@@ -250,7 +251,8 @@ export class Scene {
     const ctx = stage.ctx;
     const t = st.t;
     this.fx.update(st.dt);
-    const guards = world.guards.map((g) => ({ g, p: world.guardPose(g, t, st.dyn) }));
+    // Les gardes assommés ne sont plus que des corps (dessinés comme des objets).
+    const guards = world.guards.filter((g) => !st.dyn.ko[g.o.id]).map((g) => ({ g, p: world.guardPose(g, t, st.dyn) }));
     this.updateDoors(st, guards.map((x) => x.p));
     for (const gt of world.gates) {
       const target = world.gateOpen(gt, st.dyn) ? 1 : 0;
@@ -424,6 +426,13 @@ export class Scene {
     const diamondInVault = !!diamond && !diamond.c && !diamond.sec && Math.abs(diamond.x - vx) < 0.01 && Math.abs(diamond.y - vy) < 0.01;
     drawVault(l, w.vault.x, w.vault.y, { progress: st.vault, open: st.vaultOpen, hasDiamond: diamondInVault, t, drilling: st.drilling });
     for (const it of st.items) {
+      if (it.k === 'body') {
+        // Corps au sol, ou porté sur l'épaule d'un cambrioleur.
+        const a = it.c ? st.actors.find((x) => x.id === it.c) : null;
+        if (a) drawBody(l, a.x - Math.cos(a.a) * 0.35, a.y - Math.sin(a.a) * 0.35, a.a, t);
+        else if (!it.c) drawBody(l, it.x, it.y, 0, t);
+        continue;
+      }
       if (it.c || it.sec) continue;
       if (it.k === 'diamond') {
         if (!diamondInVault) {

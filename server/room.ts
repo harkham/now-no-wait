@@ -370,8 +370,11 @@ export class Room {
       case 'switch':
         this.heist?.onSwitch(p.id);
         return;
-      case 'code':
-        this.heist?.onCode(p.id, Number(m.sym));
+      case 'dial':
+        this.heist?.onDial(p.id, Number(m.v));
+        return;
+      case 'crack':
+        this.heist?.onCrack(p.id);
         return;
       case 'radio':
         this.heist?.onRadio(p.id, String(m.answer ?? ''));

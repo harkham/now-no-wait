@@ -1,7 +1,7 @@
 # 🦊 BlindHeist 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
-Le **Coureur** entre dans le bâtiment… et ne voit **aucune menace**. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
+Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
@@ -74,12 +74,13 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 
 ### Le travail d'équipe
 
-Au fil de la campagne, les opérateurs ne se contentent plus de guider :
+Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
-- **Coffre à code** (dès la Bijouterie) : le Coureur décrit les 4 symboles du clavier, le Technicien trouve l'ordre dans la notice.
-- **Radio** (dès l'Horlogerie) : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
-- **Van ou terrain** (dès la Galerie) : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
-- **Local technique** (dès le Musée) : les caméras ne se coupent et ne s'orientent que depuis la console.
+- **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Un mauvais nombre déclenche l'alarme.
+- **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
+- **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
+- **Assommer** : dans le dos d'un garde, on l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
+- **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console.
 
 ### Progression
 
@@ -103,7 +104,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 
 | Rôle | Où | Voit | Pouvoir (recharge 12 s) |
 |---|---|---|---|
-| 🏃 Coureur | dans le bâtiment | aucune menace | — |
+| 🏃 Coureur | dans le bâtiment | les gardes devant lui | — |
 | 👁 Guetteur | au van | les gardes, sur tout le plan | clic sur un garde : il se retourne 3 s |
 | 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
 | 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |

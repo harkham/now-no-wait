@@ -466,6 +466,31 @@ export function drawConsole(ctx: Ctx, x: number, y: number, t: number, active: b
   ctx.restore();
 }
 
+/** Garde assommé, étendu au sol, des étoiles qui tournent au-dessus de la tête. */
+export function drawBody(ctx: Ctx, x: number, y: number, a: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a + Math.PI / 2);
+  ctx.scale(1, 0.8);
+  drawGuard(ctx, 0, 0, 0, { walk: 0, moving: false, t, alarm: false });
+  ctx.restore();
+  ctx.fillStyle = '#ffe07a';
+  for (let i = 0; i < 3; i++) {
+    const an = t * 3 + (i * Math.PI * 2) / 3;
+    ctx.save();
+    ctx.translate(x + Math.cos(an) * 0.28, y - 0.35 + Math.sin(an) * 0.1);
+    ctx.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? 0.035 : 0.08;
+      const b = (k * Math.PI) / 5 - Math.PI / 2;
+      ctx.lineTo(Math.cos(b) * r, Math.sin(b) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 // ── Objets précieux ───────────────────────────────────────
 
 export function drawDiamond(ctx: Ctx, x: number, y: number, s: number, t: number, glow = true) {

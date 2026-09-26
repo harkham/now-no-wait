@@ -11,11 +11,14 @@ import {
   CONSOLE_COOLDOWN,
   CUT_TIME,
   EMP_CHARGES,
+  BODY_SPOT_TIME,
   FOREVER,
-  KEYPAD_ALARM,
+  DIAL_ALARM,
   RADIO_BLUFFS,
   RADIO_IMMUNITY,
   RADIO_TIME,
+  TAKEDOWN_RANGE,
+  TAKEDOWN_TIME,
   WEDGE_TIME,
   ESCAPE_TIME,
   EMP_DURATION,
@@ -27,13 +30,13 @@ import {
   TERMINAL_HACK,
   VAULT_TIME,
 } from '../shared/constants';
-import { crewLayers, makeKeypad, makeRadio, NO_FEATURES, radioAnswer, type Features, type Keypad, type RadioBook } from '../shared/crew';
+import { behindGuard, crewLayers, dialSignal, DIAL_SIZE, DIAL_STEPS, makeCombination, makeRadio, NO_FEATURES, radioAnswer, type Features, type RadioBook } from '../shared/crew';
 import { cloneLevel } from '../shared/level';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
-import { World } from '../shared/world';
+import { guardSeeRate, World } from '../shared/world';
 
 interface HP {
   info: HeistPlayerInfo;
@@ -62,7 +65,7 @@ interface HP {
 
 interface Item {
   id: string;
-  k: 'diamond' | 'valuable';
+  k: 'diamond' | 'valuable' | 'body';
   type: number;
   x: number;
   y: number;
@@ -119,6 +122,10 @@ export class HeistInstance {
   escapeUntil = 0;
   police = false;
   diamondTouched = false;
+  /** un garde a découvert un corps (casse raté) */
+  bodyFound = false;
+  /** temps pendant lequel chaque garde voit un corps */
+  private bodySeen: Record<string, number> = {};
   /** couches de sécurité visibles par joueur (rôles, vrais casses uniquement) */
   layers: Record<string, number> = {};
   operators = new Map<string, { info: HeistPlayerInfo; cd: number; stats: PlayerStats }>();
@@ -129,8 +136,10 @@ export class HeistInstance {
   /** partie en équipe (Coureur et opérateurs) : les rôles et les mécaniques d'équipe s'appliquent */
   crew: boolean;
   /** coffre à combinaison et symboles déjà composés */
-  keypad: Keypad | null = null;
-  kp = 0;
+  /** coffre à cadran : combinaison, nombres trouvés, position du cadran */
+  combo: number[] | null = null;
+  cracked = 0;
+  dialV = 0;
   radioBook: RadioBook | null = null;
   radioCall: { id: string; guard: string; until: number; answer: string; opts: string[] } | null = null;
   bluffs = RADIO_BLUFFS;
@@ -178,7 +187,7 @@ export class HeistInstance {
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.features = o.features ?? NO_FEATURES;
-    if (this.features.keypad) this.keypad = makeKeypad();
+    if (this.features.dial) this.combo = makeCombination();
     if (this.features.radio) this.radioBook = makeRadio(this.world.guards.map((g) => g.o.id));
   }
 
@@ -262,7 +271,6 @@ export class HeistInstance {
       layers: this.layers,
       hints: this.hints,
       features: this.features,
-      keypad: this.keypad?.shown,
       radio: this.radioBook ?? undefined,
       rev: this.rev,
     };
@@ -381,19 +389,30 @@ export class HeistInstance {
   }
 
   // ── Coffre à combinaison ──────────────────────────────────
-  onCode(id: string, sym: number) {
-    const p = this.players.get(id);
-    if (!p || !this.keypad || this.kp >= 4 || !this.running() || p.st !== 0) return;
-    const pt = this.targetPoint('vault')!;
-    if (Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.45) return;
-    if (sym === this.keypad.solution[this.kp]) {
-      this.kp++;
-      this.emit({ k: 'code', id, ok: true, done: this.kp >= 4 });
+  /** Le joueur au coffre tourne le cadran. */
+  onDial(id: string, v: number) {
+    if (!this.atDial(id) || !Number.isFinite(v)) return;
+    this.dialV = ((Math.round(v) % DIAL_SIZE) + DIAL_SIZE) % DIAL_SIZE;
+  }
+
+  /** Validation du nombre affiché : bon, un cran de plus ; mauvais, alarme et tout est à refaire. */
+  onCrack(id: string) {
+    if (!this.atDial(id)) return;
+    if (this.dialV === this.combo![this.cracked]) {
+      this.cracked++;
+      this.emit({ k: 'crack', id, ok: true, done: this.cracked >= DIAL_STEPS });
     } else {
-      this.kp = 0;
-      this.addAlarm(this.t, KEYPAD_ALARM);
-      this.emit({ k: 'code', id, ok: false, done: false });
+      this.cracked = 0;
+      this.addAlarm(this.t, DIAL_ALARM);
+      this.emit({ k: 'crack', id, ok: false, done: false });
     }
+  }
+
+  private atDial(id: string): boolean {
+    const p = this.players.get(id);
+    if (!p || !this.combo || this.cracked >= DIAL_STEPS || !this.running() || p.st !== 0) return false;
+    const pt = this.targetPoint('vault')!;
+    return Math.hypot(pt.x - p.x, pt.y - p.y) <= pt.r + 0.45;
   }
 
   // ── Radio des gardes ──────────────────────────────────────
@@ -423,7 +442,8 @@ export class HeistInstance {
     this.endRadio(answer === rc.answer, id);
   }
 
-  private endRadio(ok: boolean, by: string) {
+  /** Fin de l'appel radio ; `bluff` : réussite par un bluff (en consomme un) plutôt qu'en assommant le garde. */
+  private endRadio(ok: boolean, by: string, bluff = true) {
     const rc = this.radioCall;
     if (!rc) return;
     const t = this.t;
@@ -436,7 +456,7 @@ export class HeistInstance {
     if (!p || p.st !== 2) return;
     p.st = 0;
     if (ok) {
-      this.bluffs--;
+      if (bluff) this.bluffs--;
       p.s = 0;
       p.immuneUntil = t + RADIO_IMMUNITY;
     } else this.arrest(p, rc.guard);
@@ -504,7 +524,15 @@ export class HeistInstance {
     // Actions maintenues
     const guard = this.world.guards.find((g) => g.o.id === target);
     if (guard) {
-      if (!(p.dg > 0) || this.baratins[target]) return;
+      if (this.dyn.ko[target]) return;
+      // Par derrière : on l'assomme. De face : seul le Leurre peut l'approcher… pour le baratiner.
+      const pose = this.world.guardPose(guard, t, this.dyn);
+      if (behindGuard(pose, p.x, p.y) && !this.baratins[target]) {
+        p.act = { target: 'ko:' + target, p: 0 };
+        return;
+      }
+      if (!(p.dg > 0)) return this.deny(p, 'Il vous voit ! Passez dans son dos pour l’assommer');
+      if (this.baratins[target]) return;
       if ((this.baratinCd[target] ?? 0) > t) return this.deny(p, 'Ce garde se méfie de vous maintenant… essayez-en un autre');
       p.act = { target, p: 0 };
       this.baratins[target] = p.info.id;
@@ -529,7 +557,7 @@ export class HeistInstance {
     }
     if (target === 'vault') {
       if (this.dyn.vaultOpen) return;
-      if (this.keypad && this.kp < 4) return this.deny(p, 'Composez d’abord le code du coffre');
+      if (this.combo && this.cracked < DIAL_STEPS) return this.deny(p, 'Trouvez d’abord la combinaison du cadran');
       p.act = { target, p: this.vaultProgress };
       return;
     }
@@ -596,7 +624,7 @@ export class HeistInstance {
     if (!o || !layer || !(this.layers[id] & layer)) return;
     if (o.kind === 'camera' && this.features.console && this.crew)
       return this.deny(id, 'Réseau vidéo isolé : il faut se brancher à la console du local technique');
-    if ((this.powers[o.id] ?? 0) >= FOREVER) return;
+    if ((this.powers[o.id] ?? 0) >= FOREVER || this.dyn.ko[o.id]) return;
     this.powers[o.id] = t + POWER_TIME[o.kind];
     op.cd = t + POWER_COOLDOWN;
     op.stats.powers++;
@@ -632,6 +660,7 @@ export class HeistInstance {
     const t = this.t;
     if (t < p.immuneUntil) return;
     const kind = this.level.objects.find((o) => o.id === by)?.kind;
+    if (this.dyn.ko[by]) return;
     // Déguisé, on ne se fait prendre que par un laser.
     if (p.dg > 0 && kind !== 'laser') return;
     // Repéré par un garde : la centrale reçoit un appel… que le Guetteur peut bluffer.
@@ -677,7 +706,7 @@ export class HeistInstance {
   }
 
   private checkExtraction(p: HP) {
-    if (!p.carry || !this.world.isOutside(p.x, p.y)) return;
+    if (!p.carry || p.carry.startsWith('body:') || !this.world.isOutside(p.x, p.y)) return;
     const item = this.items.find((i) => i.id === p.carry);
     p.carry = null;
     if (!item) return;
@@ -694,7 +723,11 @@ export class HeistInstance {
     const w = this.world;
     const con = w.consoles.find((c) => c.id === target);
     if (con) return { x: con.x + 0.5, y: con.y + 0.5, r: INTERACT_RANGE + 0.2 };
-    const g = w.guards.find((x) => x.o.id === target);
+    const g = w.guards.find((x) => x.o.id === target || 'ko:' + x.o.id === target);
+    if (g && target.startsWith('ko:')) {
+      const pose = w.guardPose(g, this.t, this.dyn);
+      return { x: pose.x, y: pose.y, r: TAKEDOWN_RANGE };
+    }
     if (g) {
       const pose = w.guardPose(g, this.t, this.dyn);
       return { x: pose.x, y: pose.y, r: BARATIN_RANGE };
@@ -730,7 +763,7 @@ export class HeistInstance {
 
   private updateChannels(t: number) {
     const ch = [false, false, false];
-    const guardPoses = this.world.guards.map((g) => this.world.guardPose(g, t, this.dyn));
+    const guardPoses = this.world.guards.filter((g) => !this.dyn.ko[g.o.id]).map((g) => this.world.guardPose(g, t, this.dyn));
     for (const pl of this.world.plates) {
       const cx = pl.x + 0.5,
         cy = pl.y + 0.5;
@@ -787,6 +820,22 @@ export class HeistInstance {
           continue;
         }
         const tg = p.act.target;
+        if (tg.startsWith('ko:')) {
+          const gid = tg.slice(3);
+          const g = this.world.guards.find((x) => x.o.id === gid)!;
+          const pose = this.world.guardPose(g, t, this.dyn);
+          // Le garde s'est retourné : raté.
+          if (this.dyn.ko[gid] || !behindGuard(pose, p.x, p.y)) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / TAKEDOWN_TIME;
+          if (p.act.p >= 1) {
+            p.act = null;
+            this.takedown(gid, pose.x, pose.y, p.info.id);
+          }
+          continue;
+        }
         if (this.baratins[tg] === p.info.id) {
           const stop = this.dyn.stops[tg][this.dyn.stops[tg].length - 1];
           p.act.p = Math.min(1, (t - stop[0]) / BARATIN_TIME);
@@ -854,6 +903,7 @@ export class HeistInstance {
         }
       }
       this.endBaratins(t);
+      this.spotBodies(t, dt);
       if (this.radioCall && (t >= this.radioCall.until || !this.players.has(this.radioCall.id))) this.endRadio(false, '');
       for (const [k, [, until]] of Object.entries(this.dyn.aim)) if (until <= t) delete this.dyn.aim[k];
       // Retour au van des arrêtés.
@@ -891,6 +941,47 @@ export class HeistInstance {
     }
     const aud = this.audience();
     if (aud.length) this.send(aud, { t: 'snap', h: this.id, s: this.snapshot() });
+  }
+
+  /** Garde assommé : il ne patrouille plus, son corps devient un objet qu'on peut porter. */
+  private takedown(gid: string, x: number, y: number, by: string) {
+    this.dyn.ko[gid] = true;
+    delete this.baratins[gid];
+    // Assommé en pleine conversation radio : l'interpellé est libre, sans bluff.
+    if (this.radioCall?.guard === gid) this.endRadio(true, by, false);
+    this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false });
+    this.emit({ k: 'takedown', id: by, guard: gid });
+  }
+
+  /** Un garde qui voit un corps (au sol ou porté) donne l'alerte générale : casse raté. */
+  private spotBodies(t: number, dt: number) {
+    const bodies = this.items.filter((i) => i.k === 'body');
+    if (!bodies.length) return;
+    // Portes ouvertes par un passage proche (comme à l'écran) : fermées, elles cachent les corps.
+    const guards = this.world.guards.filter((g) => !this.dyn.ko[g.o.id]).map((g) => ({ id: g.o.id, pose: this.world.guardPose(g, t, this.dyn) }));
+    const near = (x: number, y: number) => [...this.players.values(), ...guards.map((g) => g.pose)].some((q) => Math.abs(q.x - x) < 1.15 && Math.abs(q.y - y) < 1.15);
+    const block = this.world.updateBlock(this.world.doors.map((d) => (!d.lock || !!this.dyn.unlocked[d.lock.id]) && near(d.x + 0.5, d.y + 0.5)));
+    for (const g of guards) {
+      let sees: Item | null = null;
+      for (const b of bodies) {
+        const c = b.c ? this.players.get(b.c) : null;
+        const x = c ? c.x : b.x,
+          y = c ? c.y : b.y;
+        if (guardSeeRate(g.pose, x, y, block) > 0) sees = b;
+      }
+      if (!sees) {
+        delete this.bodySeen[g.id];
+        continue;
+      }
+      this.bodySeen[g.id] = (this.bodySeen[g.id] ?? 0) + dt;
+      if (this.bodySeen[g.id] >= BODY_SPOT_TIME) {
+        this.bodyFound = true;
+        this.addAlarm(t, 30);
+        this.emit({ k: 'body', guard: g.id, body: sees.id });
+        this.finish(false);
+        return;
+      }
+    }
   }
 
   /** Baratins terminés ou interrompus : le garde reprend sa ronde et se méfie un moment. */
@@ -959,9 +1050,10 @@ export class HeistInstance {
       ly: this.layers,
       stops: this.dyn.stops,
       aim: this.dyn.aim,
-      kp: this.keypad ? this.kp : -1,
+      dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       radio: this.radioCall ? { id: this.radioCall.id, guard: this.radioCall.guard, until: this.radioCall.until, opts: this.radioCall.opts } : null,
       bluffs: this.radioBook ? this.bluffs : 0,
+      ko: Object.keys(this.dyn.ko),
     };
   }
 
@@ -975,6 +1067,7 @@ export class HeistInstance {
       diamond: this.items.some((i) => i.k === 'diamond' && i.sec),
       valuables: this.items.filter((i) => i.k === 'valuable' && i.sec).length,
       vaultOpened: this.vaultOpened,
+      body: this.bodyFound,
       diamondTouched: this.diamondTouched,
       police: this.police,
       arrests: Object.values(stats).reduce((a, s) => a + s.arrests, 0),

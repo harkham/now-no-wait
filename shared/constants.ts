@@ -83,8 +83,13 @@ export const AIM_TIME = 8;
 export const RADIO_TIME = 8;
 export const RADIO_BLUFFS = 2;
 export const RADIO_IMMUNITY = 3;
-/** Coffre à combinaison : alarme après une erreur (s). */
-export const KEYPAD_ALARM = 6;
+/** Coffre à cadran : alarme après une mauvaise validation (s). */
+export const DIAL_ALARM = 6;
+/** Assommer un garde par derrière (s, cases) ; porter un corps ralentit ; un garde qui voit un corps donne l'alerte (s). */
+export const TAKEDOWN_TIME = 1;
+export const TAKEDOWN_RANGE = 1.3;
+export const SPEED_WITH_BODY = 2.1;
+export const BODY_SPOT_TIME = 0.4;
 /** Effet « permanent » d'un pouvoir (laser coupé à la pince, grille calée). */
 export const FOREVER = 1e9;
 

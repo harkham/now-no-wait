@@ -109,8 +109,6 @@ export interface HeistInfo {
   hints?: [number, number, number, number, string][];
   /** mécaniques d'équipe actives sur ce bâtiment */
   features?: Features;
-  /** coffre à combinaison : symboles du clavier, dans l'ordre d'affichage */
-  keypad?: number[];
   /** radio : indicatifs des gardes et carnet de codes */
   radio?: RadioBook;
   /** révision de la composition (qui est au van, qui est sur le terrain) */
@@ -140,7 +138,8 @@ export interface PSnap {
 
 export interface ISnap {
   id: string;
-  k: 'diamond' | 'valuable';
+  /** « body » : garde assommé, qu'on peut porter (identifiant « body:<garde> ») */
+  k: 'diamond' | 'valuable' | 'body';
   type: number;
   x: number;
   y: number;
@@ -177,12 +176,14 @@ export interface HeistSnap {
   /** gardes arrêtés et caméras orientées */
   stops: Dyn['stops'];
   aim: Dyn['aim'];
-  /** coffre à combinaison : symboles déjà composés (-1 sans clavier) ; 4 = code bon */
-  kp: number;
+  /** coffre à cadran : nombres trouvés, position du cadran, vibration captée ; null sans cadran */
+  dial: { n: number; v: number; sig: number } | null;
   /** appel radio en cours : joueur interpellé, garde, fin du délai, réponses proposées */
   radio: { id: string; guard: string; until: number; opts: string[] } | null;
   /** bluffs radio restants */
   bluffs: number;
+  /** gardes assommés */
+  ko: string[];
 }
 
 export type HeistEvent =
@@ -207,9 +208,11 @@ export type HeistEvent =
   | { k: 'cut'; id: string; laser: string }
   | { k: 'wedge'; id: string; gate: string }
   | { k: 'aim'; id: string; target: string }
-  | { k: 'code'; id: string; ok: boolean; done: boolean }
+  | { k: 'crack'; id: string; ok: boolean; done: boolean }
   | { k: 'radio'; id: string; guard: string; until: number }
   | { k: 'radioend'; id: string; by: string; ok: boolean }
+  | { k: 'takedown'; id: string; guard: string }
+  | { k: 'body'; guard: string; body: string }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -240,6 +243,8 @@ export interface HeistResult {
   diamond: boolean;
   valuables: number;
   vaultOpened: boolean;
+  /** un garde a découvert un corps : casse raté */
+  body?: boolean;
   diamondTouched: boolean;
   /** la police est arrivée avant que le diamant soit au van */
   police?: boolean;
@@ -284,7 +289,8 @@ export type C2S =
   | { t: 'test'; action: 'start' | 'join' | 'leave' }
   | { t: 'pos'; x: number; y: number; a: number; m: number; s: number; d?: number }
   | { t: 'switch' }
-  | { t: 'code'; sym: number }
+  | { t: 'dial'; v: number }
+  | { t: 'crack' }
   | { t: 'radio'; answer: string }
   | { t: 'aim'; target: string; x: number; y: number }
   | { t: 'act'; target: string | null }
