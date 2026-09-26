@@ -1,6 +1,7 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
+import { PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { missing, reqText } from '../../shared/talents';
@@ -44,7 +45,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : [`Niveau ${c.n}`, reqChips(c.req)].filter(Boolean).join(' · ')),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [`Niveau ${c.n}`, reqChips(c.req)].filter(Boolean).join(' · ') : 'Hors campagne · tuto à 4'),
       ),
     ),
   );
@@ -233,6 +234,7 @@ export class LobbyScreen implements Screen {
       },
     );
     const cur = room.catalog.find((e) => e.key === room.levelKey);
+    const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
     const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
       h('div', { class: 'kicker' }, 'Votre profil'),
@@ -242,7 +244,9 @@ export class LobbyScreen implements Screen {
       posts,
       h('div', { class: 'divider' }),
       h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
-      setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
+      imposed
+        ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
+        : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
       setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       h('div', { class: 'divider' }),
       h('div', { class: 'kicker' }, 'Les rôles : le Coureur entre, les autres guident… ou le rejoignent'),

@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
+import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
@@ -52,11 +52,12 @@ function freshPlan(): PlanState {
   return { level: createBaseLevel(), version: 1, validated: -1, name: '' };
 }
 
-/** Catalogue des niveaux jouables : la campagne dans l'ordre puis les plans de l'Atelier. */
+/** Catalogue des niveaux jouables : la campagne dans l'ordre, les plans de l'Atelier, puis le casse d'initiation. */
 export function catalog(): CatalogEntry[] {
   return [
     ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key] })),
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
+    { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name },
   ];
 }
 
@@ -495,6 +496,7 @@ export class Room {
   private startHeist() {
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + BRIEFING_MS;
+    const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste.
     const all = [...this.players.values()];
     const runner = all.find((p) => p.post === 'runner')!;
@@ -510,7 +512,7 @@ export class Room {
       levelName: lv.name,
       team: 0,
       startAt,
-      duration: this.settings.heistTime,
+      duration,
       players: [info(runner)],
       operators: operators.map(info),
       version: 1,
@@ -525,7 +527,7 @@ export class Room {
     this.phase = 'heist';
     this.send(runner.id, { t: 'heist', info: h.info('robber') });
     for (const p of operators) this.send(p.id, { t: 'heist', info: h.info('operator') });
-    this.phaseEndsAt = startAt + this.settings.heistTime * 1000;
+    this.phaseEndsAt = startAt + duration * 1000;
     for (const p of this.players.values()) p.ready = false;
     this.broadcastRoom();
   }
@@ -558,7 +560,7 @@ export class Room {
     const names: RoundResult['names'] = {};
     for (const p of this.players.values()) names[p.id] = { name: p.name, team: p.team, look: p.look, post: p.post };
     const heist = h.result();
-    const { lines, total } = scoreHeist(heist, this.settings.heistTime, true);
+    const { lines, total } = scoreHeist(heist, h.duration, true);
     this.score += total;
     this.reward([...h.players.keys(), ...h.operators.keys()], total, heist.success);
     const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };

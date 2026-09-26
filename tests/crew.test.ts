@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
-import { crewLayers, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
+import { chainStages, crewContracts, crewLayers, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
 import { createBaseLevel } from '../shared/level';
-import { CAMPAIGN, levelFeatures, presetLevel } from '../shared/presets';
+import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { ALL_LAYERS, LAYER, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, LAYER, POSTS, RUNNER } from '../shared/roles';
 import { HeistInstance } from '../server/heist';
 
 let now = 1_700_000_000_000;
@@ -78,6 +78,19 @@ test('toutes les mécaniques sur toute la campagne et dans l’Atelier ; l’ent
   for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, radio: true, field: true, console: true, chain: true }, k);
   assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, radio: true, field: true, console: false, chain: true }, 'sans console, pas de local technique');
   assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, radio: false, field: false, console: false, chain: false });
+});
+
+test('casse d’initiation : à quatre, toutes les étapes, tous les contrats et une consigne par poste dès le van', () => {
+  const l = presetLevel(INITIATION);
+  assert.deepEqual(levelFeatures(`preset:${INITIATION}`, l), { dial: true, radio: true, field: true, console: true, chain: true });
+  const n = (k: string) => l.objects.filter((o) => o.kind === k).length;
+  const counts = { guards: n('guard'), consoles: n('console'), lasers: n('laser') };
+  assert.deepEqual(chainStages(POSTS, counts), ['service', 'alarm', 'key']);
+  assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, hacker: 1, tech: 2 });
+  for (const k of ['camera', 'gate', 'plate', 'lever', 'terminal', 'lockdoor', 'keycard', 'valuable']) assert.ok(n(k) > 0, k);
+  // Devant le van, avant d'entrer : chaque poste a sa consigne.
+  const e = l.objects.find((o) => o.kind === 'entry')!;
+  for (const post of POSTS) assert.ok(presetHints(INITIATION)!.some(([x0, y0, x1, y1, , p]) => p === post && e.x >= x0 && e.x <= x1 && e.y + 1 >= y0 && e.y + 1 <= y1), post);
 });
 
 test('couches : au van sa couche ; sur le terrain les gardes et sa couche (dans son champ de vision) ; branché, les caméras', () => {

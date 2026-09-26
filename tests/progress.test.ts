@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
+import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
 import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked, START_LOOKS } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
 import { buyTalent, emptyTalents, MAX_TALENT, missing, reqText, TALENT_COST } from '../shared/talents';
@@ -35,7 +35,7 @@ function advance(room: Room, ms: number) {
 
 test('campagne : treize bâtiments, tous les plans tout prêts sauf l’entraînement', () => {
   assert.equal(CAMPAIGN.length, 13);
-  assert.deepEqual([...CAMPAIGN, TUTORIAL].sort(), Object.keys(PRESET_SPECS).sort());
+  assert.deepEqual([...CAMPAIGN, TUTORIAL, INITIATION].sort(), Object.keys(PRESET_SPECS).sort());
 });
 
 test('talents : achat au prix du niveau suivant, jusqu’au niveau 5', () => {

@@ -2,6 +2,7 @@
 import { BX0, BY0, ESCAPE_TIME, TILE } from './constants';
 import { createBaseLevel, idx, newId } from './level';
 import { NO_FEATURES, type Features } from './crew';
+import type { Post } from './roles';
 import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
 
@@ -25,8 +26,13 @@ interface PresetSpec {
   lasers?: Partial<LaserObj>[];
   channel?: Record<string, number[]>;
   keyColor?: number[];
-  /** consignes affichées quand le Coureur entre dans une zone [x0, y0, x1, y1, texte] (entraînement) */
-  hints?: [number, number, number, number, string][];
+  /**
+   * consignes affichées quand le Coureur (ou soi-même, sur le terrain) entre dans une zone [x0, y0, x1, y1, texte],
+   * réservées à un poste si indiqué ; la première qui convient l'emporte
+   */
+  hints?: [number, number, number, number, string, Post?][];
+  /** durée du casse imposée (s), à la place du réglage du salon */
+  time?: number;
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -382,6 +388,95 @@ PRESET_SPECS.entrainement = {
     [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
     [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Puis maintenez E pour percer : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
+  ],
+};
+
+/**
+ * Casse d'initiation : un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne.
+ * Toutes les mécaniques y sont, peu gardées : porte de service, local technique, badge, terminal, plaque,
+ * grille, levier, deux lasers, deux caméras lentes, deux gardes lents (dont un de dos), coffre à cadran.
+ * Chaque poste a sa consigne, selon où se trouve le Coureur (ou soi-même, une fois entré).
+ */
+PRESET_SPECS.initiation = {
+  name: 'Casse d’initiation',
+  time: 420,
+  rows: [
+    '############################',
+    '#1.....e#p......p#....VV...#',
+    '#.......#...G....#....VV...#',
+    '#..e....#........#.........K',
+    '#.......#..b..k..#.......2.#',
+    '#.......#........#.........#',
+    '####R#######D########X###X##',
+    '#..........T........P......#',
+    '#........L........L.....c..#',
+    '#........................G.#',
+    '#############D##############',
+    '#.S....#............#......#',
+    '#......D............D......C',
+    '#......#..u......u..#.3....#',
+    '#....e.#p..........p#v....v#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 1, 7, 5, 2],
+    [9, 1, 16, 5, 0],
+    [18, 1, 26, 5, 1],
+    [1, 7, 26, 9, 3],
+    [8, 11, 19, 14, 1],
+    [1, 11, 6, 14, 4],
+    [21, 11, 26, 14, 4],
+  ],
+  guards: [
+    // Le garde du bureau tourne le dos à la porte : on l'approche sans risque.
+    { dir: 6, route: [] },
+    { dir: 4, route: [[14, 9]], loop: true, speed: 0, wait: 2 },
+  ],
+  cameras: [
+    { dir: 4, sweep: 2, speed: 0 },
+    { dir: 4, sweep: 1, speed: 0 },
+  ],
+  lasers: [
+    { vertical: true, mode: 1, phase: 0, channel: 2 },
+    { vertical: true, mode: 1, phase: 2 },
+  ],
+  channel: { X: [0, 1], P: [0], K: [1], T: [2] },
+  keyColor: [0],
+  hints: [
+    // Dehors, devant le van
+    [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
+    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. L’un d’eux a la clé du coffre 🔑. Entrez déguisé (« Entrer dans le bâtiment ») et baratinez-les (E) jusqu’au bout… ou restez au van pour la radio.', 'guard'],
+    [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Entrer dans le bâtiment », puis maintenez E devant la porte pour la crocheter.', 'tech'],
+    // Hall d'entrée
+    [8, 11, 19, 15, '🏃 Le couloir est au nord. Le badge rouge est dans le bureau (au nord, au milieu), le coffre au nord-est derrière une grille.', 'runner'],
+    [8, 11, 19, 15, '👁 Au van, clic sur un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
+    [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
+    [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-les à la pince (E, votre contrat). Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
+    // Local technique
+    [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
+    [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Clic sur une caméra pour la couper, clic droit pour l’orienter. Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
+    // Réserve
+    [20, 11, 26, 14, '🏃 Une caméra surveille la réserve et son objet de valeur : attendez que le Hacker la coupe depuis la console.', 'runner'],
+    [20, 11, 26, 14, '📡 Le Coureur est dans la réserve : coupez sa caméra depuis la console (clic).', 'hacker'],
+    // Bureau
+    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos. Ramassez le badge en silence… ou maintenez E dans son dos pour l’assommer. Cachez alors le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
+    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches. Assommé, la centrale l’appellera 20 s plus tard : répondez à sa place depuis le van !', 'guard'],
+    // Archives
+    [1, 1, 7, 6, '🏃 Les archives : un objet de valeur (bonus). Portez-le jusqu’au van, puis revenez chercher le diamant.', 'runner'],
+    // Couloir ouest : terminal et premier laser
+    [1, 7, 12, 9, '🏃 Terminal : maintenez E pour le pirater, le laser de gauche s’éteint 12 s. La porte rouge des archives s’ouvre avec le badge.', 'runner'],
+    [1, 7, 12, 9, '🔧 Clic sur un laser : coupé 5 s. Dites au Coureur quand passer ; sur le terrain, la pince le coupe pour de bon.', 'tech'],
+    // Couloir est : ronde, caméra, plaque et grille du coffre
+    [13, 7, 26, 10, '🏃 Un garde fait sa ronde et une caméra veille. La grille du coffre s’ouvre tant que quelqu’un se tient sur la plaque… ou quand le Technicien la déclenche.', 'runner'],
+    [13, 7, 26, 10, '👁 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic dessus pour le retourner au bon moment.', 'guard'],
+    [13, 7, 26, 10, '📡 La caméra du couloir couvre la grille du coffre : coupez-la ou orientez-la ailleurs depuis la console.', 'hacker'],
+    [13, 7, 26, 10, '🔧 Clic sur la grille du coffre : ouverte 5 s. Ou bien un coéquipier se tient sur la plaque.', 'tech'],
+    // Salle du coffre
+    [18, 1, 26, 6, `🏃 Une fois l’alarme coupée et la clé trouvée : E au cadran, ← → pour tourner, Espace au bon nombre (le Technicien vous guide). Percez, prenez le diamant : ${ESCAPE_TIME} s avant la police ! Le levier (mur est) ouvre la grille de droite.`, 'runner'],
+    [18, 1, 26, 6, '👁 Pendant le cadran, surveillez le garde du couloir : c’est lui qui menace la sortie.', 'guard'],
+    [18, 1, 26, 6, '📡 Coffre percé : bouton « Brouiller » à la console pour gagner 10 s. Puis sortez : au départ du van, tout le monde doit être dehors.', 'hacker'],
+    [18, 1, 26, 6, '🔧 Au van : lisez le capteur du cadran et guidez le Coureur jusqu’au pic, trois fois. Un mauvais nombre déclenche l’alarme.', 'tech'],
   ],
 };
 
@@ -962,6 +1057,9 @@ PRESET_SPECS.forteresse = {
 /** Plan d'entraînement : lancé depuis l'accueil, joué seul, hors campagne. */
 export const TUTORIAL = 'entrainement';
 
+/** Grand tuto à quatre : proposé en fin de liste, hors campagne. */
+export const INITIATION = 'initiation';
+
 /** Ordre de la campagne : difficulté croissante (voir REQUIREMENTS pour les spécialistes exigés). */
 export const CAMPAIGN = ['boutique', 'pharmacie', 'poste', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
 
@@ -978,15 +1076,15 @@ export const REQUIREMENTS: Record<string, Requirement> = {
 };
 
 /**
- * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> ») : toutes, sur toute la campagne et
- * dans l'Atelier (casse en chaîne compris) ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
+ * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> ») : toutes, sur toute la campagne, le casse
+ * d'initiation et dans l'Atelier (casse en chaîne compris) ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
  * n'a que le coffre à cadran.
  */
 export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
-  if (key.startsWith('plan:') || CAMPAIGN.includes(k)) return { dial: true, radio: true, field: true, console, chain: true };
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION) return { dial: true, radio: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }
 
@@ -996,8 +1094,8 @@ export const PRESETS: { key: string; name: string }[] = [
 ];
 
 /** Consignes d'un plan tout prêt, en coordonnées de la grille. */
-export function presetHints(key: string): [number, number, number, number, string][] | undefined {
-  return PRESET_SPECS[key]?.hints?.map(([x0, y0, x1, y1, msg]) => [BX0 + x0, BY0 + y0, BX0 + x1, BY0 + y1, msg]);
+export function presetHints(key: string): [number, number, number, number, string, Post?][] | undefined {
+  return PRESET_SPECS[key]?.hints?.map(([x0, y0, x1, y1, msg, post]) => [BX0 + x0, BY0 + y0, BX0 + x1, BY0 + y1, msg, post]);
 }
 
 export function presetLevel(key: string): Level {

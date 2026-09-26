@@ -105,8 +105,8 @@ export interface HeistInfo {
   version: number;
   /** couches de sécurité visibles par joueur (voir shared/roles.ts) */
   layers: Record<string, number>;
-  /** consignes d'entraînement : zone [x0, y0, x1, y1] (cases, bornes incluses) et texte */
-  hints?: [number, number, number, number, string][];
+  /** consignes d'entraînement : zone [x0, y0, x1, y1] (cases, bornes incluses), texte et poste visé (tous si absent) */
+  hints?: [number, number, number, number, string, Post?][];
   /** mécaniques d'équipe actives sur ce bâtiment */
   features?: Features;
   /** radio : indicatifs des gardes et carnet de codes */

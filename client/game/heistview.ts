@@ -986,14 +986,15 @@ export class HeistView {
       );
   }
 
-  /** Entraînement : consigne de la zone où se trouve le Coureur. */
+  /** Consigne de la zone où se trouve le Coureur (ou soi-même, sur le terrain), pour son poste. */
   private updateHint(s: HeistSnap | null) {
     const hints = this.info.hints;
     if (!hints) return;
     const runner = this.me ?? s?.p.find((p) => p.id === this.info.players[0]?.id);
     const x = Math.floor(runner?.x ?? -1),
       y = Math.floor(runner?.y ?? -1);
-    const msg = this.ended ? undefined : hints.find(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
+    const post = this.myPost();
+    const msg = this.ended ? undefined : hints.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
     if (this.hint.textContent !== (msg ?? '')) this.hint.textContent = msg ?? '';
     this.hint.classList.toggle('hidden', !msg);
   }
