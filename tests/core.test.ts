@@ -95,6 +95,23 @@ test('collision : on ne traverse pas les murs', () => {
   assert.ok(GRID_H > 0);
 });
 
+test('laser clignotant : au moins 1 s pour passer entre l’extinction et le scintillement', () => {
+  const l = presetLevel('bijouterie');
+  const w = new World(l);
+  const dyn = emptyDyn();
+  for (const mode of [1, 2]) {
+    const laser = { ...w.lasers[0], o: { ...w.lasers[0].o, mode, phase: 0, channel: -1 as const } };
+    let best = 0,
+      run = 0;
+    for (let t = 0; t < 20; t += 0.01) {
+      const s = w.laserState(laser, t, dyn);
+      run = !s.on && !s.arming ? run + 0.01 : 0;
+      best = Math.max(best, run);
+    }
+    assert.ok(best >= 0.99, `mode ${mode} : ${best.toFixed(2)} s`);
+  }
+});
+
 test('score', () => {
   const s = scoreHeist(
     {

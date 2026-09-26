@@ -45,8 +45,8 @@ export const CAMERA_SWEEPS = [0, 30, 60, 90];
 /** Modes de laser : [durée allumé, durée éteint] (0 = toujours allumé). */
 export const LASER_MODES: [number, number][] = [
   [1, 0],
-  [1.5, 1.2],
-  [0.8, 0.7],
+  [1.5, 2.0],
+  [0.8, 1.4],
 ];
 
 export const ALARM_DURATION = 12;

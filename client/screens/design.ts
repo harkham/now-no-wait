@@ -791,8 +791,8 @@ function laserModeSeg(v: number, pick: (v: number) => void) {
   return seg(
     [
       { v: 0, label: 'Fixe', tip: 'Toujours allumé (sauf circuit ou brouilleur)' },
-      { v: 1, label: 'Lent', tip: 'Allumé 1,5 s, éteint 1,2 s' },
-      { v: 2, label: 'Rapide', tip: 'Allumé 0,8 s, éteint 0,7 s' },
+      { v: 1, label: 'Lent', tip: 'Allumé 1,5 s, éteint 2 s' },
+      { v: 2, label: 'Rapide', tip: 'Allumé 0,8 s, éteint 1,4 s' },
     ],
     v,
     pick,
