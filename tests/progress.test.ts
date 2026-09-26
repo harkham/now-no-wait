@@ -32,8 +32,9 @@ function advance(room: Room, ms: number) {
   }
 }
 
-test('campagne : dix bâtiments, tous les plans tout prêts', () => {
-  assert.equal(CAMPAIGN.length, 10);
+test('campagne : l’entraînement puis dix bâtiments, tous les plans tout prêts', () => {
+  assert.equal(CAMPAIGN.length, 11);
+  assert.equal(CAMPAIGN[0], 'entrainement');
   assert.deepEqual([...CAMPAIGN].sort(), Object.keys(PRESET_SPECS).sort());
 });
 
@@ -94,6 +95,29 @@ test('casse réussi : toute l’équipe progresse et c’est enregistré', () =>
     // L'hôte peut maintenant choisir le deuxième bâtiment
     room.handle(a, { t: 'pick', key: 'preset:' + CAMPAIGN[1] });
     assert.equal(room.levelKey, 'preset:' + CAMPAIGN[1]);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('deux onglets du même navigateur : deux joueurs, une seule progression', () => {
+  Date.now = () => now;
+  try {
+    const room = new Room('TABS');
+    const a = room.join('s-tab-1', 'Alice', 0, new FakeWS() as never, false, 'profil-tabs') as SPlayer;
+    const b = room.join('s-tab-2', 'Bob', 0, new FakeWS() as never, false, 'profil-tabs') as SPlayer;
+    assert.notEqual(a.id, b.id, 'le second onglet ne reprend pas la place du premier');
+    assert.equal(room.players.size, 2);
+    room.handle(a, { t: 'start' });
+    advance(room, 10100);
+    room.heist!.finish(true);
+    advance(room, 5000);
+    resetProgressCache();
+    assert.deepEqual(getProgress('profil-tabs'), { cleared: 1, wins: 1 }, 'enregistrée sous le profil');
+    assert.deepEqual(getProgress('s-tab-1'), emptyProgress(), 'rien sous la session de l’onglet');
+    // Un nouvel onglet du même navigateur retrouve la progression.
+    const c = new Room('TAB2').join('s-tab-3', 'Chloé', 0, new FakeWS() as never, false, 'profil-tabs') as SPlayer;
+    assert.deepEqual(c.progress, { cleared: 1, wins: 1 });
   } finally {
     Date.now = realNow;
   }

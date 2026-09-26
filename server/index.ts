@@ -59,9 +59,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (pathname === '/api/progress') {
-    const session = new URL(req.url ?? '/', 'http://x').searchParams.get('session') ?? '';
+    const profile = new URL(req.url ?? '/', 'http://x').searchParams.get('profile') ?? '';
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify(getProgress(session.slice(0, 64))));
+    res.end(JSON.stringify(getProgress(profile.slice(0, 64))));
     return;
   }
   if (!fs.existsSync(DIST)) {
@@ -131,6 +131,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
         if (room) return; // une seule présentation par connexion
         const name = cleanName(str(msg.name, 64)) || 'Anonyme';
         const session = str(msg.session, 64) || Math.random().toString(36).slice(2);
+        const profile = str(msg.profile, 64) || session;
         let r: Room | undefined;
         if (msg.create === true) {
           r = new Room(newCode(), msg.atelier === true ? 'atelier' : 'game');
@@ -144,7 +145,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
           }
         }
         const look = Math.max(0, Math.min(7, Number(msg.look) | 0));
-        const res = r.join(session, name, look, ws, msg.dev === true);
+        const res = r.join(session, name, look, ws, msg.dev === true, profile);
         if (typeof res === 'string') {
           ws.send(JSON.stringify({ t: 'error', msg: res, fatal: true }));
           return;

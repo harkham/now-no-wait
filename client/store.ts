@@ -20,17 +20,36 @@ export function save(k: string, v: unknown) {
   } catch {}
 }
 
+function newId(): string {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+/** Un joueur par onglet : il garde sa place en rechargeant la page, un second onglet est un autre joueur. */
 function sessionId(): string {
-  let s = load<string>('ct.session', '');
-  if (!s) {
-    s = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    save('ct.session', s);
+  try {
+    let s = sessionStorage.getItem('ct.session');
+    if (!s) {
+      s = newId();
+      sessionStorage.setItem('ct.session', s);
+    }
+    return s;
+  } catch {
+    return newId();
   }
+}
+
+/** Profil du navigateur, qui porte la progression de tous ses onglets. */
+function profileId(): string {
+  // Reprend l'ancienne session partagée par les onglets : la progression déjà enregistrée est conservée.
+  let s = load<string>('ct.profile', '') || load<string>('ct.session', '');
+  if (!s) s = newId();
+  save('ct.profile', s);
   return s;
 }
 
 class Store {
   session = sessionId();
+  profile = profileId();
   name = load<string>('ct.name', '');
   look = load<number>('ct.look', 0);
   /** mode développeur : tous les bâtiments et toutes les dégaines */
@@ -84,7 +103,7 @@ class Store {
 
   async loadProgress() {
     try {
-      const r = await fetch(`/api/progress?session=${encodeURIComponent(this.session)}`);
+      const r = await fetch(`/api/progress?profile=${encodeURIComponent(this.profile)}`);
       if (r.ok) this.progress = await r.json();
     } catch {}
     this.emit('profile');

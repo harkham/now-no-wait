@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
+import { ALL_LAYERS, RUNNER } from '../shared/roles';
 import { Room, type SPlayer } from '../server/room';
 
 // Progression des joueurs écrite dans un dossier jetable.
@@ -138,7 +139,10 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   const hA = room.heist!;
   assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
   assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
-  assert.equal(hA.levelName, 'Bijouterie Lumière', 'premier bâtiment de la campagne');
+  assert.equal(hA.levelName, 'Entraînement', 'premier niveau de la campagne');
+  // Entraînement : le Coureur voit toute la sécurité et reçoit des consignes
+  assert.equal(hA.layers[[...hA.players.keys()][0]], ALL_LAYERS);
+  assert.ok(hA.info('robber').hints?.length, 'consignes transmises');
   const runner = all.find((x) => hA.players.has(x.p.id))!;
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
@@ -168,7 +172,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(r.heist.arrests, 1);
   assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
   // L'hôte choisit un autre niveau, manche suivante : le Coureur change
-  a.p.progress = { cleared: 4, wins: 4 };
+  a.p.progress = { cleared: 5, wins: 5 };
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');
@@ -177,6 +181,8 @@ test('un Coureur, des opérateurs : arrestation, retour au van, rotation du Cour
   assert.equal(room.round, 2);
   assert.equal(room.heist!.players.has(runner.p.id), false, 'nouveau Coureur');
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
+  assert.equal(room.heist!.layers[[...room.heist!.players.keys()][0]], RUNNER, 'hors entraînement, le Coureur ne voit rien');
+  assert.equal(room.heist!.hints, undefined);
 });
 
 test('reconnexion : même session, même joueur', () => {

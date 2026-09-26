@@ -1,4 +1,4 @@
-// Progression des joueurs, par session anonyme (pas de compte) : un fichier JSON à côté des plans.
+// Progression des joueurs, par profil anonyme (pas de compte) : un fichier JSON à côté des plans.
 import fs from 'node:fs';
 import path from 'node:path';
 import { emptyProgress, type Progress } from '../shared/progress';
@@ -24,13 +24,13 @@ function all(): Record<string, Progress> {
   return cache;
 }
 
-export function getProgress(session: string): Progress {
-  return { ...(all()[session] ?? emptyProgress()) };
+export function getProgress(profile: string): Progress {
+  return { ...(all()[profile] ?? emptyProgress()) };
 }
 
-export function setProgress(session: string, p: Progress) {
+export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[session] = { cleared: p.cleared, wins: p.wins };
+  data[profile] = { cleared: p.cleared, wins: p.wins };
   const f = file();
   try {
     fs.mkdirSync(path.dirname(f), { recursive: true });

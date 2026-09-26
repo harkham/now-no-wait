@@ -177,7 +177,7 @@ net.onStatus = (s) => {
 // ── Démarrage ────────────────────────────────────────────
 export function joinRoom(opts: { create?: boolean; atelier?: boolean; code?: string }) {
   sound.unlock();
-  net.connect({ t: 'hello', session: store.session, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, atelier: !!opts.atelier, room: opts.code, dev: store.dev });
+  net.connect({ t: 'hello', session: store.session, profile: store.profile, name: store.name || 'Anonyme', look: store.look, create: !!opts.create, atelier: !!opts.atelier, room: opts.code, dev: store.dev });
 }
 
 export function leaveRoom() {
@@ -234,6 +234,21 @@ if (/^[A-Z]{4}$/.test(hashCode) && store.name) {
   joinRoom({ code: hashCode });
   route();
 } else route();
+
+// Code de partie tapé dans l'adresse d'un onglet déjà ouvert (la page ne se recharge pas).
+window.addEventListener('hashchange', () => {
+  const code = location.hash.replace('#', '').toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) return;
+  if (store.room) {
+    if (code === store.room.code) return;
+    history.replaceState(null, '', '#' + store.room.code);
+    toast('Quittez d’abord la partie en cours', 'warn');
+    return;
+  }
+  if (store.name) joinRoom({ code });
+  // Sans nom de code, l'accueil affiche l'invitation à rejoindre.
+  else route(true);
+});
 
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
   const w = h('div', { class: 'touch-warning' }, 'BlindHeist se joue au clavier et à la souris : ouvrez-le sur un ordinateur pour une meilleure expérience.');

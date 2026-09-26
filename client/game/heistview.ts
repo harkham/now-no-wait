@@ -105,6 +105,7 @@ export class HeistView {
   private unseenWatch = false;
   /** Dispositif survolé par un opérateur (cible de son pouvoir). */
   private powerTarget: { id: string; x: number; y: number } | null = null;
+  private hint = h('div', { class: 'hud tuto-hint hidden' });
   private hud!: {
     timer: HTMLElement;
     timerBox: HTMLElement;
@@ -262,7 +263,7 @@ export class HeistView {
     const briefCount = h('div', { class: 'brief-count' }, '');
     const brief = this.buildBriefing(briefCount);
     const unseen = h('div', { class: 'unseen-warn hidden' }, '👀 Quelque chose vous repère… demandez à l’équipe !');
-    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief);
+    this.el.append(timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint);
     const role = roleInfo(this.layers, this.isOperator);
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`));
@@ -369,6 +370,7 @@ export class HeistView {
   private updateHud() {
     const t = this.t;
     const s = this.snap;
+    this.updateHint(s);
     // Minuteur
     const remain = t < 0 ? this.info.duration : Math.max(0, this.info.duration - t);
     this.hud.timer.textContent = fmtTime(remain);
@@ -451,6 +453,18 @@ export class HeistView {
         h('span', null, 'Clic ailleurs', ' Signaler au Coureur'),
       );
     }
+  }
+
+  /** Entraînement : consigne de la zone où se trouve le Coureur. */
+  private updateHint(s: HeistSnap | null) {
+    const hints = this.info.hints;
+    if (!hints) return;
+    const runner = this.me ?? s?.p.find((p) => p.id === this.info.players[0]?.id);
+    const x = Math.floor(runner?.x ?? -1),
+      y = Math.floor(runner?.y ?? -1);
+    const msg = this.ended ? undefined : hints.find(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
+    if (this.hint.textContent !== (msg ?? '')) this.hint.textContent = msg ?? '';
+    this.hint.classList.toggle('hidden', !msg);
   }
 
   private feed(text: string, kind: 'good' | 'bad' | 'info' | 'other' = 'info') {

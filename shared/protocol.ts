@@ -91,6 +91,8 @@ export interface HeistInfo {
   version: number;
   /** couches de sécurité visibles par joueur (voir shared/roles.ts) */
   layers: Record<string, number>;
+  /** consignes d'entraînement : zone [x0, y0, x1, y1] (cases, bornes incluses) et texte */
+  hints?: [number, number, number, number, string][];
 }
 
 export interface PSnap {
@@ -210,7 +212,7 @@ export interface RoundResult {
 }
 
 export type C2S =
-  | { t: 'hello'; session: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; dev?: boolean }
+  | { t: 'hello'; session: string; profile?: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
   | { t: 'settings'; settings: Partial<Settings> }

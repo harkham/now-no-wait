@@ -22,6 +22,8 @@ interface PresetSpec {
   lasers?: Partial<LaserObj>[];
   channel?: Record<string, number[]>;
   keyColor?: number[];
+  /** consignes affichées quand le Coureur entre dans une zone [x0, y0, x1, y1, texte] (entraînement) */
+  hints?: [number, number, number, number, string][];
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -258,6 +260,68 @@ PRESET_SPECS.labo = {
 };
 
 // ── Campagne : bâtiments supplémentaires, du plus simple au plus gardé ──
+/** Couloir d'entraînement : un piège de chaque, avec une consigne par section. */
+PRESET_SPECS.entrainement = {
+  name: 'Entraînement',
+  rows: [
+    '#######################K####',
+    '#.........P......#..VV.....#',
+    '#......c....P....D..VV...3.#',
+    '#.........P......#.........#',
+    '#.########################X#',
+    '#.......X...T....R.......#.#',
+    '#.2.....#........#...k...#.#',
+    '########################.#.#',
+    '#.....L......G...........#.#',
+    '#.............#######....#.#',
+    '#........................#.#',
+    '#.###C####################.#',
+    '#..........................#',
+    '#..........................#',
+    '#1.........................#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 12, 26, 14, 3],
+    [1, 8, 24, 10, 0],
+    [1, 5, 24, 6, 2],
+    [1, 1, 16, 3, 0],
+    [18, 1, 26, 3, 1],
+    [26, 4, 26, 11, 4],
+  ],
+  guards: [
+    {
+      route: [
+        [21, 8],
+        [21, 10],
+        [13, 10],
+      ],
+      loop: true,
+      speed: 0,
+      wait: 1,
+    },
+  ],
+  cameras: [
+    { dir: 0, sweep: 0, speed: 0, channel: 2, invert: true },
+    { dir: 2, sweep: 2, speed: 0 },
+  ],
+  lasers: [{ vertical: true, mode: 1, phase: 0 }],
+  channel: { X: [0, 1], T: [1], K: [0], P: [2, 2, 2] },
+  keyColor: [0],
+  hints: [
+    [12, 12, 25, 14, 'Entraînement : suivez le couloir vers la gauche. Chaque piège a sa consigne. Le but : percer le coffre et ramener le diamant au van.'],
+    [1, 12, 11, 14, '📹 Caméra : son cône balaie le couloir. Passez quand il regarde ailleurs. Repéré, la jauge « ? » se remplit : pleine, vous êtes arrêté.'],
+    [1, 8, 9, 10, '🔴 Laser : il clignote. Traversez quand il est éteint ; il scintille juste avant de se rallumer. Le toucher déclenche l’alarme.'],
+    [10, 8, 24, 10, '👮 Garde : il voit devant lui (lampe torche) et vous sent si vous le frôlez. Suivez-le de dos : le mur central vous cache.'],
+    [18, 5, 24, 6, '💳 Badge : passez dessus pour le ramasser. Il ouvre la porte de sa couleur.'],
+    [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
+    [1, 5, 7, 6, '💎 Objet de valeur : maintenez E pour le prendre, puis ramenez-le au van (il vous ralentit, G pour le lâcher). Montez à gauche.'],
+    [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
+    [18, 1, 26, 3, '🔐 Coffre : maintenez E pour le percer, puis prenez le diamant. Tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.'],
+    [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
+  ],
+};
+
 PRESET_SPECS.bijouterie = {
   name: 'Bijouterie Lumière',
   rows: [
@@ -679,13 +743,21 @@ PRESET_SPECS.forteresse = {
   keyColor: [0],
 };
 
+/** Plan d'entraînement : le Coureur y voit toute la sécurité, même avec des opérateurs. */
+export const TUTORIAL = 'entrainement';
+
 /** Ordre de la campagne : difficulté croissante, chaque réussite débloque le bâtiment suivant. */
-export const CAMPAIGN = ['bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
+export const CAMPAIGN = ['entrainement', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
 
 export const PRESETS: { key: string; name: string }[] = [
   { key: 'vide', name: 'Terrain vierge' },
   ...CAMPAIGN.map((key) => ({ key, name: PRESET_SPECS[key].name })),
 ];
+
+/** Consignes d'un plan tout prêt, en coordonnées de la grille. */
+export function presetHints(key: string): [number, number, number, number, string][] | undefined {
+  return PRESET_SPECS[key]?.hints?.map(([x0, y0, x1, y1, msg]) => [BX0 + x0, BY0 + y0, BX0 + x1, BY0 + y1, msg]);
+}
 
 export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];

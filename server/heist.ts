@@ -60,6 +60,7 @@ export interface HeistOpts {
   version: number;
   /** couches de sécurité visibles par joueur (rôles) ; par défaut, tout est visible */
   layers?: Record<string, number>;
+  hints?: HeistInfo['hints'];
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -94,6 +95,7 @@ export class HeistInstance {
   operators = new Map<string, { info: HeistPlayerInfo; cd: number; stats: PlayerStats }>();
   /** pouvoirs actifs : dispositif → fin de l'effet */
   powers: Record<string, number> = {};
+  hints: HeistInfo['hints'];
   private send: HeistOpts['send'];
   private onEnd: HeistOpts['onEnd'];
   private lastT = 0;
@@ -124,6 +126,7 @@ export class HeistInstance {
     for (const d of this.world.lockdoors) if (!colors.has(d.color)) this.dyn.unlocked[d.id] = true;
     for (const l of this.world.levers) this.levers[l.o.id] = false;
     this.layers = { ...o.layers };
+    this.hints = o.hints;
     for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
     for (const p of o.players) this.addPlayer(p);
   }
@@ -202,6 +205,7 @@ export class HeistInstance {
       role,
       version: this.version,
       layers: this.layers,
+      hints: this.hints,
     };
   }
 

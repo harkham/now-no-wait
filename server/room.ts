@@ -4,10 +4,10 @@ import type { WebSocket } from 'ws';
 import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, presetLevel, PRESET_SPECS } from '../shared/presets';
+import { CAMPAIGN, presetHints, presetLevel, PRESET_SPECS, TUTORIAL } from '../shared/presets';
 import { afterWin, campaignIndex, levelLocked, looksUnlocked, type Progress } from '../shared/progress';
 import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
-import { assignRoles, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, assignRoles, RUNNER } from '../shared/roles';
 import { scoreHeist } from '../shared/scoring';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
@@ -16,7 +16,10 @@ import { getProgress, setProgress } from './progress';
 
 export interface SPlayer {
   id: string;
+  /** un onglet : retrouve sa place en se reconnectant */
   session: string;
+  /** le navigateur : porte la progression, partagée par tous ses onglets */
+  profile: string;
   name: string;
   look: number;
   team: number;
@@ -97,7 +100,7 @@ export class Room {
   }
 
   // ── Connexions ────────────────────────────────────────────
-  join(session: string, name: string, look: number, ws: WebSocket, dev = false): SPlayer | string {
+  join(session: string, name: string, look: number, ws: WebSocket, dev = false, profile = session): SPlayer | string {
     let p = [...this.players.values()].find((q) => q.session === session);
     if (p) {
       if (p.ws && p.ws !== ws) {
@@ -115,6 +118,7 @@ export class Room {
       p = {
         id: 'P' + ++this.pid + Math.random().toString(36).slice(2, 6),
         session,
+        profile,
         name,
         look,
         team: 0,
@@ -122,7 +126,7 @@ export class Room {
         ready: false,
         lastSeen: Date.now(),
         dev,
-        progress: getProgress(session),
+        progress: getProgress(profile),
       };
       if (look >= looksUnlocked(p.progress, dev)) p.look = 0;
       this.players.set(p.id, p);
@@ -423,7 +427,7 @@ export class Room {
       operators.map((p) => p.id),
       Math.floor((this.round - 1) / all.length),
     );
-    if (operators.length) layers[runner.id] = RUNNER;
+    if (operators.length) layers[runner.id] = this.levelKey === `preset:${TUTORIAL}` ? ALL_LAYERS : RUNNER;
     const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team });
     this.roundEndAt = 0;
     const h = new HeistInstance({
@@ -438,6 +442,7 @@ export class Room {
       operators: operators.map(info),
       version: 1,
       layers,
+      hints: this.levelKey.startsWith('preset:') ? presetHints(this.levelKey.slice(7)) : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
@@ -500,7 +505,7 @@ export class Room {
       if (!p) continue;
       const before = p.progress;
       p.progress = afterWin(before, this.levelKey);
-      setProgress(p.session, p.progress);
+      setProgress(p.profile, p.progress);
       if (p.progress.cleared > before.cleared && next) this.send(id, { t: 'toast', msg: `Nouveau bâtiment débloqué : ${PRESET_SPECS[next].name}`, kind: 'good' });
       if (looksUnlocked(p.progress, false) > looksUnlocked(before, false)) this.send(id, { t: 'toast', msg: 'Nouvelle dégaine débloquée !', kind: 'good' });
     }
