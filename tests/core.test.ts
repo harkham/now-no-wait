@@ -4,7 +4,7 @@ import { moveCircle } from '../shared/collision';
 import { BX0, BY0, GRID_H, GRID_W, TILE } from '../shared/constants';
 import { applyEdit, applyPatch } from '../shared/edit';
 import { losClear, visibilityPolygon } from '../shared/geometry';
-import { cloneLevel, createBaseLevel, criticalIssue, idx, levelIssues } from '../shared/level';
+import { cloneLevel, createBaseLevel, criticalIssue, DIRS4, idx, levelIssues } from '../shared/level';
 import { patrolPose } from '../shared/patrol';
 import { PRESET_SPECS, presetLevel } from '../shared/presets';
 import { scoreHeist } from '../shared/scoring';
@@ -27,6 +27,13 @@ test('modèles valides et patrouilles calculables', () => {
     for (const g of w.guards) assert.ok(g.patrol.ok, `${key}: patrouille ${g.o.id}`);
     const issues = levelIssues(l).filter((i) => i.severity === 'error');
     assert.equal(issues.length, 0, `${key}: ${JSON.stringify(issues)}`);
+    // Bâtiment fermé : hors de l'entrée, aucun sol ne donne directement sur l'extérieur.
+    for (let y = 0; y < GRID_H; y++)
+      for (let x = 0; x < GRID_W; x++) {
+        const t = l.tiles[idx(x, y)];
+        if ((t !== TILE.FLOOR && t !== TILE.DOOR) || (x === w.entry.x && y === w.entry.y)) continue;
+        for (const [dx, dy] of DIRS4) assert.notEqual(l.tiles[idx(x + dx, y + dy)], TILE.OUT, `${key}: ouverture en ${x - BX0},${y - BY0}`);
+      }
     // Pose cohérente dans le temps
     for (const g of w.guards) {
       const p = patrolPose(g.patrol, 3.3, g.o);

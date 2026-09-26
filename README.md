@@ -76,7 +76,7 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 
 L'**Entraînement** se lance depuis l'accueil et se joue seul : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne qui s'affiche à l'approche de chacun, et seulement le diamant à ramener. Il ne fait pas partie de la campagne.
 
-La campagne compte 10 bâtiments, de la Bijouterie Lumière (une seule caméra) à la Forteresse Helvétique (5 gardes, badges, levier, terminal). Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
+La campagne compte 10 bâtiments, de la Bijouterie Lumière (un garde, quatre caméras) à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
 On commence avec 2 dégaines ; chaque casse réussi (n'importe quel bâtiment) en débloque une de plus.
 

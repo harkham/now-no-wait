@@ -100,7 +100,7 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
     for (let x = BX0; x <= BX1; x++) {
       const t = level.tiles[idx(x, y)];
       if (t === TILE.WALL && !isInterior(x, y)) continue;
-      drawFloorCell(ctx, x, y, isInterior(x, y) ? level.paint[idx(x, y)] : 4);
+      drawFloorCell(ctx, x, y, isInterior(x, y) && t !== TILE.OUT ? level.paint[idx(x, y)] : 4);
     }
   // Occlusion ambiante le long des murs
   for (let y = BY0; y <= BY1; y++)
@@ -237,6 +237,9 @@ export function renderFog(level: Level, s: number, dpr: number): HTMLCanvasEleme
     ctx.lineTo(BX1 + 1, y);
   }
   ctx.stroke();
+  // Cours et retraits dans l'emprise du bâtiment
+  ctx.fillStyle = C.fogBg;
+  for (let y = BY0; y <= BY1; y++) for (let x = BX0; x <= BX1; x++) if (level.tiles[idx(x, y)] === TILE.OUT) ctx.fillRect(x, y, 1.001, 1.001);
   // Rue : pointillés
   ctx.strokeStyle = 'rgba(90, 140, 220, 0.12)';
   ctx.setLineDash([0.4, 0.4]);
@@ -332,6 +335,7 @@ export function renderBlueprint(level: Level, s: number, dpr: number): HTMLCanva
   ctx.beginPath();
   ctx.rect(0, 0, GRID_W, GRID_H);
   ctx.rect(BX0, BY0, BX1 - BX0 + 1, BY1 - BY0 + 1);
+  for (let y = BY0; y <= BY1; y++) for (let x = BX0; x <= BX1; x++) if (level.tiles[idx(x, y)] === TILE.OUT) ctx.rect(x, y, 1, 1);
   ctx.clip('evenodd');
   ctx.fillStyle = 'rgba(3, 12, 28, 0.45)';
   ctx.fillRect(0, 0, GRID_W, GRID_H);
@@ -348,7 +352,7 @@ export function renderBlueprint(level: Level, s: number, dpr: number): HTMLCanva
   for (let y = BY0 + 1; y < BY1; y++)
     for (let x = BX0 + 1; x < BX1; x++) {
       const p = level.paint[idx(x, y)];
-      if (level.tiles[idx(x, y)] === TILE.WALL) continue;
+      if (level.tiles[idx(x, y)] === TILE.WALL || level.tiles[idx(x, y)] === TILE.OUT) continue;
       drawPaintHint(ctx, x, y, p, u);
     }
   // Trame
