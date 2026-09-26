@@ -228,6 +228,7 @@ export class Room {
     return {
       code: this.code,
       kind: this.kind,
+      tutorial: this.tutorial,
       phase: this.phase,
       round: this.round,
       settings: this.settings,

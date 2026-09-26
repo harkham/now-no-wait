@@ -60,6 +60,8 @@ export interface CatalogEntry {
 export interface RoomState {
   code: string;
   kind: RoomKind;
+  /** entraînement guidé, joué seul */
+  tutorial: boolean;
   phase: Phase;
   round: number;
   settings: Settings;

@@ -26,6 +26,17 @@ export function logo(size = 120): HTMLElement {
   );
 }
 
+// Tuile d'accès aux modes secondaires (entraînement, atelier, talents).
+function modeTile(ic: Parameters<typeof icon>[0], title: string, sub: string, onclick: () => void): HTMLElement {
+  return h(
+    'button',
+    { class: 'mode-tile', onclick },
+    h('span', { class: 'mode-icon' }, icon(ic)),
+    h('span', { class: 'mode-title' }, title),
+    h('span', { class: 'mode-sub' }, sub),
+  );
+}
+
 export class HomeScreen implements Screen {
   el: HTMLElement;
   private stage: Stage;
@@ -164,11 +175,15 @@ export class HomeScreen implements Screen {
         ),
         h(
           'div',
+          { class: 'home-modes' },
+          modeTile('flag', 'Entraînement', 'Découvrir chaque piège, en solo', tutorial),
+          modeTile('wall', 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
+          modeTile('sparkle', 'Talents', 'Dépenser le butin pour vos postes', () => (sound.click(), showTalents())),
+        ),
+        h(
+          'div',
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
-          h('button', { class: 'btn ghost small', 'data-tip': 'Un couloir guidé pour découvrir chaque piège, en solo', onclick: tutorial }, icon('flag'), 'Entraînement'),
-          h('button', { class: 'btn ghost small', 'data-tip': 'Créer et tester vos propres bâtiments, en solo', onclick: atelier }, icon('wall'), 'Atelier de plans'),
-          h('button', { class: 'btn ghost small', 'data-tip': 'Dépensez votre butin pour monter vos postes', onclick: () => (sound.click(), showTalents()) }, icon('sparkle'), 'Talents'),
           h('span', { class: 'muted' }, '1 à 6 joueurs'),
         ),
       ),

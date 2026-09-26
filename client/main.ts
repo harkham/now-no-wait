@@ -85,8 +85,8 @@ net.on('welcome', (m) => {
   store.me = m.you;
   store.room = m.room;
   net.setRejoin(m.room.code);
-  // L'Atelier se joue seul : pas de code à partager dans l'adresse.
-  const hash = m.room.kind === 'atelier' ? '' : '#' + m.room.code;
+  // L'Atelier et l'entraînement se jouent seuls : pas de code à partager dans l'adresse.
+  const hash = m.room.kind === 'atelier' || m.room.tutorial ? '' : '#' + m.room.code;
   if (location.hash !== hash) history.replaceState(null, '', location.pathname + hash);
   store.emit('room');
   route();
