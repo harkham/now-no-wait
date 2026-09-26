@@ -11,6 +11,7 @@ import { LOOKS } from '../render/theme';
 import { store } from '../store';
 import { h, toast } from '../ui/dom';
 import { avatar, helpButton, icon, showRules, soundButton } from '../ui/common';
+import { showTalents } from '../ui/talents';
 import { lookButton } from './lobby';
 
 const L = (x: number, y: number): [number, number] => [BX0 + x, BY0 + y];
@@ -161,6 +162,7 @@ export class HomeScreen implements Screen {
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
           h('button', { class: 'btn ghost small', 'data-tip': 'Créer et tester vos propres bâtiments, seul ou à plusieurs', onclick: atelier }, icon('wall'), 'Atelier de plans'),
+          h('button', { class: 'btn ghost small', 'data-tip': 'Aperçu : bientôt disponible', onclick: () => (sound.click(), showTalents()) }, icon('sparkle'), 'Talents'),
           h('span', { class: 'muted' }, '1 à 6 joueurs'),
         ),
       ),

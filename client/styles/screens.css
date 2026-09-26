@@ -135,6 +135,7 @@
   align-items: center;
   gap: 12px;
   font-size: 13px;
+  white-space: nowrap;
 }
 
 .shake {
@@ -1694,6 +1695,73 @@ input[type='range'] {
   line-height: 0.9;
 }
 
+/* ── Arbre de talents (aperçu) ───────────────────────────── */
+.talent-tree {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 18px 0 6px;
+}
+
+.talent-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--c);
+}
+
+.talent-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--c);
+}
+
+.talent-emoji {
+  font-size: 22px;
+}
+
+.talent-node {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-2);
+  opacity: 0.6;
+}
+
+.talent-node + .talent-node::before {
+  content: '';
+  position: absolute;
+  left: 22px;
+  top: -11px;
+  height: 10px;
+  border-left: 2px solid var(--line-2);
+}
+
+.talent-node b {
+  font-size: 13.5px;
+}
+
+.talent-node p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.talent-lvl {
+  font-size: 30px;
+  line-height: 0.9;
+  min-width: 18px;
+  color: var(--c);
+}
+
 .keys-grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1898,4 +1966,21 @@ input[type='range'] {
 
 .btn.dev-on {
   color: var(--amber);
+}
+
+/* Entraînement : consigne de la section en cours */
+.tuto-hint {
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(8, 12, 24, 0.9);
+  border: 1px solid rgba(255, 204, 77, 0.45);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
 }
