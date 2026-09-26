@@ -1,0 +1,272 @@
+// Casse en chaîne : étapes tenues chacune par un poste, pointage radio, fuite et contrats d'opérateurs.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ALARM_CUT, CHECKIN_DELAY, CHECKIN_TIME, ESCAPE_TIME, FILES_TIME, JAM_TIME, OFF_POST_SLOW, SCORE, SERVICE_PICK } from '../shared/constants';
+import { chainStages, crewContracts, radioAnswer } from '../shared/crew';
+import { levelFeatures, presetLevel } from '../shared/presets';
+import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
+import { postLayers, RUNNER, type Post } from '../shared/roles';
+import { ARREST_FEE, scoreHeist } from '../shared/scoring';
+import { HeistInstance } from '../server/heist';
+
+let now = 1_700_000_000_000;
+const realNow = Date.now;
+
+function withClock(fn: () => void) {
+  Date.now = () => now;
+  try {
+    fn();
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+const NAMES: Record<Post, string> = { runner: 'run', guard: 'gu', hacker: 'ha', tech: 'te' };
+
+/** Musée, casse en chaîne : le Coureur entre, les autres postes demandés sont au van. */
+function heist(posts: Post[] = ['guard', 'hacker', 'tech']) {
+  const events: HeistEvent[] = [];
+  const level = presetLevel('musee');
+  const info = (post: Post, i: number): HeistPlayerInfo => ({ id: NAMES[post], name: NAMES[post], look: i, team: 0, post });
+  const h = new HeistInstance({
+    id: 'h',
+    mode: 'real',
+    level,
+    levelName: 'Musée',
+    team: 0,
+    startAt: now,
+    duration: 240,
+    players: [info('runner', 0)],
+    operators: posts.map((p, i) => info(p, i + 1)),
+    layers: { ...postLayers(posts.map((post) => ({ id: NAMES[post], post }))), run: RUNNER },
+    features: levelFeatures('preset:musee', level),
+    version: 0,
+    send: (_ids: string[], m: S2C) => {
+      if (m.t === 'hev') events.push(m.ev);
+    },
+    onEnd: () => {},
+  });
+  const advance = (s: number) => {
+    for (let i = 0; i < s * 20; i++) {
+      now += 50;
+      h.tick();
+    }
+  };
+  const at = (id: string, target: string) => {
+    const p = h.players.get(id)!;
+    const pt = h.targetPoint(target, p)!;
+    p.x = pt.x;
+    p.y = pt.y;
+  };
+  const enter = (id: string) => {
+    h.onSwitch(id);
+    return h.players.get(id)!;
+  };
+  /** Branche un joueur (entré) à la console. */
+  const plug = (id: string) => {
+    const con = h.world.consoles[0].id;
+    at(id, con);
+    h.onAct(id, con);
+    assert.equal(h.players.get(id)!.plug, con);
+  };
+  /** Assomme un garde (figé pour le test) avec le joueur donné. */
+  const knockOut = (id: string, gid: string) => {
+    const g = h.world.guards.find((x) => x.o.id === gid)!;
+    (h.dyn.stops[gid] ??= []).push([h.t, h.t + 30, 0, 0]);
+    advance(0.1);
+    const p = h.players.get(id)!;
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    p.x = pose.x - Math.cos(pose.a) * 0.9;
+    p.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct(id, gid);
+    advance(1.2);
+    assert.ok(h.dyn.ko[gid], 'garde assommé');
+  };
+  advance(0.1);
+  return { h, advance, at, enter, plug, knockOut, events };
+}
+
+test('étapes et contrats : seulement ceux des postes présents dans l’équipe', () => {
+  const lv = { guards: 3, consoles: 1, lasers: 4 };
+  assert.deepEqual(chainStages(['guard', 'hacker', 'tech'], lv), ['service', 'alarm', 'key']);
+  assert.deepEqual(chainStages(['guard', 'hacker'], lv), ['alarm', 'key'], 'sans Technicien, la porte de service est ouverte');
+  assert.deepEqual(chainStages(['hacker'], { ...lv, consoles: 0 }), [], 'sans console, pas d’alarme à couper');
+  assert.deepEqual(crewContracts(['guard', 'hacker', 'tech'], lv), { guard: 2, hacker: 1, tech: 2 });
+  assert.deepEqual(crewContracts(['tech'], { ...lv, lasers: 1 }), { tech: 1 });
+});
+
+test('porte de service : fermée au départ ; le Technicien la crochète vite, les autres lentement', () =>
+  withClock(() => {
+    const { h, advance, at, enter, events } = heist();
+    const e = h.world.entry;
+    assert.equal(h.dyn.sealed, true);
+    assert.ok(h.world.solidAt(e.x, e.y, h.dyn), 'on ne passe pas');
+    at('run', '@service');
+    h.onAct('run', '@service');
+    advance(SERVICE_PICK + 0.5);
+    assert.equal(h.dyn.sealed, true, 'le Coureur est trop lent');
+    assert.ok(h.players.get('run')!.act, 'mais il avance');
+    h.onAct('run', null);
+    enter('te');
+    at('te', '@service');
+    h.onAct('te', '@service');
+    advance(SERVICE_PICK + 0.2);
+    assert.equal(h.dyn.sealed, false);
+    assert.ok(!h.world.solidAt(e.x, e.y, h.dyn));
+    assert.ok(events.some((ev) => ev.k === 'stage' && ev.stage === 'service' && ev.id === 'te'));
+    assert.equal(h.snapshot().sealed, false);
+  }));
+
+test('porte de service sans Technicien : la chaîne s’adapte, l’entrée est ouverte', () =>
+  withClock(() => {
+    const { h } = heist(['guard', 'hacker']);
+    assert.equal(h.dyn.sealed, false);
+    assert.deepEqual([...h.todo], ['alarm', 'key']);
+  }));
+
+test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée au garde (Guetteur)', () =>
+  withClock(() => {
+    const { h, advance, at, enter, plug, events } = heist();
+    at('run', 'vault');
+    h.onAct('run', 'vault');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run' && e.msg.includes('Alarme')));
+    h.onDial('run', 42);
+    assert.equal(h.dialV, 0, 'le cadran ne tourne pas');
+    // Alarme : le Hacker se branche et la coupe.
+    enter('ha');
+    plug('ha');
+    h.onConsole('ha', 'alarm');
+    advance(ALARM_CUT - 0.5);
+    assert.ok(h.todo.has('alarm'), 'pas encore');
+    advance(1);
+    assert.ok(!h.todo.has('alarm'));
+    assert.ok(events.some((e) => e.k === 'stage' && e.stage === 'alarm' && e.id === 'ha'));
+    // Clé : le Guetteur déguisé baratine son porteur jusqu'au bout.
+    const g = h.world.guards.find((x) => x.o.id === h.keyGuard)!;
+    const gu = enter('gu');
+    advance(0.5);
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    gu.x = pose.x + Math.cos(pose.a) * 0.9;
+    gu.y = pose.y + Math.sin(pose.a) * 0.9;
+    h.onAct('gu', g.o.id);
+    assert.equal(gu.act?.target, g.o.id);
+    advance(7);
+    assert.ok(h.pockets.has(g.o.id), 'poches faites');
+    assert.ok(!h.todo.has('key'));
+    assert.equal(h.vaultBlock(), '');
+    h.onDial('run', 42);
+    assert.equal(h.dialV, 42, 'le cadran tourne enfin');
+  }));
+
+test('alarme du coffre : hors du Hacker, c’est plus long ; se débrancher interrompt', () =>
+  withClock(() => {
+    const { h, advance, enter, plug } = heist();
+    const te = enter('te');
+    plug('te');
+    h.onConsole('te', 'alarm');
+    advance(ALARM_CUT + 0.5);
+    assert.ok(h.todo.has('alarm'));
+    assert.ok(te.job);
+    h.onPos('te', te.x + 2, te.y, 0, 1, 0);
+    assert.equal(te.job, null, 'débranché : travail perdu');
+    plug('te');
+    h.onConsole('te', 'alarm');
+    advance(ALARM_CUT * OFF_POST_SLOW + 0.3);
+    assert.ok(!h.todo.has('alarm'));
+  }));
+
+test('clé du coffre : assommer son porteur la donne aussi ; la centrale l’appelle ensuite au pointage', () =>
+  withClock(() => {
+    const { h, advance, knockOut, events } = heist();
+    knockOut('run', h.keyGuard);
+    assert.ok(!h.todo.has('key'));
+    advance(CHECKIN_DELAY + 0.2);
+    const c = h.snapshot().checkin!;
+    assert.equal(c.guard, h.keyGuard);
+    const alarms = h.dyn.alarms.length;
+    // Réponse à l'appel d'un garde (pas au pointage) : ignorée.
+    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard));
+    assert.ok(h.checkin, 'pointage toujours en cours');
+    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard), true);
+    assert.equal(h.checkin, null);
+    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
+    assert.equal(h.dyn.alarms.length, alarms, 'bonne réponse : pas d’alarme');
+  }));
+
+test('pointage : sans réponse à temps, alarme', () =>
+  withClock(() => {
+    const { h, advance, knockOut, events } = heist();
+    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
+    knockOut('run', other);
+    advance(CHECKIN_DELAY + CHECKIN_TIME + 0.5);
+    assert.ok(events.some((e) => e.k === 'checkinend' && !e.ok));
+    const last = h.dyn.alarms[h.dyn.alarms.length - 1];
+    assert.ok(last && last[1] > h.t, 'alarme en cours');
+  }));
+
+test('fuite : le Hacker branché brouille une fois l’appel à la police', () =>
+  withClock(() => {
+    const { h, advance, at, enter, plug, events } = heist(['hacker']);
+    const ha = enter('ha');
+    plug('ha');
+    h.onConsole('ha', 'jam');
+    assert.ok(!events.some((e) => e.k === 'jam'), 'pas avant la fuite');
+    h.todo.clear();
+    h.combo = null;
+    at('run', 'vault');
+    h.onAct('run', 'vault');
+    advance(8);
+    assert.ok(h.escapeUntil > 0, 'coffre percé, fuite lancée');
+    const until = h.escapeUntil;
+    h.onConsole('ha', 'jam');
+    assert.equal(h.escapeUntil, until + JAM_TIME);
+    h.onConsole('ha', 'jam');
+    assert.equal(h.escapeUntil, until + JAM_TIME, 'une seule fois');
+    assert.equal(ha.stats.powers, 1);
+    assert.ok(h.escapeUntil - h.t > ESCAPE_TIME - 8, 'du temps en plus');
+  }));
+
+test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; payés au butin', () =>
+  withClock(() => {
+    const { h, advance, at, enter, plug, knockOut, events } = heist();
+    // Fichiers : seulement le Hacker.
+    const te = enter('te');
+    plug('te');
+    h.onConsole('te', 'files');
+    assert.equal(te.job, null);
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'te'));
+    h.onPos('te', te.x + 2, te.y, 0, 1, 0);
+    enter('ha');
+    plug('ha');
+    h.onConsole('ha', 'files');
+    advance(FILES_TIME + 0.3);
+    assert.ok(events.some((e) => e.k === 'contract' && e.post === 'hacker'));
+    // Lasers : deux coupés à la pince.
+    for (const la of h.world.lasers.slice(0, 2)) {
+      at('te', la.o.id);
+      h.onAct('te', la.o.id);
+      advance(3);
+    }
+    assert.ok(events.some((e) => e.k === 'contract' && e.post === 'tech'));
+    // Assommer n'est pas faire les poches.
+    knockOut('run', h.world.guards[1].o.id);
+    assert.equal(h.pockets.size, 0);
+    assert.deepEqual(h.snapshot().ct, { guard: [0, 2], hacker: [1, 1], tech: [2, 2] });
+    const res = h.result();
+    assert.deepEqual(res.contracts?.sort(), ['hacker', 'tech']);
+    const { lines } = scoreHeist(res, 240, true);
+    assert.equal(lines.filter((l) => l.label.startsWith('Contrat')).reduce((a, l) => a + l.amount, 0), 2 * SCORE.contract);
+  }));
+
+test('départ du van : les complices restés dans le bâtiment coûtent des frais', () =>
+  withClock(() => {
+    const { h, enter } = heist();
+    const gu = enter('gu');
+    const v = h.world.vault;
+    gu.x = v.x - 1;
+    gu.y = v.y + 1;
+    h.finish(true);
+    assert.equal(h.result().left, 1);
+    const { lines } = scoreHeist(h.result(), 240, true);
+    assert.ok(lines.some((l) => l.label === 'Complices abandonnés' && l.amount === -ARREST_FEE));
+  }));

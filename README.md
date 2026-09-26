@@ -82,6 +82,19 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 - **Assommer** : dans le dos d'un garde, on l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console.
 
+### Le casse en chaîne
+
+Chaque étape a son responsable. Les autres peuvent la faire aussi, mais plus lentement ou avec plus de risques. Une étape n'existe que si son poste est dans l'équipe :
+
+1. **Porte de service** (🔧 Technicien) : l'entrée est verrouillée, il la crochète en 4 s (12 s pour un autre).
+2. **Alarme du coffre** (📡 Hacker) : elle se coupe depuis la console du local technique (5 s, 15 s pour un autre).
+3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou quelqu'un l'assomme.
+4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
+
+Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur au van doit répondre à sa place avec le carnet de codes, sinon les gardes sont en alerte. Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
+
+**Contrats** : chaque opérateur a un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), copier les fichiers du serveur à la console (Hacker), couper 2 lasers à la pince (Technicien).
+
 ### Progression
 
 L'**Entraînement** se lance depuis l'accueil et se joue seul : un couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne qui s'affiche à l'approche de chacun, et seulement le diamant à ramener. Il ne fait pas partie de la campagne.

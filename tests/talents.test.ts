@@ -144,7 +144,7 @@ test('salle : le Coureur entre avec son niveau, et le talent passe par la salle'
     room.handle(a, { t: 'start' });
     const hp = room.heist!.players.get(a.id)!;
     assert.equal(hp.info.lvl, 5);
-    now += 10_100;
+    now += 13_100;
     room.handle(a, { t: 'skill', skill: 'ghost' });
     assert.ok(hp.sk[1] > 0, 'Fantôme déclenché');
   }));

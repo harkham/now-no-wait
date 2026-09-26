@@ -113,8 +113,10 @@ export interface Dyn {
   aim: Record<string, [number, number]>;
   /** gardes assommés (ils ne patrouillent plus : leur corps est un objet) */
   ko: Record<string, true>;
+  /** porte de service verrouillée : l'entrée est fermée tant qu'on ne l'a pas crochetée */
+  sealed: boolean;
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, aim: {}, ko: {} };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, aim: {}, ko: {}, sealed: false };
 }

@@ -979,14 +979,14 @@ export const REQUIREMENTS: Record<string, Requirement> = {
 
 /**
  * Mécaniques d'équipe d'un niveau (« preset:<clé> » ou « plan:<id> ») : toutes, sur toute la campagne et
- * dans l'Atelier ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
+ * dans l'Atelier (casse en chaîne compris) ; le local technique n'existe que si le plan a une console. L'entraînement, joué seul,
  * n'a que le coffre à cadran.
  */
 export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
-  if (key.startsWith('plan:') || CAMPAIGN.includes(k)) return { dial: true, radio: true, field: true, console };
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k)) return { dial: true, radio: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }
 

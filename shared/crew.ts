@@ -13,9 +13,61 @@ export interface Features {
   field: boolean;
   /** local technique : les caméras ne se coupent plus depuis le van, mais depuis la console */
   console: boolean;
+  /** casse en chaîne : des étapes tenues chacune par un poste, et un contrat par opérateur */
+  chain: boolean;
 }
 
-export const NO_FEATURES: Features = { dial: false, radio: false, field: false, console: false };
+export const NO_FEATURES: Features = { dial: false, radio: false, field: false, console: false, chain: false };
+
+// ── Casse en chaîne ─────────────────────────────────────────
+
+/**
+ * Étapes qui verrouillent le casse, chacune confiée à un poste : la porte de service (Technicien),
+ * l'alarme du coffre coupée depuis la console (Hacker), la clé du coffre dans la poche d'un garde (Guetteur).
+ */
+export type StageKey = 'service' | 'alarm' | 'key';
+export const STAGE_OWNER: Record<StageKey, Post> = { service: 'tech', alarm: 'hacker', key: 'guard' };
+export const STAGE_TEXT: Record<StageKey, string> = {
+  service: 'Crocheter la porte de service',
+  alarm: 'Couper l’alarme du coffre (console)',
+  key: 'Subtiliser la clé du coffre 🔑',
+};
+
+/**
+ * Étapes d'un casse : seulement celles dont le responsable est dans l'équipe (et qui ont un sens sur ce
+ * bâtiment). Les autres peuvent les faire aussi, mais plus lentement ou avec plus de risques.
+ */
+export function chainStages(posts: (Post | undefined)[], level: { guards: number; consoles: number }): StageKey[] {
+  const out: StageKey[] = [];
+  if (posts.includes('tech')) out.push('service');
+  if (posts.includes('hacker') && level.consoles > 0) out.push('alarm');
+  if (posts.includes('guard') && level.guards > 0) out.push('key');
+  return out;
+}
+
+/** Porteur de la clé du coffre : le premier garde qui fait une ronde, sinon le premier garde. */
+export function keyGuardOf(guards: { id: string; route: unknown[] }[]): string {
+  return (guards.find((g) => g.route.length > 0) ?? guards[0])?.id ?? '';
+}
+
+/** Contrats personnels des opérateurs : un objectif secondaire payé, pour remplir les temps morts. */
+export type ContractPost = 'guard' | 'hacker' | 'tech';
+export const CONTRACT_TEXT: Record<ContractPost, (need: number) => string> = {
+  guard: (n) => `Faire les poches de ${n} garde${n > 1 ? 's' : ''} (baratin complet)`,
+  hacker: () => 'Copier les fichiers du serveur (console)',
+  tech: (n) => `Couper ${n} laser${n > 1 ? 's' : ''} à la pince`,
+};
+
+export const CONTRACT_LABEL: Record<ContractPost, string> = { guard: 'du Guetteur', hacker: 'du Hacker', tech: 'du Technicien' };
+
+/** Contrats de l'équipe et objectif de chacun, d'après les postes présents et le bâtiment. */
+export function crewContracts(posts: (Post | undefined)[], level: { guards: number; consoles: number; lasers: number }): Partial<Record<ContractPost, number>> {
+  const out: Partial<Record<ContractPost, number>> = {};
+  if (posts.includes('guard') && level.guards > 0) out.guard = Math.min(2, level.guards);
+  if (posts.includes('hacker') && level.consoles > 0) out.hacker = 1;
+  if (posts.includes('tech') && level.lasers > 0) out.tech = Math.min(2, level.lasers);
+  return out;
+}
 
 // ── Terrain ─────────────────────────────────────────────────
 

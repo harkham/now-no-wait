@@ -21,8 +21,11 @@ function withClock(fn: () => void) {
   }
 }
 
-/** Musée : toutes les mécaniques (console comprise). Coureur + Guetteur, Hacker, Technicien au van. */
-function heist() {
+/**
+ * Musée : toutes les mécaniques (console comprise). Coureur + Guetteur, Hacker, Technicien au van.
+ * Le casse en chaîne n'est actif que si on le demande (il verrouille l'entrée et le coffre).
+ */
+function heist(chain = false) {
   const events: HeistEvent[] = [];
   const infos: string[] = [];
   const level = presetLevel('musee');
@@ -41,7 +44,7 @@ function heist() {
       { id: 'te', name: 'Te', look: 3, team: 0, post: 'tech' },
     ],
     layers: { run: RUNNER, gu: LAYER.GUARDS, ha: LAYER.CAMERAS, te: LAYER.LASERS },
-    features: levelFeatures('preset:musee', level),
+    features: { ...levelFeatures('preset:musee', level), chain },
     version: 0,
     send: (ids: string[], m: S2C) => {
       if (m.t === 'hev') events.push(m.ev);
@@ -72,9 +75,9 @@ function heist() {
 }
 
 test('toutes les mécaniques sur toute la campagne et dans l’Atelier ; l’entraînement n’a que le coffre à code', () => {
-  for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, radio: true, field: true, console: true }, k);
-  assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, radio: true, field: true, console: false }, 'sans console, pas de local technique');
-  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, radio: false, field: false, console: false });
+  for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, radio: true, field: true, console: true, chain: true }, k);
+  assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, radio: true, field: true, console: false, chain: true }, 'sans console, pas de local technique');
+  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, radio: false, field: false, console: false, chain: false });
 });
 
 test('couches : au van sa couche ; sur le terrain les gardes et sa couche (dans son champ de vision) ; branché, les caméras', () => {

@@ -145,7 +145,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
   assert.equal(runner.ws.last('heist')?.info.role, 'robber');
-  advance(room, 10100);
+  advance(room, 13100);
   // Le Coureur se fait prendre : seul dans le bâtiment, il repart vite du van
   walk(room, runner, 15.5, 15.5);
   runner.send({ t: 'caught', by: 'camera' });

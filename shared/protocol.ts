@@ -1,5 +1,5 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
-import type { Features, RadioBook } from './crew';
+import type { ContractPost, Features, RadioBook, StageKey } from './crew';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill } from './talents';
@@ -113,6 +113,8 @@ export interface HeistInfo {
   radio?: RadioBook;
   /** révision de la composition (qui est au van, qui est sur le terrain) */
   rev?: number;
+  /** casse en chaîne : toutes les étapes du bâtiment, dans l'ordre (les restantes sont dans le snapshot) */
+  stages?: StageKey[];
 }
 
 export interface PSnap {
@@ -134,7 +136,12 @@ export interface PSnap {
   dg: number;
   /** console du local technique à laquelle le joueur est branché ('' sinon) */
   pl: string;
+  /** travail en cours à la console : couper l'alarme du coffre, copier les fichiers */
+  jb?: { k: ConsoleJob; p: number } | null;
 }
+
+/** Travaux à la console du local technique. */
+export type ConsoleJob = 'alarm' | 'files';
 
 export interface ISnap {
   id: string;
@@ -184,6 +191,16 @@ export interface HeistSnap {
   bluffs: number;
   /** gardes assommés */
   ko: string[];
+  /** casse en chaîne : étapes restantes, porteur de la clé du coffre, brouillages de la police restants */
+  todo?: StageKey[];
+  kg?: string;
+  jam?: number;
+  /** porte de service verrouillée */
+  sealed?: boolean;
+  /** pointage radio en cours : garde assommé appelé par la centrale, fin du délai, réponses proposées */
+  checkin?: { guard: string; until: number; opts: string[] } | null;
+  /** contrats des opérateurs : [fait, objectif] */
+  ct?: Partial<Record<ContractPost, [number, number]>>;
 }
 
 export type HeistEvent =
@@ -213,6 +230,12 @@ export type HeistEvent =
   | { k: 'radioend'; id: string; by: string; ok: boolean }
   | { k: 'takedown'; id: string; guard: string }
   | { k: 'body'; guard: string; body: string }
+  | { k: 'stage'; id: string; stage: StageKey }
+  | { k: 'pocket'; id: string; guard: string }
+  | { k: 'contract'; post: ContractPost }
+  | { k: 'jam'; id: string; until: number }
+  | { k: 'checkin'; guard: string; until: number }
+  | { k: 'checkinend'; guard: string; by: string; ok: boolean }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -248,6 +271,10 @@ export interface HeistResult {
   diamondTouched: boolean;
   /** la police est arrivée avant que le diamant soit au van */
   police?: boolean;
+  /** contrats d'opérateurs remplis */
+  contracts?: ContractPost[];
+  /** complices encore dans le bâtiment quand le van démarre */
+  left?: number;
   arrests: number;
   stats: Record<string, PlayerStats>;
   replay: Replay;
@@ -291,8 +318,9 @@ export type C2S =
   | { t: 'switch' }
   | { t: 'dial'; v: number }
   | { t: 'crack' }
-  | { t: 'radio'; answer: string }
+  | { t: 'radio'; answer: string; checkin?: boolean }
   | { t: 'aim'; target: string; x: number; y: number }
+  | { t: 'console'; k: ConsoleJob | 'jam' }
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }

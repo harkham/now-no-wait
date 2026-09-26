@@ -2,7 +2,7 @@
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
 import { START_LOOKS } from '../../shared/progress';
-import { POST_INFO, POSTS, ROLE_LIST, RUNNER_INFO, type Post } from '../../shared/roles';
+import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { missing, reqText } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
@@ -49,6 +49,29 @@ export function levelList(): HTMLElement {
     ),
   );
 }
+
+/** Ce que fait chaque poste, au van et dans le bâtiment (casse en chaîne des bâtiments de la campagne). */
+const ROLE_DETAILS: Record<Post, [string, string][]> = {
+  runner: [
+    ['Dedans :', 'entre en premier, ne voit que les gardes devant lui (ni caméras ni lasers).'],
+    ['Mission :', 'tourne le cadran du coffre et ramène le diamant au van ; objets de valeur en bonus.'],
+  ],
+  guard: [
+    ['Au van :', 'voit tous les gardes (clic : l’un se retourne 3 s) et répond à la radio : bluffs et pointages des gardes assommés.'],
+    ['Dedans :', 'déguisé, baratine les gardes et leur fait les poches : c’est lui qui prend la clé du coffre 🔑.'],
+    ['Contrat :', 'faire les poches de 2 gardes.'],
+  ],
+  hacker: [
+    ['Au van :', 'voit toutes les caméras.'],
+    ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe et oriente les caméras, brouille la police pendant la fuite.'],
+    ['Contrat :', 'copier les fichiers du serveur.'],
+  ],
+  tech: [
+    ['Au van :', 'voit les lasers (clic : laser coupé ou grille ouverte 5 s) et les vibrations du cadran : il guide le Coureur jusqu’aux bons nombres.'],
+    ['Dedans :', 'crochète la porte de service pour que l’équipe entre, coupe les lasers à la pince.'],
+    ['Contrat :', 'couper 2 lasers à la pince.'],
+  ],
+};
 
 export class LobbyScreen implements Screen {
   el: HTMLElement;
@@ -222,12 +245,18 @@ export class LobbyScreen implements Screen {
       setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
       setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
       h('div', { class: 'divider' }),
-      h('div', { class: 'kicker' }, 'Un seul entre, les autres guident'),
+      h('div', { class: 'kicker' }, 'Les rôles : le Coureur entre, les autres guident… ou le rejoignent'),
       h(
         'div',
         { class: 'mini-steps' },
-        h('div', { class: 'mini-step' }, h('div', { class: 'n' }, RUNNER_INFO.emoji), h('div', null, h('b', null, RUNNER_INFO.name), ' : il entre dans le bâtiment, voit les gardes devant lui, mais ni les caméras ni les lasers.')),
-        ...ROLE_LIST.map((r) => h('div', { class: 'mini-step' }, h('div', { class: 'n', style: { color: r.color } }, r.emoji), h('div', null, h('b', null, r.name), ` (au van) voit ${r.sees} sur tout le plan. ${r.perk}`))),
+        ...POSTS.map((v) =>
+          h(
+            'div',
+            { class: 'mini-step' + (v === me?.post ? ' mine' : '') },
+            h('div', { class: 'n' }, POST_INFO[v].emoji),
+            h('div', null, h('b', { style: { color: POST_INFO[v].color } }, POST_INFO[v].name), ...ROLE_DETAILS[v].map(([k, t]) => h('div', null, h('span', { class: 'role-k' }, k), ` ${t}`))),
+          ),
+        ),
       ),
       h(
         'div',

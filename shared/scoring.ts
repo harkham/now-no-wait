@@ -1,5 +1,6 @@
 // Calcul du butin d'une manche.
 import { SCORE, VALUABLE_COUNT } from './constants';
+import { CONTRACT_LABEL } from './crew';
 import type { HeistResult, ScoreLine } from './protocol';
 
 export const ARREST_FEE = 50_000;
@@ -32,6 +33,9 @@ export function scoreHeist(h: HeistResult | null, duration: number, targetValida
   }
   if (h.valuables > 0)
     lines.push({ label: 'Objets de valeur', amount: h.valuables * SCORE.valuable, detail: `${h.valuables} / ${VALUABLE_COUNT}` });
+  for (const c of h.contracts ?? []) lines.push({ label: `Contrat ${CONTRACT_LABEL[c]}`, amount: SCORE.contract, detail: 'rempli' });
+  if (h.left)
+    lines.push({ label: 'Complices abandonnés', amount: -h.left * ARREST_FEE, detail: `${h.left} resté${h.left > 1 ? 's' : ''} dans le bâtiment` });
   if (h.arrests > 0)
     lines.push({ label: 'Frais d’avocat', amount: -h.arrests * ARREST_FEE, detail: `${h.arrests} arrestation${h.arrests > 1 ? 's' : ''}` });
   const total = Math.max(0, lines.reduce((a, l) => a + l.amount, 0));

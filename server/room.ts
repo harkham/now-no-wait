@@ -1,7 +1,7 @@
 // Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
 // soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { DEFAULT_SETTINGS, SETTING_CHOICES } from '../shared/constants';
+import { DEFAULT_SETTINGS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TUTORIAL } from '../shared/presets';
@@ -41,7 +41,8 @@ interface PlanState {
 }
 
 const DEBUG = process.env.CT_DEBUG === '1';
-const BRIEFING_MS = 8000;
+/** Briefing, puis arrivée du van (le temps de lecture reste le même). */
+const BRIEFING_MS = 8000 + VAN_ARRIVAL * 1000;
 const TEST_COUNTDOWN_MS = 2500;
 /** Délai avant les résultats : le temps de voir le van s'enfuir, la police aux trousses. */
 const ROUND_END_DELAY = 6500;
@@ -377,7 +378,10 @@ export class Room {
         this.heist?.onCrack(p.id);
         return;
       case 'radio':
-        this.heist?.onRadio(p.id, String(m.answer ?? ''));
+        this.heist?.onRadio(p.id, String(m.answer ?? ''), !!m.checkin);
+        return;
+      case 'console':
+        this.heist?.onConsole(p.id, String(m.k ?? ''));
         return;
       case 'aim':
         this.heist?.onAim(p.id, String(m.target ?? ''), Number(m.x), Number(m.y));

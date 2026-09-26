@@ -245,6 +245,7 @@ export class World {
     if (g && !this.gateOpen(g, dyn)) return true;
     const l = this.lockAt.get(i);
     if (l && !dyn.unlocked[l.id]) return true;
+    if (dyn.sealed && x === this.entry.x && y === this.entry.y) return true;
     return false;
   }
 

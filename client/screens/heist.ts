@@ -2,9 +2,10 @@
 import type { HeistInfo } from '../../shared/protocol';
 import { sound } from '../audio/sound';
 import { HeistView } from '../game/heistview';
-import type { Screen } from '../main';
+import { quitGame, type Screen } from '../main';
 import { store } from '../store';
 import { h } from '../ui/dom';
+import { isTyping } from '../game/input';
 import { helpButton, soundButton } from '../ui/common';
 
 export class HeistScreen implements Screen {
@@ -22,6 +23,13 @@ export class HeistScreen implements Screen {
     );
     this.el = h('div', { class: 'screen heist' }, this.waiting, h('div', { class: 'corner-tools', style: { top: 'auto', bottom: '14px' } }, helpButton(), soundButton()));
     this.offs.push(store.on('heist', () => this.pick()));
+    // Échap : quitter la partie (avec confirmation). Écouteur posé avant la vue : au cadran, Échap sert d'abord à se relever.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat || isTyping(e) || this.view?.isDialing || document.querySelector('.modal-back')) return;
+      quitGame(true);
+    };
+    window.addEventListener('keydown', onKey);
+    this.offs.push(() => window.removeEventListener('keydown', onKey));
     this.pick();
     sound.music('heist');
   }

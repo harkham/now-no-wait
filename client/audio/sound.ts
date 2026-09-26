@@ -295,6 +295,21 @@ class Sound {
     this.siren(t + 2.2, t + 3.7, t + 5.6);
   }
 
+  /** Le van arrive : moteur qui approche et rétrograde, coup de frein, moteur coupé, portières. */
+  arrival() {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
+    this.tone(170, 2.3, { type: 'sawtooth', gain: 0.13, lp: 650, to: 55, attack: 1.1 });
+    this.tone(260, 2.3, { type: 'square', gain: 0.035, lp: 480, to: 80, attack: 1.1 });
+    this.noise(0.55, { type: 'bandpass', freq: 3300, q: 7, gain: 0.09, when: t + 1.55, to: 2500, attack: 0.05 });
+    this.tone(42, 0.5, { type: 'sawtooth', gain: 0.08, lp: 200, when: t + 2.1, to: 30 });
+    // Portière coulissante puis claquement.
+    this.noise(0.35, { type: 'lowpass', freq: 900, gain: 0.08, when: t + 2.45, attack: 0.03 });
+    this.noise(0.08, { type: 'lowpass', freq: 500, gain: 0.3, when: t + 2.85 });
+    this.tone(90, 0.18, { type: 'sine', gain: 0.18, when: t + 2.85, to: 50 });
+  }
+
   /**
    * Sirène « deux-tons » de la police française (la 435 Hz / ré 580 Hz), timbre de trompe,
    * qui passe de gauche à droite : plus forte et plus aiguë en approchant (effet Doppler), plus grave en s'éloignant.

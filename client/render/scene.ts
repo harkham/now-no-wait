@@ -93,6 +93,8 @@ export interface SceneState {
 }
 
 const TAU = Math.PI * 2;
+/** Arrivée du van : durée du trajet jusqu'à l'arrêt (s). */
+const ARRIVAL_DRIVE = 2.2;
 const chColor = (ch: number) => CHANNELS[ch]?.color ?? '#ffffff';
 const keyColor = (c: number) => KEY_COLORS[c]?.color ?? '#ffffff';
 let grainCanvas: HTMLCanvasElement | null = null;
@@ -130,6 +132,8 @@ export class Scene {
   private camPolys = new Map<string, { key: string; poly: number[] }>();
   /** Fuite du van après un casse réussi (horodatage de départ, -1 avant) */
   private getawayAt = -1;
+  /** Arrivée du van au début du casse (horodatage, -1 : van déjà garé) */
+  private arrivalAt = -1;
 
   constructor(
     public stage: Stage,
@@ -143,7 +147,7 @@ export class Scene {
 
   rebuild() {
     const s = this.stage.texScale;
-    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0);
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0);
     this.fog = renderFog(this.level, s, this.stage.dpr);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
@@ -154,6 +158,35 @@ export class Scene {
     if (this.getawayAt >= 0) return;
     this.getawayAt = now;
     this.rebuild();
+  }
+
+  /** Début du casse : le van n'est pas encore là ; il arrivera à cet instant (horodatage local). */
+  startArrival(at: number) {
+    this.arrivalAt = at;
+    this.rebuild();
+  }
+
+  /** L'inverse de la fuite : le van entre par le début de la rue, freine et se gare devant l'entrée. */
+  private drawArrival(ctx: CanvasRenderingContext2D, st: SceneState) {
+    if (this.arrivalAt < 0) return;
+    const tau = (st.now - this.arrivalAt) / 1000;
+    if (tau < 0) return;
+    if (tau >= ARRIVAL_DRIVE + 0.25) {
+      // Garé : le van rejoint le décor fixe.
+      this.arrivalAt = -1;
+      this.rebuild();
+      return;
+    }
+    const v = this.world.entry.van;
+    const hx = Math.cos(v.angle),
+      hy = Math.sin(v.angle);
+    // Depuis le bord de l'écran, en décélérant jusqu'à l'arrêt ; petit tangage au freinage.
+    const dist = v.x * hx + v.y * hy + 2;
+    const u = Math.min(1, tau / ARRIVAL_DRIVE);
+    const d = dist * (1 - u) * (1 - u);
+    const shake = u >= 1 ? (Math.random() - 0.5) * 0.03 : 0;
+    drawVan(ctx, v.x - hx * d + shake, v.y - hy * d, v.angle, this.vanColor, true);
+    if (u > 0.7 && u < 1 && Math.random() < 0.7) this.fx.dust(v.x - hx * (d + 1.15), v.y - hy * (d + 1.15));
   }
 
   private drawGetaway(ctx: CanvasRenderingContext2D, st: SceneState) {
@@ -187,7 +220,7 @@ export class Scene {
       const cx = d.x + 0.5,
         cy = d.y + 0.5;
       let target = false;
-      if (!d.lock || st.dyn.unlocked[d.lock.id]) {
+      if ((!d.lock || st.dyn.unlocked[d.lock.id]) && !(d.entry && st.dyn.sealed)) {
         for (const a of st.actors) if (Math.abs(a.x - cx) < 1.15 && Math.abs(a.y - cy) < 1.15) target = true;
         for (const g of guardPos) if (Math.abs(g.x - cx) < 1.15 && Math.abs(g.y - cy) < 1.15) target = true;
       }
@@ -654,7 +687,7 @@ export class Scene {
       ctx.setLineDash([]);
     }
     // Cambrioleurs (ceux du trottoir sont montés dans le van qui s'enfuit)
-    const aboard = (a: Actor) => this.getawayAt >= 0 && this.world.isOutside(a.x, a.y);
+    const aboard = (a: Actor) => (this.getawayAt >= 0 || this.arrivalAt >= 0) && this.world.isOutside(a.x, a.y);
     for (const a of st.actors) {
       if (aboard(a)) continue;
       const col = TEAMS[a.team].color;
@@ -686,6 +719,7 @@ export class Scene {
         ctx.stroke();
       }
     }
+    this.drawArrival(ctx, st);
     this.drawGetaway(ctx, st);
     this.fx.draw(ctx);
     // Indicateurs de détection au-dessus des gardes/caméras qui voient le joueur local

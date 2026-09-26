@@ -56,6 +56,8 @@ export const ALARM_GUARD_BOOST = 0.6;
 export const VAULT_TIME = 7;
 /** Coffre percé : l'alarme sonne, il reste ce temps (s) pour ramener le diamant au van avant la police. */
 export const ESCAPE_TIME = 30;
+/** Arrivée du van, pendant les dernières secondes du compte à rebours (s). */
+export const VAN_ARRIVAL = 3;
 export const TERMINAL_HACK = 2.5;
 export const TERMINAL_ACTIVE = 12;
 export const FREE_TIME = 1.5;
@@ -90,6 +92,19 @@ export const TAKEDOWN_TIME = 1;
 export const TAKEDOWN_RANGE = 1.3;
 export const SPEED_WITH_BODY = 2.1;
 export const BODY_SPOT_TIME = 0.4;
+/** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s, pour le responsable de l'étape). */
+export const SERVICE_PICK = 4;
+export const ALARM_CUT = 5;
+/** Hors de son poste, une étape prend ce multiple du temps. */
+export const OFF_POST_SLOW = 3;
+/** Contrat du Hacker : copier les fichiers du serveur à la console (s). */
+export const FILES_TIME = 10;
+/** Fuite : brouiller l'appel à la police depuis la console (s gagnées, nombre par casse). */
+export const JAM_TIME = 10;
+export const JAMS = 1;
+/** Pointage radio : la centrale appelle un garde assommé ce délai après (s) ; délai pour répondre (s). */
+export const CHECKIN_DELAY = 20;
+export const CHECKIN_TIME = 10;
 /** Effet « permanent » d'un pouvoir (laser coupé à la pince, grille calée). */
 export const FOREVER = 1e9;
 
@@ -120,6 +135,7 @@ export const SCORE = {
   perSecond: 4_000,
   vaultOpened: 200_000,
   diamondTouched: 100_000,
+  contract: 100_000,
 };
 
 // ── Couleurs logiques (circuits, badges, équipes) ──────────
