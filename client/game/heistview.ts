@@ -831,6 +831,8 @@ export class HeistView {
       this.updateHud();
     }
     this.updateEscape(t);
+    // Musique adaptative : la suspicion ouvre la couche de tension, la fuite celle de poursuite.
+    sound.intensity = this.ended ? 0 : (this.snap?.esc ?? 0) > 0 ? 1 : Math.min(0.8, this.me?.susp ?? 0);
     this.render(dt, t);
     this.placePrompt();
   }

@@ -1,6 +1,6 @@
 // Sons synthétisés (Web Audio) : effets et musique procédurale « jazz de cambriole ».
 
-type Track = 'lobby' | 'design' | 'heist' | 'results' | null;
+import { Music, type Track } from './music';
 
 const mtof = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -21,10 +21,9 @@ class Sound {
   private noiseBuf!: AudioBuffer;
   sfxVol = loadNum('ct.sfx', 0.8);
   musicVol = loadNum('ct.music', 0.45);
-  private track: Track = null;
+  private band!: Music;
+  private track: Track | null = null;
   private seqTimer = 0;
-  private seqStep = 0;
-  private nextT = 0;
   private drillNodes: { stop: () => void } | null = null;
   private whine: { osc: OscillatorNode; gain: GainNode } | null = null;
   private lastStep = 0;
@@ -50,6 +49,7 @@ class Sound {
     this.mus.gain.value = this.musicVol;
     this.sfx.connect(this.master);
     this.mus.connect(this.master);
+    this.band = new Music(this.ctx, this.mus);
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 1.5;
@@ -309,159 +309,17 @@ class Sound {
   }
 
   // ── Musique ─────────────────────────────────────────────
-  music(track: Track) {
+  /** Change de morceau (fondu enchaîné). L'intensité (0 à 1) est remise à zéro. */
+  music(track: Track | null) {
     if (track === this.track) return;
     this.track = track;
-    this.seqStep = 0;
+    this.intensity = 0;
     clearInterval(this.seqTimer);
-    if (!this.ctx || !track) return;
-    this.nextT = this.ctx.currentTime + 0.1;
-    this.seqTimer = window.setInterval(() => this.schedule(), 25);
-  }
-
-  private schedule() {
     const c = this.ctx;
-    if (!c || !this.track) return;
-    const song = SONGS[this.track];
-    const spb = 60 / song.bpm / 4; // durée d'une double-croche
-    while (this.nextT < c.currentTime + 0.15) {
-      const s = this.seqStep;
-      const swing = song.swing && s % 2 === 1 ? spb * 0.33 : 0;
-      this.playStep(song, s, this.nextT + swing, spb);
-      this.nextT += spb;
-      this.seqStep++;
-    }
-  }
-
-  private playStep(song: Song, s: number, t: number, spb: number) {
-    const bar = Math.floor(s / 16) % song.chords.length;
-    const pos = s % 16;
-    const chord = song.chords[bar];
-    const d = this.mus;
-    // Basse
-    const bn = song.bass(bar, pos, chord);
-    if (bn !== null) this.tone(mtof(bn), spb * (song.bassLen ?? 3.5), { type: 'triangle', gain: 0.22, lp: 700, dest: d, attack: 0.01 });
-    // Accords
-    if (song.stabs.includes(pos))
-      for (const n of chord.slice(1)) this.tone(mtof(n), spb * (song.stabLen ?? 3), { type: 'sine', gain: 0.045, dest: d, attack: 0.01, detune: (Math.random() - 0.5) * 8 });
-    if (song.pad && pos === 0)
-      for (const n of chord.slice(1)) this.tone(mtof(n - 12), spb * 16, { type: 'sawtooth', gain: 0.012, lp: 600, dest: d, attack: 0.6 });
-    // Charleston / balais
-    if (song.hats.includes(pos)) this.noise(0.035, { type: 'highpass', freq: 7000, gain: pos % 4 === 0 ? 0.05 : 0.03, when: t, dest: d });
-    if (song.snare.includes(pos)) this.noise(0.12, { type: 'bandpass', freq: 1800, q: 0.7, gain: 0.07, when: t, dest: d });
-    if (song.kick.includes(pos)) this.tone(110, 0.18, { type: 'sine', gain: 0.35, to: 40, when: t, dest: d });
-    // Mélodie
-    if (song.melody) {
-      const mn = song.melody(bar, pos, chord, s);
-      if (mn !== null) this.tone(mtof(mn), spb * 2.5, { type: 'triangle', gain: 0.05, dest: d, attack: 0.01, lp: 3000, when: t });
-    }
+    if (!c) return;
+    this.band.play(track);
+    if (track) this.seqTimer = window.setInterval(() => this.band.pump(c.currentTime + 0.3, this.intensity), 50);
   }
 }
-
-interface Song {
-  bpm: number;
-  swing: boolean;
-  chords: number[][];
-  bass: (bar: number, pos: number, chord: number[]) => number | null;
-  bassLen?: number;
-  stabs: number[];
-  stabLen?: number;
-  hats: number[];
-  snare: number[];
-  kick: number[];
-  pad?: boolean;
-  melody?: (bar: number, pos: number, chord: number[], s: number) => number | null;
-}
-
-// Accords : [basse, notes…] (MIDI)
-const Dm9 = [38, 65, 69, 72, 76];
-const Bbmaj7 = [34, 62, 65, 69, 74];
-const Gm9 = [43, 65, 70, 74, 77];
-const A7b9 = [45, 61, 67, 70, 73];
-
-const walking = (bar: number, pos: number, chord: number[]) => {
-  if (pos % 4 !== 0) return null;
-  const r = chord[0];
-  const steps = [0, 3, 7, 10];
-  const k = pos / 4;
-  return r + (bar % 2 ? [0, 7, 5, 4][k] : steps[k]);
-};
-
-const SONGS: Record<Exclude<Track, null>, Song> = {
-  lobby: {
-    bpm: 96,
-    swing: true,
-    chords: [Dm9, Bbmaj7, Gm9, A7b9],
-    bass: walking,
-    stabs: [6, 14],
-    hats: [0, 2, 4, 6, 8, 10, 12, 14],
-    snare: [4, 12],
-    kick: [],
-    melody: (bar, pos, chord, s) => {
-      const pat = [null, null, 2, null, null, 3, null, 1, null, null, null, 2, null, 4, null, null];
-      const k = pat[pos];
-      if (k === null || (Math.floor(s / 64) % 2 === 0 && bar < 2)) return null;
-      return chord[k] + 12;
-    },
-  },
-  design: {
-    bpm: 84,
-    swing: true,
-    chords: [Dm9, Gm9, Bbmaj7, A7b9],
-    bass: (bar, pos, chord) => (pos === 0 ? chord[0] : pos === 10 ? chord[0] + 7 : null),
-    bassLen: 6,
-    stabs: [0, 7],
-    stabLen: 5,
-    hats: [2, 6, 10, 14],
-    snare: [],
-    kick: [],
-    pad: true,
-    melody: (bar, pos, chord, s) => {
-      if (Math.floor(s / 64) % 2 === 0) return null;
-      const pat = [4, null, null, 3, null, null, 2, null, null, null, 3, null, 1, null, null, null];
-      const k = pat[pos];
-      return k === null ? null : chord[k] + 12;
-    },
-  },
-  heist: {
-    bpm: 116,
-    swing: false,
-    chords: [Dm9, Dm9, Bbmaj7, A7b9],
-    bass: (bar, pos, chord) => {
-      const r = chord[0] === 34 ? 34 : chord[0] === 45 ? 33 : 38;
-      const pat = [0, null, 0, 12, null, 0, 3, null, 0, null, 0, 12, 10, null, 7, null];
-      const v = pat[pos];
-      return v === null ? null : r + v;
-    },
-    bassLen: 1.6,
-    stabs: [3, 11],
-    stabLen: 1.2,
-    hats: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
-    snare: [4, 12],
-    kick: [0, 8, 10],
-    pad: true,
-  },
-  results: {
-    bpm: 104,
-    swing: true,
-    chords: [
-      [41, 64, 69, 72, 76],
-      [38, 65, 69, 72, 77],
-      [43, 65, 70, 74, 77],
-      [36, 64, 67, 70, 74],
-    ],
-    bass: walking,
-    stabs: [2, 6, 10, 14],
-    stabLen: 1.5,
-    hats: [0, 2, 4, 6, 8, 10, 12, 14],
-    snare: [4, 12],
-    kick: [0, 8],
-    melody: (bar, pos, chord) => {
-      const pat = [null, 1, null, 2, null, 3, null, null, 4, null, 3, null, 2, null, null, null];
-      const k = pat[pos];
-      return k === null || bar % 2 === 1 ? null : chord[k] + 12;
-    },
-  },
-};
 
 export const sound = new Sound();
