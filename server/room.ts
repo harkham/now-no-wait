@@ -41,7 +41,7 @@ interface PlanState {
 }
 
 const DEBUG = process.env.CT_DEBUG === '1';
-const BRIEFING_MS = DEBUG ? 3000 : 10000;
+const BRIEFING_MS = 3000;
 const TEST_COUNTDOWN_MS = 2500;
 const ROUND_END_DELAY = 4500;
 const DEFAULT_LEVEL = `preset:${CAMPAIGN[0]}`;
