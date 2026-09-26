@@ -501,7 +501,7 @@ export class HeistView {
     if (f.radio && this.crew) lines.push('📻 Radio : repéré par un garde, le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.');
     lines.push(this.crew ? '💫 Seul le Guetteur assomme : dans le dos d’un garde, il maintient E… puis cachez le corps : s’il est découvert, le casse est raté.' : '💫 Dans le dos d’un garde, maintenez E pour l’assommer… puis cachez le corps : s’il est découvert, le casse est raté.');
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe les lasers à la pince… mais au van, plus personne ne voit.');
-    if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et s’orientent depuis la console du local technique.');
+    if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et s’orientent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
       if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète.');
@@ -543,7 +543,7 @@ export class HeistView {
       if (!this.crew || post === 'guard') keys.push(line(['Dans le dos d’un garde, ', k('E')], 'L’assommer (cachez le corps !)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
       if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince'));
-      if (this.features.console) keys.push(line(['À la console, ', k('E')], 'Se brancher : clic pour couper une caméra, clic droit pour l’orienter'));
+      if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : clic pour couper une caméra, clic droit pour l’orienter'));
       if (this.features.field && post && post !== 'runner') keys.push(line(['Sur le trottoir, ', k('E')], 'Remonter dans le van'));
       if (this.layers === ALL_LAYERS) keys.push(line([k('F')], 'Brouilleur : coupe caméras et lasers alentour'));
     } else {
@@ -959,7 +959,7 @@ export class HeistView {
       if (ly & LAYER.CAMERAS && !this.features.console) what.push(`couper une caméra (${POWER_TIME.camera} s)`);
       if (ly & LAYER.LASERS) what.push(`couper un laser ou ouvrir une grille (${POWER_TIME.laser} s)`);
       if (what.length) slots.push({ icon: POST_INFO[this.myPost() ?? 'guard'].emoji, name: 'Pouvoir', key: 'Clic', tip: `Clic sur un dispositif : ${what.join(', ')}.`, ...cool(s.cd[store.me] ?? 0, POWER_COOLDOWN) });
-      if (ly & LAYER.CAMERAS && this.features.console) slots.push({ icon: '📷', name: 'Caméras', tip: 'Réseau vidéo isolé : elles se coupent depuis la console du local technique, pas depuis le van.', frac: 0, text: 'Console', state: 'off' });
+      if (ly & LAYER.CAMERAS && this.features.console) slots.push({ icon: '📷', name: 'Caméras', tip: 'Réseau vidéo isolé : elles se coupent depuis la console du local technique (Hacker seulement), pas depuis le van.', frac: 0, text: 'Console', state: 'off' });
       if (this.features.radio && ly & LAYER.GUARDS) slots.push({ icon: '📻', name: 'Bluffs radio', tip: 'Quand un garde appelle la centrale, répondez avec le carnet de codes.', frac: s.bluffs / RADIO_BLUFFS, text: `${s.bluffs}/${RADIO_BLUFFS}`, state: s.bluffs > 0 ? 'ready' : 'used' });
     } else if (this.me) {
       const mine = this.mine;
@@ -1788,7 +1788,9 @@ export class HeistView {
     }
     const t = s.t;
     if (this.crew) {
-      for (const c of w.consoles) cands.push({ id: c.id, x: c.x + 0.5, y: c.y + 0.5, r: INTERACT_RANGE + 0.2, label: this.mine?.pl === c.id ? 'Se débrancher' : 'Se brancher : voir et piloter les caméras', hold: false });
+      const hacker = this.postOf(store.me) === 'hacker';
+      for (const c of w.consoles)
+        cands.push({ id: c.id, x: c.x + 0.5, y: c.y + 0.5, r: INTERACT_RANGE + 0.2, label: !hacker ? 'Console : seul le Hacker peut s’y brancher' : this.mine?.pl === c.id ? 'Se débrancher' : 'Se brancher : voir et piloter les caméras', hold: false, deny: !hacker });
       if (this.disguised)
         for (const g of w.guards) {
           if (this.dyn.ko[g.o.id]) continue;

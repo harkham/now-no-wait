@@ -136,7 +136,7 @@ export function showRules() {
         h('li', null, h('b', null, '🎭 Le Leurre'), ' : le Guetteur entre déguisé. Gardes et caméras le laissent passer tant qu’il reste crédible : porter du butin, s’activer ou rôder près du coffre le trahit. Maintenez E près d’un garde pour le baratiner : il s’arrête et le regarde.'),
         h('li', null, h('b', null, '💫 Assommer'), ' : c’est le métier du Guetteur (seul, vous le pouvez aussi). Dans le bâtiment, arrivez dans le dos d’un garde et maintenez E : il est assommé pour le reste du casse. Portez son corps (E) et cachez-le (G pour le déposer) : si un autre garde voit un corps, l’alerte générale est donnée et le casse est raté.'),
         h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source ou cale une grille ouverte, pour tout le casse.'),
-        h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console. Branché, on voit tout le réseau vidéo : clic pour couper une caméra, clic droit pour l’orienter.'),
+        h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console, où seul le Hacker peut se brancher. Branché, il voit tout le réseau vidéo : clic pour couper une caméra, clic droit pour l’orienter.'),
       ),
       h('p', { class: 'muted' }, 'Ces mécaniques sont actives sur tous les bâtiments. L’entraînement, joué seul, n’a que le coffre à cadran (on y voit soi-même les vibrations).'),
       h('h3', null, 'Mécanismes'),

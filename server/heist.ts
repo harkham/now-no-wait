@@ -676,6 +676,7 @@ export class HeistInstance {
     const con = this.world.consoles.find((c) => c.id === target);
     if (con) {
       if (!this.crew) return;
+      if (p.info.post !== 'hacker') return this.deny(p, 'Seul le Hacker peut se brancher à la console');
       if (p.plug) this.unplug(p);
       else this.plug(p, con.id);
       return;

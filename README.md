@@ -80,7 +80,7 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
 - **Assommer** : c'est le métier du Guetteur : dans le dos d'un garde, il l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
-- **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console.
+- **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
 
 ### Le casse en chaîne
 

@@ -170,13 +170,13 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     assert.equal(h.dialV, 42, 'le cadran tourne enfin');
   }));
 
-test('alarme du coffre : seul le Hacker la coupe ; se débrancher interrompt', () =>
+test('console : seul le Hacker s’y branche et coupe l’alarme ; se débrancher interrompt', () =>
   withClock(() => {
-    const { h, advance, enter, plug } = heist();
+    const { h, advance, at, enter, plug } = heist();
     const te = enter('te');
-    plug('te');
-    h.onConsole('te', 'alarm');
-    assert.equal(te.job, null, 'le Technicien ne peut pas');
+    at('te', h.world.consoles[0].id);
+    h.onAct('te', h.world.consoles[0].id);
+    assert.equal(te.plug, '', 'le Technicien ne peut pas se brancher');
     const ha = enter('ha');
     plug('ha');
     h.onConsole('ha', 'alarm');
@@ -257,13 +257,8 @@ test('fuite : le Hacker branché brouille une fois l’appel à la police', () =
 test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; payés au butin', () =>
   withClock(() => {
     const { h, advance, at, enter, plug, knockOut, events } = heist();
-    // Fichiers : seulement le Hacker.
+    // Fichiers : seulement le Hacker (le seul à pouvoir se brancher).
     const te = enter('te');
-    plug('te');
-    h.onConsole('te', 'files');
-    assert.equal(te.job, null);
-    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'te'));
-    h.onPos('te', te.x + 2, te.y, 0, 1, 0);
     enter('ha');
     plug('ha');
     h.onConsole('ha', 'files');
