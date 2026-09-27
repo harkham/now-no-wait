@@ -240,13 +240,13 @@ export class HeistInstance {
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.swap = !!o.swap && this.crew;
-    // Changement de poste : chacun ne voit que la couche de son poste, dès le départ.
-    if (this.swap) this.relayer();
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
       this.tutoDone = TUTO_STAGES[o.tuto].missions.map(() => false);
     }
+    // Changement de poste, entraînement : chacun ne voit que la couche de son poste, dès le départ.
+    if (this.swap || this.tuto >= 0) this.relayer();
     if (this.features.dial) this.combo = makeCombination();
     if (this.features.radio) this.radioBook = makeRadio(this.world.guards.map((g) => g.o.id));
     if (this.features.chain && this.crew) {
@@ -365,7 +365,7 @@ export class HeistInstance {
         ...[...this.players.values()].map((p) => ({ id: p.info.id, post: p.info.post, field: true, plugged: !!p.plug })),
         ...[...this.operators.values()].map((o) => ({ id: o.info.id, post: o.info.post, field: false })),
       ],
-      !this.swap,
+      !this.swap && this.tuto < 0,
     );
   }
 
@@ -541,9 +541,11 @@ export class HeistInstance {
   }
 
   // ── Radio des gardes ──────────────────────────────────────
-  /** Un opérateur au van surveille les gardes : il peut répondre à la radio. */
+  /** Qui répond à la radio : le Guetteur s'il est au van, sinon tout opérateur au van qui surveille les gardes. */
   private radioOps(): string[] {
-    return [...this.operators.keys()].filter((id) => (this.layers[id] ?? 0) & LAYER.GUARDS);
+    const ops = [...this.operators.values()].filter((o) => (this.layers[o.info.id] ?? 0) & LAYER.GUARDS);
+    const guard = ops.filter((o) => o.info.post === 'guard');
+    return (guard.length ? guard : ops).map((o) => o.info.id);
   }
 
   private startRadio(p: HP, guard: string) {
@@ -568,7 +570,7 @@ export class HeistInstance {
 
   /** Réponse du van : à l'appel d'un garde (interpellation) ou au pointage d'un garde assommé. */
   onRadio(id: string, answer: string, checkin = false) {
-    if (!this.operators.has(id) || !((this.layers[id] ?? 0) & LAYER.GUARDS)) return;
+    if (!this.radioOps().includes(id)) return;
     if (checkin) {
       if (this.checkin) this.endCheckin(answer === this.checkin.answer, id);
       return;
@@ -739,7 +741,7 @@ export class HeistInstance {
       if (this.dyn.unlocked[door.id]) return;
       if (!this.keys.has(door.color)) {
         // Crochetage : sans badge, la porte s'ouvre lentement.
-        if (lvl(p) >= RUNNER_TALENT.lockpick) p.act = { target, p: 0 };
+        if (this.runnerLvl(p) >= RUNNER_TALENT.lockpick) p.act = { target, p: 0 };
         else this.deny(p, 'Il vous faut le badge de cette couleur');
         return;
       }
@@ -829,7 +831,7 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0 || (skill !== 'sprint' && skill !== 'ghost')) return;
     const i = skill === 'sprint' ? 0 : 1;
-    if (p.sk[i] || lvl(p) < RUNNER_TALENT[skill]) return;
+    if (p.sk[i] || this.runnerLvl(p) < RUNNER_TALENT[skill]) return;
     p.sk[i] = this.t + (skill === 'sprint' ? SPRINT_TIME : GHOST_TIME);
     this.emit({ k: 'skill', id, skill, until: p.sk[i] });
   }
@@ -1290,6 +1292,11 @@ export class HeistInstance {
     this.onEnd(this);
   }
 
+  /** Niveau des talents du Coureur : seulement à ce poste (seul, on les a tous). */
+  private runnerLvl(p: HP): number {
+    return !this.crew || p.info.post === 'runner' ? (p.info.lvl ?? 0) : 0;
+  }
+
   snapshot(): HeistSnap {
     const t = this.t;
     const unl = Object.keys(this.dyn.unlocked);
@@ -1368,11 +1375,6 @@ export class HeistInstance {
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },
     };
   }
-}
-
-/** Niveau du joueur à son poste (0 hors partie, par exemple en test de plan). */
-function lvl(p: HP): number {
-  return p.info.lvl ?? 0;
 }
 
 function newStats(): PlayerStats {

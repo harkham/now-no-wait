@@ -144,7 +144,7 @@ export class Scene {
   /** Arrivée du van au début du casse (horodatage, -1 : van déjà garé) */
   private arrivalAt = -1;
   /** scanner : gardes captés au dernier passage du faisceau, dispositifs balayés (id → instant), angle précédent */
-  private blips = new Map<string, { x: number; y: number; a: number; at: number }>();
+  blips = new Map<string, { x: number; y: number; a: number; at: number }>();
   private swept = new Map<string, number>();
   private sweepPrev = -1;
 
@@ -764,13 +764,18 @@ export class Scene {
     // Étiquettes de noms
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    // Deux personnages côte à côte : l'étiquette qui en chevauche une autre monte d'un cran.
+    const placed: { x: number; y: number; w: number }[] = [];
     for (const a of st.labels === false ? [] : st.actors) {
       if (aboard(a)) continue;
-      const sp = stage.toScreen(a.x, a.y - 0.86);
+      const at = stage.toScreen(a.x, a.y - 0.86);
       const name = a.role ? `${a.role.emoji} ${a.name}` : a.name;
       const label = a.arrested && a.respawnIn > 0 ? `${name} · ${Math.ceil(a.respawnIn)}s` : name;
       ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
       const w = ctx.measureText(label).width + 14;
+      const sp = { x: at.x, y: at.y };
+      while (placed.some((q) => Math.abs(q.x - sp.x) < (q.w + w) / 2 && Math.abs(q.y - sp.y) < 22)) sp.y -= 22;
+      placed.push({ x: sp.x, y: sp.y, w });
       ctx.fillStyle = a.arrested ? 'rgba(120, 10, 25, 0.85)' : 'rgba(5, 8, 16, 0.72)';
       ctx.beginPath();
       ctx.roundRect(sp.x - w / 2, sp.y - 10, w, 20, 10);

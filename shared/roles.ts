@@ -1,6 +1,6 @@
 // Rôles « Oreillette » : le Coureur entre dans le bâtiment ; il voit les gardes qui sont devant lui, mais
 // ni les caméras dissimulées ni les lasers infrarouges. Les autres joueurs commencent au van comme
-// opérateurs : chacun voit une partie de la sécurité sur tout le plan, guide le Coureur à la voix et
+// opérateurs : chacun voit une partie de la sécurité sur l'écran du scanner, guide le Coureur à la voix et
 // dispose d'un pouvoir sur les dispositifs de sa couche.
 
 /** Couches de sécurité (masque de bits). */

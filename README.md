@@ -1,7 +1,7 @@
 # 🦊 BlindHeist 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
-Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan (le Guetteur les gardes, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
+Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van, devant l'écran du scanner : chacun y voit une partie de la sécurité (le Guetteur les gardes, en échos, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
@@ -127,7 +127,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | Rôle | Où | Voit | Pouvoir (recharge 12 s) |
 |---|---|---|---|
 | 🏃 Coureur | dans le bâtiment | les gardes devant lui | — |
-| 👁 Guetteur | au van | les gardes, sur tout le plan | clic sur un garde : il se retourne 3 s |
+| 👁 Guetteur | au van | les gardes, en échos du scanner | clic sur l'écho d'un garde : il se retourne 3 s |
 | 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
 | 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 

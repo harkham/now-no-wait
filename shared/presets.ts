@@ -553,12 +553,12 @@ PRESET_SPECS.initiation = {
   hints: [
     // Dehors, devant le van
     [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
-    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
+    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes à chaque passage du faisceau (points jaunes). Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
     [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte pour la crocheter.', 'tech'],
     // Hall d'entrée
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
-    [8, 11, 19, 15, '👁 Au van, clic sur un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
+    [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
     [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
     [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-les à la pince (E, votre contrat). Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
     // Local technique
@@ -578,7 +578,7 @@ PRESET_SPECS.initiation = {
     [1, 7, 12, 9, '🔧 Clic sur un laser : coupé 5 s. Dites au Coureur quand passer ; sur le terrain, la pince le coupe pour de bon.', 'tech'],
     // Couloir est : ronde, caméra, plaque et grille du coffre
     [13, 7, 26, 10, '🏃 Un garde fait sa ronde et une caméra veille. La grille du coffre s’ouvre tant que quelqu’un se tient sur la plaque… ou quand le Technicien la déclenche.', 'runner'],
-    [13, 7, 26, 10, '👁 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic dessus pour le retourner au bon moment.', 'guard'],
+    [13, 7, 26, 10, '👁 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic sur son écho pour le retourner au bon moment.', 'guard'],
     [13, 7, 26, 10, '📡 La caméra du couloir couvre la grille du coffre : coupez-la ou orientez-la ailleurs depuis la console.', 'hacker'],
     [13, 7, 26, 10, '🔧 Clic sur la grille du coffre : ouverte 5 s. Ou bien un coéquipier se tient sur la plaque.', 'tech'],
     // Salle du coffre

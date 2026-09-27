@@ -133,3 +133,28 @@ test('salle : le Coureur entre avec son niveau, et le talent passe par la salle'
     room.handle(a, { t: 'skill', skill: 'ghost' });
     assert.ok(hp.sk[1] > 0, 'Fantôme déclenché');
   }));
+
+test('en équipe, les talents du Coureur restent au Coureur', () =>
+  withClock(() => {
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level: presetLevel('labo'),
+      levelName: 'Labo',
+      team: 0,
+      startAt: now,
+      duration: 240,
+      players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl: 5 }],
+      operators: [{ id: 'te', name: 'Te', look: 1, team: 0, post: 'tech', lvl: 5 }],
+      features: { dial: false, radio: false, field: true, console: false, chain: false },
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    now += 100;
+    h.onSwitch('te');
+    h.onSkill('te', 'sprint');
+    assert.equal(h.players.get('te')!.sk[0], 0, 'un Technicien niveau 5 n’a pas le Sprint');
+    h.onSkill('run', 'sprint');
+    assert.ok(h.players.get('run')!.sk[0] > 0, 'le Coureur, si');
+  }));

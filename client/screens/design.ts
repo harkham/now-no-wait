@@ -553,7 +553,7 @@ export class DesignScreen implements Screen {
         out.push(h('div', { class: 'insp-desc' }, 'Les cambrioleurs arrivent en van devant cette porte et doivent y ramener le butin. Glissez-la le long du mur d’enceinte.'));
         break;
       case 'vault':
-        out.push(h('div', { class: 'insp-desc' }, 'Contient le diamant. Il faut 7 secondes pour le percer seul, presque deux fois moins à plusieurs. Il doit rester accessible.'));
+        out.push(h('div', { class: 'insp-desc' }, 'Contient le diamant. En partie, il s’ouvre au cadran : 3 nombres à trouver, guidé par le Technicien. Pendant le test du plan, on le perce (7 s seul, presque deux fois moins à plusieurs). Il doit rester accessible.'));
         break;
       case 'valuable':
         out.push(

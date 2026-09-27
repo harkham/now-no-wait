@@ -1,7 +1,7 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, radio.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
+import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, IMMUNITY_TIME, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
 import { createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
@@ -399,4 +399,22 @@ test('radio : assommer le garde qui appelle la centrale libère l’interpellé 
     assert.ok(h.dyn.ko[g.o.id]);
     assert.equal(run.st, 0, 'libéré');
     assert.equal(h.bluffs, RADIO_BLUFFS, 'aucun bluff consommé');
+  }));
+
+test('radio : Coureur et Guetteur au van, c’est le Guetteur qui répond', () =>
+  withClock(() => {
+    const { h, advance, enter } = heist();
+    const g = h.world.guards[0].o.id;
+    advance(2);
+    const te = enter('te');
+    h.onSwitch('run');
+    assert.ok(h.operators.has('run') && h.layers.run & LAYER.GUARDS, 'le Coureur au van surveille les gardes');
+    advance(IMMUNITY_TIME + 0.5);
+    h.onCaught('te', g);
+    assert.equal(te.st, 2);
+    const good = radioAnswer(h.radioBook!, g);
+    h.onRadio('run', good);
+    assert.ok(h.radioCall, 'le Guetteur est au van : le Coureur ne répond pas');
+    h.onRadio('gu', good);
+    assert.equal(te.st, 0, 'bluff du Guetteur');
   }));

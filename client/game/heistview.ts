@@ -331,6 +331,12 @@ export class HeistView {
     return this.info.role === 'operator';
   }
 
+  /** Répond à la radio : au van et surveillant les gardes, le Guetteur en priorité s'il est au van (comme le serveur). */
+  private get answersRadio(): boolean {
+    if (!this.isOperator || !(this.layers & LAYER.GUARDS)) return false;
+    return this.myPost() === 'guard' || !(this.info.operators ?? []).some((o) => o.post === 'guard');
+  }
+
   /** Au van, en équipe : on regarde l'écran du scanner (vision réduite autour des coéquipiers). */
   private get tactical(): boolean {
     return this.isOperator && this.crew;
@@ -354,7 +360,9 @@ export class HeistView {
     };
     for (const g of w.guards) {
       if (this.dyn.ko[g.o.id]) continue;
-      const p = w.guardPose(g, t, this.dyn);
+      // Écran du van : on vise l'écho du garde, là où le scanner l'a vu (pas sa position réelle).
+      const p = this.tactical ? this.scene.blips.get(g.o.id) : w.guardPose(g, t, this.dyn);
+      if (!p) continue;
       consider(g.o.id, 'guard', p.x, p.y, Math.hypot(p.x - x, p.y - y));
     }
     for (const c of w.cams) consider(c.o.id, 'camera', c.ox, c.oy, Math.hypot(c.ox - x, c.oy - y));
@@ -513,9 +521,10 @@ export class HeistView {
     const w = this.world;
     const t = Math.max(0, this.t);
     const parts = [`VAN · ${this.info.levelName.toUpperCase()}`, 'SCAN 360°'];
-    if (this.layers & LAYER.GUARDS) parts.push(`GARDES EN RONDE ${w.guards.filter((g) => !this.dyn.ko[g.o.id]).length}`);
-    if (this.layers & LAYER.CAMERAS) parts.push(`CAMÉRAS ACTIVES ${w.cams.filter((c) => w.camState(c, t, this.dyn).on).length}/${w.cams.length}`);
-    if (this.layers & LAYER.LASERS) parts.push(`LASERS ACTIFS ${w.lasers.filter((la) => w.laserState(la, t, this.dyn).on).length}/${w.lasers.length}`);
+    // Seulement ce que le bâtiment contient : pas de « 0/0 ».
+    if (this.layers & LAYER.GUARDS && w.guards.length) parts.push(`GARDES EN RONDE ${w.guards.filter((g) => !this.dyn.ko[g.o.id]).length}`);
+    if (this.layers & LAYER.CAMERAS && w.cams.length) parts.push(`CAMÉRAS ACTIVES ${w.cams.filter((c) => w.camState(c, t, this.dyn).on).length}/${w.cams.length}`);
+    if (this.layers & LAYER.LASERS && w.lasers.length) parts.push(`LASERS ACTIFS ${w.lasers.filter((la) => w.laserState(la, t, this.dyn).on).length}/${w.lasers.length}`);
     parts.push(`ÉQUIPE SUR LE TERRAIN ${this.snap?.p.length ?? 0}`, 'FRÉQ. 446,2 MHz', 'CANAL CHIFFRÉ');
     const text = parts.join('   ◆   ') + '   ◆   ';
     if (text === this.tickerKey) return;
@@ -643,7 +652,7 @@ export class HeistView {
       if (this.features.field && post) keys.push(line(['Sur le trottoir, ', k('E')], 'Remonter dans le van'));
       if (this.layers === ALL_LAYERS) keys.push(line([k('F')], 'Brouilleur : coupe caméras et lasers alentour'));
     } else {
-      keys.push(line(['Clic sur un dispositif'], 'Utiliser votre pouvoir (puis recharge)'));
+      keys.push(line(['Clic sur un écho ou un dispositif'], 'Utiliser votre pouvoir (puis recharge)'));
       keys.push(line(['Clic ailleurs'], 'Signaler un endroit à l’équipe'));
       if (this.features.field) keys.push(line(['Bouton « Sortir du van »'], 'Rejoindre le bâtiment (vous perdez la vue du van)'));
       if (this.features.radio && this.layers & LAYER.GUARDS) keys.push(line(['Appel radio'], 'Trouvez la réponse du garde dans le carnet et bluffez'));
@@ -677,7 +686,16 @@ export class HeistView {
     const runner = this.fieldRunner;
     const body = this.isOperator
       ? [
-          h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
+          this.tactical
+            ? h(
+                'div',
+                { class: 'rc-sees' },
+                'Vous êtes au van, devant l’écran du scanner : vous voyez ',
+                h('b', null, role.sees),
+                this.layers & LAYER.GUARDS ? ' (les gardes en échos, à chaque passage du faisceau)' : ' sur tout le plan',
+                '. L’image en direct, elle, ne se voit qu’autour de vos coéquipiers.',
+              )
+            : h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
           runner
             ? h('div', { class: 'rc-blind' }, `🏃 ${runner.name} est dans le bâtiment : il ne voit NI les caméras NI les lasers, et les gardes seulement quand ils sont devant lui. Guidez-le !`)
             : h('div', { class: 'rc-blind' }, '🏃 En équipe, le Coureur est dans le bâtiment : il ne voit NI les caméras NI les lasers. Vous le guidez.'),
@@ -745,6 +763,9 @@ export class HeistView {
     // Objectifs
     const obj = this.hud.obj;
     clear(obj);
+    // Changement de poste : sans Coureur, personne ne ramasse la clé du coffre ni les objets de valeur.
+    if (this.info.swap && ![...this.info.players, ...(this.info.operators ?? [])].some((p) => p.post === 'runner'))
+      obj.append(h('div', { class: 'obj-warn' }, '⚠ Personne n’est Coureur : lui seul ramasse la clé du coffre et vole les objets de valeur. Prenez le poste (Tab) !'));
     // Entraînement : les missions du rôle remplacent les objectifs du casse.
     if (this.tuto) this.appendTuto(obj, s);
     else {
@@ -800,7 +821,7 @@ export class HeistView {
       const kb = this.hud.keybar;
       clear(kb);
       kb.append(
-        h('span', null, 'Clic sur un dispositif', ' Pouvoir'),
+        h('span', null, 'Clic sur un écho ou un dispositif', this.tactical ? ' Pouvoir (voir à droite)' : ' Pouvoir'),
         h('span', null, 'Clic ailleurs', ' Signaler au Coureur'),
       );
     }
@@ -829,7 +850,7 @@ export class HeistView {
     const rc = s?.radio ?? null;
     // Pointage d'un garde assommé : seulement quand aucun garde n'appelle la centrale.
     const ci = rc ? null : (s?.checkin ?? null);
-    const radioOp = !!(rc || ci) && this.isOperator && !!(this.layers & LAYER.GUARDS);
+    const radioOp = !!(rc || ci) && this.answersRadio;
     const selfSensor = showDial && this.readsSensor();
     const key = [showDial, showSensor, selfSensor, dl?.n, rc?.id, rc?.guard, ci?.guard, radioOp].join('|');
     if (key !== this.panelKey) {
@@ -1089,7 +1110,7 @@ export class HeistView {
       // Un pouvoir par sorte de dispositif présente sur le bâtiment ; la recharge leur est commune.
       const cd = cool(s.cd[store.me] ?? 0, POWER_COOLDOWN);
       const power = (icon: string, name: string, tip: string) => slots.push({ icon, name, key: 'Clic', tip: `${tip} Recharge commune à vos pouvoirs : ${POWER_COOLDOWN} s.`, ...cd });
-      if (ly & LAYER.GUARDS && w.guards.length) power('↩️', 'Retourner un garde', `Clic sur un garde : il se retourne ${POWER_TIME.guard} s.`);
+      if (ly & LAYER.GUARDS && w.guards.length) power('↩️', 'Retourner un garde', `Clic sur l’écho d’un garde : il se retourne ${POWER_TIME.guard} s.`);
       if (ly & LAYER.CAMERAS && w.cams.length && !this.features.console) power('📷', 'Couper une caméra', `Clic sur une caméra : coupée ${POWER_TIME.camera} s.`);
       if (ly & LAYER.LASERS && w.lasers.length) power('🔴', 'Couper un laser', `Clic sur un laser : coupé ${POWER_TIME.laser} s.`);
       if (ly & LAYER.LASERS && w.gates.length) power('🚧', 'Ouvrir une grille', `Clic sur une grille : ouverte ${POWER_TIME.gate} s.`);
@@ -1107,8 +1128,8 @@ export class HeistView {
         const end = mine?.sk[i] ?? 0;
         slots.push(end === 0 ? { icon, name, key, tip, frac: 1, text: 'Prêt', state: 'ready' } : end > t ? { icon, name, key, tip, frac: (end - t) / dur, text: `${Math.ceil(end - t)} s`, state: 'on' } : { icon, name, key, tip, frac: 0, text: 'Utilisé', state: 'used' });
       };
-      if (this.myLvl() >= RUNNER_TALENT.sprint) skill(0, '💨', 'Sprint', 'Maj', SPRINT_TIME, 'Une fois par manche : vitesse augmentée quelques secondes.');
-      if (this.myLvl() >= RUNNER_TALENT.ghost) skill(1, '👻', 'Fantôme', 'R', GHOST_TIME, 'Une fois par manche : invisible pour les gardes et les caméras.');
+      if (this.runnerLvl() >= RUNNER_TALENT.sprint) skill(0, '💨', 'Sprint', 'Maj', SPRINT_TIME, 'Une fois par manche : vitesse augmentée quelques secondes.');
+      if (this.runnerLvl() >= RUNNER_TALENT.ghost) skill(1, '👻', 'Fantôme', 'R', GHOST_TIME, 'Une fois par manche : invisible pour les gardes et les caméras.');
       if (this.layers === ALL_LAYERS) slots.push({ icon: '⚡', name: 'Brouilleur', key: 'F', tip: 'Coupe caméras et lasers alentour quelques secondes.', frac: this.me.emp > 0 ? 1 : 0, text: `×${this.me.emp}`, state: this.me.emp > 0 ? 'ready' : 'used' });
       if (this.disguised) slots.push({ icon: '🎭', name: 'Crédibilité', tip: 'Baisse si l’on vous voit faire quelque chose de louche. À zéro : démasqué !', frac: this.cred, text: `${Math.round(this.cred * 100)} %`, state: this.cred > 0.3 ? 'ready' : 'cd' });
     }
@@ -1461,7 +1482,7 @@ export class HeistView {
         const call = this.info.radio?.calls[ev.guard] ?? '?';
         if (isMe) this.banner('INTERPELLÉ !', `Dites vite à votre équipe le nom sur l’insigne du garde : « ${call.toUpperCase()} ». Le Guetteur va bluffer à la radio.`, '#ffd166', 2500);
         // Celui qui répond a déjà son panneau radio : pas de bannière par-dessus.
-        else if (!(this.isOperator && this.layers & LAYER.GUARDS)) this.banner('📻 APPEL RADIO', `Un garde a repéré ${this.who(ev.id)} : il appelle la centrale !`, '#ffd166', 2600);
+        else if (!this.answersRadio) this.banner('📻 APPEL RADIO', `Un garde a repéré ${this.who(ev.id)} : il appelle la centrale !`, '#ffd166', 2600);
         this.feed(`📻 Un garde appelle la centrale au sujet de ${this.who(ev.id)}…`, 'bad');
         break;
       }
@@ -1507,7 +1528,7 @@ export class HeistView {
       case 'checkin': {
         sound.alarm();
         const call = this.info.radio?.calls[ev.guard] ?? '?';
-        if (!(this.isOperator && this.layers & LAYER.GUARDS)) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! Le Guetteur au van doit répondre.`, '#ffd166', 2600);
+        if (!this.answersRadio) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! Le Guetteur au van doit répondre.`, '#ffd166', 2600);
         this.feed(`📻 La centrale appelle ${call} pour son pointage…`, 'bad');
         break;
       }
@@ -1639,7 +1660,7 @@ export class HeistView {
 
   private useSkill(skill: Skill) {
     const me = this.me!;
-    if (me.st !== 0 || this.t < 0 || this.ended || this.myLvl() < RUNNER_TALENT[skill]) return;
+    if (me.st !== 0 || this.t < 0 || this.ended || this.runnerLvl() < RUNNER_TALENT[skill]) return;
     if (this.mySkills()[skill === 'sprint' ? 0 : 1]) {
       toast(skill === 'sprint' ? 'Sprint déjà utilisé' : 'Fantôme déjà utilisé', 'warn');
       sound.error();
@@ -1651,6 +1672,11 @@ export class HeistView {
   /** Niveau du joueur local à son poste (talents actifs). */
   private myLvl(): number {
     return this.info.players.find((p) => p.id === store.me)?.lvl ?? 0;
+  }
+
+  /** Talents du Coureur : seulement à ce poste (seul, on les a tous). */
+  private runnerLvl(): number {
+    return !this.crew || this.myPost() === 'runner' ? this.myLvl() : 0;
   }
 
   /** Fin du Sprint et du Fantôme du joueur local (0 : pas encore utilisé). */
@@ -1818,7 +1844,7 @@ export class HeistView {
       const block = w.block;
       // Fantôme : ni les gardes ni les caméras ne vous voient (le contact et les lasers, si).
       const ghost = t < sk[1];
-      const feel = this.myLvl() >= RUNNER_TALENT.soft ? SOFT_FEEL : GUARD_FEEL;
+      const feel = this.runnerLvl() >= RUNNER_TALENT.soft ? SOFT_FEEL : GUARD_FEEL;
       // Leurre déguisé : on le voit sans l'arrêter… tant qu'il ne fait rien de louche.
       const disg = this.disguised;
       const v = w.vault;
@@ -2000,7 +2026,7 @@ export class HeistView {
     for (const d of w.lockdoors) {
       if (this.dyn.unlocked[d.id]) continue;
       const has = s.keys.includes(d.color);
-      const pick = !has && this.myLvl() >= RUNNER_TALENT.lockpick;
+      const pick = !has && this.runnerLvl() >= RUNNER_TALENT.lockpick;
       cands.push({
         id: d.id,
         x: d.x + 0.5,

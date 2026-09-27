@@ -2942,3 +2942,35 @@ input[type='range'] {
   right: 18px;
   transform: none;
 }
+
+/* Changement de poste : personne n'est Coureur */
+.obj-warn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 77, 94, 0.55);
+  background: rgba(255, 77, 94, 0.12);
+  color: #ffb3bb;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* Fin de l'entraînement : un objectif à la fois */
+.r-tip {
+  margin: 16px 0;
+  padding: 18px 22px;
+  border: 1px solid rgba(255, 204, 77, 0.45);
+}
+
+.r-tip-title {
+  margin: 4px 0 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.r-tip ol {
+  margin: 10px 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}

@@ -26,7 +26,7 @@ export const TUTO_STAGES: TutoStage[] = [
     level: 'tuto_guetteur',
     outro: 'En vrai casse, restez au van tant que le Coureur a besoin de vos yeux : la radio n’attend pas !',
     missions: [
-      { text: 'Retourner un garde depuis le van', how: 'Cliquez sur un garde : il se retourne 3 s. Parfait pour laisser passer le Coureur.', done: (e) => e.k === 'power' && e.kind === 'guard' },
+      { text: 'Retourner un garde depuis le van', how: 'Cliquez sur l’écho d’un garde (point jaune du scanner) : il se retourne 3 s. Parfait pour laisser passer le Coureur.', done: (e) => e.k === 'power' && e.kind === 'guard' },
       { text: 'Descendre du van', how: 'Bouton « Sortir du van », en bas de l’écran. Vous entrez déguisé 🎭.', done: (e) => e.k === 'switch' && e.field },
       { text: 'Baratiner un garde jusqu’au bout', how: 'Salle de gauche : ce garde regarde la porte. Face à lui, maintenez E sans bouger : vous lui faites les poches.', done: (e) => e.k === 'pocket' },
       { text: 'Assommer un garde', how: 'Salles du milieu ou de droite : ces gardes tournent le dos à la porte. Dans leur dos, maintenez E.', done: (e) => e.k === 'takedown' },

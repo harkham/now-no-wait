@@ -100,7 +100,7 @@ export function showRules() {
         null,
         'Le ',
         h('b', null, 'Coureur'),
-        ' entre dans le bâtiment. Il voit les gardes qui sont devant lui… mais ni les caméras dissimulées ni les lasers infrarouges. Les autres commencent au van : chacun voit une partie de la sécurité sur tout le plan, même derrière les murs, et le guide à la voix. Sur certains bâtiments, ils peuvent le rejoindre à l’intérieur, mais n’y voient plus que ce qui est devant eux.',
+        ' entre dans le bâtiment. Il voit les gardes qui sont devant lui… mais ni les caméras dissimulées ni les lasers infrarouges. Les autres commencent au van, devant l’écran du scanner : chacun y voit une partie de la sécurité, même derrière les murs (les gardes en échos, au passage du faisceau), et le guide à la voix. Sur certains bâtiments, ils peuvent le rejoindre à l’intérieur, mais n’y voient plus que ce qui est devant eux.',
       ),
       h(
         'div',
