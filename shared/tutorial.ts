@@ -14,13 +14,14 @@ import {
   SERVICE_PICK,
   STUN_TIME,
   TERMINAL_ACTIVE,
+  VISION_NEAR,
   WEDGE_TIME,
   WHISTLE_RANGE,
   WHISTLE_WAIT,
 } from './constants';
 import type { HeistEvent } from './protocol';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
-import { LOCKPICK_TIME } from './talents';
+import { GHOST_TIME, LOCKPICK_TIME, SPRINT_MULT, SPRINT_TIME } from './talents';
 
 /** Action du joueur, telle que le serveur la reçoit (le déplacement est toujours permis). */
 export type TutoAction =
@@ -606,19 +607,47 @@ export const TUTO_STAGES: TutoStage[] = [
       ],
       sections: [
         {
+          title: 'Votre tâche : le diamant',
+          items: [
+            '**La clé du coffre** : si l’équipe a un 👁 Guetteur, un des gardes la porte. Le Guetteur la fait tomber ; vous seul pouvez la ramasser ([E] dessus). Elle ne prend pas les mains.',
+            '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [Espace] pour valider. Le 🔧 Technicien lit les vibrations au van et vous dit quand valider.',
+            `**La fuite** : dès que le coffre s’ouvre, la police est appelée et arrive dans ${ESCAPE_TIME} s. Prenez le diamant ([E]) et sortez : il est à l’abri dès que vous posez le pied dehors.`,
+          ],
+        },
+        {
           title: 'Ce que vous voyez',
           items: [
-            'Dans le bâtiment : les gardes à portée de vue, tout autour de vous, tant qu’aucun mur ne les cache. Le reste du plan reste dans l’ombre.',
+            `Dans le bâtiment : les gardes à portée de vue (environ ${VISION_NEAR} cases), tout autour de vous, tant qu’aucun mur ne les cache. Le reste du plan reste dans l’ombre.`,
+            '**Jamais les caméras ni les lasers** : ils sont là quand même. Ne franchissez pas une zone sans l’accord du 📡 Hacker et du 🔧 Technicien.',
+            'Au van (en vrai casse, tout le monde part du van) : les échos des gardes, comme le 👁 Guetteur. Vous sortez quand l’équipe est prête.',
             'Ici, sur ce plan d’entraînement, il n’y a ni caméra ni laser : seulement des gardes.',
           ],
         },
         {
           title: 'Vos capacités',
           items: [
-            '**Ramasser la clé du coffre et les badges** : [E] dessus. En équipe, c’est le 👁 Guetteur qui fait tomber la clé d’un garde ; à vous de la ramasser. Elle ne prend pas les mains.',
-            '**Voler les objets de valeur** : [E] devant eux. En équipe, vous seul le pouvez.',
-            `**Siffler** : [C], les gardes à moins de ${WHISTLE_RANGE} cases de marche viennent voir, fouillent ${WHISTLE_WAIT} s, puis repartent.`,
-            '**Ouvrir le coffre** au cadran : [E] pour vous installer, ← → pour tourner, [Espace] pour valider.',
+            '**Voler les objets de valeur** : [E] devant eux, 150 000 € chacun. En équipe, vous seul le pouvez. Un seul objet à la fois ; il vous ralentit.',
+            '**Ramasser les badges** : [E] dessus. Ils ouvrent les portes de leur couleur, pour toute l’équipe.',
+            `**Siffler** : [C]. Les gardes à moins de ${WHISTLE_RANGE} cases de marche viennent voir, fouillent ${WHISTLE_WAIT} s, puis repartent. En équipe, vous seul sifflez, **une fois par casse**.`,
+            '**Lâcher** ce que vous portez : [G].',
+          ],
+        },
+        {
+          title: 'Le danger',
+          items: [
+            'Un garde qui vous voit **devant lui** remplit sa jauge de soupçon, d’autant plus vite que vous êtes proche ; une caméra aussi. Pleine : arrêté. Dans le dos d’un garde, il ne vous sent que si vous le frôlez.',
+            'Toucher un garde ou un laser allumé : **arrêté sur-le-champ**.',
+            `Arrêté, vous lâchez ce que vous portiez et repartez du van ${RESPAWN_TIME} s plus tard (50 000 € d’avocat). Un coéquipier peut vous libérer avant : [E] maintenu près de vous.`,
+          ],
+        },
+        {
+          title: 'Vos talents',
+          items: [
+            'Achetés avec le butin, ils ne servent qu’au poste de Coureur (et pas à l’entraînement) :',
+            '**Pas feutré** (niveau 1) : un garde de dos vous sent de moins près.',
+            `**Sprint** (niveau 2) : [Maj], vitesse ×${String(SPRINT_MULT).replace('.', ',')} pendant ${SPRINT_TIME} s, une fois par casse.`,
+            `**Fantôme** (niveau 3) : [R], invisible des gardes et des caméras pendant ${GHOST_TIME} s, une fois par casse. Les lasers et le contact d’un garde vous arrêtent toujours.`,
+            '**Double sifflet** (niveau 4) : un coup de sifflet de plus.',
           ],
         },
       ],
