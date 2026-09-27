@@ -16,7 +16,7 @@ import {
 } from './constants';
 import { angleDiff, buildSegments, distToSegment, losClear, segSegDist } from './geometry';
 import { doorHorizontal, entryInfo, idx, inGrid, isInterior, objectMap, SOLID_KINDS, wallMount, type EntryInfo } from './level';
-import { buildPatrol, DIR_ANGLE, guardWalkGrid, patrolClock, patrolPose, type Patrol, type Pose } from './patrol';
+import { buildPatrol, DIR_ANGLE, guardSpeed, guardWalkGrid, lurePose, patrolClock, patrolPose, type Patrol, type Pose } from './patrol';
 import type {
   CameraObj,
   ConsoleObj,
@@ -99,6 +99,8 @@ export class World {
   entry: EntryInfo;
   /** Grille de vue courante (statique + portes fermées). */
   block: Uint8Array;
+  /** Grille de marche des gardes. */
+  walk: Uint8Array;
   private gateAt = new Map<number, GateObj>();
   private lockAt = new Map<number, LockdoorObj>();
 
@@ -123,7 +125,7 @@ export class World {
     this.entry = entryInfo(level);
     for (const d of this.doors) if (d.x === this.entry.x && d.y === this.entry.y) d.entry = true;
     this.vault = level.objects.find((o) => o.kind === 'vault') as VaultObj;
-    const walk = guardWalkGrid(level);
+    const walk = (this.walk = guardWalkGrid(level));
     for (const o of level.objects) {
       switch (o.kind) {
         case 'gate':
@@ -223,13 +225,20 @@ export class World {
   guardPose(g: GuardInfo, t: number, dyn: Dyn): Pose {
     // Garde arrêté (baratin, assommé) : sa ronde est suspendue et il regarde son interlocuteur.
     let te = t,
-      face: [number, number] | null = null;
+      face: [number, number] | null = null,
+      lure: Pose | null = null;
     for (const [a, b, fx, fy] of dyn.stops[g.o.id] ?? []) {
       if (t <= a) continue;
       te -= Math.min(t, b) - a;
       if (t < b) face = [fx, fy];
     }
-    const p = patrolPose(g.patrol, patrolClock(te, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    // Attiré par un sifflet : sa ronde est suspendue aussi, le temps du détour.
+    for (const l of dyn.lures[g.o.id] ?? []) {
+      if (t <= l[0]) continue;
+      te -= Math.min(t, l[1]) - l[0];
+      if (t < l[1]) lure = lurePose(l, t, guardSpeed(g.o));
+    }
+    const p = lure ?? patrolPose(g.patrol, patrolClock(te, dyn.alarms, ALARM_GUARD_BOOST), g.o);
     if (face) return { x: p.x, y: p.y, a: Math.atan2(face[1] - p.y, face[0] - p.x), moving: false };
     // Diversion d'un opérateur : le garde regarde derrière lui.
     return dyn.ovr[g.o.id] ? { ...p, a: p.a + Math.PI } : p;

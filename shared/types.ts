@@ -111,6 +111,8 @@ export interface Dyn {
   ovr: Record<string, true>;
   /** gardes arrêtés (baratin, assommé) : [début, fin, x, y du regard] */
   stops: Record<string, [number, number, number, number][]>;
+  /** gardes attirés par un sifflet (ronde suspendue) : détours [début, fin, x0, y0, x1, y1…] */
+  lures: Record<string, number[][]>;
   /** gardes à terre, assommés ou neutralisés (ils ne patrouillent plus : leur corps est un objet) */
   ko: Record<string, true>;
   /** porte de service verrouillée : l'entrée est fermée tant qu'on ne l'a pas crochetée */
@@ -118,5 +120,5 @@ export interface Dyn {
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, ko: {}, sealed: false };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false };
 }

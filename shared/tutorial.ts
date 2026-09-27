@@ -18,6 +18,7 @@ export type TutoAction =
   | 'baratin'
   | 'takedown'
   | 'neutralize'
+  | 'whistle'
   | 'pick'
   | 'drop'
   | 'key'
@@ -63,7 +64,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'guard',
     level: 'tuto_guetteur',
-    outro: 'En vrai casse, restez au van tant que le 🏃 Coureur a besoin de vos yeux : sans vous, il avance à l’aveugle !',
+    outro: 'En vrai casse, restez au van tant que le 🏃 Coureur a besoin de vos yeux : sans vous, il avance à l’aveugle ! Et quand il siffle 📣, les gardes proches accourent vers lui : attendez-les sur leur chemin pour les assommer par derrière.',
     missions: [
       { text: 'Retourner un garde depuis le van', how: 'Cliquez sur l’écho d’un garde (point jaune du scanner) : il se retourne 3 s. Parfait pour laisser passer le 🏃 Coureur.', done: (e) => e.k === 'power' && e.kind === 'guard', allow: ['power:guard'] },
       { text: 'Descendre du van', how: 'E (ou le bouton « Sortir du van », en bas de l’écran), puis ZQSD ou les flèches pour vous déplacer. Vous entrez déguisé 🎭.', done: (e) => e.k === 'switch' && e.field, allow: ['switch'] },
@@ -110,6 +111,7 @@ export const TUTO_STAGES: TutoStage[] = [
       { text: 'Ramasser le badge', how: 'ZQSD ou les flèches pour vous déplacer. Comme en vrai casse, vous ne voyez que les gardes devant vous : l’un fait sa ronde à droite du hall, gardez vos distances. Le badge est dans la salle de gauche : passez dessus.', done: (e) => e.k === 'key', allow: ['key'] },
       { text: 'Voler un objet de valeur', how: 'Le tableau, dans la salle du badge : E devant lui. En équipe, vous seul pouvez voler les objets de valeur, et chacun rapporte gros.', done: (e) => e.k === 'pick' && e.kind === 'valuable', allow: ['pick'] },
       { text: 'Mettre le tableau au van', how: 'Vous ne portez qu’un objet à la fois : sortez le déposer au van, dehors, puis revenez.', done: (e) => e.k === 'secure' && e.kind === 'valuable', allow: ['pick'] },
+      { text: 'Attirer le garde au sifflet', how: 'Rentrez dans le hall et avancez de quelques pas vers le garde, à droite. C : un coup de sifflet, il vient voir ce qui se passe. Éloignez-vous avant qu’il n’arrive : il fouille les lieux quelques secondes, puis retourne à sa ronde. Une seule fois par casse : en équipe, attirez un garde là où le 👁 Guetteur l’attend pour l’assommer.', done: (e) => e.k === 'whistle' && e.guards.length > 0, allow: ['whistle'] },
       { text: 'Ouvrir la porte à badge', how: 'Juste à droite de la salle du badge : E devant la porte de sa couleur.', done: (e) => e.k === 'unlock', allow: ['unlock'] },
       { text: 'Pirater le terminal', how: 'Au fond de la salle, maintenez E devant le terminal : la grille de la salle du coffre s’ouvre 12 s. Filez !', done: (e) => e.k === 'hack', allow: ['hack'] },
       { text: 'Ouvrir le coffre au cadran', how: 'Au coffre, E pour le cadran : ← → pour tourner, Espace au pic de vibration. En équipe, c’est le 🔧 Technicien qui voit les vibrations au van et vous guide à la voix ; seul, vous les voyez vous-même. Au 3e nombre, le coffre s’ouvre… et la police arrive !', done: (e) => e.k === 'vault', allow: ['hack', 'vault'] },

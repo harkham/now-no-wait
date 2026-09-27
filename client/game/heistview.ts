@@ -34,6 +34,7 @@ import {
   VALUABLE_TYPES,
   VAN_ARRIVAL,
   VISION_NEAR,
+  WHISTLE,
 } from '../../shared/constants';
 import {
   BARATIN_LINES,
@@ -728,6 +729,7 @@ export class HeistView {
         keys.push(line(['Dans le dos d’un garde, ', k('E')], `L’assommer (il se relève au bout de ${STUN_TIME} s)`));
         if (this.neutralizeMax()) keys.push(line(['Dans le dos d’un garde, ', k('R')], 'Le neutraliser pour de bon (cachez le corps !)'));
       }
+      if (this.canWhistle()) keys.push(line([k('C')], 'Siffler : les gardes proches viennent voir (consommable)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
       if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince, pour de bon (une fois par casse)'));
       if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : 1 couper une caméra, 2 la détruire, puis clic sur la caméra'));
@@ -1176,6 +1178,10 @@ export class HeistView {
       };
       if (this.runnerLvl() >= RUNNER_TALENT.sprint) skill(0, '💨', 'Sprint', 'Maj', SPRINT_TIME, 'Une fois par manche : vitesse augmentée quelques secondes.');
       if (this.runnerLvl() >= RUNNER_TALENT.ghost) skill(1, '👻', 'Fantôme', 'R', GHOST_TIME, 'Une fois par manche : invisible pour les gardes et les caméras.');
+      if (this.canWhistle()) {
+        const n = this.whistleMax() - (s.wh ?? 0);
+        slots.push({ icon: '📣', name: 'Sifflet', key: 'C', tip: 'Les gardes proches viennent voir d’où vient le bruit, fouillent un moment puis retournent à leur ronde.', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
+      }
       if (this.neutralizeMax()) {
         const n = this.neutralizeMax() - (s.nz ?? 0);
         slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: 'Dans le dos d’un garde, maintenez R : il ne se relèvera pas. Cachez son corps !', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
@@ -1284,6 +1290,7 @@ export class HeistView {
     this.dyn.unlocked = {};
     for (const id of s.unl) this.dyn.unlocked[id] = true;
     this.dyn.stops = s.stops ?? {};
+    this.dyn.lures = s.lures ?? {};
     if (s.dial) this.sigHist.push({ at: performance.now(), sig: s.dial.sig });
     this.dyn.ko = Object.fromEntries((s.ko ?? []).map((id) => [id, true as const]));
     this.dyn.sealed = !!s.sealed;
@@ -1490,6 +1497,14 @@ export class HeistView {
         sound.emp();
         const what = POWER_TEXT[ev.kind] ?? 'neutralise un dispositif';
         this.feed(`🎧 ${isMe ? (POWER_DONE[ev.kind] ?? 'Dispositif neutralisé') : `${this.who(ev.id)} ${what}`} (${POWER_TIME[ev.kind] ?? 0} s)`, 'good');
+        break;
+      }
+      case 'whistle': {
+        sound.whistle();
+        this.scene.fx.ring(ev.x, ev.y, '#ffe07a', 3, 0.7);
+        const n = ev.guards.length;
+        const come = n ? `${n} garde${n > 1 ? 's viennent' : ' vient'} voir` : 'personne n’a entendu';
+        this.feed(`📣 ${this.who(ev.id)} ${isMe ? 'sifflez' : 'siffle'} : ${come}`, n ? 'info' : 'other');
         break;
       }
       case 'takedown': {
@@ -1707,6 +1722,15 @@ export class HeistView {
       net.send({ t: 'act', target: 'kill:' + c.id });
       this.hold = c.id;
     }
+    else if (code === 'KeyC' && this.canWhistle()) {
+      if (me.st !== 0 || this.t < 0 || this.ended) return;
+      if (this.whistleMax() <= (this.snap?.wh ?? 0)) {
+        toast('Plus de sifflet pour ce casse', 'warn');
+        sound.error();
+        return;
+      }
+      net.send({ t: 'whistle' });
+    }
     else if (code === 'KeyF') {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       if (me.emp > 0) net.send({ t: 'emp' });
@@ -1741,6 +1765,16 @@ export class HeistView {
   /** Assommer et neutraliser : le Guetteur seulement (jamais en solo). */
   private canStrike(): boolean {
     return this.crew && this.myPost() === 'guard';
+  }
+
+  /** Sifflet : le Coureur seulement (seul, on l'a toujours). */
+  private canWhistle(): boolean {
+    return !this.crew || this.myPost() === 'runner';
+  }
+
+  /** Coups de sifflet permis par casse (comme le serveur) : un de plus avec le talent du Coureur. */
+  private whistleMax(): number {
+    return WHISTLE + (this.runnerLvl() >= RUNNER_TALENT.whistle ? 1 : 0);
   }
 
   /** Neutralisations permises par casse (comme le serveur) : Guetteur seulement, une de plus avec son talent. */

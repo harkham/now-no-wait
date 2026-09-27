@@ -395,6 +395,9 @@ export class Room {
       case 'emp':
         this.instanceOf(p.id)?.onEmp(p.id);
         return;
+      case 'whistle':
+        this.instanceOf(p.id)?.onWhistle(p.id);
+        return;
       case 'skill':
         this.heist?.onSkill(p.id, m.skill);
         return;

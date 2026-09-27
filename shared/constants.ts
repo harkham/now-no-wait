@@ -93,6 +93,10 @@ export const BODY_SPOT_TIME = 0.4;
 /** Assommé, un garde se relève au bout de ce délai (s) ; neutralisations (garde hors jeu pour de bon) par casse. */
 export const STUN_TIME = 20;
 export const NEUTRALIZE = 1;
+/** Sifflet du Coureur : coups de sifflet par casse, portée (cases à pied) et temps passé à fouiller sur place (s). */
+export const WHISTLE = 1;
+export const WHISTLE_RANGE = 9;
+export const WHISTLE_WAIT = 4;
 /** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). */
 export const SERVICE_PICK = 4;
 export const ALARM_CUT = 5;

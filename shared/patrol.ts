@@ -154,8 +154,13 @@ function smooth(walk: Uint8Array, cells: [number, number][]): [number, number][]
 
 export const DIR_ANGLE = (d: number) => (d * Math.PI) / 4;
 
+/** Vitesse de marche d'un garde (cases/s). */
+export function guardSpeed(g: GuardObj): number {
+  return GUARD_SPEEDS[g.speed] ?? GUARD_SPEEDS[1];
+}
+
 export function buildPatrol(level: Level, g: GuardObj, walk = guardWalkGrid(level)): Patrol {
-  const speed = GUARD_SPEEDS[g.speed] ?? GUARD_SPEEDS[1];
+  const speed = guardSpeed(g);
   const wait = GUARD_WAITS[g.wait] ?? 1;
   const baseAngle = DIR_ANGLE(g.dir);
   const stationary: Patrol = {
@@ -243,6 +248,36 @@ export function patrolPose(p: Patrol, tau: number, home: { x: number; y: number 
   // Pause : coup d'œil à gauche puis à droite.
   const look = Math.sin(u * Math.PI * 2) * 0.7 * Math.min(1, l.dur / 1.5);
   return { x: l.x0, y: l.y0, a: l.a0 + look, moving: false };
+}
+
+/** Chemin de marche d'un garde d'un point à un autre (A* lissé), en points aplatis [x0, y0, x1, y1…], ou null. */
+export function walkPath(walk: Uint8Array, ax: number, ay: number, bx: number, by: number): number[] | null {
+  const cells = astar(walk, Math.floor(ax), Math.floor(ay), Math.floor(bx), Math.floor(by));
+  if (!cells) return null;
+  return [ax, ay, ...smooth(walk, cells).slice(1, -1).flat(), bx, by];
+}
+
+/** Longueur d'un chemin en points aplatis, à partir de l'indice `from`. */
+export function pathLength(pts: number[], from = 0): number {
+  let len = 0;
+  for (let i = from; i + 3 < pts.length; i += 2) len += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+  return len;
+}
+
+/** Garde en détour ([début, fin, x0, y0, x1, y1…]) : il suit le chemin puis, arrivé, regarde autour de lui. */
+export function lurePose(l: number[], t: number, speed: number): Pose {
+  let d = (t - l[0]) * speed;
+  let a = 0;
+  for (let i = 2; i + 3 < l.length; i += 2) {
+    const dx = l[i + 2] - l[i],
+      dy = l[i + 3] - l[i + 1];
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) continue;
+    a = Math.atan2(dy, dx);
+    if (d < len) return { x: l[i] + (dx * d) / len, y: l[i + 1] + (dy * d) / len, a, moving: true };
+    d -= len;
+  }
+  return { x: l[l.length - 2], y: l[l.length - 1], a: a + Math.sin((d / speed) * 2) * 0.9, moving: false };
 }
 
 function smoothstep(u: number) {

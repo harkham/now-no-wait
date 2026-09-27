@@ -193,6 +193,8 @@ export interface HeistSnap {
   ly: Record<string, number>;
   /** gardes arrêtés */
   stops: Dyn['stops'];
+  /** détours des gardes attirés par un sifflet */
+  lures?: Dyn['lures'];
   /** caméras que le Hacker peut encore détruire */
   kill: number;
   /** lasers que le Technicien peut encore couper à la pince */
@@ -205,6 +207,8 @@ export interface HeistSnap {
   stun: Record<string, number>;
   /** gardes neutralisés pour de bon par le Guetteur */
   nz: number;
+  /** coups de sifflet donnés par le Coureur */
+  wh?: number;
   /** casse en chaîne : étapes restantes, brouillages de la police restants (le porteur de la clé reste secret) */
   todo?: StageKey[];
   jam?: number;
@@ -229,6 +233,7 @@ export type HeistEvent =
   | { k: 'lever'; id: string; lever: string; on: boolean }
   | { k: 'hack'; id: string; terminal: string }
   | { k: 'emp'; id: string; x: number; y: number }
+  | { k: 'whistle'; id: string; x: number; y: number; guards: string[] }
   | { k: 'power'; id: string; target: string; kind: string; until: number }
   | { k: 'skill'; id: string; skill: Skill; until: number }
   | { k: 'switch'; id: string; field: boolean }
@@ -339,6 +344,7 @@ export type C2S =
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }
+  | { t: 'whistle' }
   | { t: 'power'; target: string }
   | { t: 'caught'; by: string }
   | { t: 'ping'; c: number }

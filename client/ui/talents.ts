@@ -20,7 +20,7 @@ const BRANCHES: Branch[] = [
       ['Sprint', `Maj : vitesse ×${SPRINT_MULT} pendant ${SPRINT_TIME} s, une fois par manche.`],
       ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
       ['Fantôme', `R : invisible pour les gardes et les caméras pendant ${GHOST_TIME} s, une fois par manche.`],
-      ['Métier', 'Pas de nouveau talent : ce niveau compte pour les bâtiments qui exigent un Coureur expérimenté.'],
+      ['Double sifflet', 'C : un coup de sifflet de plus par casse pour attirer les gardes proches (un seul sans ce talent).'],
     ],
   },
   {

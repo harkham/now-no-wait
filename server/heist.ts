@@ -34,6 +34,9 @@ import {
   TERMINAL_ACTIVE,
   TERMINAL_HACK,
   VAULT_TIME,
+  WHISTLE,
+  WHISTLE_RANGE,
+  WHISTLE_WAIT,
 } from '../shared/constants';
 import {
   behindGuard,
@@ -52,6 +55,7 @@ import {
   type StageKey,
 } from '../shared/crew';
 import { cloneLevel } from '../shared/level';
+import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
@@ -195,6 +199,8 @@ export class HeistInstance {
   /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par le Guetteur */
   private stuns: Record<string, number> = {};
   neutralized = 0;
+  /** coups de sifflet donnés par le Coureur */
+  whistled = 0;
   /** complices restés dans le bâtiment au départ du van */
   left = 0;
   /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
@@ -697,6 +703,7 @@ export class HeistInstance {
       }
       if (!(p.dg > 0)) return this.deny(p, striker ? 'Il vous voit ! Passez dans son dos pour l’assommer' : 'Seul le Guetteur peut assommer un garde');
       if (this.baratins[target]) return;
+      if (this.lureHome(target)) return this.deny(p, 'Il a entendu quelque chose : il ne vous écoute pas');
       if ((this.baratinCd[target] ?? 0) > t) return this.deny(p, 'Ce garde se méfie de vous maintenant… essayez-en un autre');
       p.act = { target, p: 0 };
       this.baratins[target] = p.info.id;
@@ -761,6 +768,35 @@ export class HeistInstance {
     if (p.sk[i] || this.runnerLvl(p) < RUNNER_TALENT[skill]) return;
     p.sk[i] = this.t + (skill === 'sprint' ? SPRINT_TIME : GHOST_TIME);
     this.emit({ k: 'skill', id, skill, until: p.sk[i] });
+  }
+
+  /** Sifflet du Coureur (consommable) : les gardes à portée de voix viennent voir, fouillent un moment puis retournent à leur ronde. */
+  onWhistle(id: string) {
+    const p = this.players.get(id);
+    if (!p || !this.running() || p.st !== 0 || this.tutoBlock(id, 'whistle')) return;
+    if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur a un sifflet');
+    if (this.whistled >= this.whistleMax(p)) return this.deny(p, 'Plus de sifflet pour ce casse');
+    const t = this.t;
+    const guards: string[] = [];
+    for (const g of this.world.guards) {
+      const gid = g.o.id;
+      if (this.dyn.ko[gid] || this.baratins[gid]) continue;
+      const q = this.world.guardPose(g, t, this.dyn);
+      const go = walkPath(this.world.walk, q.x, q.y, p.x, p.y);
+      if (!go || pathLength(go) > WHISTLE_RANGE) continue;
+      // Déjà attiré : il retournera au point de sa ronde qu'il avait quitté.
+      const [hx, hy] = this.lureHome(gid) ?? [q.x, q.y];
+      const back = walkPath(this.world.walk, p.x, p.y, hx, hy);
+      if (!back) continue;
+      this.cutLures(gid, t);
+      const v = guardSpeed(g.o);
+      const t1 = t + pathLength(go) / v + WHISTLE_WAIT;
+      (this.dyn.lures[gid] ??= []).push([t, t1, ...go], [t1, t1 + pathLength(back) / v, ...back]);
+      guards.push(gid);
+    }
+    // Entraînement : le sifflet ne s'épuise pas, pour réessayer si personne n'a entendu.
+    if (this.tuto < 0) this.whistled++;
+    this.emit({ k: 'whistle', id, x: p.x, y: p.y, guards });
   }
 
   onEmp(id: string) {
@@ -1168,8 +1204,17 @@ export class HeistInstance {
     // Le porteur de la clé du coffre : elle tombe par terre, à ramasser.
     const key = gid === this.keyGuard && this.todo.has('key');
     if (key) this.dropKey(x, y);
+    const home = this.lureHome(gid);
     if (kill) this.neutralized++;
-    else {
+    else if (home) {
+      // Attiré par un sifflet : il se relève où il est tombé, puis retourne à sa ronde.
+      this.cutLures(gid, t);
+      const g = this.world.guards.find((x) => x.o.id === gid)!;
+      const back = walkPath(this.world.walk, x, y, home[0], home[1]) ?? [x, y, home[0], home[1]];
+      const up = t + STUN_TIME;
+      this.dyn.lures[gid].push([t, up, x, y], [up, up + pathLength(back) / guardSpeed(g.o), ...back]);
+      this.stuns[gid] = up;
+    } else {
       // Ronde suspendue pendant qu'il est à terre : il la reprend là où il est tombé.
       const stops = (this.dyn.stops[gid] ??= []);
       for (const st of stops) st[1] = Math.min(st[1], t);
@@ -1186,6 +1231,24 @@ export class HeistInstance {
     delete this.dyn.ko[gid];
     this.items = this.items.filter((i) => i.id !== 'body:' + gid);
     this.emit({ k: 'wake', guard: gid });
+  }
+
+  /** Point de ronde où revient un garde attiré par un sifflet, ou null s'il fait sa ronde. */
+  private lureHome(gid: string): [number, number] | null {
+    const l = this.dyn.lures[gid]?.at(-1);
+    return l && l[1] > this.t ? [l[l.length - 2], l[l.length - 1]] : null;
+  }
+
+  /** Détour interrompu à l'instant t : le garde s'arrête là où il est. */
+  private cutLures(gid: string, t: number) {
+    const ls = this.dyn.lures[gid]?.filter((l) => l[0] < t) ?? [];
+    for (const l of ls) l[1] = Math.min(l[1], t);
+    this.dyn.lures[gid] = ls;
+  }
+
+  /** Coups de sifflet permis par casse : un de plus avec le talent du Coureur. */
+  private whistleMax(p: HP): number {
+    return WHISTLE + (this.runnerLvl(p) >= RUNNER_TALENT.whistle ? 1 : 0);
   }
 
   /** Neutralisations permises par casse (Guetteur seulement) : une de plus avec son talent. */
@@ -1298,12 +1361,14 @@ export class HeistInstance {
       van: [...this.operators.keys()],
       ly: this.layers,
       stops: this.dyn.stops,
+      lures: this.dyn.lures,
       kill: this.camKills,
       pince: this.laserCuts,
       dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       ko: Object.keys(this.dyn.ko),
       stun: this.stuns,
       nz: this.neutralized,
+      wh: this.whistled,
       todo: [...this.todo],
       jam: this.jams,
       sealed: this.dyn.sealed,

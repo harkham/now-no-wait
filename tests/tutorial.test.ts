@@ -185,7 +185,7 @@ test('entraînement du Technicien : laser et grille depuis le van, porte de serv
     assert.equal(h.done, 1);
   }));
 
-test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, terminal, cadran, diamant, levier, retour au van', () =>
+test('entraînement du Coureur : badge, objet de valeur au van, sifflet, porte à badge, terminal, cadran, diamant, levier, retour au van', () =>
   withClock(() => {
     const n = TUTO_STAGES.length - 1;
     const level = presetLevel(TUTO_STAGES[n].level);
@@ -230,6 +230,15 @@ test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, 
     out();
     assert.ok(h.items.find((i) => i.k === 'valuable')!.sec, 'tableau au van');
     assert.equal(h.done, 0);
+    // Trop loin du garde : personne n'entend, et le sifflet ne s'épuise pas à l'entraînement.
+    h.onWhistle('me');
+    assert.equal(h.tutoDone.filter(Boolean).length, 3, 'personne n’a entendu');
+    const g = h.world.guards[0];
+    const gp = h.world.guardPose(g, h.t, h.dyn);
+    p.x = gp.x - 4;
+    p.y = gp.y;
+    h.onWhistle('me');
+    assert.ok(h.dyn.lures[g.o.id]?.length, 'le garde vient voir');
     act(h.world.lockdoors[0].id);
     assert.ok(h.dyn.unlocked[h.world.lockdoors[0].id], 'porte à badge ouverte');
     act(h.world.terminals[0].id);

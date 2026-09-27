@@ -265,6 +265,11 @@ class Sound {
     const t = this.ctx?.currentTime ?? 0;
     [67, 71, 74, 79].forEach((n, i) => this.tone(mtof(n), 0.2, { type: 'triangle', gain: 0.09, when: t + i * 0.06 }));
   }
+  whistle() {
+    const t = this.ctx?.currentTime ?? 0;
+    this.tone(2100, 0.16, { type: 'sine', gain: 0.1, to: 2800 });
+    this.tone(2800, 0.32, { type: 'sine', gain: 0.1, to: 2000, when: t + 0.17 });
+  }
   emp() {
     this.tone(1400, 0.5, { type: 'sawtooth', gain: 0.08, to: 50, lp: 3000 });
     this.noise(0.5, { type: 'highpass', freq: 1500, gain: 0.12 });

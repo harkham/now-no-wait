@@ -1,9 +1,10 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME } from '../shared/constants';
+import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
-import { createBaseLevel } from '../shared/level';
+import { createBaseLevel, idx } from '../shared/level';
+import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, POSTS, RUNNER } from '../shared/roles';
@@ -380,6 +381,80 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     gu.info.lvl = 3;
     h.onAct('gu', 'kill:' + g2.o.id);
     assert.equal(h.players.get('gu')!.act?.target, 'kill:' + g2.o.id, 'Coup double : une de plus');
+  }));
+
+/** Place le Coureur à quelques cases (à pied) d'un garde, à portée de sifflet. */
+function nearGuard(h: HeistInstance, gid: string) {
+  const g = h.world.guards.find((x) => x.o.id === gid)!;
+  const q = h.world.guardPose(g, h.t, h.dyn);
+  for (let r = 3; r <= 5; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const x = Math.floor(q.x) + dx,
+          y = Math.floor(q.y) + dy;
+        if (!h.world.walk[idx(x, y)]) continue;
+        const path = walkPath(h.world.walk, q.x, q.y, x + 0.5, y + 0.5);
+        if (!path || pathLength(path) < 3) continue;
+        const run = h.players.get('run')!;
+        run.x = x + 0.5;
+        run.y = y + 0.5;
+        return { g, q, walk: pathLength(path) / guardSpeed(g.o) };
+      }
+  throw new Error('pas de case libre près du garde');
+}
+
+test('sifflet : le Coureur seulement, une fois par casse (deux avec le talent) ; le garde vient, fouille, puis reprend sa ronde', () =>
+  withClock(() => {
+    const { h, advance, enter, events } = heist();
+    const run = h.players.get('run')!;
+    advance(1);
+    const gid = h.world.guards[0].o.id;
+    const { g, q, walk } = nearGuard(h, gid);
+    const gu = enter('gu');
+    [gu.x, gu.y] = [run.x, run.y];
+    h.onWhistle('gu');
+    assert.equal(h.whistled, 0, 'le Guetteur n’a pas de sifflet');
+    h.onWhistle('run');
+    assert.equal(h.whistled, WHISTLE);
+    const ev = events.find((e) => e.k === 'whistle');
+    assert.ok(ev && ev.k === 'whistle' && ev.guards.includes(gid), 'le garde a entendu');
+    advance(walk + 0.3);
+    let pose = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(pose.x - run.x, pose.y - run.y) < 0.2, 'il est venu jusqu’au sifflet');
+    assert.equal(pose.moving, false, 'il fouille sur place');
+    h.onWhistle('run');
+    assert.equal(h.whistled, WHISTLE, 'plus de sifflet');
+    run.info.lvl = 5;
+    advance(0.1);
+    h.onWhistle('run');
+    assert.equal(h.whistled, WHISTLE + 1, 'Double sifflet : un de plus');
+    // Le détour fini, il est revenu là où il avait quitté sa ronde, et la reprend sans à-coup.
+    const end = h.dyn.lures[gid].at(-1)![1];
+    const before = h.world.guardPose(g, end - 1e-6, h.dyn);
+    const after = h.world.guardPose(g, end + 1e-6, h.dyn);
+    assert.ok(Math.hypot(before.x - q.x, before.y - q.y) < 1e-3, 'de retour au point de départ');
+    assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 1e-3, 'la ronde reprend là');
+    assert.ok(end < h.t + 2 * walk + WHISTLE_WAIT + 1);
+  }));
+
+test('sifflet puis assommé : le garde se relève où il est tombé, puis retourne à sa ronde', () =>
+  withClock(() => {
+    const { h, advance } = heist();
+    advance(1);
+    const gid = h.world.guards[0].o.id;
+    const { g, q, walk } = nearGuard(h, gid);
+    h.onWhistle('run');
+    advance(walk / 2);
+    const fell = h.world.guardPose(g, h.t, h.dyn);
+    (h as unknown as { takedown: (g: string, x: number, y: number, by: string, kill: boolean) => void }).takedown(gid, fell.x, fell.y, 'gu', false);
+    advance(STUN_TIME - 1);
+    let pose = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(pose.x - fell.x, pose.y - fell.y) < 1e-3, 'à terre là où il est tombé');
+    advance(1.2);
+    assert.ok(!h.dyn.ko[gid], 'relevé');
+    const end = h.dyn.lures[gid].at(-1)![1];
+    const back = h.world.guardPose(g, end - 1e-6, h.dyn);
+    assert.ok(Math.hypot(back.x - q.x, back.y - q.y) < 1e-3, 'retourné à sa ronde');
   }));
 
 test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien', () =>
