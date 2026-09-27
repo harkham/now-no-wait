@@ -151,6 +151,36 @@ export class DesignScreen implements Screen {
     this.editor.render((now - this.t0) / 1000, dt);
   }
 
+  /** Suppression d'un plan sauvegardé, après confirmation. */
+  private askDelete(key: string, name: string) {
+    const close = modal(
+      h(
+        'div',
+        null,
+        h('h2', null, 'Supprimer le plan ?'),
+        h('p', null, `« ${name} » ne sera plus jouable dans les parties. C’est définitif.`),
+        h(
+          'div',
+          { class: 'row', style: { justifyContent: 'flex-end', marginTop: '18px' } },
+          h('button', { class: 'btn', onclick: () => close() }, 'Annuler'),
+          h(
+            'button',
+            {
+              class: 'btn danger',
+              onclick: () => {
+                net.send({ t: 'delplan', key });
+                close();
+              },
+            },
+            icon('trash'),
+            'Supprimer',
+          ),
+        ),
+      ),
+      { width: 'min(480px, 92vw)' },
+    );
+  }
+
   /** Nom sous lequel sauvegarder le plan (remplace un plan du même nom). */
   private askSave() {
     const input = h('input', { class: 'input', maxlength: 32, value: store.room?.plan.name ?? '', placeholder: 'Nom du plan', spellcheck: 'false' }) as HTMLInputElement;
@@ -396,8 +426,8 @@ export class DesignScreen implements Screen {
       h(
         'div',
         { class: 'presets' },
-        ...[...PRESETS, ...(store.room?.catalog ?? []).filter((c) => c.key.startsWith('plan:')).map((c) => ({ key: c.key, name: c.name }))].map((p) =>
-          h(
+        ...[...PRESETS, ...(store.room?.catalog ?? []).filter((c) => c.key.startsWith('plan:')).map((c) => ({ key: c.key, name: c.name, mine: c.mine }))].map((p) => {
+          const load = h(
             'button',
             {
               class: 'btn small',
@@ -431,8 +461,10 @@ export class DesignScreen implements Screen {
             },
             icon(p.key === 'vide' ? 'template' : p.key.startsWith('plan:') ? 'save' : 'map'),
             p.name,
-          ),
-        ),
+          );
+          if (!('mine' in p) || !p.mine) return load;
+          return h('div', { class: 'preset-row' }, load, h('button', { class: 'btn small icon danger', 'data-tip': 'Supprimer ce plan', onclick: () => this.askDelete(p.key, p.name) }, icon('trash')));
+        }),
       ),
     );
     box.scrollTop = scroll;

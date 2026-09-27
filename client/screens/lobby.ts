@@ -45,7 +45,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [`Niveau ${c.n}`, reqChips(c.req)].filter(Boolean).join(' · ') : 'Hors campagne · tuto à 4'),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? reqChips(c.req) : 'Hors campagne · tuto à 4'),
       ),
     ),
   );
@@ -64,13 +64,13 @@ const ROLE_DETAILS: Record<Post, [string, string][]> = {
   ],
   hacker: [
     ['Au van :', 'voit toutes les caméras.'],
-    ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe et détruit les caméras, brouille la police pendant la fuite.'],
+    ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe les caméras et en détruit une, brouille la police pendant la fuite.'],
     ['Contrat :', 'copier les fichiers du serveur.'],
   ],
   tech: [
     ['Au van :', 'voit les lasers (clic : laser coupé ou grille ouverte 5 s) et les vibrations du cadran : il guide le Coureur jusqu’aux bons nombres.'],
-    ['Dedans :', 'crochète la porte de service pour que l’équipe entre, coupe les lasers à la pince.'],
-    ['Contrat :', 'couper 2 lasers à la pince.'],
+    ['Dedans :', 'crochète la porte de service pour que l’équipe entre, coupe un laser à la pince, pour de bon (une fois par casse).'],
+    ['Contrat :', 'couper un laser à la pince.'],
   ],
 };
 

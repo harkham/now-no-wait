@@ -1,6 +1,6 @@
 // Mécaniques d'équipe : « van ou terrain », Leurre déguisé, local technique, pince,
 // coffre à combinaison et radio des gardes. Données partagées client / serveur.
-import { GUARD_FOV } from './constants';
+import { GUARD_FOV, LASER_CUTS } from './constants';
 import { ALL_LAYERS, LAYER, POST_LAYER, postLayers, RUNNER, type Post } from './roles';
 
 /** Mécaniques actives sur un bâtiment (introduites progressivement dans la campagne). */
@@ -65,7 +65,7 @@ export function crewContracts(posts: (Post | undefined)[], level: { guards: numb
   const out: Partial<Record<ContractPost, number>> = {};
   if (posts.includes('guard') && level.guards > 0) out.guard = Math.min(2, level.guards);
   if (posts.includes('hacker') && level.consoles > 0) out.hacker = 1;
-  if (posts.includes('tech') && level.lasers > 0) out.tech = Math.min(2, level.lasers);
+  if (posts.includes('tech') && level.lasers > 0) out.tech = Math.min(LASER_CUTS, level.lasers);
   return out;
 }
 

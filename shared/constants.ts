@@ -77,6 +77,8 @@ export const CRED_DECAY = 0.45;
 export const RESTRICTED_RANGE = 3;
 /** Pince du Technicien : couper un laser, caler une grille ouverte (s). */
 export const CUT_TIME = 2.5;
+/** Pince : lasers coupés pour de bon par casse. */
+export const LASER_CUTS = 1;
 export const WEDGE_TIME = 1.5;
 /** Local technique : recharge des pouvoirs à la console (s), caméras détruites par casse. */
 export const CONSOLE_COOLDOWN = 6;

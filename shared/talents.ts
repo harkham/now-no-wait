@@ -27,11 +27,11 @@ export function emptyTalents(): Record<Post, number> {
   return { runner: 0, guard: 0, hacker: 0, tech: 0 };
 }
 
-/** Achat du niveau suivant d'un poste : nouvelle progression, ou la raison du refus. */
-export function buyTalent(p: Progress, post: Post): Progress | string {
+/** Achat du niveau suivant d'un poste : nouvelle progression, ou la raison du refus. Gratuit en mode développeur. */
+export function buyTalent(p: Progress, post: Post, free = false): Progress | string {
   const lvl = p.talents[post];
   if (lvl >= MAX_TALENT) return 'Niveau maximum atteint';
-  const cost = TALENT_COST[lvl];
+  const cost = free ? 0 : TALENT_COST[lvl];
   if (p.money < cost) return 'Pas assez d’argent';
   return { ...p, money: p.money - cost, talents: { ...p.talents, [post]: lvl + 1 } };
 }

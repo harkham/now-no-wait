@@ -43,6 +43,18 @@ export function getProgress(profile: string): Progress {
 export function setProgress(profile: string, p: Progress) {
   const data = all();
   data[profile] = { money: p.money, wins: p.wins, talents: { ...p.talents } };
+  write(data);
+}
+
+/** Oublie toute la progression d'un profil (réinitialisation du joueur). */
+export function deleteProgress(profile: string) {
+  const data = all();
+  if (!(profile in data)) return;
+  delete data[profile];
+  write(data);
+}
+
+function write(data: Record<string, Progress>) {
   const f = file();
   try {
     fs.mkdirSync(path.dirname(f), { recursive: true });

@@ -9,6 +9,8 @@ export interface SavedPlan {
   id: string;
   name: string;
   author: string;
+  /** profil de l'auteur : lui seul (ou le mode développeur) peut supprimer le plan */
+  owner?: string;
   savedAt: number;
   level: Level;
 }
@@ -43,20 +45,34 @@ export function getPlan(id: string): SavedPlan | undefined {
 }
 
 /** Enregistre un plan ; un plan du même nom est remplacé. */
-export function savePlan(name: string, author: string, level: Level): SavedPlan {
+export function savePlan(name: string, author: string, level: Level, owner?: string): SavedPlan {
   const plans = listPlans();
   const same = plans.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
-  const plan: SavedPlan = { id: same >= 0 ? plans[same].id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, author, savedAt: Date.now(), level: cloneLevel(level) };
+  const plan: SavedPlan = { id: same >= 0 ? plans[same].id : Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, author, owner, savedAt: Date.now(), level: cloneLevel(level) };
   if (same >= 0) plans[same] = plan;
   else {
     if (plans.length >= MAX_PLANS) throw new Error('Trop de plans sauvegardés');
     plans.push(plan);
   }
+  write(plans);
+  return plan;
+}
+
+/** Supprime un plan ; false s'il n'existe pas. */
+export function deletePlan(id: string): boolean {
+  const plans = listPlans();
+  const i = plans.findIndex((p) => p.id === id);
+  if (i < 0) return false;
+  plans.splice(i, 1);
+  write(plans);
+  return true;
+}
+
+function write(plans: SavedPlan[]) {
   const f = file();
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f + '.tmp', JSON.stringify(plans));
   fs.renameSync(f + '.tmp', f);
-  return plan;
 }
 
 /** Pour les tests : oublie le cache (changement de CT_DATA). */

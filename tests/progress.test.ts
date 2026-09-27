@@ -9,7 +9,7 @@ import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/
 import type { S2C } from '../shared/protocol';
 import { buyTalent, emptyTalents, MAX_TALENT, missing, reqText, TALENT_COST } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
-import { getProgress, resetProgressCache } from '../server/progress';
+import { deleteProgress, getProgress, resetProgressCache, setProgress } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
 
 process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-progress-'));
@@ -183,5 +183,32 @@ test('deux onglets du même navigateur : deux joueurs, une seule progression', (
     assert.ok(c.progress.money > 0);
   } finally {
     Date.now = realNow;
+  }
+});
+
+test('mode développeur : talents gratuits, sans toucher à l’argent gagné', () => {
+  const p = { ...emptyProgress(), money: 1000 };
+  assert.equal(buyTalent(p, 'tech'), 'Pas assez d’argent');
+  const q = buyTalent(p, 'tech', true);
+  assert.ok(typeof q !== 'string');
+  assert.equal(q.money, 1000);
+  assert.equal(q.talents.tech, 1);
+});
+
+test('réinitialisation : la progression du profil est effacée, celle des autres reste', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-reset-'));
+  const before = process.env.CT_DATA;
+  process.env.CT_DATA = dir;
+  try {
+    resetProgressCache();
+    setProgress('moi', { money: 5, wins: 2, talents: { ...emptyTalents(), guard: 3 } });
+    setProgress('autre', { money: 7, wins: 1, talents: emptyTalents() });
+    deleteProgress('moi');
+    resetProgressCache();
+    assert.deepEqual(getProgress('moi'), emptyProgress());
+    assert.equal(getProgress('autre').money, 7);
+  } finally {
+    process.env.CT_DATA = before;
+    resetProgressCache();
   }
 });

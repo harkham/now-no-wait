@@ -93,7 +93,7 @@ test('étapes et contrats : seulement ceux des postes présents dans l’équipe
   assert.deepEqual(chainStages(['guard', 'hacker', 'tech'], lv), ['service', 'alarm', 'key']);
   assert.deepEqual(chainStages(['guard', 'hacker'], lv), ['alarm', 'key'], 'sans Technicien, la porte de service est ouverte');
   assert.deepEqual(chainStages(['hacker'], { ...lv, consoles: 0 }), [], 'sans console, pas d’alarme à couper');
-  assert.deepEqual(crewContracts(['guard', 'hacker', 'tech'], lv), { guard: 2, hacker: 1, tech: 2 });
+  assert.deepEqual(crewContracts(['guard', 'hacker', 'tech'], lv), { guard: 2, hacker: 1, tech: 1 });
   assert.deepEqual(crewContracts(['tech'], { ...lv, lasers: 1 }), { tech: 1 });
 });
 
@@ -265,17 +265,16 @@ test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; 
     h.onConsole('ha', 'files');
     advance(FILES_TIME + 0.3);
     assert.ok(events.some((e) => e.k === 'contract' && e.post === 'hacker'));
-    // Lasers : deux coupés à la pince.
-    for (const la of h.world.lasers.slice(0, 2)) {
-      at('te', la.o.id);
-      h.onAct('te', la.o.id);
-      advance(3);
-    }
+    // Laser : un coupé à la pince (une seule par casse).
+    const la = h.world.lasers[0].o.id;
+    at('te', la);
+    h.onAct('te', la);
+    advance(3);
     assert.ok(events.some((e) => e.k === 'contract' && e.post === 'tech'));
     // Assommer n'est pas faire les poches.
     knockOut('gu', h.world.guards[1].o.id);
     assert.equal(h.pockets.size, 0);
-    assert.deepEqual(h.snapshot().ct, { guard: [0, 2], hacker: [1, 1], tech: [2, 2] });
+    assert.deepEqual(h.snapshot().ct, { guard: [0, 2], hacker: [1, 1], tech: [1, 1] });
     const res = h.result();
     assert.deepEqual(res.contracts?.sort(), ['hacker', 'tech']);
     const { lines } = scoreHeist(res, 240, true);

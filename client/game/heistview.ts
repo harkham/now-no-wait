@@ -10,6 +10,7 @@ import {
   CRED_DECAY,
   EMP_CHARGES,
   FOREVER,
+  LASER_CUTS,
   ESCAPE_TIME,
   GUARD_FEEL,
   GUARD_TOUCH,
@@ -224,6 +225,9 @@ export class HeistView {
     this.buildHud();
     // Entraînement : un mot d'accueil au tout premier rôle (pas à la reconnexion en cours de route).
     if (info.tuto === 0 && !this.went) this.showWelcome();
+    // Rôle suivant : on dit clairement lequel on quitte et lequel on prend (pas quand on recommence le même).
+    else if (info.tuto && !this.went && info.tuto !== tutoAnnounced) this.showNextRole();
+    if (info.tuto !== undefined) tutoAnnounced = info.tuto;
     const robber = info.role === 'robber' && info.players.some((p) => p.id === store.me);
     if (robber) {
       const i = info.players.findIndex((p) => p.id === store.me);
@@ -598,7 +602,7 @@ export class HeistView {
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
     if (f.radio && this.crew) lines.push('📻 Radio : repéré par un garde, le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.');
     lines.push(this.crew ? '💫 Seul le Guetteur assomme : dans le dos d’un garde, il maintient E… puis cachez le corps : s’il est découvert, le casse est raté.' : '💫 Dans le dos d’un garde, maintenez E pour l’assommer… puis cachez le corps : s’il est découvert, le casse est raté.');
-    if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe les lasers à la pince… mais au van, plus personne ne voit.');
+    if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
@@ -646,6 +650,27 @@ export class HeistView {
     );
   }
 
+  /** Entraînement : fenêtre de changement de rôle, au départ de chaque rôle après le premier. */
+  private showNextRole() {
+    const i = this.info.tuto!;
+    const prev = POST_INFO[TUTO_STAGES[i - 1].post];
+    const cur = POST_INFO[TUTO_STAGES[i].post];
+    let close = () => {};
+    close = modal(
+      h(
+        'div',
+        null,
+        h('div', { class: 'kicker', style: { color: cur.color } }, `Entraînement ${i + 1}/${TUTO_STAGES.length}`),
+        h('h2', null, `Nouveau rôle : ${cur.emoji} ${cur.name}`),
+        h('p', null, `Fini le ${prev.emoji} ${prev.name} : vous êtes maintenant le ${cur.emoji} ${cur.name}.`),
+        h('p', null, cur === RUNNER_INFO ? cur.perk : `Au van, vous voyez ${cur.sees}. ${cur.perk}`),
+        h('p', null, 'Vos nouvelles missions s’affichent en haut à droite. Tab pour revoir vos commandes.'),
+        h('button', { class: 'btn primary', onclick: () => close() }, 'C’est parti !'),
+      ),
+      { width: '560px' },
+    );
+  }
+
   /** Fenêtre « Mon rôle » : carte de rôle (selon sa place du moment), mécaniques du bâtiment, commandes. */
   private showRole() {
     if (this.info.role === 'spectator') return;
@@ -660,7 +685,7 @@ export class HeistView {
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
       if (!this.crew || post === 'guard') keys.push(line(['Dans le dos d’un garde, ', k('E')], 'L’assommer (cachez le corps !)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
-      if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince'));
+      if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince, pour de bon (une fois par casse)'));
       if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : 1 couper une caméra, 2 la détruire, puis clic sur la caméra'));
       if (this.features.field && post) keys.push(line(['Sur le trottoir, ', k('E')], 'Remonter dans le van'));
       if (this.layers === ALL_LAYERS) keys.push(line([k('F')], 'Brouilleur : coupe caméras et lasers alentour'));
@@ -1136,6 +1161,10 @@ export class HeistView {
         const kill = s.kill ?? 0;
         slots.push({ icon: '📷', name: 'Couper une caméra', key: '1', tip: `Choisissez ce pouvoir, puis clic sur une caméra : coupée ${POWER_TIME.camera} s. Recharge commune avec la destruction : ${CONSOLE_COOLDOWN} s.`, ...cd, pick: () => this.pickCamPower('cut'), sel: this.camPower === 'cut' });
         slots.push({ icon: '💥', name: 'Détruire une caméra', key: '2', tip: `Choisissez ce pouvoir, puis clic sur une caméra : éteinte pour tout le casse. ${CAM_DESTROY > 1 ? `${CAM_DESTROY} fois` : 'Une fois'} par casse ; recharge commune avec la coupure.`, ...(kill > 0 ? { ...cd, text: cd.state === 'ready' ? `×${kill}` : cd.text } : { frac: 0, text: 'Utilisé', state: 'used' as const }), pick: () => this.pickCamPower('destroy'), sel: this.camPower === 'destroy' });
+      }
+      if (this.crew && this.postOf(store.me) === 'tech' && this.world.lasers.length) {
+        const n = s.pince ?? 0;
+        slots.push({ icon: '✂️', name: 'Pince', key: 'E', tip: `Près d’un bout de laser, maintenez E : coupé pour tout le casse. ${LASER_CUTS > 1 ? `${LASER_CUTS} fois` : 'Une fois'} par casse.`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.plugged && s.esc && (s.jam ?? 0) > 0) slots.push({ icon: '📵', name: 'Brouiller la police', tip: 'Bouton de la console : la police arrive 10 s plus tard.', frac: 1, text: `×${s.jam}`, state: 'ready' });
       const skill = (i: 0 | 1, icon: string, name: string, key: string, dur: number, tip: string) => {
@@ -2040,7 +2069,11 @@ export class HeistView {
             [la.x1, la.y1],
             [la.x2, la.y2],
           ])
-            cands.push({ id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Couper le laser à la pince', hold: true });
+            cands.push(
+              (s.pince ?? 0) > 0
+                ? { id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Couper le laser à la pince (pour de bon)', hold: true }
+                : { id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Plus de pince : un seul laser coupé pour de bon par casse', hold: false, deny: true },
+            );
         }
         for (const g of w.gates)
           if ((s.pw[g.id] ?? 0) < FOREVER && w.gateOpen(g, this.dyn)) cands.push({ id: g.id, x: g.x + 0.5, y: g.y + 0.5, r: INTERACT_RANGE + 0.2, label: 'Caler la grille ouverte', hold: true });
@@ -2258,6 +2291,9 @@ function dialFace(): HTMLElement {
   svg.append(rot, el('path', { d: 'M100 2 L92 16 L108 16 Z', class: 'dial-mark' }));
   return h('div', { class: 'dial' }, svg as unknown as HTMLElement, h('div', { class: 'dial-num' }, '00'));
 }
+
+/** Entraînement : dernier rôle annoncé (pour ne pas réannoncer un rôle que l'on recommence). */
+let tutoAnnounced = -1;
 
 const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra', laser: 'un laser' };
 const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };

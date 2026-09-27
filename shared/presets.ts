@@ -558,7 +558,7 @@ PRESET_SPECS.initiation = {
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
     [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
     [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
-    [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-les à la pince (E, votre contrat). Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
+    [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-en un à la pince (E, une seule fois par casse : votre contrat) ; l’autre, depuis le van. Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
     // Local technique
     [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Touche 1 puis clic sur une caméra : coupée. Touche 2 : détruite pour de bon (une seule fois). Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],

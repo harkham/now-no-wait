@@ -55,6 +55,8 @@ export interface CatalogEntry {
   req?: Requirement;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
+  /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
+  mine?: boolean;
 }
 
 export interface RoomState {
@@ -191,6 +193,8 @@ export interface HeistSnap {
   stops: Dyn['stops'];
   /** caméras que le Hacker peut encore détruire */
   kill: number;
+  /** lasers que le Technicien peut encore couper à la pince */
+  pince: number;
   /** coffre à cadran : nombres trouvés, position du cadran, vibration captée ; null sans cadran */
   dial: { n: number; v: number; sig: number } | null;
   /** appel radio en cours : joueur interpellé, garde, fin du délai, réponses proposées */
@@ -321,6 +325,7 @@ export type C2S =
   | { t: 'preset'; key: string }
   | { t: 'pick'; key: string }
   | { t: 'save'; name: string }
+  | { t: 'delplan'; key: string }
   | { t: 'cursor'; x: number; y: number; tool: string }
   | { t: 'ready'; ready: boolean }
   | { t: 'test'; action: 'start' | 'join' | 'leave' }

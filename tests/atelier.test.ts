@@ -52,3 +52,34 @@ test('Atelier : sauvegarde refusée sans test réussi, acceptée ensuite, jouabl
   game.handle(b, { t: 'pick', key: 'plan:nexistepas' });
   assert.equal(game.levelKey, entry!.key);
 });
+
+test('Atelier : seul l’auteur (ou le mode développeur) supprime un plan', () => {
+  const plans = () => JSON.parse(fs.readFileSync(path.join(dir, 'plans.json'), 'utf8')) as { name: string }[];
+  const save = (session: string, name: string, dev = false) => {
+    const at = new Room('A' + session, 'atelier');
+    const p = at.join(session, session, 0, new FakeWS() as never, dev) as SPlayer;
+    at.handle(p, { t: 'preset', key: 'musee' });
+    at.plan.validated = at.plan.version;
+    at.handle(p, { t: 'save', name });
+    return { at, p };
+  };
+  const carol = save('carol', 'Plan de Carol');
+  const key = carol.at.state().catalog.find((c) => c.name === 'Plan de Carol')!.key;
+  assert.equal(carol.at.state().catalog.find((c) => c.key === key)!.mine, true, 'son plan : supprimable');
+  // Un autre joueur : ni bouton, ni suppression.
+  const dave = save('dave', 'Plan de Dave');
+  assert.ok(!dave.at.state().catalog.find((c) => c.key === key)!.mine);
+  dave.at.handle(dave.p, { t: 'delplan', key });
+  assert.ok(plans().some((p) => p.name === 'Plan de Carol'), 'refusé');
+  // L'auteur le supprime.
+  carol.at.handle(carol.p, { t: 'delplan', key });
+  assert.ok(!plans().some((p) => p.name === 'Plan de Carol'));
+  assert.ok(!carol.at.state().catalog.some((c) => c.key === key), 'retiré du catalogue');
+  // Le mode développeur supprime n'importe quel plan.
+  const dev = new Room('ADEV', 'atelier');
+  const d = dev.join('eve', 'Eve', 0, new FakeWS() as never, true) as SPlayer;
+  const daveKey = dev.state().catalog.find((c) => c.name === 'Plan de Dave')!.key;
+  assert.equal(dev.state().catalog.find((c) => c.key === daveKey)!.mine, true);
+  dev.handle(d, { t: 'delplan', key: daveKey });
+  assert.ok(!plans().some((p) => p.name === 'Plan de Dave'));
+});

@@ -113,7 +113,7 @@ class Store {
   /** Achète le niveau suivant d'un poste ; renvoie la raison d'un refus. */
   async buyTalent(post: Post): Promise<string | null> {
     try {
-      const r = await fetch('/api/talent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile, post }) });
+      const r = await fetch('/api/talent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile, post, dev: this.dev }) });
       const data = await r.json();
       if (!r.ok) return data.error ?? 'Achat impossible';
       this.progress = data;
@@ -122,6 +122,18 @@ class Store {
     } catch {
       return 'Serveur injoignable';
     }
+  }
+
+  /** Repart de zéro : progression effacée sur le serveur, mémoire du navigateur vidée, puis rechargement. */
+  async reset() {
+    try {
+      await fetch('/api/reset', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile }) });
+    } catch {}
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('ct.')) localStorage.removeItem(k);
+      sessionStorage.clear();
+    } catch {}
+    location.reload();
   }
 
   setProfile(name: string, look: number) {

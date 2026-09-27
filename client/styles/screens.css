@@ -1084,6 +1084,16 @@
   gap: 6px;
 }
 
+.preset-row {
+  display: flex;
+  gap: 6px;
+}
+
+.preset-row > .btn:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ═════════════════════════════════════════════════════════════
    CASSE (HUD)
    ═════════════════════════════════════════════════════════════ */
@@ -1883,15 +1893,15 @@ input[type='range'] {
 .talent-tree {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px;
-  margin: 18px 0 6px;
+  gap: 10px;
+  margin: 12px 0 0;
 }
 
 .talent-branch {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 6px;
+  padding: 10px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--line);
@@ -1913,8 +1923,8 @@ input[type='range'] {
 .talent-node {
   position: relative;
   display: flex;
-  gap: 10px;
-  padding: 10px;
+  gap: 9px;
+  padding: 6px 9px;
   border-radius: 10px;
   border: 1px dashed var(--line-2);
   opacity: 0.6;
@@ -1923,9 +1933,9 @@ input[type='range'] {
 .talent-node + .talent-node::before {
   content: '';
   position: absolute;
-  left: 22px;
-  top: -11px;
-  height: 10px;
+  left: 19px;
+  top: -7px;
+  height: 6px;
   border-left: 2px solid var(--line-2);
 }
 
@@ -1934,13 +1944,30 @@ input[type='range'] {
 }
 
 .talent-node p {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.35;
+}
+
+.talent-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.talent-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.talent-title .mono {
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .talent-lvl {
-  font-size: 30px;
+  font-size: 24px;
   line-height: 0.9;
   min-width: 18px;
   color: var(--c);
@@ -1958,10 +1985,9 @@ input[type='range'] {
 }
 
 .talent-node .btn {
-  margin-top: 8px;
-  height: auto;
-  min-height: 32px;
-  white-space: normal;
+  margin-top: 5px;
+  width: 100%;
+  height: 28px;
 }
 
 .talent-of {
@@ -1970,9 +1996,21 @@ input[type='range'] {
   color: var(--muted);
 }
 
+.modal:has(> .talents) {
+  padding: 20px 24px;
+}
+
 .talents-top {
   justify-content: space-between;
   align-items: baseline;
+}
+
+.talents-top h2 {
+  margin: 0;
+}
+
+.talents > p {
+  margin: 6px 0 0;
 }
 
 .talent-money {

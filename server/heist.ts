@@ -11,6 +11,7 @@ import {
   CAM_DESTROY,
   CONSOLE_COOLDOWN,
   CUT_TIME,
+  LASER_CUTS,
   EMP_CHARGES,
   BODY_SPOT_TIME,
   CHECKIN_DELAY,
@@ -186,6 +187,8 @@ export class HeistInstance {
   jams = 0;
   /** caméras que le Hacker peut encore détruire depuis la console */
   camKills = CAM_DESTROY;
+  /** lasers que le Technicien peut encore couper à la pince */
+  laserCuts = LASER_CUTS;
   /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien, fichiers copiés */
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
@@ -785,6 +788,7 @@ export class HeistInstance {
     const laser = this.world.lasers.find((l) => l.o.id === target);
     if (laser) {
       if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
+      if (this.laserCuts <= 0) return this.deny(p, 'Plus de pince : un seul laser coupé pour de bon par casse');
       p.act = { target, p: 0 };
       return;
     }
@@ -1112,6 +1116,7 @@ export class HeistInstance {
             this.updatePowers(t);
             this.emit(laser ? { k: 'cut', id: p.info.id, laser: tg } : { k: 'wedge', id: p.info.id, gate: tg });
             if (laser) {
+              this.laserCuts--;
               this.techCuts++;
               this.bumpContract('tech');
             }
@@ -1347,6 +1352,7 @@ export class HeistInstance {
       ly: this.layers,
       stops: this.dyn.stops,
       kill: this.camKills,
+      pince: this.laserCuts,
       dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       radio: this.radioCall ? { id: this.radioCall.id, guard: this.radioCall.guard, until: this.radioCall.until, opts: this.radioCall.opts } : null,
       bluffs: this.radioBook ? this.bluffs : 0,

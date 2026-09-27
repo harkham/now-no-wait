@@ -70,7 +70,7 @@ export const TUTO_STAGES: TutoStage[] = [
       { text: 'Ouvrir la grille depuis le van', how: 'Pouvoir rechargé ? Cliquez sur la grille, en haut : ouverte 5 s.', done: (e) => e.k === 'power' && e.kind === 'gate' },
       { text: 'Descendre du van', how: 'Bouton « Sortir du van », en bas de l’écran.', done: (e) => e.k === 'switch' && e.field },
       { text: 'Crocheter la porte de service', how: 'Devant la porte d’entrée, maintenez E (4 s). Vous seul pouvez l’ouvrir.', done: (e) => e.k === 'stage' && e.stage === 'service' },
-      { text: 'Couper le laser à la pince', how: 'Ne le touchez pas ! Approchez-vous d’un bout du laser, contre le mur, et maintenez E.', done: (e) => e.k === 'cut' },
+      { text: 'Couper le laser à la pince', how: 'Ne le touchez pas ! Approchez-vous d’un bout du laser, contre le mur, et maintenez E. Coupé pour de bon… mais une seule fois par casse : choisissez bien votre laser.', done: (e) => e.k === 'cut' },
       { text: 'Tirer le levier', how: 'En haut à gauche du hall, contre le mur : E. La grille s’ouvre tant que le levier est baissé.', done: (e) => e.k === 'lever' },
       { text: 'Caler la grille ouverte', how: 'Grille ouverte, maintenez E devant elle : elle le reste pour tout le casse.', done: (e) => e.k === 'wedge' },
     ],

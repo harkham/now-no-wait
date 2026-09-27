@@ -13,7 +13,7 @@ import { scoreHeist } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
-import { getPlan, listPlans, savePlan } from './plans';
+import { deletePlan, getPlan, listPlans, savePlan, type SavedPlan } from './plans';
 import { getProgress, setProgress } from './progress';
 
 export interface SPlayer {
@@ -60,6 +60,11 @@ export function catalog(): CatalogEntry[] {
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
     { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name },
   ];
+}
+
+/** Supprimer un plan de l'Atelier : son auteur, ou le mode développeur. */
+function canDelete(p: SPlayer, plan: SavedPlan): boolean {
+  return p.dev || (!!plan.owner && plan.owner === p.profile);
 }
 
 function resolveLevel(key: string): { level: Level; name: string } | null {
@@ -255,7 +260,13 @@ export class Room {
       levelName: resolveName(this.levelKey),
       score: this.score,
       plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
-      catalog: catalog().map((c) => (this.locked(c.key) ? { ...c, locked: true } : c)),
+      catalog: catalog().map((c) => {
+        const out = this.locked(c.key) ? { ...c, locked: true } : c;
+        // Atelier (un seul joueur) : ses plans, qu'il peut supprimer.
+        const me = this.kind === 'atelier' ? [...this.players.values()][0] : undefined;
+        const plan = me && c.key.startsWith('plan:') ? getPlan(c.key.slice(5)) : undefined;
+        return plan && canDelete(me!, plan) ? { ...out, mine: true } : out;
+      }),
       history: this.history.map((r) => ({ ...r, level: null, heist: { ...r.heist, replay: { dt: 0, ids: [], frames: [], events: [] } } })),
     };
   }
@@ -338,6 +349,22 @@ export class Room {
         if (this.phase !== 'design') return;
         this.onSave(p, cleanPlanName(m.name));
         return;
+      case 'delplan': {
+        if (this.kind !== 'atelier' || this.phase !== 'design') return;
+        const key = String(m.key ?? '');
+        const plan = key.startsWith('plan:') ? getPlan(key.slice(5)) : undefined;
+        if (!plan) return;
+        if (!canDelete(p, plan)) return this.send(p.id, { t: 'toast', msg: 'Seul l’auteur du plan peut le supprimer', kind: 'warn' });
+        try {
+          deletePlan(plan.id);
+        } catch (e) {
+          console.error('Suppression impossible', e);
+          return this.send(p.id, { t: 'toast', msg: 'Suppression impossible sur le serveur', kind: 'bad' });
+        }
+        this.broadcastRoom();
+        this.broadcast({ t: 'toast', msg: `« ${plan.name} » supprimé`, kind: 'info' });
+        return;
+      }
       case 'cursor':
         if (this.phase !== 'design') return;
         this.broadcast({ t: 'cursor', id: p.id, x: +m.x || 0, y: +m.y || 0, tool: String(m.tool ?? '').slice(0, 16) }, p.id);
@@ -481,7 +508,7 @@ export class Room {
     if (!name) return this.send(p.id, { t: 'toast', msg: 'Donnez un nom au plan', kind: 'warn' });
     if (plan.validated !== plan.version) return this.send(p.id, { t: 'toast', msg: 'Réussissez d’abord un test de cette version du plan', kind: 'warn' });
     try {
-      savePlan(name, p.name, plan.level);
+      savePlan(name, p.name, plan.level, p.profile);
     } catch (e) {
       console.error('Sauvegarde impossible', e);
       return this.send(p.id, { t: 'toast', msg: 'Sauvegarde impossible sur le serveur', kind: 'bad' });

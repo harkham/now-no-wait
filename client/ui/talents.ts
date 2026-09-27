@@ -1,9 +1,8 @@
 // Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Le niveau sert aux exigences des
 // bâtiments ; les talents du Coureur ont leur effet en jeu (ceux des opérateurs viendront plus tard).
-import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from '../../shared/presets';
 import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
-import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, reqText, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
+import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { store } from '../store';
 import { clear, h, modal, toast } from './dom';
@@ -27,31 +26,31 @@ const BRANCHES: Branch[] = [
   {
     role: ROLE_LIST[0],
     talents: [
-      ['Œil de lynx', 'Voit plus loin dans la lampe des gardes.'],
-      ['Diversion longue', 'Un garde reste retourné plus longtemps.'],
-      ['Prévision', 'Affiche le prochain point de ronde.'],
-      ['Double diversion', 'Retourne deux gardes à la fois.'],
-      ['Somnifère', 'Endort un garde 20 s, une fois par manche.'],
+      ['Diversion longue', 'Au van : un garde retourné le reste plus longtemps.'],
+      ['Bagou', 'Déguisé : baratin plus rapide, qui coûte moins de crédibilité.'],
+      ['Carnet annoté', 'Radio : un bluff de plus par casse, et plus de temps pour répondre aux pointages.'],
+      ['Prévision', 'Au van : le scanner montre où va chaque garde.'],
+      ['Somnifère', 'Une fois par casse, depuis le van : un garde s’endort un long moment. Pas de corps à cacher, pas de pointage.'],
     ],
   },
   {
     role: ROLE_LIST[1],
     talents: [
-      ['Boucle vidéo', 'Caméras coupées plus longtemps.'],
-      ['Recharge rapide', 'Pouvoir disponible plus souvent.'],
-      ['Accès distant', 'Pirate un terminal depuis le van.'],
-      ['Panne de secteur', 'Coupe toutes les caméras d’une pièce.'],
-      ['Régie', 'Voit ce que filment les caméras.'],
+      ['Boucle vidéo', 'Console : caméras coupées plus longtemps.'],
+      ['Sabotage', 'Une caméra de plus à détruire par casse.'],
+      ['Transfert rapide', 'Console : alarme du coffre coupée et fichiers copiés plus vite.'],
+      ['Accès distant', 'Branché à la console : pirate aussi les terminaux à distance.'],
+      ['Panne de secteur', 'Une fois par casse, depuis la console : toutes les caméras du bâtiment s’éteignent quelques secondes.'],
     ],
   },
   {
     role: ROLE_LIST[2],
     talents: [
-      ['Pince isolante', 'Lasers coupés plus longtemps.'],
+      ['Dérivation', 'Au van : lasers coupés et grilles ouvertes plus longtemps.'],
+      ['Pince de rechange', 'Un laser de plus à couper pour de bon par casse.'],
+      ['Stéthoscope', 'Cadran du coffre : les vibrations sont plus nettes, le bon nombre plus facile à repérer.'],
       ['Détecteur', 'Le Coureur aperçoit les lasers tout proches.'],
-      ['Cale', 'Bloque une grille ouverte.'],
-      ['Court-circuit', 'Coupe tout un circuit ▲ ● ■.'],
-      ['Maître des circuits', 'Inverse un circuit.'],
+      ['Court-circuit', 'Une fois par casse : coupe tout un circuit ▲ ● ■ (lasers, caméras, grilles reliés).'],
     ],
   },
 ];
@@ -63,12 +62,12 @@ export function showTalents() {
     const money = store.progress.money;
     clear(body);
     body.append(
-      h('div', { class: 'row talents-top' }, h('h2', null, 'Arbre de talents'), h('div', { class: 'talent-money display' }, fmtMoney(money))),
+      h('div', { class: 'row talents-top' }, h('h2', null, 'Arbre de talents'), h('div', { class: 'talent-money display' }, store.dev ? '∞' : fmtMoney(money))),
       h(
         'p',
         null,
-        'Chaque casse vous rapporte tout le butin de la manche. Dépensez-le pour faire monter vos postes jusqu’au niveau 5 : certains bâtiments exigent des spécialistes. ',
-        h('span', { class: 'muted' }, 'Les talents du Coureur sont actifs en jeu ; ceux des opérateurs arrivent bientôt.'),
+        'Le butin de vos casses fait monter vos postes jusqu’au niveau 5. ',
+        h('span', { class: 'muted' }, 'Talents du Coureur actifs en jeu ; ceux des opérateurs arrivent bientôt.'),
       ),
       h(
         'div',
@@ -89,15 +88,15 @@ export function showTalents() {
                 h('div', { class: 'talent-lvl display' }, String(i + 1)),
                 h(
                   'div',
-                  null,
-                  h('b', null, name),
+                  { class: 'talent-body' },
+                  h('div', { class: 'talent-title' }, h('b', null, name), i > lvl ? h('span', { class: 'mono muted' }, fmtMoney(cost)) : null),
                   h('p', null, desc),
                   next
                     ? h(
                         'button',
                         {
-                          class: 'btn small' + (money >= cost ? ' primary' : ''),
-                          disabled: money < cost || busy,
+                          class: 'btn small' + (store.dev || money >= cost ? ' primary' : ''),
+                          disabled: (!store.dev && money < cost) || busy,
                           onclick: async () => {
                             busy = true;
                             render();
@@ -110,26 +109,13 @@ export function showTalents() {
                             render();
                           },
                         },
-                        `Débloquer · ${fmtMoney(cost)}`,
+                        store.dev ? 'Débloquer · gratuit (dev)' : `Débloquer · ${fmtMoney(cost)}`,
                       )
-                    : i > lvl
-                      ? h('p', { class: 'mono muted' }, fmtMoney(cost))
-                      : null,
+                    : null,
                 ),
               );
             }),
           );
-        }),
-      ),
-      h('h3', null, 'Spécialistes requis'),
-      h('p', null, 'Pour lancer un casse, l’équipe doit compter, au bon poste, des joueurs du niveau exigé :'),
-      h(
-        'ul',
-        { class: 'talent-reqs' },
-        ...CAMPAIGN.map((key) => {
-          const req = REQUIREMENTS[key];
-          const list = req ? POSTS.filter((p) => req[p]).map((p) => [p, req[p]!] as [typeof p, number]) : [];
-          return h('li', null, h('b', null, PRESET_SPECS[key].name), ' : ', list.length ? reqText(list) : 'aucun spécialiste');
         }),
       ),
     );
@@ -137,5 +123,5 @@ export function showTalents() {
   render();
   const off = store.on('profile', render);
   void store.loadProgress();
-  modal(body, { width: 'min(1040px, 94vw)', onClose: off });
+  modal(body, { width: 'min(1200px, 96vw)', onClose: off });
 }

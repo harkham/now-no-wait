@@ -86,7 +86,7 @@ test('casse d’initiation : à quatre, toutes les étapes, tous les contrats et
   const n = (k: string) => l.objects.filter((o) => o.kind === k).length;
   const counts = { guards: n('guard'), consoles: n('console'), lasers: n('laser') };
   assert.deepEqual(chainStages(POSTS, counts), ['service', 'alarm', 'key']);
-  assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, hacker: 1, tech: 2 });
+  assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, hacker: 1, tech: 1 });
   // La clé du coffre : toujours sur le garde de la réserve.
   const guards = l.objects.filter((o) => o.kind === 'guard');
   const holder = guards.find((g) => g.kind === 'guard' && g.key)!;
@@ -290,7 +290,7 @@ test('local technique : caméras coupées seulement depuis la console, et une d�
     assert.equal(ha.plug, '');
   }));
 
-test('pince : le Technicien sur le terrain coupe un laser pour tout le casse', () =>
+test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, une fois par casse', () =>
   withClock(() => {
     const { h, at, advance, enter } = heist();
     const la = h.world.lasers[0].o.id;
@@ -306,6 +306,12 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse', (
     assert.equal(h.powers[la], FOREVER);
     advance(30);
     assert.equal(h.world.laserState(h.world.lasers[0], h.t, h.dyn).on, false, 'toujours coupé');
+    // Une seule pince par casse.
+    assert.equal(h.snapshot().pince, 0);
+    const la2 = h.world.lasers[1].o.id;
+    at('te', la2);
+    h.onAct('te', la2);
+    assert.equal(te.act, null, 'plus de pince');
   }));
 
 test('radio : indicatifs distincts et carnet complet', () => {

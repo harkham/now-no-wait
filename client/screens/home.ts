@@ -10,7 +10,7 @@ import { Scene, type Actor } from '../render/scene';
 import { Stage } from '../render/stage';
 import { LOOKS } from '../render/theme';
 import { store } from '../store';
-import { h, toast } from '../ui/dom';
+import { h, modal, toast } from '../ui/dom';
 import { avatar, helpButton, icon, showRules, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { lookButton } from './lobby';
@@ -72,6 +72,7 @@ export class HomeScreen implements Screen {
     const progressLine = h('div', { class: 'muted progress-line' });
     const devLabel = h('span');
     const devBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Débloque tous les bâtiments', onclick: () => (sound.click(), store.setDev(!store.dev)) }, icon('bolt'), devLabel);
+    const resetBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Mode développeur : repartir de zéro', onclick: () => (sound.click(), askReset()) }, icon('undo'), 'Réinitialiser');
     const renderProgress = () => {
       // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
       if (store.look >= store.looks) store.setProfile(store.name, 0);
@@ -82,6 +83,7 @@ export class HomeScreen implements Screen {
         (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
+      resetBtn.classList.toggle('hidden', !store.dev);
     };
     this.unsub = store.on('profile', renderProgress);
     renderProgress();
@@ -142,7 +144,7 @@ export class HomeScreen implements Screen {
       { class: 'screen home' },
       bg,
       h('div', { class: 'home-shade' }),
-      h('div', { class: 'corner-tools' }, devBtn, helpButton(), soundButton()),
+      h('div', { class: 'corner-tools' }, resetBtn, devBtn, helpButton(), soundButton()),
       h(
         'div',
         { class: 'home-ui' },
@@ -253,4 +255,23 @@ export class HomeScreen implements Screen {
     cancelAnimationFrame(this.raf);
     this.stage.destroy();
   }
+}
+
+/** Mode développeur : confirmation avant d'effacer toute la progression du joueur. */
+function askReset() {
+  const close = modal(
+    h(
+      'div',
+      null,
+      h('h2', null, 'Réinitialiser le joueur ?'),
+      h('p', null, 'Argent, casses réussis et talents débloqués sont effacés, ainsi que le nom, la dégaine et le mode développeur. Vous repartez comme un nouveau joueur. C’est définitif.'),
+      h(
+        'div',
+        { class: 'row', style: { justifyContent: 'flex-end', marginTop: '18px' } },
+        h('button', { class: 'btn', onclick: () => close() }, 'Annuler'),
+        h('button', { class: 'btn danger', onclick: () => void store.reset() }, icon('undo'), 'Réinitialiser'),
+      ),
+    ),
+    { width: 'min(480px, 92vw)' },
+  );
 }
