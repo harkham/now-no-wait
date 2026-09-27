@@ -64,7 +64,7 @@ const ROLE_DETAILS: Record<Post, [string, string][]> = {
   ],
   hacker: [
     ['Au van :', 'voit toutes les caméras.'],
-    ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe et oriente les caméras, brouille la police pendant la fuite.'],
+    ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe et détruit les caméras, brouille la police pendant la fuite.'],
     ['Contrat :', 'copier les fichiers du serveur.'],
   ],
   tech: [

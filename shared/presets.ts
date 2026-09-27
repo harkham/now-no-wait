@@ -431,12 +431,12 @@ PRESET_SPECS.tuto_guetteur = {
   ],
 };
 
-/** Hacker : caméras dans la salle du coffre, console dans le local technique, terminal dans le hall. */
+/** Hacker : console dans le local technique, terminal au fond du hall sous l'œil d'une caméra. */
 PRESET_SPECS.tuto_hacker = {
   name: 'Entraînement · Hacker',
   time: 900,
   rows: [
-    '######C############C########',
+    '############################',
     '#..........................#',
     '#...........VV.............#',
     '#...........VV.............#',
@@ -444,7 +444,7 @@ PRESET_SPECS.tuto_hacker = {
     '##########X#################',
     '#......#...................#',
     '#......#...................#',
-    '#..S...D........T..........#',
+    '#..S...D................T..C',
     '#......#...................#',
     '#.e....#...................#',
     '########...................#',
@@ -459,10 +459,8 @@ PRESET_SPECS.tuto_hacker = {
     [8, 6, 26, 14, 3],
     [1, 12, 7, 14, 3],
   ],
-  cameras: [
-    { dir: 2, sweep: 2, speed: 0 },
-    { dir: 2, sweep: 2, speed: 0 },
-  ],
+  // Une seule caméra, fixe, sur le terminal : trop loin de la console pour qu'une coupure suffise.
+  cameras: [{ dir: 4, sweep: 0, speed: 0 }],
   channel: { X: [0], T: [0] },
 };
 
@@ -563,7 +561,7 @@ PRESET_SPECS.initiation = {
     [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-les à la pince (E, votre contrat). Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
     // Local technique
     [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
-    [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Clic sur une caméra pour la couper, clic droit pour l’orienter. Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
+    [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Touche 1 puis clic sur une caméra : coupée. Touche 2 : détruite pour de bon (une seule fois). Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
     [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. Le Guetteur déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
     [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, le Coureur la ramasse. Assommé, la centrale l’appellera 20 s plus tard : quelqu’un au van doit répondre à sa place.', 'guard'],
@@ -579,7 +577,7 @@ PRESET_SPECS.initiation = {
     // Couloir est : ronde, caméra, plaque et grille du coffre
     [13, 7, 26, 10, '🏃 Un garde fait sa ronde et une caméra veille. La grille du coffre s’ouvre tant que quelqu’un se tient sur la plaque… ou quand le Technicien la déclenche.', 'runner'],
     [13, 7, 26, 10, '👁 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic sur son écho pour le retourner au bon moment.', 'guard'],
-    [13, 7, 26, 10, '📡 La caméra du couloir couvre la grille du coffre : coupez-la ou orientez-la ailleurs depuis la console.', 'hacker'],
+    [13, 7, 26, 10, '📡 La caméra du couloir couvre la grille du coffre : coupez-la depuis la console, ou détruisez-la pour de bon.', 'hacker'],
     [13, 7, 26, 10, '🔧 Clic sur la grille du coffre : ouverte 5 s. Ou bien un coéquipier se tient sur la plaque.', 'tech'],
     // Salle du coffre
     [18, 1, 26, 6, `🏃 Une fois l’alarme coupée et la clé trouvée : E au cadran, ← → pour tourner, Espace au bon nombre (le Technicien vous guide). Percez, prenez le diamant : ${ESCAPE_TIME} s avant la police ! Le levier (mur est) ouvre la grille de droite.`, 'runner'],

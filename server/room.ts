@@ -389,8 +389,8 @@ export class Room {
       case 'console':
         this.heist?.onConsole(p.id, String(m.k ?? ''));
         return;
-      case 'aim':
-        this.heist?.onAim(p.id, String(m.target ?? ''), Number(m.x), Number(m.y));
+      case 'destroy':
+        this.heist?.onDestroy(p.id, String(m.target ?? ''));
         return;
       case 'caught':
         this.instanceOf(p.id)?.onCaught(p.id, String(m.by ?? ''));

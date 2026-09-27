@@ -197,8 +197,7 @@ export class World {
   }
 
   camState(c: CamInfo, t: number, dyn: Dyn): { a: number; on: boolean } {
-    const aim = dyn.aim[c.o.id];
-    const a = aim && aim[1] > t ? aim[0] : c.base + c.amp * Math.sin(((t % c.period) / c.period) * Math.PI * 2);
+    const a = c.base + c.amp * Math.sin(((t % c.period) / c.period) * Math.PI * 2);
     const on = !this.linkedOff(c.o.channel, c.o.invert, dyn) && !this.empAt(c.ox, c.oy, t, dyn) && !dyn.ovr[c.o.id];
     return { a, on };
   }

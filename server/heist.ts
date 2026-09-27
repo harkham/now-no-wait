@@ -2,13 +2,13 @@
 // d'un groupe de cambrioleurs dans un bâtiment. Les dispositifs de sécurité sont déterministes
 // (fonctions du temps) et la détection est calculée par chaque client pour lui-même.
 import {
-  AIM_TIME,
   ALARM_CUT,
   ALARM_DURATION,
   BARATIN_COOLDOWN,
   BARATIN_COST,
   BARATIN_RANGE,
   BARATIN_TIME,
+  CAM_DESTROY,
   CONSOLE_COOLDOWN,
   CUT_TIME,
   EMP_CHARGES,
@@ -184,6 +184,8 @@ export class HeistInstance {
   stages: StageKey[] = [];
   keyGuard = '';
   jams = 0;
+  /** caméras que le Hacker peut encore détruire depuis la console */
+  camKills = CAM_DESTROY;
   /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien, fichiers copiés */
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
@@ -855,6 +857,7 @@ export class HeistInstance {
       // Branché à la console du local technique : couper une caméra.
       const cam = this.world.cams.find((c) => c.o.id === target);
       if (!fp.plug || fp.st !== 0 || t < fp.cd || !cam) return;
+      if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(fp, 'Cette caméra est détruite');
       this.powers[target] = t + POWER_TIME.camera;
       fp.cd = t + CONSOLE_COOLDOWN;
       fp.stats.powers++;
@@ -878,17 +881,20 @@ export class HeistInstance {
     this.emit({ k: 'power', id, target: o.id, kind: o.kind, until: this.powers[o.id] });
   }
 
-  /** Branché à la console : orienter une caméra vers un point pendant quelques secondes. */
-  onAim(id: string, target: string, x: number, y: number) {
+  /** Branché à la console : détruire une caméra pour tout le casse (nombre limité). */
+  onDestroy(id: string, target: string) {
     const p = this.players.get(id);
     const cam = this.world.cams.find((c) => c.o.id === target);
-    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || ![x, y].every(Number.isFinite)) return;
+    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || this.camKills <= 0) return;
     const t = this.t;
     if (t < p.cd) return;
-    this.dyn.aim[target] = [Math.atan2(y - cam.oy, x - cam.ox), t + AIM_TIME];
+    if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(p, 'Cette caméra est déjà détruite');
+    this.camKills--;
+    this.powers[target] = FOREVER;
     p.cd = t + CONSOLE_COOLDOWN;
     p.stats.powers++;
-    this.emit({ k: 'aim', id, target });
+    this.updatePowers(t);
+    this.emit({ k: 'destroy', id, target });
   }
 
   private updatePowers(t: number) {
@@ -1177,7 +1183,6 @@ export class HeistInstance {
       this.spotBodies(t, dt);
       if (this.radioBook) this.updateCheckin(t);
       if (this.radioCall && (t >= this.radioCall.until || !this.players.has(this.radioCall.id))) this.endRadio(false, '');
-      for (const [k, [, until]] of Object.entries(this.dyn.aim)) if (until <= t) delete this.dyn.aim[k];
       // Retour au van des arrêtés.
       for (const p of this.players.values()) {
         if (p.st === 1 && t >= p.rt) {
@@ -1341,7 +1346,7 @@ export class HeistInstance {
       van: [...this.operators.keys()],
       ly: this.layers,
       stops: this.dyn.stops,
-      aim: this.dyn.aim,
+      kill: this.camKills,
       dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       radio: this.radioCall ? { id: this.radioCall.id, guard: this.radioCall.guard, until: this.radioCall.until, opts: this.radioCall.opts } : null,
       bluffs: this.radioBook ? this.bluffs : 0,

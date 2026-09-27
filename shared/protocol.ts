@@ -187,9 +187,10 @@ export interface HeistSnap {
   van: string[];
   /** couches de sécurité visibles par joueur (elles changent quand on entre ou qu'on se branche) */
   ly: Record<string, number>;
-  /** gardes arrêtés et caméras orientées */
+  /** gardes arrêtés */
   stops: Dyn['stops'];
-  aim: Dyn['aim'];
+  /** caméras que le Hacker peut encore détruire */
+  kill: number;
   /** coffre à cadran : nombres trouvés, position du cadran, vibration captée ; null sans cadran */
   dial: { n: number; v: number; sig: number } | null;
   /** appel radio en cours : joueur interpellé, garde, fin du délai, réponses proposées */
@@ -233,7 +234,7 @@ export type HeistEvent =
   | { k: 'unmask'; id: string }
   | { k: 'cut'; id: string; laser: string }
   | { k: 'wedge'; id: string; gate: string }
-  | { k: 'aim'; id: string; target: string }
+  | { k: 'destroy'; id: string; target: string }
   | { k: 'crack'; id: string; ok: boolean; done: boolean }
   | { k: 'radio'; id: string; guard: string; until: number }
   | { k: 'radioend'; id: string; by: string; ok: boolean }
@@ -328,7 +329,7 @@ export type C2S =
   | { t: 'dial'; v: number }
   | { t: 'crack' }
   | { t: 'radio'; answer: string; checkin?: boolean }
-  | { t: 'aim'; target: string; x: number; y: number }
+  | { t: 'destroy'; target: string }
   | { t: 'console'; k: ConsoleJob | 'jam' }
   | { t: 'act'; target: string | null }
   | { t: 'drop' }

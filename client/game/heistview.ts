@@ -5,6 +5,7 @@ import {
   BARATIN_RANGE,
   CHANNELS,
   CHECKIN_TIME,
+  CAM_DESTROY,
   CONSOLE_COOLDOWN,
   CRED_DECAY,
   EMP_CHARGES,
@@ -56,7 +57,7 @@ import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDO
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, type Skill } from '../../shared/talents';
-import { TUTO_STAGES } from '../../shared/tutorial';
+import { TUTO_STAGES, TUTO_WELCOME } from '../../shared/tutorial';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
 import { net } from '../net';
@@ -157,8 +158,8 @@ export class HeistView {
   private cred = 1;
   /** position recalée sur le serveur (on peut entrer en cours de casse) */
   private synced = false;
-  /** console : caméra choisie pour être orientée (clic droit) */
-  private aimCam: string | null = null;
+  /** console : pouvoir choisi pour le prochain clic sur une caméra (touches 1 / 2 ou clic sur sa case) */
+  private camPower: 'cut' | 'destroy' = 'cut';
   /** panneaux des mécaniques d'équipe */
   /** coffre à cadran : panneau du joueur installé au cadran, capteur de vibrations du van */
   private dialEl = h('div', { class: 'hud dial-panel panel hidden' });
@@ -221,6 +222,8 @@ export class HeistView {
       this.scene.startArrival(Date.now() + (-VAN_ARRIVAL - this.t) * 1000);
     }
     this.buildHud();
+    // Entraînement : un mot d'accueil au tout premier rôle (pas à la reconnexion en cours de route).
+    if (info.tuto === 0 && !this.went) this.showWelcome();
     const robber = info.role === 'robber' && info.players.some((p) => p.id === store.me);
     if (robber) {
       const i = info.players.findIndex((p) => p.id === store.me);
@@ -229,7 +232,7 @@ export class HeistView {
       this.keys = new Keys();
       this.keys.onPress = (code) => this.onPress(code);
       this.keys.onRelease = (code) => this.onRelease(code);
-      // Branché à la console : clic sur une caméra pour la couper, clic droit pour l'orienter.
+      // Branché à la console : clic sur une caméra, selon le pouvoir choisi (la couper ou la détruire).
       canvasBox.addEventListener('contextmenu', (e) => e.preventDefault());
       canvasBox.addEventListener('pointermove', (e) => {
         if (!this.plugged) return (this.powerTarget = null);
@@ -239,19 +242,14 @@ export class HeistView {
       canvasBox.addEventListener('pointerdown', (e) => {
         const w = this.stage.toWorld(e.clientX, e.clientY);
         if (this.plugged) {
-          if (this.aimCam) {
-            net.send({ t: 'aim', target: this.aimCam, x: w.x, y: w.y });
-            this.aimCam = null;
-            return;
-          }
           const tg = this.findPowerTarget(w.x, w.y, true);
           if (tg) {
             if (!this.powerReady) {
               toast('Console en recharge', 'warn');
               sound.error();
-            } else if (e.button === 2) {
-              this.aimCam = tg.id;
-              toast('Cliquez là où la caméra doit regarder', 'info');
+            } else if (this.camPower === 'destroy') {
+              net.send({ t: 'destroy', target: tg.id });
+              this.camPower = 'cut';
             } else net.send({ t: 'power', target: tg.id });
             return;
           }
@@ -601,7 +599,7 @@ export class HeistView {
     if (f.radio && this.crew) lines.push('📻 Radio : repéré par un garde, le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.');
     lines.push(this.crew ? '💫 Seul le Guetteur assomme : dans le dos d’un garde, il maintient E… puis cachez le corps : s’il est découvert, le casse est raté.' : '💫 Dans le dos d’un garde, maintenez E pour l’assommer… puis cachez le corps : s’il est découvert, le casse est raté.');
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe les lasers à la pince… mais au van, plus personne ne voit.');
-    if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et s’orientent depuis la console du local technique, où seul le Hacker peut se brancher.');
+    if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
       if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète.');
@@ -633,6 +631,21 @@ export class HeistView {
     return [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.id === store.me)?.post;
   }
 
+  /** Entraînement : fenêtre d'accueil, avant le premier rôle. */
+  private showWelcome() {
+    let close = () => {};
+    close = modal(
+      h(
+        'div',
+        null,
+        h('h2', null, TUTO_WELCOME.title),
+        ...TUTO_WELCOME.text.map((t) => h('p', null, t)),
+        h('button', { class: 'btn primary', onclick: () => close() }, 'C’est parti !'),
+      ),
+      { width: '560px' },
+    );
+  }
+
   /** Fenêtre « Mon rôle » : carte de rôle (selon sa place du moment), mécaniques du bâtiment, commandes. */
   private showRole() {
     if (this.info.role === 'spectator') return;
@@ -648,7 +661,7 @@ export class HeistView {
       if (!this.crew || post === 'guard') keys.push(line(['Dans le dos d’un garde, ', k('E')], 'L’assommer (cachez le corps !)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
       if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince'));
-      if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : clic pour couper une caméra, clic droit pour l’orienter'));
+      if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : 1 couper une caméra, 2 la détruire, puis clic sur la caméra'));
       if (this.features.field && post) keys.push(line(['Sur le trottoir, ', k('E')], 'Remonter dans le van'));
       if (this.layers === ALL_LAYERS) keys.push(line([k('F')], 'Brouilleur : coupe caméras et lasers alentour'));
     } else {
@@ -814,7 +827,7 @@ export class HeistView {
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
         ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, 'Espace'), 'Valider'), h('span', null, h('kbd', null, 'E'), 'Se relever')] : []),
         ...(this.plugged
-          ? [h('span', { class: this.powerReady ? '' : 'off' }, 'Clic caméra', ' Couper'), h('span', { class: this.powerReady ? '' : 'off' }, 'Clic droit', ' Orienter')]
+          ? [h('span', { class: this.powerReady ? '' : 'off' }, h('kbd', null, '1'), 'Couper'), h('span', { class: this.powerReady && (this.snap?.kill ?? 0) > 0 ? '' : 'off' }, h('kbd', null, '2'), 'Détruire')]
           : [h('span', null, 'Clic', ' Signaler')]),
       );
     } else if (this.isOperator) {
@@ -1099,7 +1112,7 @@ export class HeistView {
     clear(el);
     if (!s || this.ended || this.info.role === 'spectator' || s.t < 0) return;
     const t = s.t;
-    type Slot = { icon: string; name: string; key?: string; tip: string; frac: number; text: string; state: 'ready' | 'cd' | 'used' | 'on' | 'off' };
+    type Slot = { icon: string; name: string; key?: string; tip: string; frac: number; text: string; state: 'ready' | 'cd' | 'used' | 'on' | 'off'; pick?: () => void; sel?: boolean };
     const slots: Slot[] = [];
     /** Recharge : `until` fin de la recharge, `total` sa durée. */
     const cool = (until: number, total: number): Pick<Slot, 'frac' | 'text' | 'state'> =>
@@ -1120,8 +1133,9 @@ export class HeistView {
       const mine = this.mine;
       if (this.plugged) {
         const cd = cool(s.cd[store.me] ?? 0, CONSOLE_COOLDOWN);
-        slots.push({ icon: '📷', name: 'Couper une caméra', key: 'Clic', tip: `Console : clic sur une caméra pour la couper. Recharge commune avec l’orientation : ${CONSOLE_COOLDOWN} s.`, ...cd });
-        slots.push({ icon: '🎯', name: 'Orienter une caméra', key: 'Clic droit', tip: `Console : clic droit sur une caméra, puis clic là où elle doit regarder. Recharge commune avec la coupure : ${CONSOLE_COOLDOWN} s.`, ...cd });
+        const kill = s.kill ?? 0;
+        slots.push({ icon: '📷', name: 'Couper une caméra', key: '1', tip: `Choisissez ce pouvoir, puis clic sur une caméra : coupée ${POWER_TIME.camera} s. Recharge commune avec la destruction : ${CONSOLE_COOLDOWN} s.`, ...cd, pick: () => this.pickCamPower('cut'), sel: this.camPower === 'cut' });
+        slots.push({ icon: '💥', name: 'Détruire une caméra', key: '2', tip: `Choisissez ce pouvoir, puis clic sur une caméra : éteinte pour tout le casse. ${CAM_DESTROY > 1 ? `${CAM_DESTROY} fois` : 'Une fois'} par casse ; recharge commune avec la coupure.`, ...(kill > 0 ? { ...cd, text: cd.state === 'ready' ? `×${kill}` : cd.text } : { frac: 0, text: 'Utilisé', state: 'used' as const }), pick: () => this.pickCamPower('destroy'), sel: this.camPower === 'destroy' });
       }
       if (this.plugged && s.esc && (s.jam ?? 0) > 0) slots.push({ icon: '📵', name: 'Brouiller la police', tip: 'Bouton de la console : la police arrive 10 s plus tard.', frac: 1, text: `×${s.jam}`, state: 'ready' });
       const skill = (i: 0 | 1, icon: string, name: string, key: string, dur: number, tip: string) => {
@@ -1137,13 +1151,25 @@ export class HeistView {
       el.append(
         h(
           'div',
-          { class: `ab-slot ab-${sl.state}`, 'data-tip': sl.tip },
+          { class: `ab-slot ab-${sl.state}${sl.pick ? ' ab-pick' : ''}${sl.sel ? ' ab-sel' : ''}`, 'data-tip': sl.tip, onpointerdown: sl.pick },
           h('div', { class: 'ab-icon' }, sl.icon, sl.key ? h('kbd', null, sl.key) : null),
           h('div', { class: 'ab-name' }, sl.name),
           h('div', { class: 'ab-bar' }, h('span', { style: { width: `${Math.round(Math.max(0, Math.min(1, sl.frac)) * 100)}%` } })),
           h('div', { class: 'ab-text' }, sl.text),
         ),
       );
+  }
+
+  /** Console : choisir le pouvoir du prochain clic sur une caméra. */
+  private pickCamPower(p: 'cut' | 'destroy') {
+    if (p === 'destroy' && (this.snap?.kill ?? 0) <= 0) {
+      toast('Plus de caméra à détruire pour ce casse', 'warn');
+      sound.error();
+      return;
+    }
+    this.camPower = p;
+    sound.click();
+    this.updateAbilities();
   }
 
   /** Consigne de la zone où se trouve le Coureur (ou soi-même, sur le terrain), pour son poste. */
@@ -1202,7 +1228,6 @@ export class HeistView {
     this.dyn.stops = s.stops ?? {};
     if (s.dial) this.sigHist.push({ at: performance.now(), sig: s.dial.sig });
     this.dyn.ko = Object.fromEntries((s.ko ?? []).map((id) => [id, true as const]));
-    this.dyn.aim = s.aim ?? {};
     this.dyn.sealed = !!s.sealed;
     // Ce que l'on voit change quand on entre, qu'on remonte ou qu'on se branche.
     const ly = s.ly?.[store.me];
@@ -1459,9 +1484,9 @@ export class HeistView {
         sound.lever();
         this.feed(`🔧 ${this.who(ev.id)} ${isMe ? 'calez' : 'cale'} une grille ouverte`, 'good');
         break;
-      case 'aim':
-        sound.tick();
-        this.feed(`🎥 ${this.who(ev.id)} ${isMe ? 'orientez' : 'oriente'} une caméra`, 'info');
+      case 'destroy':
+        sound.emp();
+        this.feed(`💥 ${this.who(ev.id)} ${isMe ? 'détruisez' : 'détruit'} une caméra : éteinte pour de bon`, 'good');
         break;
       case 'crack':
         if (ev.ok) {
@@ -1646,7 +1671,8 @@ export class HeistView {
       if (c.hold) this.hold = c.id;
     } else if (code === 'KeyG') {
       if (me.carry) net.send({ t: 'drop' });
-    } else if (code === 'ShiftLeft' || code === 'ShiftRight') this.useSkill('sprint');
+    } else if (this.plugged && (code === 'Digit1' || code === 'Digit2')) this.pickCamPower(code === 'Digit1' ? 'cut' : 'destroy');
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') this.useSkill('sprint');
     else if (code === 'KeyR') this.useSkill('ghost');
     else if (code === 'KeyF') {
       if (me.st !== 0 || this.t < 0 || this.ended) return;

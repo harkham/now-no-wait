@@ -2673,6 +2673,15 @@ input[type='range'] {
   background: var(--cyan);
 }
 
+.ab-pick {
+  cursor: pointer;
+}
+
+.ab-sel {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan);
+}
+
 .ab-used,
 .ab-off {
   opacity: 0.45;

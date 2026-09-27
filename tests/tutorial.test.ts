@@ -135,7 +135,7 @@ test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, cacher
     assert.equal(h.done, 1, 'rôle réussi');
   }));
 
-test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et orienter une caméra, copier les fichiers, pirater', () =>
+test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et détruire une caméra, copier les fichiers, pirater', () =>
   withClock(() => {
     const { h, advance, at } = stage(1);
     const cam = h.world.cams[0].o.id;
@@ -150,7 +150,7 @@ test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper e
     h.onPower('me', cam);
     assert.ok(h.powers[cam], 'caméra coupée depuis la console');
     advance(CONSOLE_COOLDOWN + 0.1);
-    h.onAim('me', cam, h.world.cams[0].ox, h.world.cams[0].oy + 3);
+    h.onDestroy('me', cam);
     h.onConsole('me', 'files');
     advance(FILES_TIME + 0.3);
     assert.equal(h.done, 0);

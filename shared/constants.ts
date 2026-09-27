@@ -78,9 +78,9 @@ export const RESTRICTED_RANGE = 3;
 /** Pince du Technicien : couper un laser, caler une grille ouverte (s). */
 export const CUT_TIME = 2.5;
 export const WEDGE_TIME = 1.5;
-/** Local technique : recharge des pouvoirs à la console (s), durée d'une caméra orientée (s). */
+/** Local technique : recharge des pouvoirs à la console (s), caméras détruites par casse. */
 export const CONSOLE_COOLDOWN = 6;
-export const AIM_TIME = 8;
+export const CAM_DESTROY = 1;
 /** Radio : délai pour bluffer la centrale (s), bluffs par casse, répit après un bluff réussi (s). */
 export const RADIO_TIME = 8;
 export const RADIO_BLUFFS = 2;

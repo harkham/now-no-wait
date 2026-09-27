@@ -1,7 +1,7 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, radio.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CUT_TIME, DIAL_ALARM, FOREVER, IMMUNITY_TIME, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
+import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, IMMUNITY_TIME, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
 import { createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
@@ -259,7 +259,7 @@ test('radio : sans réponse à temps, arrestation ; sans bluff restant, arrestat
     assert.equal(run.st, 1, 'plus de bluff : arrêté');
   }));
 
-test('local technique : caméras coupées seulement depuis la console, et orientables', () =>
+test('local technique : caméras coupées seulement depuis la console, et une détruite pour de bon', () =>
   withClock(() => {
     const { h, at, enter, events } = heist();
     const cam = h.world.cams[0].o.id;
@@ -275,9 +275,16 @@ test('local technique : caméras coupées seulement depuis la console, et orient
     h.onPower('ha', cam);
     assert.ok(h.powers[cam] > h.t, 'branché : caméra coupée');
     ha.cd = 0;
-    const c = h.world.cams[1];
-    h.onAim('ha', c.o.id, c.ox + 3, c.oy);
-    assert.ok(Math.abs(h.world.camState(c, h.t, h.dyn).a) < 1e-6, 'caméra orientée vers le point choisi');
+    const c = h.world.cams[1].o.id;
+    h.onDestroy('ha', c);
+    assert.equal(h.powers[c], FOREVER, 'caméra détruite pour tout le casse');
+    assert.equal(h.snapshot().kill, CAM_DESTROY - 1);
+    ha.cd = 0;
+    h.onPower('ha', c);
+    assert.equal(h.powers[c], FOREVER, 'une caméra détruite ne se rallume pas après une coupure');
+    ha.cd = 0;
+    h.onDestroy('ha', cam);
+    assert.notEqual(h.powers[cam], FOREVER, 'plus de destruction disponible');
     // S'éloigner débranche.
     h.onPos('ha', ha.x + 2, ha.y, 0, 1, 0);
     assert.equal(ha.plug, '');
