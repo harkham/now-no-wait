@@ -226,8 +226,22 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
     const g = h.world.guards[0];
     h.onCaught('gu', g.o.id);
     assert.equal(gu.st, 0, 'déguisé : pas d’arrestation par un garde');
+    // Immunité d'entrée passée : toujours pas d'arrestation… sauf près du coffre.
+    advance(2);
+    h.onCaught('gu', g.o.id);
+    assert.equal(gu.st, 0, 'déguisé : pas d’arrestation par un garde');
+    const { x: gx, y: gy } = gu;
+    gu.x = h.world.vault.x + 1;
+    gu.y = h.world.vault.y + 1;
+    h.onCaught('gu', g.o.id);
+    assert.equal(gu.st, 1, 'près du coffre : arrêté par un garde malgré le déguisement');
+    gu.st = 0;
+    h.onCaught('gu', h.world.cams[0].o.id);
+    assert.equal(gu.st, 1, 'près du coffre : arrêté par une caméra aussi');
+    gu.st = 0;
+    gu.x = gx;
+    gu.y = gy;
     // Baratin : le garde s'arrête et regarde le Leurre.
-    advance(1.5);
     // Face au garde (dans son dos, on l'assommerait).
     const inFront = () => {
       const pose = h.world.guardPose(g, h.t, h.dyn);

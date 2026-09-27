@@ -2106,7 +2106,8 @@ export class HeistView {
       // Leurre déguisé : on le voit sans l'arrêter… tant qu'il ne fait rien de louche.
       const disg = this.disguised;
       const v = w.vault;
-      const shady = disg && (!!me.carry || (!!this.hold && !w.guards.some((g) => g.o.id === this.hold)) || Math.hypot(v.x + 1 - me.x, v.y + 1 - me.y) < RESTRICTED_RANGE);
+      const restricted = Math.hypot(v.x + 1 - me.x, v.y + 1 - me.y) < RESTRICTED_RANGE;
+      const shady = disg && (!!me.carry || (!!this.hold && !w.guards.some((g) => g.o.id === this.hold)) || restricted);
       let seenShady = false;
       for (const g of w.guards) {
         if (this.dyn.ko[g.o.id]) continue;
@@ -2119,6 +2120,11 @@ export class HeistView {
         const r = guardSeeRate(p, me.x, me.y, block, feel);
         if (r > 0) {
           if (disg) {
+            // Près du coffre, un garde ou une caméra qui voit le Leurre le fait arrêter sur-le-champ.
+            if (restricted) {
+              this.caught(g.o.id);
+              return;
+            }
             if (shady) {
               seenShady = true;
               this.watchers.set(g.o.id, 1);
@@ -2137,6 +2143,10 @@ export class HeistView {
         if (!s.on || ghost) continue;
         const r = cameraSeeRate(c, s.a, me.x, me.y, block);
         if (r > 0 && disg) {
+          if (restricted) {
+            this.caught(c.o.id);
+            return;
+          }
           if (shady) {
             seenShady = true;
             this.watchers.set(c.o.id, 1);

@@ -32,6 +32,7 @@ import {
   GRID_W,
   IMMUNITY_TIME,
   INTERACT_RANGE,
+  RESTRICTED_RANGE,
   JAM_TIME,
   JAMS,
   RESPAWN_TIME,
@@ -914,8 +915,10 @@ export class HeistInstance {
     if (t < p.immuneUntil) return;
     const kind = this.level.objects.find((o) => o.id === by)?.kind;
     if (this.dyn.ko[by]) return;
-    // Déguisé, on ne se fait prendre que par un laser.
-    if (p.dg > 0 && kind !== 'laser') return;
+    // Déguisé, on ne se fait prendre que par un laser… ou par un garde ou une caméra près du coffre (marge pour le décalage réseau).
+    const v = this.world.vault;
+    const restricted = (kind === 'guard' || kind === 'camera') && Math.hypot(v.x + 1 - p.x, v.y + 1 - p.y) < RESTRICTED_RANGE + 1;
+    if (p.dg > 0 && kind !== 'laser' && !restricted) return;
     this.arrest(p, by);
   }
 
