@@ -102,10 +102,41 @@ export const TUTO_WELCOME: TutoCard[] = [
       {
         title: 'Les quatre postes',
         items: [
-          '🏃 **Coureur** : il entre dans le bâtiment, ramasse la clé du coffre (une fois que le 👁 Guetteur l’a fait tomber), vole les objets de valeur et ouvre le coffre. Il ne voit **ni les caméras ni les lasers** : il dépend de ses opérateurs.',
-          '👁 **Guetteur** : au van, il voit les gardes. Sur le terrain, déguisé, il les baratine, les assomme ou les neutralise. C’est lui qui doit **trouver la clé du coffre** : un des gardes la porte, et elle tombe quand il lui fait les poches ou le met à terre.',
-          '📡 **Hacker** : il voit les caméras. Branché à la console du local technique, il les coupe, coupe l’alarme du coffre et pirate les terminaux.',
-          '🔧 **Technicien** : il voit les lasers et les grilles. Il les coupe à distance, crochète la porte de service, coupe un laser à la pince et lit les vibrations du coffre.',
+          '🏃 **Coureur** : il ramasse la clé du coffre, vole les objets de valeur, ouvre le coffre et ramène le diamant. Il ne voit **ni les caméras ni les lasers** : il dépend de ses opérateurs.',
+          '👁 **Guetteur** : il voit les gardes. Déguisé, il les baratine, les assomme ou les neutralise. Sa tâche : **trouver la clé du coffre** sur l’un des gardes.',
+          '📡 **Hacker** : il voit les caméras. Depuis la console du local technique, il les coupe et pirate les terminaux. Sa tâche : **couper l’alarme du coffre**.',
+          '🔧 **Technicien** : il voit les lasers et les grilles, et les coupe ou les ouvre. Ses tâches : **crocheter la porte de service** pour que l’équipe entre, et **lire les vibrations du coffre** pour guider le Coureur.',
+        ],
+      },
+      {
+        title: 'Moins de quatre joueurs ?',
+        items: [
+          'Un vrai casse se joue **de 2 à 4 joueurs**, un par poste.',
+          'À moins de quatre, chacun ne voit que la couche de son poste, mais peut **en changer au van** pendant le casse ([Tab]) pour prendre celui qui manque au bon moment.',
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Le déroulé d’un casse',
+    body: ['Chaque poste a une tâche que lui seul peut faire, et elles s’enchaînent. Tant qu’une tâche n’est pas faite, l’équipe est bloquée : **le casse avance au rythme de chacun**.'],
+    sections: [
+      {
+        title: 'Dans l’ordre',
+        items: [
+          '**1. Entrer** : le 🔧 Technicien crochète la porte de service. Avant, personne n’entre dans le bâtiment.',
+          '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse.',
+          '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
+          '**4. Le coffre** : le 🏃 Coureur tourne le cadran, le 🔧 Technicien lit les vibrations au van et lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
+          `**5. La fuite** : la police est appelée, elle arrive dans ${ESCAPE_TIME} s. Le diamant doit sortir du bâtiment avant, et toute l’équipe avec lui.`,
+        ],
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: [
+          'Ouvrez le coffre **en dernier** : une fois la police appelée, plus le temps de voler les objets de valeur.',
+          'Un mauvais nombre au cadran déclenche l’alarme et remet la combinaison à zéro : on ne valide qu’au pic.',
         ],
       },
     ],
@@ -114,16 +145,82 @@ export const TUTO_WELCOME: TutoCard[] = [
     title: 'Le van et le terrain',
     body: [
       'En vrai casse, **tout le monde part du van**. Au van, on regarde l’écran du scanner : on voit sa partie de la sécurité sur tout le plan, et on agit à distance d’un clic.',
-      'Chacun peut aussi **descendre sur le terrain** pour les actions que lui seul sait faire, puis remonter au van. Mais sur le terrain, on ne voit plus que ce qui est autour de soi : pendant ce temps, l’équipe perd vos yeux.',
+      'Chacun peut aussi **descendre sur le terrain** pour les tâches que lui seul sait faire, puis remonter au van.',
     ],
     sections: [
       {
-        title: 'À retenir',
+        title: 'Les commandes',
         items: [
           'Descendre du van : [E] ou le bouton « Sortir du van ». Y remonter : [E] sur le trottoir, les mains vides.',
-          `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge. Un clic ailleurs pose un **signal** visible par toute l’équipe.`,
-          `Repéré trop longtemps par un garde ou une caméra, ou au contact d’un laser : **arrêté**. On repart du van ${RESPAWN_TIME} s plus tard, et l’équipe paie 50 000 € d’avocat.`,
+          'Se déplacer : [Z][Q][S][D] ou les flèches. Interagir : [E] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
+          `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
         ],
+      },
+      {
+        title: 'Se parler',
+        items: [
+          'Le jeu se joue **en vocal** : annoncez ce que vous voyez, comptez à voix haute avant un pouvoir, dites où vous allez.',
+          'Un clic ailleurs que sur un dispositif pose un **signal** sur le plan, visible par toute l’équipe.',
+          'Si l’hôte l’a activé, le **tableau** permet à ceux qui sont au van de tracer sur le plan (chemins, zones à éviter).',
+        ],
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: [
+          'Sur le terrain, on ne voit plus que ce qui est **autour de soi** : pendant ce temps, l’équipe perd vos yeux. Prévenez-la avant de sortir, et remontez vite.',
+          'Seul le 👁 Guetteur est déguisé : les autres sont repérés par les gardes et les caméras comme le Coureur.',
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Se faire prendre',
+    body: ['Le danger vient de trois choses : **les gardes**, **les caméras** et **les lasers**. Chacun n’en voit qu’une partie : c’est pour ça qu’il faut se parler.'],
+    sections: [
+      {
+        title: 'Comment on est repéré',
+        items: [
+          'Un garde ou une caméra qui vous voit remplit une **jauge de soupçon**, d’autant plus vite que vous êtes proche. Pleine : arrêté. Hors de vue, elle redescend.',
+          'Toucher un garde ou un laser allumé : **arrêté sur-le-champ**.',
+          'Les murs et les portes fermées cachent de la vue.',
+        ],
+      },
+      {
+        title: 'Et après',
+        items: [
+          `Arrêté, on lâche ce qu’on portait et on repart du van ${RESPAWN_TIME} s plus tard. Un coéquipier peut vous libérer avant : [E] maintenu près de vous.`,
+          'Chaque arrestation coûte **50 000 € d’avocat** et déclenche l’alarme : les rondes des gardes accélèrent un moment.',
+        ],
+      },
+      {
+        title: '⚠ Ce qui fait rater le casse',
+        risk: true,
+        items: [
+          'Un **garde à terre** (assommé ou neutralisé) vu par un autre garde : alerte générale.',
+          `La **police** qui arrive avant que le diamant soit sorti (${ESCAPE_TIME} s après l’ouverture du coffre).`,
+          'En mode **Expert** (réglage du salon) : la moindre faute, arrestation comprise. En échange, le butin est majoré de 50 %.',
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Le butin',
+    body: ['Chaque casse rapporte à toute l’équipe. Le butin sert ensuite à acheter des **talents** pour chaque poste.'],
+    sections: [
+      {
+        title: 'Ce qui rapporte',
+        items: [
+          '💎 Le diamant : **1 000 000 €**, plus **4 000 €** par seconde d’avance sur le chrono.',
+          '🖼 Chaque objet de valeur sorti du bâtiment : **150 000 €**.',
+          '📜 Chaque contrat rempli (faire les poches de gardes, couper un laser à la pince…) : **100 000 €**.',
+          'Sans le diamant, un coffre ouvert rapporte quand même un peu.',
+        ],
+      },
+      {
+        title: '⚠ Ce qui coûte',
+        risk: true,
+        items: ['Chaque arrestation : **−50 000 €**.', 'Chaque complice encore dans le bâtiment quand le diamant sort : **−50 000 €**.'],
       },
     ],
   },
@@ -141,6 +238,14 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Le **carnet** ([H]) garde toutes les fiches déjà lues : relisez-les quand vous voulez, le jeu se met en pause.',
           '[Tab] affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).',
           'Raté ? Pas grave : le rôle recommence au début, quelques secondes plus tard.',
+        ],
+      },
+      {
+        title: 'Différences avec un vrai casse',
+        items: [
+          'Pas de chrono, et la police ne vient pas : prenez votre temps.',
+          'Vous jouez seul : là où l’équipe se partage le travail, vous faites tout, et le 🏃 Coureur voit lui-même les vibrations du coffre.',
+          'Vos talents ne comptent pas, et l’entraînement **ne rapporte rien**.',
         ],
       },
     ],
