@@ -44,8 +44,9 @@ function introEntry(i: number): Entry {
 function missionEntry(i: number, m: number, done?: string): Entry {
   const st = TUTO_STAGES[i];
   const ms = st.missions[m];
-  const sections = [{ title: '🎯 Comment faire', items: ms.steps }];
+  const sections: NonNullable<TutoCard['sections']> = [{ title: '🎯 Comment faire', items: ms.steps }];
   if (ms.why.length) sections.push({ title: '💡 En vrai casse', items: ms.why });
+  if (ms.risk.length) sections.push({ title: '⚠ Attention', items: ms.risk, risk: true });
   return { stage: i, kicker: `${stageKicker(i)} · Mission ${m + 1}/${st.missions.length}`, card: { title: ms.text, body: [], sections }, done };
 }
 
@@ -65,7 +66,7 @@ function renderCard(e: Entry): HTMLElement {
       'div',
       { class: 'tc-body' },
       ...e.card.body.map((p) => h('p', null, ...rich(p))),
-      ...(e.card.sections ?? []).map((s) => h('div', { class: 'tc-sec' }, h('div', { class: 'tc-sec-title' }, s.title), h('ul', null, ...s.items.map((it) => h('li', null, ...rich(it)))))),
+      ...(e.card.sections ?? []).map((s) => h('div', { class: 'tc-sec' + (s.risk ? ' risk' : '') }, h('div', { class: 'tc-sec-title' }, s.title), h('ul', null, ...s.items.map((it) => h('li', null, ...rich(it)))))),
     ),
   );
 }

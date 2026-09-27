@@ -2455,6 +2455,16 @@ input[type='range'] {
   border: 1px solid var(--line);
 }
 
+.tc-sec.risk {
+  background: rgba(255, 77, 94, 0.06);
+  border-color: rgba(255, 77, 94, 0.3);
+}
+
+.tc-sec.risk .tc-sec-title,
+.tc-sec.risk li::marker {
+  color: #ff8a95;
+}
+
 .tc-sec-title {
   font-size: 12px;
   font-weight: 800;
