@@ -20,6 +20,7 @@ import {
 } from './constants';
 import type { HeistEvent } from './protocol';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
+import { LOCKPICK_TIME } from './talents';
 
 /** Action du joueur, telle que le serveur la reçoit (le déplacement est toujours permis). */
 export type TutoAction =
@@ -307,25 +308,48 @@ export const TUTO_STAGES: TutoStage[] = [
     intro: {
       title: 'Vous êtes le Hacker',
       body: [
-        'Le 📡 Hacker **tient les caméras**. Au van, il voit leur cône de vision et prévient le 🏃 Coureur, qui ne les voit pas.',
-        'Sur la plupart des bâtiments, le réseau vidéo est **isolé** : on ne pilote les caméras que depuis la **console du local technique**, sur place. C’est le poste le plus technique : le Hacker coupe aussi l’alarme du coffre et pirate les terminaux.',
+        'Le 📡 Hacker **tient les caméras**. Au van, il voit leur cône de vision et prévient le 🏃 Coureur, qui ne les voit pas : une caméra qui le filme trop longtemps le fait arrêter.',
+        'C’est aussi l’homme de la **console du local technique** : c’est de là qu’il coupe l’alarme du coffre et pilote le réseau vidéo. Et il est le seul à savoir **pirater les terminaux**.',
       ],
       sections: [
         {
-          title: 'Ce que vous voyez',
+          title: 'Votre tâche : l’alarme du coffre',
           items: [
-            'Au van : toutes les caméras du plan, leur cône, allumées ou coupées.',
-            'Branché à la console : **tout le plan en direct**, gardes compris (mais pas les lasers). Idéal pour guider le 🏃 Coureur à la voix.',
+            'Sur un bâtiment qui a un local technique, **le coffre est verrouillé par une alarme**. Tant qu’elle n’est pas coupée, personne ne peut l’ouvrir, même avec la clé.',
+            `Vous seul pouvez la couper : rejoignez la console, branchez-vous ([E]) et lancez « Couper l’alarme du coffre ». Restez branché ${ALARM_CUT} s.`,
+            'C’est souvent la **première tâche de l’équipe** : le 🏃 Coureur ne sert à rien devant un coffre verrouillé.',
           ],
         },
         {
-          title: 'Vos capacités',
+          title: 'Ce que vous voyez',
           items: [
-            `**Couper une caméra** (console, touche [1] puis clic) : éteinte ${POWER_TIME.camera} s.`,
-            `**Détruire une caméra** (console, touche [2] puis clic) : éteinte pour tout le casse, ${CAM_DESTROY} fois par casse.`,
-            `**Couper l’alarme du coffre** (console) : ${ALARM_CUT} s branché. Tant qu’elle n’est pas coupée, le coffre reste verrouillé.`,
-            `**Pirater un terminal** ([E] maintenu) : son circuit s’active ${TERMINAL_ACTIVE} s (grille ouverte, laser ou caméra éteints…). Vous seul savez le faire.`,
-            `**Brouiller la police** (console, pendant la fuite) : +${JAM_TIME} s avant l’arrivée de la police, une fois.`,
+            'Au van : toutes les caméras du plan, leur cône, allumées ou coupées. Pas les gardes ni les lasers.',
+            'Branché à la console : **tout le plan en direct**, gardes compris (mais pas les lasers). Idéal pour guider le 🏃 Coureur à la voix.',
+            'Sur le terrain, débranché : seulement ce qui est autour de vous, comme les autres.',
+          ],
+        },
+        {
+          title: 'Au van',
+          items: [
+            `**Sans local technique**, cliquez sur une caméra depuis le van : elle est coupée ${POWER_TIME.camera} s. Recharge ${POWER_COOLDOWN} s.`,
+            '**Avec un local technique** (la plupart des bâtiments), le réseau vidéo est **isolé** : le clic ne marche pas depuis le van, il faut aller à la console.',
+          ],
+        },
+        {
+          title: 'À la console',
+          items: [
+            `**Couper une caméra** : touche [1] puis clic sur la caméra, éteinte ${POWER_TIME.camera} s. Illimité, recharge ${CONSOLE_COOLDOWN} s.`,
+            `**Détruire une caméra** : touche [2] puis clic, éteinte pour tout le casse. ${CAM_DESTROY} fois par casse ; même recharge.`,
+            `**Couper l’alarme du coffre** : ${ALARM_CUT} s branché.`,
+            `**Brouiller l’appel à la police** : une fois le coffre ouvert, +${JAM_TIME} s avant l’arrivée de la police. Une seule fois par casse.`,
+            'On se débranche avec [E], ou en s’éloignant de la console.',
+          ],
+        },
+        {
+          title: 'Sur le terrain',
+          items: [
+            `**Pirater un terminal** : [E] maintenu devant lui. Son circuit (▲ ● ■) s’active ${TERMINAL_ACTIVE} s : selon le bâtiment, une grille s’ouvre, un laser ou une caméra s’éteint. En équipe, vous seul savez le faire.`,
+            '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Faites-vous guider par le 👁 Guetteur et le 🔧 Technicien.',
           ],
         },
       ],
@@ -437,20 +461,48 @@ export const TUTO_STAGES: TutoStage[] = [
       title: 'Vous êtes le Technicien',
       body: [
         'Le 🔧 Technicien **tient les lasers et les grilles**. Les lasers sont invisibles pour le 🏃 Coureur, et un seul contact le fait arrêter : c’est vous qui lui dites où ils sont.',
-        'C’est aussi l’homme du coffre : au van, il lit les **vibrations du cadran** et guide le Coureur jusqu’à la bonne combinaison.',
+        'C’est aussi l’homme des deux bouts du casse : il **ouvre le bâtiment** en crochetant la porte de service, et au van il lit les **vibrations du cadran** pour guider le Coureur jusqu’à la combinaison du coffre.',
       ],
       sections: [
         {
-          title: 'Ce que vous voyez au van',
-          items: ['Tous les lasers du plan (allumés, éteints) et toutes les grilles (ouvertes, fermées).', 'Le capteur de vibrations, quand quelqu’un est installé au cadran du coffre.'],
+          title: 'Votre tâche : la porte de service',
+          items: [
+            'En équipe, l’entrée du bâtiment est **fermée par une porte de service** : tant qu’elle n’est pas crochetée, **personne n’entre**, ni le 🏃 Coureur ni les autres opérateurs.',
+            `Vous seul savez la crocheter : descendez du van, placez-vous devant la porte d’entrée et maintenez [E] ${SERVICE_PICK} s.`,
+            'Toute l’équipe vous attend : c’est **la toute première tâche du casse**. Sortez le premier, puis remontez vite au van.',
+          ],
         },
         {
-          title: 'Vos capacités',
+          title: 'Votre tâche : le coffre',
           items: [
-            `**Au van** : clic sur un laser (coupé ${POWER_TIME.laser} s) ou une grille (ouverte ${POWER_TIME.gate} s). Recharge ${POWER_COOLDOWN} s.`,
-            `**Porte de service** : [E] maintenu ${SERVICE_PICK} s. Tant qu’elle n’est pas crochetée, personne n’entre.`,
-            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, coupé pour tout le casse. Une fois par casse.`,
-            `**Cale** : [E] maintenu ${WEDGE_TIME} s devant une grille ouverte, elle reste ouverte pour tout le casse.`,
+            'Le coffre s’ouvre au **cadran** : trois nombres à trouver. Le 🏃 Coureur tourne le cadran, mais il ne sent rien : c’est **vous, au van**, qui voyez les vibrations sur le capteur.',
+            'Guidez-le à la voix : plus la courbe monte, plus il est proche ; au **pic**, c’est le bon nombre, il valide.',
+            `Un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet toute la combinaison à zéro. Sur le terrain, vous ne voyez plus le capteur : soyez au van quand le Coureur arrive au coffre.`,
+          ],
+        },
+        {
+          title: 'Ce que vous voyez',
+          items: [
+            'Au van : tous les lasers du plan (allumés, éteints) et toutes les grilles (ouvertes, fermées). Pas les gardes ni les caméras.',
+            'Le capteur de vibrations, dès que quelqu’un est installé au cadran du coffre.',
+            'Sur le terrain : seulement les lasers à portée de vue, autour de vous.',
+          ],
+        },
+        {
+          title: 'Au van',
+          items: [
+            `**Couper un laser** : clic dessus, coupé ${POWER_TIME.laser} s.`,
+            `**Ouvrir une grille** : clic dessus, ouverte ${POWER_TIME.gate} s.`,
+            `Une seule recharge pour les deux : ${POWER_COOLDOWN} s. Elle continue de tourner quand vous êtes sur le terrain.`,
+          ],
+        },
+        {
+          title: 'Sur le terrain',
+          items: [
+            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse.** Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
+            `**Cale** : [E] maintenu ${WEDGE_TIME} s devant une grille ouverte : elle reste ouverte pour tout le casse. Pas de limite, mais il faut d’abord l’ouvrir (levier, plaque, terminal ou votre pouvoir).`,
+            `**Crochetage** (talent de niveau 3) : ouvrir une porte à badge sans badge, [E] maintenu ${LOCKPICK_TIME} s.`,
+            '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Ne touchez jamais un laser.',
           ],
         },
       ],
