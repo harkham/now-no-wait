@@ -142,6 +142,9 @@ export class HeistView {
   private layers = ALL_LAYERS;
   /** Repéré par quelque chose d'invisible pour soi. */
   private unseenWatch = false;
+  /** Leurre : situation louche, et vu dans cette situation (la crédibilité baisse) */
+  private shady = false;
+  private seenShady = false;
   /** Dispositif survolé par un opérateur (cible de son pouvoir). */
   private powerTarget: { id: string; x: number; y: number } | null = null;
   private hint = h('div', { class: 'hud tuto-hint hidden' });
@@ -2005,6 +2008,8 @@ export class HeistView {
       if (rate > 0) me.susp = Math.min(1, me.susp + rate * dt);
       else me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
       if (seenShady) this.cred = Math.max(0, this.cred - CRED_DECAY * dt);
+      this.shady = shady;
+      this.seenShady = seenShady;
       for (const k of this.watchers.keys()) this.watchers.set(k, disg ? 1 - this.cred : me.susp);
       this.unseenWatch = rate > 0 && [...this.watchers.keys()].every((id) => !this.canSee(id));
       if (me.susp >= 1) {
@@ -2012,7 +2017,7 @@ export class HeistView {
         return;
       }
     } else if (me.st === 0 && !me.pendingCaught) me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
-    if (!canAct) this.unseenWatch = false;
+    if (!canAct) this.unseenWatch = this.shady = this.seenShady = false;
     this.hud.unseen.classList.toggle('hidden', !this.unseenWatch);
     sound.suspicion(canAct ? me.susp : 0);
     // Interactions
@@ -2202,7 +2207,7 @@ export class HeistView {
         const carry = item ? (item.k === 'diamond' ? 1 : item.type + 2) : 0;
         if (this.me && p.id === store.me) {
           const me = this.me;
-          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id) });
+          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
           continue;
         }
         const r = this.remote.get(p.id);

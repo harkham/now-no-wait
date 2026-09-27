@@ -58,6 +58,8 @@ export interface Actor {
   disguise?: number;
   /** rôle affiché à côté du nom (en équipe) */
   role?: { emoji: string; color: string };
+  /** Leurre local : crédibilité (0..1), situation louche, crédibilité en train de baisser (vu en train de faire quelque chose de louche) */
+  cred?: { v: number; shady: boolean; dropping: boolean };
 }
 
 /** Bulle de dialogue (baratin, radio) au-dessus d'un point. */
@@ -794,6 +796,47 @@ export class Scene {
         ctx.fillStyle = a.susp > 0.66 ? '#ff4d5e' : a.susp > 0.33 ? '#ffb347' : '#ffe07a';
         ctx.fillRect(sp.x - bw / 2, sp.y + 13, bw * Math.min(1, a.susp), 5);
       }
+      // Leurre : jauge de crédibilité au-dessus du nom, « louche » au-dessus quand on risque d'être vu.
+      if (a.local && a.cred && !a.arrested) {
+        const c = a.cred;
+        const color = c.v > 0.6 ? '#5ee08a' : c.v > 0.3 ? '#ffb347' : '#ff4d5e';
+        const bw = 96;
+        const by = sp.y - 34;
+        ctx.fillStyle = 'rgba(5, 8, 16, 0.88)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(sp.x - bw / 2, by, bw, 20, 10);
+        ctx.fill();
+        ctx.stroke();
+        // Clignote quand elle baisse, ou quand elle est au plus bas.
+        ctx.globalAlpha = c.dropping || c.v <= 0.3 ? 0.5 + 0.5 * Math.abs(Math.sin(st.t * 7)) : 0.85;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(sp.x - bw / 2 + 3, by + 3, (bw - 6) * Math.max(0, Math.min(1, c.v)), 14, 7);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = '800 11px "Space Grotesk Variable", sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0,0,0,0.9)';
+        ctx.shadowBlur = 3;
+        ctx.fillText(`🎭 Crédibilité ${Math.round(c.v * 100)} %`, sp.x, by + 10.5);
+        ctx.shadowBlur = 0;
+        if (c.shady) {
+          const msg = c.dropping ? '⚠ On vous voit : louche !' : '⚠ Ici, vous avez l’air louche';
+          ctx.font = '800 12px "Space Grotesk Variable", sans-serif';
+          const mw = ctx.measureText(msg).width + 18;
+          ctx.fillStyle = 'rgba(5, 8, 16, 0.9)';
+          ctx.strokeStyle = c.dropping ? '#ff4d5e' : '#ffb347';
+          ctx.beginPath();
+          ctx.roundRect(sp.x - mw / 2, by - 26, mw, 22, 11);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = c.dropping ? '#ff8a95' : '#ffcf8a';
+          ctx.fillText(msg, sp.x, by - 14.5);
+        }
+        ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
+      }
     }
     // Bulles de dialogue
     ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
@@ -990,6 +1033,14 @@ export class Scene {
       gs.addColorStop(0, 'rgba(255, 60, 40, 0)');
       gs.addColorStop(1, `rgba(255, 60, 40, ${Math.min(0.55, susp * 0.6) * (0.8 + 0.2 * Math.sin(st.t * 12))})`);
       ctx.fillStyle = gs;
+      ctx.fillRect(0, 0, w, h);
+    }
+    // Leurre vu en train de faire quelque chose de louche : la crédibilité fond
+    if (me?.cred?.dropping && !me.arrested) {
+      const gc = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
+      gc.addColorStop(0, 'rgba(255, 150, 40, 0)');
+      gc.addColorStop(1, `rgba(255, 150, 40, ${(0.3 + 0.25 * (1 - me.cred.v)) * (0.8 + 0.2 * Math.sin(st.t * 12))})`);
+      ctx.fillStyle = gc;
       ctx.fillRect(0, 0, w, h);
     }
     // Alarme
