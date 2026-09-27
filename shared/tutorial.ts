@@ -150,28 +150,49 @@ export const TUTO_STAGES: TutoStage[] = [
       ],
       sections: [
         {
-          title: 'Ce que vous voyez au van',
-          items: [
-            `Les gardes sont des **échos rouges** sur l’écran du scanner. Ils sont posés au passage du faisceau, qui fait un tour toutes les 2,6 s, puis pâlissent : un garde qui marche a déjà un peu bougé.`,
-            'Vos coéquipiers apparaissent en direct, grâce à leur balise.',
-          ],
-        },
-        {
-          title: 'Vos capacités',
-          items: [
-            `**Au van, retourner un garde** : clic sur son écho, il regarde derrière lui ${POWER_TIME.guard} s. Recharge ${POWER_COOLDOWN} s.`,
-            `**Baratiner** (sur le terrain, face au garde) : [E] maintenu ${BARATIN_TIME} s, il s’arrête et vous fixe. Mené au bout, vous lui faites les poches.`,
-            `**Assommer** (dans son dos) : [E], il tombe et se relève ${STUN_TIME} s plus tard.`,
-            '**Neutraliser** (dans son dos) : [R], il ne se relève plus. Une seule fois par casse : cachez le corps !',
-          ],
-        },
-        {
           title: 'Votre tâche : la clé du coffre',
           items: [
             'En vrai casse, **un des gardes porte la clé du coffre**, sans qu’on sache lequel. Sans elle, personne n’ouvre le coffre : la trouver est votre travail.',
             'La clé tombe quand vous faites les poches du garde qui la porte (baratin mené au bout), ou quand vous l’assommez ou le neutralisez. Le fil d’actualité annonce où elle est tombée.',
             'Vous ne pouvez pas la ramasser : c’est le 🏃 Coureur qui la prend. Dites-lui où elle est.',
           ],
+        },
+        {
+          title: 'Ce que vous voyez',
+          items: [
+            'Au van : les gardes sont des **échos rouges** sur l’écran du scanner. Ils sont posés au passage du faisceau, qui fait un tour toutes les 2,6 s, puis pâlissent : un garde qui marche a déjà un peu bougé.',
+            'Vos coéquipiers apparaissent en direct, grâce à leur balise. Vous ne voyez ni les caméras ni les lasers.',
+            'Sur le terrain : seulement ce qui est autour de vous. Pendant ce temps, l’équipe perd vos yeux sur les gardes.',
+          ],
+        },
+        {
+          title: 'Au van',
+          items: [
+            `**Retourner un garde** : clic sur son écho, il regarde derrière lui ${POWER_TIME.guard} s. Recharge ${POWER_COOLDOWN} s, qui continue de tourner quand vous êtes sur le terrain.`,
+            'Sans effet sur un garde à terre ou en train d’être baratiné.',
+          ],
+        },
+        {
+          title: 'Sur le terrain, déguisé',
+          items: [
+            `**Baratiner** (face au garde, tout près) : [E] maintenu ${BARATIN_TIME} s. Il s’arrête et ne regarde que vous. Mené au bout, vous lui faites les poches. Ensuite, il se méfie ${BARATIN_COOLDOWN} s.`,
+            `**Assommer** (dans son dos) : [E], il tombe aussitôt et se relève ${STUN_TIME} s plus tard. Illimité. Son corps ne se porte pas.`,
+            '**Neutraliser** (dans son dos, ou un garde déjà assommé) : [R], il ne se relève plus. **Une fois par casse.** Portez le corps ([E]) et cachez-le ([G] pour le poser).',
+            'Faire les poches de deux gardes remplit votre **contrat** (100 000 € pour l’équipe).',
+          ],
+        },
+        {
+          title: 'Le danger',
+          items: [
+            '**Crédibilité** : chaque baratin en coûte 20 %. Vu dans une situation louche (porter un objet ou un corps, s’affairer, rôder près du coffre), elle fond vite. À zéro, vous êtes **démasqué pour tout le casse** et l’alarme sonne.',
+            '**Le coffre est interdit** : même déguisé, vu près de lui par un garde ou une caméra, vous êtes arrêté sur-le-champ.',
+            '**Les corps** : tout garde à terre (assommé ou neutralisé) vu par un autre garde donne l’alerte générale et **fait rater le casse**.',
+            'Les lasers vous arrêtent comme n’importe qui.',
+          ],
+        },
+        {
+          title: 'Vos talents',
+          items: ['Achetés avec le butin, ils ne servent qu’au poste de Guetteur (et pas à l’entraînement) :', '**Coup double** (niveau 3) : une neutralisation de plus par casse.'],
         },
       ],
     },
