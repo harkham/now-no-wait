@@ -62,7 +62,7 @@ export interface Actor {
   cred?: { v: number; shady: boolean; dropping: boolean };
 }
 
-/** Bulle de dialogue (baratin, radio) au-dessus d'un point. */
+/** Bulle de dialogue (baratin) au-dessus d'un point. */
 export interface Bubble {
   x: number;
   y: number;
@@ -88,6 +88,8 @@ export interface SceneState {
   alarm: number;
   highlight: { x: number; y: number; r: number } | null;
   pings: { x: number; y: number; t0: number; color: string }[];
+  /** cibles du pouvoir armé (opérateur, console), cerclées */
+  armed?: { pts: { x: number; y: number }[]; color: string } | null;
   now: number;
   postFx?: boolean;
   labels?: boolean;
@@ -697,6 +699,15 @@ export class Scene {
       ctx.lineTo(p.x + 0.18, p.y - 0.45);
       ctx.closePath();
       ctx.fill();
+    }
+    // Cibles du pouvoir armé : anneaux pulsants
+    if (st.armed) {
+      ctx.strokeStyle = hexA(st.armed.color, 0.55 + 0.35 * Math.sin(t * 5));
+      ctx.lineWidth = 0.06;
+      for (const p of st.armed.pts) {
+        circle(ctx, p.x, p.y, 0.5 + 0.06 * Math.sin(t * 5));
+        ctx.stroke();
+      }
     }
     // Cible d'interaction
     if (st.highlight) {

@@ -1,5 +1,5 @@
 // Mécaniques d'équipe : « van ou terrain », Leurre déguisé, local technique, pince,
-// coffre à combinaison et radio des gardes. Données partagées client / serveur.
+// coffre à combinaison, assommer. Données partagées client / serveur.
 import { GUARD_FOV, LASER_CUTS } from './constants';
 import { ALL_LAYERS, LAYER, POST_LAYER, postLayers, RUNNER, type Post } from './roles';
 
@@ -7,8 +7,6 @@ import { ALL_LAYERS, LAYER, POST_LAYER, postLayers, RUNNER, type Post } from './
 export interface Features {
   /** coffre à cadran : le Coureur tourne le cadran, le van voit les vibrations du mécanisme */
   dial: boolean;
-  /** radio : repéré par un garde, un bluff de la centrale peut vous sauver */
-  radio: boolean;
   /** les opérateurs peuvent quitter le van et entrer dans le bâtiment */
   field: boolean;
   /** local technique : les caméras ne se coupent plus depuis le van, mais depuis la console */
@@ -17,7 +15,7 @@ export interface Features {
   chain: boolean;
 }
 
-export const NO_FEATURES: Features = { dial: false, radio: false, field: false, console: false, chain: false };
+export const NO_FEATURES: Features = { dial: false, field: false, console: false, chain: false };
 
 // ── Casse en chaîne ─────────────────────────────────────────
 
@@ -122,44 +120,6 @@ export function dialSignal(value: number, target: number): number {
   const d = dialDistance(value, target);
   if (d === 0) return 1;
   return Math.max(0, 1 - d / 14) ** 2 * 0.75;
-}
-
-// ── Radio des gardes ────────────────────────────────────────
-
-export const CALLSIGNS = ['Faucon', 'Castor', 'Blaireau', 'Loutre', 'Sanglier', 'Mouflon', 'Chamois', 'Lynx', 'Héron', 'Belette'];
-const RESPONSES = [
-  'Les mouettes volent bas',
-  'Tonton est à la pêche',
-  'Le café est froid',
-  'La marée monte à minuit',
-  'Mamie a perdu son dentier',
-  'Le poulet est dans le four',
-  'Il pleut sur Brest',
-  'La chèvre a mangé la clé',
-  'Le facteur sonne deux fois',
-  'Les carottes sont cuites',
-];
-
-export interface RadioBook {
-  /** indicatif de chaque garde (id → indicatif) */
-  calls: Record<string, string>;
-  /** carnet de codes : indicatif → réponse attendue (tous les indicatifs, pas seulement ceux du bâtiment) */
-  book: [string, string][];
-}
-
-export function makeRadio(guardIds: string[], rnd: () => number = Math.random): RadioBook {
-  const signs = shuffle([...CALLSIGNS], rnd);
-  const answers = shuffle([...RESPONSES], rnd);
-  const calls: Record<string, string> = {};
-  guardIds.forEach((id, i) => (calls[id] = `${signs[i % signs.length]} ${1 + Math.floor(rnd() * 9)}`));
-  const book: [string, string][] = signs.map((s, i) => [s, answers[i]]);
-  return { calls, book: book.sort((a, b) => a[0].localeCompare(b[0])) };
-}
-
-/** Réponse attendue pour l'indicatif d'un garde (« Faucon 3 » → réponse de « Faucon »). */
-export function radioAnswer(radio: RadioBook, guardId: string): string {
-  const sign = (radio.calls[guardId] ?? '').split(' ')[0];
-  return radio.book.find(([s]) => s === sign)?.[1] ?? '';
 }
 
 // ── Assommer ────────────────────────────────────────────────

@@ -410,9 +410,6 @@ export class Room {
       case 'crack':
         this.heist?.onCrack(p.id);
         return;
-      case 'radio':
-        this.heist?.onRadio(p.id, String(m.answer ?? ''), !!m.checkin);
-        return;
       case 'console':
         this.heist?.onConsole(p.id, String(m.k ?? ''));
         return;
@@ -540,10 +537,11 @@ export class Room {
     const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste (à l'entraînement, on peut être seul au van).
+    // À l'entraînement, même sans opérateur, le Coureur a sa vue du vrai casse.
     const runner = all.find((p) => p.post === 'runner');
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);
-    if (runner && operators.length) layers[runner.id] = RUNNER;
+    if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
     const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: p.progress.talents[p.post] });
     this.roundEndAt = 0;
     const h = new HeistInstance({

@@ -59,8 +59,8 @@ const ROLE_DETAILS: Record<Post, [string, string][]> = {
     ['Mission :', 'tourne le cadran du coffre et ramène le diamant au van ; objets de valeur en bonus.'],
   ],
   guard: [
-    ['Au van :', 'voit tous les gardes (clic : l’un se retourne 3 s) et répond à la radio : bluffs, et pointages des gardes assommés (ceux-là, même dans le bâtiment).'],
-    ['Dedans :', 'déguisé, baratine les gardes et leur fait les poches ; lui seul peut les assommer. C’est lui qui prend la clé du coffre 🔑.'],
+    ['Au van :', 'voit tous les gardes (clic : l’un se retourne 3 s) et guide le Coureur entre leurs rondes.'],
+    ['Dedans :', 'déguisé, baratine les gardes et leur fait les poches ; lui seul peut les assommer (E) ou les neutraliser pour de bon (R). C’est lui qui prend la clé du coffre 🔑.'],
     ['Contrat :', 'faire les poches de 2 gardes.'],
   ],
   hacker: [

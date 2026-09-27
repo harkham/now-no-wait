@@ -331,66 +331,42 @@ PRESET_SPECS.labo = {
 };
 
 // ── Campagne : bâtiments supplémentaires, du plus simple au plus gardé ──
-/** Couloir d'entraînement : un piège de chaque, avec une consigne par section. */
+/**
+ * Coureur (dernier rôle de l'entraînement, voir shared/tutorial.ts) : il voit comme en vrai casse, seulement
+ * les gardes devant lui. Ni caméra ni laser : sans opérateur au van, personne pour le guider. Un tableau à
+ * voler dans la salle du badge, à mettre au van avant le coffre (on ne porte qu'un objet à la fois).
+ */
 PRESET_SPECS.entrainement = {
-  name: 'Entraînement',
+  name: 'Entraînement · Coureur',
+  time: 900,
   rows: [
-    '#######################K####',
-    '#.........P......#..VV.....#',
-    '#......c....P....D..VV.....#',
-    '#.........P......#.........#',
-    '#.########################X#',
-    '#.......X...T....R.......#.#',
-    '#.......#........#...k...#.#',
-    '########################.#.#',
-    '#.....L......G...........#.#',
-    '#.............#######....#.#',
-    '#........................#.#',
-    '#.###C####################.#',
+    '############################',
     '#..........................#',
+    '#...........VV.............#',
+    '#...........VV.............#',
+    '#...................K......#',
+    '#####################X######',
+    '#.......#..................#',
+    '#...k...#..............T...#',
+    '#.......#..................#',
+    '#....1..#..................#',
+    '#.e.....#..................#',
+    '####D####R##################',
     '#..........................#',
+    '#.p...................G..p.#',
     '#..........................#',
     '#############E##############',
   ],
   paint: [
+    [1, 1, 26, 4, 1],
+    [1, 6, 7, 10, 2],
+    [9, 6, 26, 10, 4],
     [1, 12, 26, 14, 3],
-    [1, 8, 24, 10, 0],
-    [1, 5, 24, 6, 2],
-    [1, 1, 16, 3, 0],
-    [18, 1, 26, 3, 1],
-    [26, 4, 26, 11, 4],
   ],
-  guards: [
-    {
-      route: [
-        [21, 8],
-        [21, 10],
-        [13, 10],
-      ],
-      loop: true,
-      speed: 0,
-      wait: 1,
-    },
-  ],
-  cameras: [
-    { dir: 0, sweep: 0, speed: 0, channel: 2, invert: true },
-    { dir: 2, sweep: 2, speed: 0 },
-  ],
-  lasers: [{ vertical: true, mode: 1, phase: 0 }],
-  channel: { X: [0, 1], T: [1], K: [0], P: [2, 2, 2] },
+  // Il fait sa ronde de haut en bas, à l'écart du chemin : on le voit seulement en le regardant.
+  guards: [{ route: [[22, 14], [22, 12]], loop: true, speed: 0, wait: 2 }],
+  channel: { X: [0], T: [0], K: [0] },
   keyColor: [0],
-  hints: [
-    [12, 12, 25, 14, 'Entraînement : suivez le couloir vers la gauche. Chaque piège a sa consigne. Le but : ouvrir le coffre et ramener le diamant au van.'],
-    [1, 12, 11, 14, '📹 Caméra : son cône balaie le couloir. Passez quand il regarde ailleurs. Repéré, la jauge « ? » se remplit : pleine, vous êtes arrêté.'],
-    [1, 8, 9, 10, '🔴 Laser : il clignote. Traversez quand il est éteint ; il scintille juste avant de se rallumer. Le toucher déclenche l’alarme.'],
-    [10, 8, 24, 10, '👮 Garde : il voit devant lui (lampe torche) et vous sent si vous le frôlez. Suivez-le de dos : le mur central vous cache.'],
-    [18, 5, 24, 6, '💳 Badge : passez dessus pour le ramasser. Il ouvre la porte de sa couleur.'],
-    [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
-    [1, 5, 7, 6, '⬆️ Montez à gauche : le coffre est au bout du couloir du haut.'],
-    [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
-    [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Au 3e nombre, le coffre s’ouvre : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
-    [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
-  ],
 };
 
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
@@ -425,7 +401,7 @@ PRESET_SPECS.tuto_guetteur = {
   guards: [
     // À gauche, il regarde la porte : on arrive face à lui, pour le baratiner.
     { dir: 2, route: [], key: true },
-    // Au milieu et à droite, ils tournent le dos à la porte : on les assomme.
+    // Au milieu et à droite, ils tournent le dos à la porte : on assomme l'un, on neutralise l'autre.
     { dir: 6, route: [] },
     { dir: 6, route: [] },
   ],
@@ -551,12 +527,12 @@ PRESET_SPECS.initiation = {
   hints: [
     // Dehors, devant le van
     [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
-    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes à chaque passage du faisceau (points jaunes). Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
+    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes à chaque passage du faisceau (points jaunes). Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour guider le Coureur.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
     [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte pour la crocheter.', 'tech'],
     // Hall d'entrée
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
-    [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],
+    [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, c’est l’arrestation : guidez bien le Coureur.', 'guard'],
     [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
     [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-en un à la pince (E, une seule fois par casse : votre contrat) ; l’autre, depuis le van. Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
     // Local technique
@@ -564,11 +540,11 @@ PRESET_SPECS.initiation = {
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Touche 1 puis clic sur une caméra : coupée. Touche 2 : détruite pour de bon (une seule fois). Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
     [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. Le Guetteur déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
-    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, le Coureur la ramasse. Assommé, la centrale l’appellera 20 s plus tard : quelqu’un au van doit répondre à sa place.', 'guard'],
+    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, le Coureur la ramasse. Assommé, il se relève 20 s plus tard.', 'guard'],
     [20, 11, 26, 14, '📡 Réserve : coupez sa caméra depuis la console (clic), le temps de s’occuper du garde à la clé.', 'hacker'],
     // Bureau
-    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si le Guetteur l’assomme, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
-    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches, ou assommez-le (vous seul le pouvez). Assommé, la centrale l’appellera 20 s plus tard : répondez à sa place depuis le van !', 'guard'],
+    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si le Guetteur le neutralise, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
+    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches, ou assommez-le (vous seul le pouvez) : il se relève 20 s plus tard.', 'guard'],
     // Archives
     [1, 1, 7, 6, '🏃 Les archives : un objet de valeur (bonus). Portez-le jusqu’au van, puis revenez chercher le diamant.', 'runner'],
     // Couloir ouest : terminal et premier laser
@@ -1192,7 +1168,7 @@ export function levelFeatures(key: string, level: Level): Features {
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
   if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || TUTO_STAGES.some((s) => s.level === k))
-    return { dial: true, radio: true, field: true, console, chain: true };
+    return { dial: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }
 

@@ -1,8 +1,8 @@
-// Casse en chaîne : étapes tenues chacune par un poste, pointage radio, fuite et contrats d'opérateurs.
+// Casse en chaîne : étapes tenues chacune par un poste, fuite et contrats d'opérateurs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALARM_CUT, CHECKIN_DELAY, CHECKIN_TIME, ESCAPE_TIME, FILES_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
-import { chainStages, crewContracts, radioAnswer } from '../shared/crew';
+import { ALARM_CUT, ESCAPE_TIME, FILES_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
+import { chainStages, crewContracts } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
 import { LAYER, postLayers, RUNNER, type Post } from '../shared/roles';
@@ -193,7 +193,7 @@ test('console : seul le Hacker s’y branche et coupe l’alarme ; se débranche
     assert.ok(!h.todo.has('alarm'));
   }));
 
-test('clé du coffre : assommer son porteur la fait tomber par terre ; la centrale l’appelle ensuite au pointage', () =>
+test('clé du coffre : assommer son porteur la fait tomber par terre', () =>
   withClock(() => {
     const { h, advance, knockOut, events } = heist();
     knockOut('gu', h.keyGuard);
@@ -206,92 +206,6 @@ test('clé du coffre : assommer son porteur la fait tomber par terre ; la centra
     h.onAct('run', key.id);
     assert.ok(!h.todo.has('key'), 'ramassée');
     assert.equal(run.carry, null, 'sans occuper les mains');
-    // Corps caché hors de vue (sinon un autre garde peut le découvrir pendant l'attente, selon le porteur tiré).
-    const body = h.items.find((i) => i.id === 'body:' + h.keyGuard)!;
-    body.x = 1.5;
-    body.y = 1.5;
-    advance(CHECKIN_DELAY + 0.2);
-    const c = h.snapshot().checkin!;
-    assert.equal(c.guard, h.keyGuard);
-    const alarms = h.dyn.alarms.length;
-    // Le Guetteur répond, même dans le bâtiment (il a le carnet sur lui) ; pas un autre opérateur. Réponse à l'appel d'un garde (pas au pointage) : ignorée.
-    h.onRadio('ha', radioAnswer(h.radioBook!, h.keyGuard), true);
-    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard));
-    assert.ok(h.checkin, 'pointage toujours en cours');
-    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard), true);
-    assert.equal(h.checkin, null);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
-    assert.equal(h.dyn.alarms.length, alarms, 'bonne réponse : pas d’alarme');
-  }));
-
-test('pointage à deux : Coureur et Guetteur dans le bâtiment, le Guetteur répond sur place', () =>
-  withClock(() => {
-    const { h, advance, knockOut, events } = heist(['guard'], true);
-    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
-    knockOut('gu', other);
-    assert.equal(h.operators.size, 0, 'personne au van');
-    h.items.find((i) => i.id === 'body:' + other)!.x = 1.5;
-    h.items.find((i) => i.id === 'body:' + other)!.y = 1.5;
-    advance(CHECKIN_DELAY + 0.2);
-    assert.ok(h.checkin, 'la centrale appelle, au lieu de conclure aussitôt à l’absence de réponse');
-    assert.ok(events.some((e) => e.k === 'checkin'));
-    h.onRadio('gu', radioAnswer(h.radioBook!, other), true);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
-  }));
-
-test('pointage à deux : le Guetteur a changé de poste, il répond quand même (personne ne rate sans avoir vu l’appel)', () =>
-  withClock(() => {
-    const { h, advance, knockOut, events } = heist(['guard'], true);
-    const g = h.keyGuard;
-    knockOut('gu', g);
-    const body = h.items.find((i) => i.id === 'body:' + g)!;
-    body.x = 1.5;
-    body.y = 1.5;
-    // Remonté au van, il devient Hacker pour couper l'alarme du coffre : plus de Guetteur dans l'équipe.
-    const gu = h.players.get('gu')!;
-    [gu.x, gu.y] = h.world.entry.spawns[0];
-    h.onSwitch('gu');
-    h.onPost('gu', 'hacker', 0);
-    assert.equal(h.operators.get('gu')!.info.post, 'hacker');
-    advance(CHECKIN_DELAY + 0.2);
-    assert.ok(h.checkin, 'la centrale appelle');
-    assert.deepEqual(h.snapshot().checkin!.by, ['gu'], 'l’opérateur au van peut répondre');
-    assert.ok(events.some((e) => e.k === 'checkin'));
-    h.onRadio('gu', radioAnswer(h.radioBook!, g), true);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
-  }));
-
-test('pointage à deux : plus de Guetteur et personne au van, les joueurs du bâtiment répondent', () =>
-  withClock(() => {
-    const { h, advance, knockOut, events } = heist(['guard'], true);
-    const g = h.keyGuard;
-    knockOut('gu', g);
-    const body = h.items.find((i) => i.id === 'body:' + g)!;
-    body.x = 1.5;
-    body.y = 1.5;
-    // Devenu Hacker au van, il ressort : Coureur et Hacker sont dans le bâtiment.
-    const gu = h.players.get('gu')!;
-    [gu.x, gu.y] = h.world.entry.spawns[0];
-    h.onSwitch('gu');
-    h.onPost('gu', 'hacker', 0);
-    h.onSwitch('gu');
-    assert.equal(h.operators.size, 0, 'personne au van');
-    advance(CHECKIN_DELAY + 0.2);
-    assert.ok(h.checkin, 'la centrale appelle');
-    assert.deepEqual([...h.snapshot().checkin!.by].sort(), ['gu', 'run'], 'les deux peuvent répondre');
-    h.onRadio('run', radioAnswer(h.radioBook!, g), true);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'run'));
-  }));
-
-test('pointage : sans réponse à temps, alarme', () =>
-  withClock(() => {
-    const { h, advance, knockOut, events } = heist();
-    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
-    knockOut('gu', other);
-    advance(CHECKIN_DELAY + CHECKIN_TIME + 0.5);
-    assert.ok(events.some((e) => e.k === 'checkinend' && !e.ok));
-    const last = h.dyn.alarms[h.dyn.alarms.length - 1];
-    assert.ok(last && last[1] > h.t, 'alarme en cours');
   }));
 
 test('fuite : le Hacker branché brouille une fois l’appel à la police', () =>
@@ -470,16 +384,6 @@ test('mode Expert : une arrestation fait rater le casse (en Normal, on repart du
     const r = h.result();
     assert.equal(r.cause, 'arrest');
     assert.equal(r.expert, true);
-  }));
-
-test('mode Expert : un pointage manqué fait rater le casse', () =>
-  withClock(() => {
-    const { h, advance, knockOut } = heist(undefined, false, true);
-    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
-    knockOut('gu', other);
-    advance(CHECKIN_DELAY + CHECKIN_TIME + 0.5);
-    assert.equal(h.done, 2);
-    assert.equal(h.result().cause, 'checkin');
   }));
 
 test('mode Expert : un Leurre démasqué fait rater le casse', () =>

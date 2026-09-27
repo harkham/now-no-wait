@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
-import { ALL_LAYERS, LAYER, RUNNER } from '../shared/roles';
+import { LAYER, RUNNER } from '../shared/roles';
 import { Room, type SPlayer } from '../server/room';
 
 // Progression des joueurs écrite dans un dossier jetable.
@@ -188,7 +188,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   assert.equal(room.heist!.hints, undefined);
 });
 
-test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guetteur ; le Coureur finit, diamant seul, consignes', () => {
+test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guetteur ; le Coureur finit, diamant seul, vue du vrai casse', () => {
   const room = new Room('TUTO', 'game', true);
   const a = join(room, 'Alice');
   a.send({ t: 'start' });
@@ -198,17 +198,16 @@ test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guette
   assert.ok(h.operators.has(a.p.id) && h.players.size === 0, 'seul au van');
   assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
   assert.equal(room.players.size, 1);
-  // Dernier rôle : le Coureur, sur le couloir d'entraînement.
+  // Dernier rôle : le Coureur, sur son petit plan.
   const last = new Room('TUTO2', 'game', true);
   const b = join(last, 'Bob');
   last.tutoStage = 3;
   b.send({ t: 'start' });
   h = last.heist!;
-  assert.equal(h.levelName, 'Entraînement');
+  assert.equal(h.levelName, 'Entraînement · Coureur');
   assert.equal(h.operators.size, 0);
-  assert.equal(h.layers[b.p.id], ALL_LAYERS, 'le Coureur voit toute la sécurité');
-  assert.ok(h.info('robber').hints?.length, 'consignes transmises');
-  assert.deepEqual(h.items.map((i) => i.k), ['diamond'], 'pas d’objets de valeur');
+  assert.equal(h.layers[b.p.id], RUNNER, 'le Coureur a sa vue du vrai casse');
+  assert.deepEqual(h.items.map((i) => i.k), ['diamond', 'valuable'], 'le diamant et un objet de valeur');
 });
 
 test('reconnexion : même session, même joueur', () => {

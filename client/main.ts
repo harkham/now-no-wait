@@ -198,28 +198,23 @@ export function leaveRoom() {
 
 /**
  * Quitter une partie : l'hôte la dissout pour tout le monde, on lui demande donc confirmation.
- * `always` : confirmation pour tous (Échap en plein casse, pour éviter une sortie accidentelle).
  */
-export function quitGame(always = false) {
+export function quitGame() {
   const room = store.room;
   const others = room?.players.filter((p) => p.id !== store.me && p.online).length ?? 0;
   const dissolves = room?.kind === 'game' && store.isHost && others > 0;
-  if (!dissolves && !always) return leaveRoom();
+  if (!dissolves) return leaveRoom();
   const close = modal(
     h(
       'div',
       { class: 'col' },
-      h('h2', null, dissolves ? 'Annuler la partie ?' : 'Quitter la partie ?'),
-      h(
-        'p',
-        { class: 'muted' },
-        dissolves ? `Vous êtes l’hôte : ${others > 1 ? `les ${others} autres joueurs seront renvoyés` : 'l’autre joueur sera renvoyé'} à l’accueil.` : 'Vous quitterez le casse en cours et reviendrez à l’accueil.',
-      ),
+      h('h2', null, 'Annuler la partie ?'),
+      h('p', { class: 'muted' }, `Vous êtes l’hôte : ${others > 1 ? `les ${others} autres joueurs seront renvoyés` : 'l’autre joueur sera renvoyé'} à l’accueil.`),
       h(
         'div',
         { class: 'row' },
         h('button', { class: 'btn', onclick: () => close() }, 'Rester'),
-        h('button', { class: 'btn primary', onclick: () => (close(), leaveRoom()) }, dissolves ? 'Annuler la partie' : 'Quitter'),
+        h('button', { class: 'btn primary', onclick: () => (close(), leaveRoom()) }, 'Annuler la partie'),
       ),
     ),
     { width: '420px' },

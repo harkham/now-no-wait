@@ -1,5 +1,5 @@
 // Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Le niveau sert aux exigences des
-// bâtiments ; les talents du Coureur ont leur effet en jeu (ceux des opérateurs viendront plus tard).
+// bâtiments ; les talents du Coureur et Coup double du Guetteur ont leur effet en jeu (les autres viendront plus tard).
 import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
@@ -28,9 +28,9 @@ const BRANCHES: Branch[] = [
     talents: [
       ['Diversion longue', 'Au van : un garde retourné le reste plus longtemps.'],
       ['Bagou', 'Déguisé : baratin plus rapide, qui coûte moins de crédibilité.'],
-      ['Carnet annoté', 'Radio : un bluff de plus par casse, et plus de temps pour répondre aux pointages.'],
+      ['Coup double', 'Une neutralisation de plus par casse.'],
       ['Prévision', 'Au van : le scanner montre où va chaque garde.'],
-      ['Somnifère', 'Une fois par casse, depuis le van : un garde s’endort un long moment. Pas de corps à cacher, pas de pointage.'],
+      ['Somnifère', 'Une fois par casse, depuis le van : un garde s’endort un long moment. Pas de corps à cacher.'],
     ],
   },
   {
@@ -67,7 +67,7 @@ export function showTalents() {
         'p',
         null,
         'Le butin de vos casses fait monter vos postes jusqu’au niveau 5. ',
-        h('span', { class: 'muted' }, 'Talents du Coureur actifs en jeu ; ceux des opérateurs arrivent bientôt.'),
+        h('span', { class: 'muted' }, 'Talents du Coureur et Coup double du Guetteur actifs en jeu ; les autres arrivent bientôt.'),
       ),
       h(
         'div',

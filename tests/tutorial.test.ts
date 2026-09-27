@@ -4,11 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, CHECKIN_DELAY, CHECKIN_TIME, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
-import { radioAnswer } from '../shared/crew';
+import { ALARM_CUT, BARATIN_TIME, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { postLayers, POWER_COOLDOWN } from '../shared/roles';
+import { postLayers, POWER_COOLDOWN, RUNNER } from '../shared/roles';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { HeistInstance } from '../server/heist';
 import { resetProgressCache } from '../server/progress';
@@ -93,10 +92,10 @@ test('entraînement : quatre rôles, dans l’ordre, chacun sur un plan existant
   }
 });
 
-test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, cacher le corps, remonter, répondre au pointage', () =>
+test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, neutraliser, cacher le corps, remonter', () =>
   withClock(() => {
     const { h, advance, at, facing, outside, events } = stage(0);
-    const [left, mid] = h.world.guards.map((g) => g.o.id);
+    const [left, mid, right] = h.world.guards.map((g) => g.o.id);
     assert.equal(h.crew, true, 'seul au van, les règles du poste s’appliquent');
     h.onPower('me', left);
     h.onSwitch('me');
@@ -107,33 +106,25 @@ test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, cacher
     h.onAct('me', left);
     advance(BARATIN_TIME + 0.3);
     assert.ok(events.some((e) => e.k === 'pocket' && e.guard === left));
-    // Celui du milieu tourne le dos : on l'assomme.
+    // Ceux du milieu et de droite tournent le dos : on assomme l'un, on neutralise l'autre.
     facing(mid, -0.9);
     h.onAct('me', mid);
     advance(TAKEDOWN_TIME + 0.3);
     assert.ok(h.dyn.ko[mid], 'assommé');
     at('body:' + mid);
     h.onAct('me', 'body:' + mid);
+    assert.equal(h.players.get('me')!.carry, null, 'un garde assommé ne se porte pas');
+    facing(right, -0.9);
+    h.onAct('me', 'kill:' + right);
+    advance(TAKEDOWN_TIME + 0.3);
+    assert.ok(h.dyn.ko[right], 'neutralisé');
+    at('body:' + right);
+    h.onAct('me', 'body:' + right);
     h.onDrop('me');
     assert.equal(h.bodyFound, false, 'personne ne voit le corps');
-    // Resté dans le bâtiment : la centrale attend son retour au van, sans alerte.
-    advance(CHECKIN_DELAY + 2);
-    assert.equal(h.checkin, null);
-    assert.equal(h.dyn.alarms.length, 0);
     outside();
     h.onSwitch('me');
     assert.ok(h.operators.has('me'), 'remonté dans le van');
-    advance(0.2);
-    assert.ok(h.checkin, 'la centrale appelle');
-    // Pas de chrono : la centrale attend, le temps de lire le carnet de codes.
-    advance(CHECKIN_TIME * 3);
-    assert.ok(h.checkin, 'la centrale attend la réponse');
-    assert.equal(h.dyn.alarms.length, 0);
-    // Mauvaise réponse : elle rappelle un peu plus tard.
-    h.onRadio('me', 'n’importe quoi', true);
-    advance(5.5);
-    assert.ok(h.checkin, 'rappel de la centrale');
-    h.onRadio('me', radioAnswer(h.radioBook!, mid), true);
     assert.deepEqual(h.snapshot().tm, TUTO_STAGES[0].missions.map(() => true));
     advance(0.1);
     assert.equal(h.done, 1, 'rôle réussi');
@@ -194,6 +185,91 @@ test('entraînement du Technicien : laser et grille depuis le van, porte de serv
     assert.equal(h.done, 1);
   }));
 
+test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, terminal, cadran, diamant, levier, retour au van', () =>
+  withClock(() => {
+    const n = TUTO_STAGES.length - 1;
+    const level = presetLevel(TUTO_STAGES[n].level);
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level,
+      levelName: 'entrainement',
+      team: 0,
+      startAt: now,
+      duration: 900,
+      players: [{ id: 'me', name: 'me', look: 0, team: 0, post: 'runner' }],
+      layers: { me: RUNNER },
+      features: levelFeatures(`preset:${TUTO_STAGES[n].level}`, level),
+      tuto: n,
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    const advance = (s: number) => {
+      for (let i = 0; i < s * 20; i++) {
+        now += 50;
+        h.tick();
+      }
+    };
+    const p = h.players.get('me')!;
+    const act = (target: string) => {
+      const pt = h.targetPoint(target, p)!;
+      p.x = pt.x;
+      p.y = pt.y;
+      h.onAct('me', target);
+    };
+    advance(0.1);
+    assert.equal(h.layers.me, RUNNER, 'ni caméras ni lasers');
+    assert.equal(h.world.cams.length + h.world.lasers.length, 0, 'aucun piège invisible');
+    const out = () => {
+      [p.x, p.y] = h.world.entry.spawns[0];
+      h.onPos('me', p.x, p.y, 0, 0, 0);
+    };
+    act(h.world.keycards[0].id);
+    act(h.items.find((i) => i.k === 'valuable')!.id);
+    out();
+    assert.ok(h.items.find((i) => i.k === 'valuable')!.sec, 'tableau au van');
+    assert.equal(h.done, 0);
+    act(h.world.lockdoors[0].id);
+    assert.ok(h.dyn.unlocked[h.world.lockdoors[0].id], 'porte à badge ouverte');
+    act(h.world.terminals[0].id);
+    advance(TERMINAL_HACK + 0.3);
+    act('vault');
+    for (const v of h.combo!) {
+      h.onDial('me', v);
+      h.onCrack('me');
+    }
+    assert.ok(h.dyn.vaultOpen, 'coffre ouvert');
+    act('diamond');
+    act(h.world.levers[0].o.id);
+    assert.equal(h.done, 0);
+    out();
+    advance(0.2);
+    assert.deepEqual(h.snapshot().tm, TUTO_STAGES[n].missions.map(() => true));
+    assert.equal(h.done, 1, 'diamant au van : rôle réussi');
+  }));
+
+test('entraînement : seules les actions de la mission en cours sont permises', () =>
+  withClock(() => {
+    const { h, advance, events } = stage(2);
+    const laser = h.world.lasers[0].o.id;
+    const gate = h.world.gates[0].id;
+    // Mission 1 : couper le laser depuis le van. Ni la grille, ni la sortie du van.
+    h.onPower('me', gate);
+    assert.equal(h.powers[gate], undefined, 'grille refusée');
+    h.onSwitch('me');
+    assert.ok(h.operators.has('me'), 'toujours au van');
+    assert.equal(events.filter((e) => e.k === 'deny').length, 2, 'refus signalés au joueur');
+    h.onPower('me', laser);
+    assert.ok(h.powers[laser], 'laser coupé');
+    advance(POWER_COOLDOWN + 0.1);
+    // Mission 2 : la grille. Le laser n'est plus permis.
+    h.onPower('me', laser);
+    assert.equal(events.filter((e) => e.k === 'power').length, 1);
+    h.onPower('me', gate);
+    assert.ok(h.powers[gate], 'grille ouverte');
+  }));
+
 class FakeWS {
   readyState = 1;
   msgs: S2C[] = [];
@@ -238,7 +314,7 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     h = room.heist!;
     assert.equal(p.post, 'runner');
     assert.ok(h.players.has(p.id) && h.operators.size === 0);
-    assert.equal(h.crew, false, 'seul, le Coureur voit tout');
+    assert.equal(h.layers[p.id], RUNNER, 'seul, le Coureur a sa vue du vrai casse : ni caméras ni lasers');
     h.finish(true);
     tick(8);
     assert.equal(room.phase, 'results');

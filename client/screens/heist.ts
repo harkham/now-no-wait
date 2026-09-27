@@ -4,9 +4,9 @@ import { sound } from '../audio/sound';
 import { HeistView } from '../game/heistview';
 import { quitGame, type Screen } from '../main';
 import { store } from '../store';
-import { h } from '../ui/dom';
+import { h, modal } from '../ui/dom';
 import { isTyping } from '../game/input';
-import { helpButton, soundButton } from '../ui/common';
+import { helpButton, icon, showOptions } from '../ui/common';
 
 export class HeistScreen implements Screen {
   el: HTMLElement;
@@ -21,12 +21,12 @@ export class HeistScreen implements Screen {
       { class: 'overlay-center' },
       h('div', { class: 'panel', style: { padding: '26px 30px', textAlign: 'center' } }, h('div', { class: 'spinner', style: { margin: '0 auto 12px' } }), 'Préparation du casse…'),
     );
-    this.el = h('div', { class: 'screen heist' }, this.waiting, h('div', { class: 'corner-tools', style: { top: 'auto', bottom: '14px' } }, helpButton(), soundButton()));
+    this.el = h('div', { class: 'screen heist' }, this.waiting, h('div', { class: 'corner-tools', style: { top: 'auto', bottom: '14px' } }, helpButton(), h('button', { class: 'btn small icon ghost', 'data-tip': 'Pause (Échap)', onclick: () => (sound.click(), showPause()) }, icon('pause'))));
     this.offs.push(store.on('heist', () => this.pick()));
-    // Échap : quitter la partie (avec confirmation). Écouteur posé avant la vue : au cadran, Échap sert d'abord à se relever.
+    // Échap : menu pause. Écouteur posé avant la vue : au cadran, Échap sert d'abord à se relever.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || isTyping(e) || this.view?.isDialing || document.querySelector('.modal-back')) return;
-      quitGame(true);
+      showPause();
     };
     window.addEventListener('keydown', onKey);
     this.offs.push(() => window.removeEventListener('keydown', onKey));
@@ -69,4 +69,20 @@ export class HeistScreen implements Screen {
     this.offs.forEach((o) => o());
     this.view?.destroy();
   }
+}
+
+// Menu pause : le casse continue (partie en réseau), il donne accès aux options et à la sortie.
+function showPause() {
+  const close = modal(
+    h(
+      'div',
+      { class: 'col' },
+      h('h2', null, 'Pause'),
+      h('p', { class: 'muted' }, 'Le casse continue pendant ce temps.'),
+      h('button', { class: 'btn primary', onclick: () => close() }, 'Reprendre'),
+      h('button', { class: 'btn', onclick: () => (close(), showOptions()) }, icon('gear'), 'Options'),
+      h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
+    ),
+    { width: '360px' },
+  );
 }

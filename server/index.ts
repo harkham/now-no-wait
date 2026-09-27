@@ -60,6 +60,14 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
     return;
   }
+  // Nombre de joueurs connectés dans une salle, affiché sur l'accueil.
+  if (pathname === '/api/players') {
+    let players = 0;
+    for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws) players++;
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ players }));
+    return;
+  }
   if (pathname === '/api/progress') {
     const profile = new URL(req.url ?? '/', 'http://x').searchParams.get('profile') ?? '';
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });

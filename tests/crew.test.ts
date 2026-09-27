@@ -1,8 +1,8 @@
-// Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, radio.
+// Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, IMMUNITY_TIME, RADIO_BLUFFS, RADIO_TIME } from '../shared/constants';
-import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination, makeRadio, radioAnswer } from '../shared/crew';
+import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME } from '../shared/constants';
+import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
 import { createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
@@ -75,14 +75,14 @@ function heist(chain = false) {
 }
 
 test('toutes les mécaniques sur toute la campagne et dans l’Atelier ; l’entraînement n’a que le coffre à code', () => {
-  for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, radio: true, field: true, console: true, chain: true }, k);
-  assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, radio: true, field: true, console: false, chain: true }, 'sans console, pas de local technique');
-  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, radio: false, field: false, console: false, chain: false });
+  for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, field: true, console: true, chain: true }, k);
+  assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, field: true, console: false, chain: true }, 'sans console, pas de local technique');
+  assert.deepEqual(levelFeatures('preset:entrainement', presetLevel('entrainement')), { dial: true, field: false, console: false, chain: false });
 });
 
 test('casse d’initiation : à quatre, toutes les étapes, tous les contrats et une consigne par poste dès le van', () => {
   const l = presetLevel(INITIATION);
-  assert.deepEqual(levelFeatures(`preset:${INITIATION}`, l), { dial: true, radio: true, field: true, console: true, chain: true });
+  assert.deepEqual(levelFeatures(`preset:${INITIATION}`, l), { dial: true, field: true, console: true, chain: true });
   const n = (k: string) => l.objects.filter((o) => o.kind === k).length;
   const counts = { guards: n('guard'), consoles: n('console'), lasers: n('laser') };
   assert.deepEqual(chainStages(POSTS, counts), ['service', 'alarm', 'key']);
@@ -218,45 +218,13 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
     assert.ok(gu.st !== 0, 'démasqué : il peut être pris');
   }));
 
-test('radio : repéré par un garde, le Guetteur au van bluffe la centrale', () =>
-  withClock(() => {
-    const { h, advance, events } = heist();
-    const run = h.players.get('run')!;
-    const g = h.world.guards[0].o.id;
-    advance(2);
-    h.onCaught('run', g);
-    assert.equal(run.st, 2, 'interpellé, pas encore arrêté');
-    assert.ok(h.radioCall);
-    const good = radioAnswer(h.radioBook!, g);
-    assert.ok(h.snapshot().radio!.opts.includes(good));
-    h.onRadio('te', good);
-    assert.ok(h.radioCall, 'seul l’opérateur qui écoute les gardes répond');
-    h.onRadio('gu', good);
-    assert.equal(run.st, 0, 'bluff réussi : libre');
-    assert.equal(h.bluffs, RADIO_BLUFFS - 1);
-    assert.ok(events.some((e) => e.k === 'radioend' && e.ok));
-    // Mauvaise réponse : arrêté.
-    advance(4);
-    h.onCaught('run', g);
-    const bad = h.snapshot().radio!.opts.find((o) => o !== radioAnswer(h.radioBook!, g))!;
-    h.onRadio('gu', bad);
-    assert.equal(run.st, 1, 'mauvaise réponse : arrêté');
-  }));
-
-test('radio : sans réponse à temps, arrestation ; sans bluff restant, arrestation directe', () =>
+test('repéré par un garde : arrestation directe, sans radio pour bluffer', () =>
   withClock(() => {
     const { h, advance } = heist();
     const run = h.players.get('run')!;
-    const g = h.world.guards[0].o.id;
     advance(2);
-    h.onCaught('run', g);
-    advance(RADIO_TIME + 0.2);
-    assert.equal(run.st, 1, 'personne n’a répondu');
-    advance(12);
-    h.bluffs = 0;
-    run.immuneUntil = 0;
-    h.onCaught('run', g);
-    assert.equal(run.st, 1, 'plus de bluff : arrêté');
+    h.onCaught('run', h.world.guards[0].o.id);
+    assert.equal(run.st, 1, 'arrêté');
   }));
 
 test('local technique : caméras coupées seulement depuis la console, et une détruite pour de bon', () =>
@@ -314,14 +282,7 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, un
     assert.equal(te.act, null, 'plus de pince');
   }));
 
-test('radio : indicatifs distincts et carnet complet', () => {
-  const r = makeRadio(['a', 'b', 'c']);
-  const signs = Object.values(r.calls).map((c) => c.split(' ')[0]);
-  assert.equal(new Set(signs).size, 3);
-  for (const id of ['a', 'b', 'c']) assert.ok(radioAnswer(r, id));
-});
-
-test('assommer : le Guetteur seulement, par derrière ; le corps se porte et se dépose', () =>
+test('assommer : le Guetteur seulement, par derrière ; le garde se relève au bout d’un moment', () =>
   withClock(() => {
     const { h, advance, enter, events } = heist();
     const run = h.players.get('run')!;
@@ -366,11 +327,59 @@ test('assommer : le Guetteur seulement, par derrière ; le corps se porte et se 
     run.x = body.x;
     run.y = body.y;
     h.onAct('run', body.id);
+    assert.equal(run.carry, null, 'un garde assommé ne se porte pas');
+    const fell = h.world.guardPose(g, h.t, h.dyn);
+    advance(STUN_TIME);
+    assert.ok(!h.dyn.ko[g.o.id], 'il s’est relevé');
+    assert.ok(!h.items.some((i) => i.id === body.id), 'plus de corps au sol');
+    assert.ok(events.some((e) => e.k === 'wake' && e.guard === g.o.id));
+    const up = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(up.x - fell.x, up.y - fell.y) < 0.5, 'il reprend sa ronde là où il est tombé');
+  }));
+
+test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le talent) ; le corps se porte et se dépose', () =>
+  withClock(() => {
+    const { h, advance, enter, events } = heist();
+    const run = h.players.get('run')!;
+    const [g1, g2] = h.world.guards;
+    advance(1);
+    // Gardes figés pour le test (sinon ils s'éloignent pendant l'action).
+    for (const g of [g1, g2]) (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 60, 0, 0]);
+    const behind = (id: string, g: typeof g1) => {
+      const p = h.players.get(id)!;
+      const pose = h.world.guardPose(g, h.t, h.dyn);
+      p.x = pose.x - Math.cos(pose.a) * 0.9;
+      p.y = pose.y - Math.sin(pose.a) * 0.9;
+    };
+    behind('run', g1);
+    h.onAct('run', 'kill:' + g1.o.id);
+    assert.equal(run.act, null, 'le Coureur ne neutralise pas');
+    const gu = enter('gu');
+    behind('gu', g1);
+    h.onAct('gu', 'kill:' + g1.o.id);
+    assert.equal(gu.act?.target, 'kill:' + g1.o.id);
+    advance(1.2);
+    assert.ok(h.dyn.ko[g1.o.id], 'neutralisé');
+    assert.ok(events.some((e) => e.k === 'takedown' && e.kill));
+    assert.equal(h.neutralized, NEUTRALIZE);
+    const body = h.items.find((i) => i.id === 'body:' + g1.o.id)!;
+    advance(STUN_TIME + 1);
+    assert.ok(h.dyn.ko[g1.o.id], 'il ne se relève jamais');
+    run.x = body.x;
+    run.y = body.y;
+    h.onAct('run', body.id);
     assert.equal(run.carry, body.id, 'on porte le corps');
     run.x += 1;
     h.onDrop('run');
     assert.equal(body.c, null);
     assert.ok(Math.abs(body.x - run.x) < 1e-9, 'déposé là où l’on est');
+    // Plus de neutralisation… sauf avec le talent du Guetteur.
+    behind('gu', g2);
+    h.onAct('gu', 'kill:' + g2.o.id);
+    assert.equal(gu.act, null, 'plus de neutralisation');
+    gu.info.lvl = 3;
+    h.onAct('gu', 'kill:' + g2.o.id);
+    assert.equal(h.players.get('gu')!.act?.target, 'kill:' + g2.o.id, 'Coup double : une de plus');
   }));
 
 test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien', () =>
@@ -395,39 +404,34 @@ test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien',
     assert.ok(events.some((e) => e.k === 'body'));
   }));
 
-test('radio : assommer le garde qui appelle la centrale libère l’interpellé sans consommer de bluff', () =>
+test('neutraliser : jamais en solo (pas de Guetteur), assommer reste possible', () =>
   withClock(() => {
-    const { h, advance, enter } = heist();
+    const level = presetLevel('musee');
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level,
+      levelName: 'Musée',
+      team: 0,
+      startAt: now,
+      duration: 240,
+      players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl: 5 }],
+      layers: { run: ALL_LAYERS },
+      features: levelFeatures('preset:musee', level),
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    now += 1000;
+    h.tick();
     const run = h.players.get('run')!;
     const g = h.world.guards[0];
-    advance(2);
-    h.onCaught('run', g.o.id);
-    assert.equal(run.st, 2);
-    const gu = enter('gu');
+    (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);
     const pose = h.world.guardPose(g, h.t, h.dyn);
-    gu.x = pose.x - Math.cos(pose.a) * 0.9;
-    gu.y = pose.y - Math.sin(pose.a) * 0.9;
-    h.onAct('gu', g.o.id);
-    advance(1.2);
-    assert.ok(h.dyn.ko[g.o.id]);
-    assert.equal(run.st, 0, 'libéré');
-    assert.equal(h.bluffs, RADIO_BLUFFS, 'aucun bluff consommé');
-  }));
-
-test('radio : Coureur et Guetteur au van, c’est le Guetteur qui répond', () =>
-  withClock(() => {
-    const { h, advance, enter } = heist();
-    const g = h.world.guards[0].o.id;
-    advance(2);
-    const te = enter('te');
-    h.onSwitch('run');
-    assert.ok(h.operators.has('run') && h.layers.run & LAYER.GUARDS, 'le Coureur au van surveille les gardes');
-    advance(IMMUNITY_TIME + 0.5);
-    h.onCaught('te', g);
-    assert.equal(te.st, 2);
-    const good = radioAnswer(h.radioBook!, g);
-    h.onRadio('run', good);
-    assert.ok(h.radioCall, 'le Guetteur est au van : le Coureur ne répond pas');
-    h.onRadio('gu', good);
-    assert.equal(te.st, 0, 'bluff du Guetteur');
+    run.x = pose.x - Math.cos(pose.a) * 0.9;
+    run.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('run', 'kill:' + g.o.id);
+    assert.equal(run.act, null, 'pas de neutralisation en solo');
+    h.onAct('run', g.o.id);
+    assert.equal(h.players.get('run')!.act?.target, 'ko:' + g.o.id, 'assommer, oui');
   }));

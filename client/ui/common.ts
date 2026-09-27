@@ -1,5 +1,5 @@
 // Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
-import { EMP_DURATION, ESCAPE_TIME, SCORE, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
+import { EMP_DURATION, ESCAPE_TIME, NEUTRALIZE, SCORE, STUN_TIME, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
 import { POWER_COOLDOWN, ROLE_LIST } from '../../shared/roles';
 import { EXPERT_BONUS, fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
@@ -52,20 +52,7 @@ export function soundButton(): HTMLElement {
       return;
     }
     const r = btn.getBoundingClientRect();
-    const mk = (label: string, val: number, set: (v: number) => void) => {
-      const input = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: val }) as HTMLInputElement;
-      input.addEventListener('input', () => {
-        set(Number(input.value));
-        sound.click();
-      });
-      return h('label', { class: 'sound-row' }, h('span', null, label), input);
-    };
-    const pop = h(
-      'div',
-      { class: 'sound-pop panel', style: { top: r.bottom + 8 + 'px', right: Math.max(8, innerWidth - r.right) + 'px' } },
-      mk('Musique', sound.musicVol, (v) => sound.setMusic(v)),
-      mk('Effets', sound.sfxVol, (v) => sound.setSfx(v)),
-    );
+    const pop = h('div', { class: 'sound-pop panel', style: { top: r.bottom + 8 + 'px', right: Math.max(8, innerWidth - r.right) + 'px' } }, ...volumeRows());
     document.body.appendChild(pop);
     const close = (e: PointerEvent) => {
       if (!pop.contains(e.target as Node)) {
@@ -76,6 +63,35 @@ export function soundButton(): HTMLElement {
     setTimeout(() => document.addEventListener('pointerdown', close), 0);
   });
   return btn;
+}
+
+function volumeRows(): HTMLElement[] {
+  const mk = (label: string, val: number, set: (v: number) => void) => {
+    const input = h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: val }) as HTMLInputElement;
+    input.addEventListener('input', () => {
+      set(Number(input.value));
+      sound.click();
+    });
+    return h('label', { class: 'sound-row' }, h('span', null, label), input);
+  };
+  return [mk('Musique', sound.musicVol, (v) => sound.setMusic(v)), mk('Effets', sound.sfxVol, (v) => sound.setSfx(v))];
+}
+
+// Menu Options (fenêtre centrée), ouvert depuis l'accueil et le menu pause.
+export function showOptions() {
+  const close = modal(
+    h('div', { class: 'col' }, h('h2', null, 'Options'), ...volumeRows(), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => close() }, 'Fermer'))),
+    { width: '360px' },
+  );
+}
+
+export function optionsButton(): HTMLElement {
+  const b = h('button', { class: 'btn small icon ghost', 'data-tip': 'Options' }, icon('gear'));
+  b.addEventListener('click', () => {
+    sound.click();
+    showOptions();
+  });
+  return b;
 }
 
 export function helpButton(): HTMLElement {
@@ -123,7 +139,7 @@ export function showRules() {
         h('li', null, 'Les gardes voient devant eux (lampe torche) et vous sentent si vous les frôlez. Les caméras balaient leur zone. Toucher un laser déclenche l’alarme.'),
         h('li', null, 'Repéré ? Une jauge « ? » se remplit. Pleine : vous êtes arrêté et repartez du van quelques secondes plus tard (frais d’avocat en prime).'),
         h('li', null, 'Chaque arrestation déclenche l’alarme : les gardes accélèrent pendant quelques secondes.'),
-        h('li', null, `Mode Expert (réglage du salon) : aucune erreur n’est permise. Une arrestation, un pointage manqué ou un Leurre démasqué, et le casse est raté ; en échange, butin +${EXPERT_BONUS * 100} %.`),
+        h('li', null, `Mode Expert (réglage du salon) : aucune erreur n’est permise. Une arrestation ou un Leurre démasqué, et le casse est raté ; en échange, butin +${EXPERT_BONUS * 100} %.`),
         h('li', null, `Coffre percé : l’alarme sonne et la police arrive ${ESCAPE_TIME} s plus tard. Si le diamant n’est pas au van d’ici là, le casse est raté.`),
         h('li', null, `En solo, le brouilleur (IEM) coupe caméras et lasers alentour pendant ${EMP_DURATION} s. En équipe, ce sont les opérateurs qui neutralisent les dispositifs.`),
       ),
@@ -132,10 +148,9 @@ export function showRules() {
         'ul',
         null,
         h('li', null, h('b', null, '🔐 Coffre à cadran'), ' : devant le coffre, E pour s’installer au cadran, ← → pour le tourner, Espace pour valider un nombre. Le Coureur ne sent rien : c’est le Technicien, au van, qui voit les vibrations du mécanisme. Le pic, c’est le bon nombre : il y en a 3, et au 3e le coffre s’ouvre. Un mauvais nombre déclenche l’alarme et tout est à refaire.'),
-        h('li', null, h('b', null, '📻 Radio'), ' : repéré par un garde, le Coureur est interpellé. Il lit l’insigne du garde (« Castor 4 ») ; le Guetteur trouve la réponse dans son carnet de codes et bluffe la centrale. Deux bluffs par casse.'),
         h('li', null, h('b', null, '🚪 Van ou terrain'), ' : un opérateur peut entrer dans le bâtiment (bouton « Sortir du van ») et remonter dans le van depuis le trottoir, le Coureur aussi (au van, il surveille les gardes). Seul le Coureur vole les objets de valeur. Sur le terrain, il ne voit plus que ce qui est dans son champ de vision : s’il n’y a plus personne au van, l’équipe joue à l’aveugle.'),
         h('li', null, h('b', null, '🎭 Le Leurre'), ' : le Guetteur entre déguisé. Gardes et caméras le laissent passer tant qu’il reste crédible : porter du butin, s’activer ou rôder près du coffre le trahit. Maintenez E près d’un garde pour le baratiner : il s’arrête et le regarde.'),
-        h('li', null, h('b', null, '💫 Assommer'), ' : c’est le métier du Guetteur (seul, vous le pouvez aussi). Dans le bâtiment, arrivez dans le dos d’un garde et maintenez E : il est assommé pour le reste du casse. Portez son corps (E) et cachez-le (G pour le déposer) : si un autre garde voit un corps, l’alerte générale est donnée et le casse est raté.'),
+        h('li', null, h('b', null, '💫 Assommer, neutraliser'), ` : c’est le métier du Guetteur (seul, vous le pouvez aussi). Dans le bâtiment, arrivez dans le dos d’un garde. Maintenez E pour l’assommer : il se relève au bout de ${STUN_TIME} s, le temps de laisser passer le Coureur. En équipe, le Guetteur peut aussi maintenir R pour le neutraliser : il ne se relève plus (${NEUTRALIZE} fois par casse, plus avec les talents). Portez son corps (E) et cachez-le (G pour le déposer). Si un autre garde voit un corps à terre, l’alerte générale est donnée et le casse est raté.`),
         h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source (une fois par casse) ou cale une grille ouverte, pour tout le casse.'),
         h('li', null, h('b', null, '🖥 Le local technique'), ' : sur certains bâtiments, les caméras ne se coupent que depuis la console, où seul le Hacker peut se brancher. Branché, il voit tout le réseau vidéo : il coupe une caméra quelques secondes, ou en détruit une pour de bon (une seule fois par casse).'),
       ),

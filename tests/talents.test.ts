@@ -146,7 +146,7 @@ test('en équipe, les talents du Coureur restent au Coureur', () =>
       duration: 240,
       players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl: 5 }],
       operators: [{ id: 'te', name: 'Te', look: 1, team: 0, post: 'tech', lvl: 5 }],
-      features: { dial: false, radio: false, field: true, console: false, chain: false },
+      features: { dial: false, field: true, console: false, chain: false },
       version: 0,
       send: () => {},
       onEnd: () => {},

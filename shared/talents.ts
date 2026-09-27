@@ -20,6 +20,9 @@ export const LOCKPICK_TIME = 6;
 export const GHOST_TIME = 5;
 export type Skill = 'sprint' | 'ghost';
 
+/** Talents du Guetteur actifs en jeu : niveau à partir duquel chacun l'est. */
+export const GUARD_TALENT = { neutralize: 3 } as const;
+
 /** Niveau minimum exigé par poste. */
 export type Requirement = Partial<Record<Post, number>>;
 

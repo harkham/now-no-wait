@@ -221,7 +221,7 @@ export class World {
   }
 
   guardPose(g: GuardInfo, t: number, dyn: Dyn): Pose {
-    // Garde arrêté (baratin, appel radio) : sa ronde est suspendue et il regarde son interlocuteur.
+    // Garde arrêté (baratin, assommé) : sa ronde est suspendue et il regarde son interlocuteur.
     let te = t,
       face: [number, number] | null = null;
     for (const [a, b, fx, fy] of dyn.stops[g.o.id] ?? []) {

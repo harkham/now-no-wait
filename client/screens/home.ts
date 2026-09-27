@@ -11,7 +11,7 @@ import { Stage } from '../render/stage';
 import { LOOKS } from '../render/theme';
 import { store } from '../store';
 import { h, modal, toast } from '../ui/dom';
-import { avatar, helpButton, icon, showRules, soundButton } from '../ui/common';
+import { avatar, helpButton, icon, optionsButton, showRules } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { lookButton } from './lobby';
 
@@ -45,6 +45,7 @@ export class HomeScreen implements Screen {
   private t0 = performance.now();
   private last = performance.now();
   private unsub: () => void;
+  private onlineTimer: number;
 
   constructor() {
     const bg = h('div', { class: 'home-bg' });
@@ -138,13 +139,24 @@ export class HomeScreen implements Screen {
       if (e.key === 'Enter') join();
     });
 
+    // Joueurs actuellement en partie (toutes salles confondues), rafraîchi régulièrement.
+    const online = h('span', { class: 'muted' });
+    const refreshOnline = async () => {
+      try {
+        const { players } = (await (await fetch('/api/players')).json()) as { players: number };
+        online.textContent = `· ${players} joueur${players > 1 ? 's' : ''} en partie`;
+      } catch {}
+    };
+    void refreshOnline();
+    this.onlineTimer = window.setInterval(refreshOnline, 15_000);
+
     const hasInvite = codeInput.value.length === 4;
     this.el = h(
       'div',
       { class: 'screen home' },
       bg,
       h('div', { class: 'home-shade' }),
-      h('div', { class: 'corner-tools' }, resetBtn, devBtn, helpButton(), soundButton()),
+      h('div', { class: 'corner-tools' }, resetBtn, devBtn, helpButton(), optionsButton()),
       h(
         'div',
         { class: 'home-ui' },
@@ -187,6 +199,7 @@ export class HomeScreen implements Screen {
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
           h('span', { class: 'muted' }, '1 à 6 joueurs'),
+          online,
         ),
       ),
     );
@@ -252,6 +265,7 @@ export class HomeScreen implements Screen {
 
   destroy() {
     this.unsub();
+    clearInterval(this.onlineTimer);
     cancelAnimationFrame(this.raf);
     this.stage.destroy();
   }

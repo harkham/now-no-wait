@@ -83,10 +83,6 @@ export const WEDGE_TIME = 1.5;
 /** Local technique : recharge des pouvoirs à la console (s), caméras détruites par casse. */
 export const CONSOLE_COOLDOWN = 6;
 export const CAM_DESTROY = 1;
-/** Radio : délai pour bluffer la centrale (s), bluffs par casse, répit après un bluff réussi (s). */
-export const RADIO_TIME = 8;
-export const RADIO_BLUFFS = 2;
-export const RADIO_IMMUNITY = 3;
 /** Coffre à cadran : alarme après une mauvaise validation (s). */
 export const DIAL_ALARM = 6;
 /** Assommer un garde par derrière (s, cases) ; porter un corps ralentit ; un garde qui voit un corps donne l'alerte (s). */
@@ -94,6 +90,9 @@ export const TAKEDOWN_TIME = 1;
 export const TAKEDOWN_RANGE = 1.3;
 export const SPEED_WITH_BODY = 2.1;
 export const BODY_SPOT_TIME = 0.4;
+/** Assommé, un garde se relève au bout de ce délai (s) ; neutralisations (garde hors jeu pour de bon) par casse. */
+export const STUN_TIME = 20;
+export const NEUTRALIZE = 1;
 /** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). */
 export const SERVICE_PICK = 4;
 export const ALARM_CUT = 5;
@@ -102,9 +101,6 @@ export const FILES_TIME = 10;
 /** Fuite : brouiller l'appel à la police depuis la console (s gagnées, nombre par casse). */
 export const JAM_TIME = 10;
 export const JAMS = 1;
-/** Pointage radio : la centrale appelle un garde assommé ce délai après (s) ; délai pour répondre (s). */
-export const CHECKIN_DELAY = 20;
-export const CHECKIN_TIME = 10;
 /** Effet « permanent » d'un pouvoir (laser coupé à la pince, grille calée). */
 export const FOREVER = 1e9;
 

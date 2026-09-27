@@ -1,5 +1,5 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
-import type { ContractPost, Features, RadioBook, StageKey } from './crew';
+import type { ContractPost, Features, StageKey } from './crew';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill } from './talents';
@@ -113,8 +113,6 @@ export interface HeistInfo {
   hints?: [number, number, number, number, string, Post?][];
   /** mécaniques d'équipe actives sur ce bâtiment */
   features?: Features;
-  /** radio : indicatifs des gardes et carnet de codes */
-  radio?: RadioBook;
   /** révision de la composition (qui est au van, qui est sur le terrain) */
   rev?: number;
   /** casse en chaîne : toutes les étapes du bâtiment, dans l'ordre (les restantes sont dans le snapshot) */
@@ -201,20 +199,17 @@ export interface HeistSnap {
   pince: number;
   /** coffre à cadran : nombres trouvés, position du cadran, vibration captée ; null sans cadran */
   dial: { n: number; v: number; sig: number } | null;
-  /** appel radio en cours : joueur interpellé, garde, fin du délai, réponses proposées */
-  radio: { id: string; guard: string; until: number; opts: string[] } | null;
-  /** bluffs radio restants */
-  bluffs: number;
-  /** gardes assommés */
+  /** gardes à terre (assommés ou neutralisés) */
   ko: string[];
+  /** gardes assommés : garde → heure du réveil */
+  stun: Record<string, number>;
+  /** gardes neutralisés pour de bon par le Guetteur */
+  nz: number;
   /** casse en chaîne : étapes restantes, brouillages de la police restants (le porteur de la clé reste secret) */
   todo?: StageKey[];
   jam?: number;
   /** porte de service verrouillée */
   sealed?: boolean;
-  /** pointage radio en cours : garde assommé appelé par la centrale, fin du délai, réponses proposées */
-  /** pointage en cours ; `by` : qui peut y répondre */
-  checkin?: { guard: string; until: number; opts: string[]; by: string[] } | null;
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement : missions du rôle accomplies */
@@ -245,16 +240,13 @@ export type HeistEvent =
   | { k: 'wedge'; id: string; gate: string }
   | { k: 'destroy'; id: string; target: string }
   | { k: 'crack'; id: string; ok: boolean; done: boolean }
-  | { k: 'radio'; id: string; guard: string; until: number }
-  | { k: 'radioend'; id: string; by: string; ok: boolean }
-  | { k: 'takedown'; id: string; guard: string; key: boolean }
+  | { k: 'takedown'; id: string; guard: string; key: boolean; kill: boolean }
+  | { k: 'wake'; guard: string }
   | { k: 'body'; guard: string; body: string }
   | { k: 'stage'; id: string; stage: StageKey }
   | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
-  | { k: 'checkin'; guard: string; until: number; by: string[] }
-  | { k: 'checkinend'; guard: string; by: string; ok: boolean }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };
 
@@ -287,8 +279,8 @@ export interface HeistResult {
   vaultOpened: boolean;
   /** un garde a découvert un corps : casse raté */
   body?: boolean;
-  /** mode Expert : faute qui a fait rater le casse (arrestation, pointage manqué, Leurre démasqué) */
-  cause?: 'arrest' | 'checkin' | 'unmask';
+  /** mode Expert : faute qui a fait rater le casse (arrestation, Leurre démasqué) */
+  cause?: 'arrest' | 'unmask';
   /** casse joué en mode Expert (butin majoré) */
   expert?: boolean;
   diamondTouched: boolean;
@@ -342,7 +334,6 @@ export type C2S =
   | { t: 'switch' }
   | { t: 'dial'; v: number }
   | { t: 'crack' }
-  | { t: 'radio'; answer: string; checkin?: boolean }
   | { t: 'destroy'; target: string }
   | { t: 'console'; k: ConsoleJob | 'jam' }
   | { t: 'act'; target: string | null }
