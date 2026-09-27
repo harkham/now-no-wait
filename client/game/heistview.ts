@@ -346,11 +346,9 @@ export class HeistView {
     return this.myPost() === 'guard' || !(this.info.operators ?? []).some((o) => o.post === 'guard');
   }
 
-  /** Pointage : le Guetteur répond où qu'il soit ; sans Guetteur libre, comme à l'appel radio (voir checkinOps côté serveur). */
+  /** Pointage : le serveur dit qui peut répondre (le Guetteur, sinon un opérateur au van, sinon un joueur libre). */
   private get answersCheckin(): boolean {
-    const free = (id: string) => (this.info.operators ?? []).some((o) => o.id === id) || this.snap?.p.find((p) => p.id === id)?.st === 0;
-    const guard = [...(this.info.operators ?? []), ...this.info.players].find((p) => p.post === 'guard' && free(p.id));
-    return guard ? guard.id === store.me : this.answersRadio;
+    return !!this.snap?.checkin?.by.includes(store.me);
   }
 
   /** Au van, en équipe : on regarde l'écran du scanner (vision réduite autour des coéquipiers). */
@@ -1122,7 +1120,7 @@ export class HeistView {
       } else items.push([!!s.loot.d, 'Ramener le diamant au van', 'Vite : la police arrive !']);
     }
     if (post === 'tech' && dl && dl.n < DIAL_STEPS && !s?.vo) items.push([false, 'Guider le Coureur au cadran', this.readsSensor() ? 'Regardez le capteur : le pic, c’est le bon nombre.' : 'Le capteur est au van : restez-y ou laissez un coéquipier le lire.']);
-    if (post === 'guard' && this.features.radio) items.push([false, 'Répondre à la radio', inside ? 'Au van seulement : un coéquipier au van doit répondre à votre place.' : 'Si un garde appelle la centrale, bluffez avec le carnet.']);
+    if (post === 'guard' && this.features.radio) items.push([false, 'Répondre à la radio', inside ? 'Appel d’un garde : au van seulement. Pointage d’un garde assommé : vous répondez où que vous soyez.' : 'Si un garde appelle la centrale, bluffez avec le carnet.']);
     if (post === 'hacker' && (s?.jam ?? 0) > 0 && s?.esc) items.push([false, 'Brouiller l’appel à la police', 'Branché à la console : bouton « Brouiller » (+10 s).']);
     // Contrat personnel
     const ct = (s?.ct ?? {})[post as ContractPost];
@@ -1626,7 +1624,7 @@ export class HeistView {
       case 'checkin': {
         sound.alarm();
         const call = this.info.radio?.calls[ev.guard] ?? '?';
-        if (!this.answersCheckin) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! Le Guetteur doit répondre.`, '#ffd166', 2600);
+        if (!ev.by.includes(store.me)) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! ${ev.by.length === 1 ? this.who(ev.by[0]) : 'Un coéquipier'} doit répondre.`, '#ffd166', 2600);
         this.feed(`📻 La centrale appelle ${call} pour son pointage…`, 'bad');
         break;
       }

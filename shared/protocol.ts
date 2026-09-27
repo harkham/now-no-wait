@@ -213,7 +213,8 @@ export interface HeistSnap {
   /** porte de service verrouillée */
   sealed?: boolean;
   /** pointage radio en cours : garde assommé appelé par la centrale, fin du délai, réponses proposées */
-  checkin?: { guard: string; until: number; opts: string[] } | null;
+  /** pointage en cours ; `by` : qui peut y répondre */
+  checkin?: { guard: string; until: number; opts: string[]; by: string[] } | null;
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement : missions du rôle accomplies */
@@ -252,7 +253,7 @@ export type HeistEvent =
   | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
-  | { k: 'checkin'; guard: string; until: number }
+  | { k: 'checkin'; guard: string; until: number; by: string[] }
   | { k: 'checkinend'; guard: string; by: string; ok: boolean }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string };

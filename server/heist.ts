@@ -583,11 +583,12 @@ export class HeistInstance {
   }
 
   // ── Pointage radio ────────────────────────────────────────
-  /** Qui répond au pointage : le Guetteur, où qu'il soit (il a le carnet sur lui) ; sans Guetteur libre, un opérateur au van. */
+  /** Qui répond au pointage : le Guetteur, où qu'il soit (il a le carnet sur lui) ; sans Guetteur libre, tout opérateur au van ; sinon, tout joueur libre. */
   private checkinOps(): string[] {
-    const free = [...this.operators.values(), ...[...this.players.values()].filter((p) => p.st === 0)];
-    const guard = free.find((q) => q.info.post === 'guard');
-    return guard ? [guard.info.id] : this.radioOps();
+    const inside = [...this.players.values()].filter((p) => p.st === 0);
+    const guard = [...this.operators.values(), ...inside].find((q) => q.info.post === 'guard');
+    if (guard) return [guard.info.id];
+    return (this.operators.size ? [...this.operators.values()] : inside).map((q) => q.info.id);
   }
 
   /** La centrale appelle un garde assommé : le Guetteur doit répondre à sa place. */
@@ -608,7 +609,7 @@ export class HeistInstance {
     // Entraînement : pas de chrono, le temps de lire le carnet de codes.
     const until = this.tuto >= 0 ? FOREVER : t + CHECKIN_TIME;
     this.checkin = { guard, until, answer, opts: this.radioOpts(answer) };
-    this.emit({ k: 'checkin', guard, until });
+    this.emit({ k: 'checkin', guard, until, by: this.checkinOps() });
   }
 
   private endCheckin(ok: boolean, by: string) {
@@ -1377,7 +1378,7 @@ export class HeistInstance {
       todo: [...this.todo],
       jam: this.jams,
       sealed: this.dyn.sealed,
-      checkin: this.checkin ? { guard: this.checkin.guard, until: this.checkin.until, opts: this.checkin.opts } : null,
+      checkin: this.checkin ? { guard: this.checkin.guard, until: this.checkin.until, opts: this.checkin.opts, by: this.checkinOps() } : null,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
       tm: this.tuto >= 0 ? this.tutoDone : undefined,
     };
