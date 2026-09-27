@@ -848,6 +848,7 @@ export class HeistView {
       const kb = this.hud.keybar;
       clear(kb);
       kb.append(
+        ...(this.dialing ? [] : [h('span', null, h('kbd', null, 'ZQSD'), h('kbd', null, 'Flèches'), 'Se déplacer')]),
         h('span', null, h('kbd', null, 'E'), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
         ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, 'Espace'), 'Valider'), h('span', null, h('kbd', null, 'E'), 'Se relever')] : []),
@@ -1213,9 +1214,18 @@ export class HeistView {
     // Entraînement : sans consigne de zone, la mission en cours et sa marche à suivre.
     const cur = tuto?.missions.find((_, i) => !s?.tm?.[i]);
     // Pas de consigne par-dessus un panneau radio ouvert.
-    const msg = this.ended || (s?.t ?? -1) < 0 || !this.radioEl.classList.contains('hidden') ? undefined : (hints?.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4] ?? (cur && `${POST_INFO[tuto!.post].emoji} ${cur.text} : ${cur.how}`));
-    if (this.hint.textContent !== (msg ?? '')) this.hint.textContent = msg ?? '';
-    this.hint.classList.toggle('hidden', !msg);
+    const hidden = this.ended || (s?.t ?? -1) < 0 || !this.radioEl.classList.contains('hidden');
+    const zone = hidden ? undefined : hints?.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
+    const mission = hidden || zone || !cur ? undefined : cur;
+    // La mission en cours : son titre en évidence, puis la marche à suivre.
+    const key = zone ?? (mission ? `${mission.text}\n${mission.how}` : '');
+    if (this.hint.dataset.key !== key) {
+      this.hint.dataset.key = key;
+      clear(this.hint);
+      if (zone) this.hint.append(zone);
+      else if (mission) this.hint.append(h('div', { class: 'tuto-hint-title' }, `${POST_INFO[tuto!.post].emoji} ${mission.text}`), mission.how);
+    }
+    this.hint.classList.toggle('hidden', !key);
   }
 
   private feed(text: string, kind: 'good' | 'bad' | 'info' | 'other' = 'info') {
