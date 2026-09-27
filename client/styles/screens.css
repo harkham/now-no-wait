@@ -1375,11 +1375,18 @@
 }
 
 .banner .sub {
+  max-width: min(720px, calc(100vw - 48px));
+  margin: 10px auto 0;
   font-size: 18px;
   font-weight: 700;
+  line-height: 1.45;
   color: #dbe3f3;
-  margin-top: 10px;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+}
+
+.banner .btn {
+  margin-top: 22px;
+  pointer-events: auto;
 }
 
 @keyframes banner-in {
@@ -2224,23 +2231,25 @@ input[type='range'] {
   color: var(--amber);
 }
 
-/* Entraînement : consigne de la section en cours */
+/* Entraînement : consigne de la section en cours, dans la colonne de gauche (le plan reste dégagé) */
 .tuto-hint {
-  left: 50%;
+  left: 14px;
   top: 96px;
-  transform: translateX(-50%);
-  max-width: min(680px, calc(100vw - 32px));
-  padding: 14px 22px;
+  width: 300px;
+  padding: 14px 18px;
   border-radius: 14px;
   background: rgba(6, 9, 18, 0.97);
   border: 2px solid rgba(255, 204, 77, 0.85);
   box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(255, 204, 77, 0.25);
   color: #fff;
-  font-size: 16.5px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.45;
-  text-align: center;
   pointer-events: none;
+}
+
+.van-mode .tuto-hint {
+  left: calc(var(--van-side) + 12px);
 }
 
 .tuto-hint-title {
@@ -3106,23 +3115,37 @@ input[type='range'] {
   font-weight: 700;
 }
 
-/* Fin de l'entraînement : un objectif à la fois */
-.r-tip {
-  margin: 16px 0;
-  padding: 18px 22px;
-  border: 1px solid rgba(255, 204, 77, 0.45);
+/* Outils du tableau : une colonne à gauche, entre l'équipe et les postes */
+.board-bar {
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 10px;
+  border-radius: 14px;
+  pointer-events: auto;
 }
 
-.r-tip-title {
-  margin: 4px 0 8px;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--gold);
+.board-bar .btn {
+  justify-content: flex-start;
 }
 
-.r-tip ol {
-  margin: 10px 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 6px;
+.van-mode .board-bar {
+  left: calc(var(--van-side) + 12px);
+}
+
+.prep-text {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-50%, -50%);
+  width: 180px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 204, 77, 0.6);
+  background: rgba(5, 8, 16, 0.9);
+  color: #fff;
+  font: 700 13px 'Space Grotesk Variable', sans-serif;
 }

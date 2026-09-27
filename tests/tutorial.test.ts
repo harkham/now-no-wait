@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { postLayers, POWER_COOLDOWN, RUNNER } from '../shared/roles';
 import { TUTO_STAGES } from '../shared/tutorial';
+import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
 import { resetProgressCache } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
@@ -185,7 +186,7 @@ test('entraînement du Technicien : laser et grille depuis le van, porte de serv
     assert.equal(h.done, 1);
   }));
 
-test('entraînement du Coureur : badge, objet de valeur au van, sifflet, porte à badge, terminal, cadran, diamant, levier, retour au van', () =>
+test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, sentinelle attirée au sifflet, cadran, diamant, levier, retour au van', () =>
   withClock(() => {
     const n = TUTO_STAGES.length - 1;
     const level = presetLevel(TUTO_STAGES[n].level);
@@ -230,19 +231,27 @@ test('entraînement du Coureur : badge, objet de valeur au van, sifflet, porte �
     out();
     assert.ok(h.items.find((i) => i.k === 'valuable')!.sec, 'tableau au van');
     assert.equal(h.done, 0);
-    // Trop loin du garde : personne n'entend, et le sifflet ne s'épuise pas à l'entraînement.
-    h.onWhistle('me');
-    assert.equal(h.tutoDone.filter(Boolean).length, 3, 'personne n’a entendu');
-    const g = h.world.guards[0];
-    const gp = h.world.guardPose(g, h.t, h.dyn);
-    p.x = gp.x - 4;
-    p.y = gp.y;
-    h.onWhistle('me');
-    assert.ok(h.dyn.lures[g.o.id]?.length, 'le garde vient voir');
     act(h.world.lockdoors[0].id);
     assert.ok(h.dyn.unlocked[h.world.lockdoors[0].id], 'porte à badge ouverte');
-    act(h.world.terminals[0].id);
-    advance(TERMINAL_HACK + 0.3);
+    // La sentinelle garde la porte du coffre ; derrière la porte à badge, deux couloirs séparés par un mur.
+    const g = h.world.guards[0];
+    const post = h.world.guardPose(g, h.t, h.dyn);
+    const seen = (x: number, y: number) => guardSeeRate(h.world.guardPose(g, h.t, h.dyn), x, y, h.world.block) > 0;
+    const cell = (x: number, y: number): [number, number] => [BX0 + x + 0.5, BY0 + y + 0.5];
+    // Juste derrière la porte à badge : trop loin, personne n'entend (le sifflet ne s'épuise pas à l'entraînement).
+    [p.x, p.y] = cell(9, 10);
+    h.onWhistle('me');
+    assert.equal(h.tutoDone.filter(Boolean).length, 4, 'personne n’a entendu');
+    // Au bout du couloir du bas, hors de sa vue : elle entend et descend voir.
+    [p.x, p.y] = cell(16, 10);
+    assert.equal(seen(p.x, p.y), false, 'la sentinelle ne voit pas le couloir du bas');
+    h.onWhistle('me');
+    assert.ok(h.dyn.lures[g.o.id]?.length, 'la sentinelle vient voir');
+    // Pendant qu'elle descend et fouille, le couloir du haut reste caché par le mur, et son poste se libère.
+    advance(4);
+    for (let x = 10; x <= 21; x++) assert.equal(seen(...cell(x, 7)), false, `couloir du haut caché (${x})`);
+    const away = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(away.x - post.x, away.y - post.y) > 3, 'poste libre');
     act('vault');
     for (const v of h.combo!) {
       h.onDial('me', v);
@@ -250,6 +259,7 @@ test('entraînement du Coureur : badge, objet de valeur au van, sifflet, porte �
     }
     assert.ok(h.dyn.vaultOpen, 'coffre ouvert');
     act('diamond');
+    // La sentinelle est revenue : on sort par la grille de gauche, au levier.
     act(h.world.levers[0].o.id);
     assert.equal(h.done, 0);
     out();
@@ -304,9 +314,12 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     assert.equal(p.post, 'guard');
     assert.ok(h.operators.has(p.id) && h.players.size === 0, 'seul au van');
     assert.equal(h.info('operator').tuto, 0);
+    assert.equal(h.info('operator').board, undefined, 'pas de tableau à l’entraînement');
     tick(12);
     h.tutoDone.fill(true);
-    tick(8);
+    tick(20);
+    assert.equal(room.heist, h, 'rôle maîtrisé : on attend « J’ai compris »');
+    room.handle(p, { t: 'next' });
     h = room.heist!;
     assert.equal(room.phase, 'heist');
     assert.equal(h.tuto, 1, 'au tour du Hacker');

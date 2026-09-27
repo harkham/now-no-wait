@@ -63,28 +63,6 @@ export function computeAwards(rounds: RoundResult[]): Award[] {
   return out.slice(0, 5);
 }
 
-/** Astuce de fin d'entraînement : un objectif à la fois, chacun son tour. */
-function tipCard(): HTMLElement {
-  const step = (who: string, text: string) => h('li', null, h('b', null, who), ' ', text);
-  return h(
-    'div',
-    { class: 'r-tip panel' },
-    h('div', { class: 'kicker' }, 'Avant le vrai casse'),
-    h('div', { class: 'r-tip-title' }, '🎯 La clé de la réussite : un objectif à la fois'),
-    h('p', null, 'À plusieurs, si tout le monde fonce dans tous les sens, c’est vite la pagaille. Avant de bouger, mettez-vous d’accord à voix haute sur la prochaine étape et sur qui s’en charge. Les autres le couvrent depuis le van.'),
-    h(
-      'ol',
-      null,
-      step('🔧 Le Technicien', 'crochète la porte de service. Les autres surveillent.'),
-      step('👁 Le Guetteur', 'assomme le garde qui a la clé du coffre ; le Coureur la ramasse.'),
-      step('📡 Le Hacker', 'coupe l’alarme du coffre à la console.'),
-      step('🔧 Le Technicien', 'coupe le laser qui barre le couloir.'),
-      step('🏃 Le Coureur', 'ouvre le coffre au cadran, guidé par le Technicien, et file au van.'),
-    ),
-    h('p', { class: 'muted' }, 'Une étape finie ? Annoncez-la, puis passez à la suivante.'),
-  );
-}
-
 export class ResultsScreen implements Screen {
   el: HTMLElement;
   private body: HTMLElement;
@@ -131,8 +109,6 @@ export class ResultsScreen implements Screen {
       ),
       h('div', { class: 'r-grid' }, this.lootCard(r), replayBox, this.next),
     );
-    // Fin de l'entraînement : le conseil qui compte le plus avant le premier vrai casse en équipe.
-    if (room.tutorial) this.body.append(tipCard());
     // Rediffusion
     if (r.level) {
       this.replay = new ReplayPlayer(r.level, hst, r.names, 0);

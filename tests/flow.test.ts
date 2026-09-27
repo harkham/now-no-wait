@@ -127,6 +127,61 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   assert.notEqual(room.plan.validated, room.plan.version);
 });
 
+test('tableau : toute l’équipe dessine pendant le casse, au van comme dans le bâtiment', () => {
+  const room = new Room('BORD');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  a.send({ t: 'start' });
+  const h = room.heist!;
+  assert.deepEqual(a.ws.last('heist')?.info.board, []);
+  // Compte à rebours : pas encore de tableau
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [1, 1, 2, 2] } } });
+  assert.equal(h.board.length, 0);
+  advance(room, 13100);
+  assert.ok(h.t >= 0, 'le casse a commencé sans attendre');
+  // Tracés : un trait, une flèche, un texte ; les formes invalides sont refusées
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'line', pts: [5, 5, 6, 6, 7, 5] } } });
+  b.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [10, 10, 12, 12] } } });
+  b.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'text', pts: [99, -3], text: '  Garde ici <b>  ' } } });
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'line', pts: [5, 5] } } });
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'text', pts: [5, 5], text: '   ' } } });
+  assert.equal(h.board.length, 3);
+  const [line, arrow, text] = h.board;
+  assert.equal(line.by, a.p.id, 'l’auteur est fixé par le serveur');
+  assert.deepEqual(text.pts, [32, 0], 'dans la grille');
+  assert.equal(text.text, 'Garde ici <b>');
+  assert.equal(a.ws.all('draw').length, 3, 'chacun reçoit les tracés');
+  // Gomme : seulement ses propres tracés
+  a.send({ t: 'draw', op: { k: 'del', id: arrow.id } });
+  assert.equal(h.board.length, 3, 'on n’efface pas le tracé d’un autre');
+  b.send({ t: 'draw', op: { k: 'del', id: arrow.id } });
+  assert.deepEqual(h.board.map((s) => s.id), [line.id, text.id]);
+  // Dans le bâtiment aussi
+  a.send({ t: 'switch' });
+  assert.equal(h.players.has(a.p.id), true);
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [5, 5, 6, 6] } } });
+  assert.equal(h.board.length, 3, 'dans le bâtiment aussi');
+  a.send({ t: 'draw', op: { k: 'clear' } });
+  assert.equal(h.board.length, 0);
+});
+
+test('tableau désactivé au salon : pas de tracés', () => {
+  const room = new Room('NOBD');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  assert.equal(room.settings.board, 1, 'activé par défaut');
+  b.send({ t: 'settings', settings: { board: 0 } });
+  assert.equal(room.settings.board, 1, 'seul l’hôte le règle');
+  a.send({ t: 'settings', settings: { board: 0 } });
+  a.send({ t: 'start' });
+  const h = room.heist!;
+  assert.equal(a.ws.last('heist')?.info.board, undefined);
+  advance(room, 13100);
+  assert.ok(h.t >= 0);
+  a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [3, 3, 4, 4] } } });
+  assert.equal(h.board.length, 0);
+});
+
 test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâtiment suivant', () => {
   const room = new Room('ARRT');
   const a = join(room, 'Alice');

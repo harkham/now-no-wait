@@ -466,14 +466,18 @@ export function drawConsole(ctx: Ctx, x: number, y: number, t: number, active: b
   ctx.restore();
 }
 
-/** Garde assommé, étendu au sol, des étoiles qui tournent au-dessus de la tête. */
-export function drawBody(ctx: Ctx, x: number, y: number, a: number, t: number) {
+/** Garde à terre, étendu au sol : assommé, des étoiles tournent au-dessus de sa tête ; neutralisé (`dead`), une tête de mort flotte immobile. */
+export function drawBody(ctx: Ctx, x: number, y: number, a: number, t: number, dead = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a + Math.PI / 2);
   ctx.scale(1, 0.8);
   drawGuard(ctx, 0, 0, 0, { walk: 0, moving: false, t, alarm: false });
   ctx.restore();
+  if (dead) {
+    drawSkull(ctx, x, y - 0.42 + Math.sin(t * 1.5) * 0.02);
+    return;
+  }
   ctx.fillStyle = '#ffe07a';
   for (let i = 0; i < 3; i++) {
     const an = t * 3 + (i * Math.PI * 2) / 3;
@@ -489,6 +493,37 @@ export function drawBody(ctx: Ctx, x: number, y: number, a: number, t: number) {
     ctx.fill();
     ctx.restore();
   }
+}
+
+/** Petite tête de mort : crâne, mâchoire, orbites et nez. */
+function drawSkull(ctx: Ctx, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#f2eee4';
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 0.015;
+  ctx.beginPath();
+  ctx.arc(0, -0.02, 0.1, Math.PI * 0.8, Math.PI * 2.2);
+  ctx.lineTo(0.055, 0.09);
+  ctx.lineTo(-0.055, 0.09);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1b1d24';
+  circle(ctx, -0.04, 0.0, 0.028);
+  ctx.fill();
+  circle(ctx, 0.04, 0.0, 0.028);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0, 0.03);
+  ctx.lineTo(-0.013, 0.055);
+  ctx.lineTo(0.013, 0.055);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(-0.03, 0.07, 0.008, 0.02);
+  ctx.fillRect(-0.004, 0.07, 0.008, 0.02);
+  ctx.fillRect(0.022, 0.07, 0.008, 0.02);
+  ctx.restore();
 }
 
 // ── Objets précieux ───────────────────────────────────────

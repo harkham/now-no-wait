@@ -58,6 +58,10 @@ export const VAULT_TIME = 7;
 export const ESCAPE_TIME = 30;
 /** Arrivée du van, pendant les dernières secondes du compte à rebours (s). */
 export const VAN_ARRIVAL = 3;
+/** Tableau de préparation : tracés au plus, points par trait, lettres par texte. */
+export const BOARD_MAX = 200;
+export const BOARD_POINTS = 300;
+export const BOARD_TEXT = 24;
 export const TERMINAL_HACK = 2.5;
 export const TERMINAL_ACTIVE = 12;
 export const FREE_TIME = 1.5;
@@ -165,6 +169,7 @@ export const DEFAULT_SETTINGS = {
   rounds: 2,
   budget: 100,
   expert: 0,
+  board: 1,
 };
 
 export const SETTING_CHOICES = {
@@ -173,4 +178,5 @@ export const SETTING_CHOICES = {
   rounds: [1, 2, 3],
   budget: [60, 100, 150],
   expert: [0, 1],
+  board: [0, 1],
 };

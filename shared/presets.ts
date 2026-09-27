@@ -335,6 +335,8 @@ PRESET_SPECS.labo = {
  * Coureur (dernier rôle de l'entraînement, voir shared/tutorial.ts) : il voit comme en vrai casse, seulement
  * les gardes devant lui. Ni caméra ni laser : sans opérateur au van, personne pour le guider. Un tableau à
  * voler dans la salle du badge, à mettre au van avant le coffre (on ne porte qu'un objet à la fois).
+ * Derrière la porte à badge, un mur coupe la salle en deux couloirs ; une sentinelle garde la porte du coffre :
+ * on la siffle depuis le couloir du bas, on passe par celui du haut. On ressort par la grille de gauche (levier).
  */
 PRESET_SPECS.entrainement = {
   name: 'Entraînement · Coureur',
@@ -344,11 +346,11 @@ PRESET_SPECS.entrainement = {
     '#..........................#',
     '#...........VV.............#',
     '#...........VV.............#',
-    '#...................K......#',
-    '#####################X######',
-    '#.......#..................#',
-    '#...k...#..............T...#',
-    '#.......#..................#',
+    '#..K.......................#',
+    '#####X###############D######',
+    '#.......#............G.....#',
+    '#...k...#..................#',
+    '#.......#...########.......#',
     '#....1..#..................#',
     '#.e.....#..................#',
     '####D####R##################',
@@ -363,9 +365,13 @@ PRESET_SPECS.entrainement = {
     [9, 6, 26, 10, 4],
     [1, 12, 26, 14, 3],
   ],
-  // Il fait sa ronde de haut en bas, à l'écart du chemin : on le voit seulement en le regardant.
-  guards: [{ route: [[22, 14], [22, 12]], loop: true, speed: 0, wait: 2 }],
-  channel: { X: [0], T: [0], K: [0] },
+  guards: [
+    // La sentinelle, devant la porte de la salle du coffre, face aux couloirs.
+    { route: [], dir: 2, speed: 0 },
+    // Il fait sa ronde de haut en bas, à l'écart du chemin : on le voit seulement en le regardant.
+    { route: [[22, 14], [22, 12]], loop: true, speed: 0, wait: 2 },
+  ],
+  channel: { X: [0], K: [0] },
   keyColor: [0],
 };
 
@@ -548,7 +554,8 @@ PRESET_SPECS.initiation = {
     // Archives
     [1, 1, 7, 6, '🏃 Les archives : un objet de valeur (bonus). Portez-le jusqu’au van, puis revenez chercher le diamant.', 'runner'],
     // Couloir ouest : terminal et premier laser
-    [1, 7, 12, 9, '🏃 Terminal : maintenez E pour le pirater, le laser de gauche s’éteint 12 s. La porte rouge des archives s’ouvre avec le badge.', 'runner'],
+    [1, 7, 12, 9, '🏃 Terminal : le Hacker le pirate, le laser de gauche s’éteint 12 s. La porte rouge des archives s’ouvre avec le badge.', 'runner'],
+    [1, 7, 12, 9, '📡 Terminal : vous seul pouvez le pirater (maintenez E) ; le laser de gauche s’éteint 12 s, le temps que le Coureur passe.', 'hacker'],
     [1, 7, 12, 9, '🔧 Clic sur un laser : coupé 5 s. Dites au Coureur quand passer ; sur le terrain, la pince le coupe pour de bon.', 'tech'],
     // Couloir est : ronde, caméra, plaque et grille du coffre
     [13, 7, 26, 10, '🏃 Un garde fait sa ronde et une caméra veille. La grille du coffre s’ouvre tant que quelqu’un se tient sur la plaque… ou quand le Technicien la déclenche.', 'runner'],

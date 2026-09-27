@@ -372,6 +372,9 @@ export class Room {
       case 'mark':
         this.broadcast({ t: 'mark', id: p.id, x: +m.x || 0, y: +m.y || 0 });
         return;
+      case 'draw':
+        this.heist?.onDraw(p.id, m.op);
+        return;
       case 'ready':
         if (this.phase !== 'results') return;
         p.ready = !!m.ready;
@@ -425,6 +428,7 @@ export class Room {
       case 'next':
         if (p.id !== this.hostId) return;
         if (this.phase === 'results') this.nextRound();
+        else if (this.tutorial && this.phase === 'heist' && this.heist?.done === 1 && !this.roundEndAt) this.nextTutoStage();
         return;
       case 'lobby':
         if (p.id !== this.hostId || (this.phase !== 'final' && this.phase !== 'results')) return;
@@ -567,6 +571,7 @@ export class Room {
       tuto: this.tutorial ? this.tutoStage : undefined,
       swap: !this.tutorial && all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
+      board: !this.tutorial && this.settings.board === 1,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
@@ -599,7 +604,8 @@ export class Room {
       return;
     }
     this.sendMany(h.audience(), { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
-    this.roundEndAt = Date.now() + ROUND_END_DELAY;
+    // Entraînement : rôle maîtrisé, on attend « J'ai compris » (le dernier mène aux résultats).
+    this.roundEndAt = this.tutorial && h.done === 1 && this.tutoStage < TUTO_STAGES.length - 1 ? 0 : Date.now() + ROUND_END_DELAY;
   }
 
   /** Entraînement : rôle réussi, on passe au suivant (le dernier mène aux résultats) ; raté, on le recommence. */

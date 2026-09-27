@@ -75,6 +75,45 @@ function heist(chain = false) {
   return { h, advance, at, enter, events, infos };
 }
 
+test('en équipe, seul le Hacker pirate les terminaux', () =>
+  withClock(() => {
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level: presetLevel('labo'),
+      levelName: 'Labo',
+      team: 0,
+      startAt: now,
+      duration: 240,
+      players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner' }],
+      operators: [{ id: 'ha', name: 'Ha', look: 1, team: 0, post: 'hacker' }],
+      features: { dial: false, field: true, console: false, chain: false },
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    now += 100;
+    h.tick();
+    const term = h.world.terminals[0].id;
+    const pt = h.targetPoint(term)!;
+    const run = h.players.get('run')!;
+    run.x = pt.x;
+    run.y = pt.y;
+    h.onAct('run', term);
+    assert.equal(run.act, null, 'le Coureur ne pirate pas');
+    h.onSwitch('ha');
+    const ha = h.players.get('ha')!;
+    ha.x = pt.x;
+    ha.y = pt.y;
+    h.onAct('ha', term);
+    assert.equal(ha.act?.target, term, 'le Hacker, si');
+    for (let i = 0; i < 40; i++) {
+      now += 50;
+      h.tick();
+    }
+    assert.ok((h.terms[term] ?? 0) > h.t, 'terminal piraté');
+  }));
+
 test('toutes les mécaniques sur toute la campagne et dans l’Atelier ; l’entraînement n’a que le coffre à code', () => {
   for (const k of CAMPAIGN) assert.deepEqual(levelFeatures(`preset:${k}`, presetLevel(k)), { dial: true, field: true, console: true, chain: true }, k);
   assert.deepEqual(levelFeatures('plan:x', createBaseLevel()), { dial: true, field: true, console: false, chain: true }, 'sans console, pas de local technique');

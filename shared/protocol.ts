@@ -17,6 +17,8 @@ export interface Settings {
   budget: number;
   /** 1 : mode Expert (toute faute fait rater le casse), 0 : Normal */
   expert: number;
+  /** 1 : tableau (tracés sur le plan pendant le casse), 0 : sans tableau */
+  board: number;
 }
 
 export interface PlayerInfo {
@@ -125,7 +127,22 @@ export interface HeistInfo {
   swap?: boolean;
   /** mode Expert : toute faute fait rater le casse */
   expert?: boolean;
+  /** tableau : tracés sur le plan, pour toute l'équipe (absent : pas de tableau dans cette partie) */
+  board?: Stroke[];
 }
+
+/** Tableau : un tracé sur le plan (coordonnées en cases, à plat : x0, y0, x1, y1…). */
+export interface Stroke {
+  id: string;
+  /** auteur */
+  by: string;
+  /** trait à main levée, flèche (deux points), texte (un point) */
+  k: 'line' | 'arrow' | 'text';
+  pts: number[];
+  text?: string;
+}
+
+export type DrawOp = { k: 'add'; s: Stroke } | { k: 'del'; id: string } | { k: 'clear' };
 
 export interface PSnap {
   id: string;
@@ -349,6 +366,7 @@ export type C2S =
   | { t: 'caught'; by: string }
   | { t: 'ping'; c: number }
   | { t: 'mark'; x: number; y: number }
+  | { t: 'draw'; op: DrawOp }
   | { t: 'next' }
   | { t: 'lobby' }
   | { t: 'leave' };
@@ -368,4 +386,5 @@ export type S2C =
   | { t: 'hend'; h: string; result: HeistResult; mode: 'real' | 'test'; validated: boolean }
   | { t: 'pong'; c: number; s: number }
   | { t: 'mark'; id: string; x: number; y: number }
+  | { t: 'draw'; h: string; op: DrawOp }
   | { t: 'round'; result: RoundResult };

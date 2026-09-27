@@ -216,6 +216,142 @@ export function drawPedestal(ctx: Ctx, x: number, y: number) {
 }
 
 /** Plan sombre : ce que les cambrioleurs savent du bâtiment sans le voir. */
+/** Toit du bâtiment : il cache l'intérieur tant qu'on n'y est pas entré (arrivée du van, trottoir). */
+export function renderRoof(level: Level, s: number): HTMLCanvasElement {
+  const cv = makeCanvas(GRID_W * s, GRID_H * s);
+  const ctx = cv.getContext('2d')!;
+  ctx.scale(s, s);
+  const on = (x: number, y: number) => x >= BX0 && x <= BX1 && y >= BY0 && y <= BY1 && tileAt(level, x, y) !== TILE.OUT;
+  const cells = (w: number) => {
+    ctx.beginPath();
+    for (let y = BY0; y <= BY1; y++) for (let x = BX0; x <= BX1; x++) if (on(x, y)) ctx.rect(x, y, w, w);
+  };
+  // Dalle de bitume, ombre portée sur la rue
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 0.5 * s;
+  ctx.shadowOffsetX = 0.15 * s;
+  ctx.shadowOffsetY = 0.25 * s;
+  ctx.fillStyle = '#2b2f38';
+  cells(1.002);
+  ctx.fill();
+  ctx.restore();
+  // Gravillons
+  const r = rng(17);
+  for (let y = BY0; y <= BY1; y++)
+    for (let x = BX0; x <= BX1; x++) {
+      if (!on(x, y)) continue;
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
+        ctx.fillRect(x + r(), y + r(), 0.05, 0.05);
+      }
+    }
+  // Acrotère : rebord le long du contour, arête éclairée côté extérieur
+  const P = 0.2;
+  for (let y = BY0; y <= BY1; y++)
+    for (let x = BX0; x <= BX1; x++) {
+      if (!on(x, y)) continue;
+      const sides: [number, number, number, number, number, number][] = [
+        [0, -1, x, y, 1, P],
+        [0, 1, x, y + 1 - P, 1, P],
+        [-1, 0, x, y, P, 1],
+        [1, 0, x + 1 - P, y, P, 1],
+      ];
+      for (const [dx, dy, rx, ry, rw, rh] of sides) {
+        if (on(x + dx, y + dy)) continue;
+        ctx.fillStyle = '#4a5162';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.fillStyle = dy < 0 || dx < 0 ? C.wallEdge : C.wallDark;
+        ctx.fillRect(dx > 0 ? rx + rw - 0.04 : rx, dy > 0 ? ry + rh - 0.04 : ry, dx ? 0.04 : rw, dy ? 0.04 : rh);
+      }
+    }
+  // Équipements : groupes de clim, verrières, aérations (sur des emplacements entièrement couverts)
+  const free = (x: number, y: number, w: number, h: number) => {
+    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (!on(x + i, y + j)) return false;
+    return true;
+  };
+  const used: [number, number, number, number][] = [];
+  const place = (w: number, h: number, draw: (x: number, y: number) => void) => {
+    for (let k = 0; k < 40; k++) {
+      const x = BX0 + 1 + Math.floor(r() * (BX1 - BX0 - w)),
+        y = BY0 + 1 + Math.floor(r() * (BY1 - BY0 - h));
+      if (!free(x, y, w, h) || used.some(([ux, uy, uw, uh]) => x < ux + uw + 1 && ux < x + w + 1 && y < uy + uh + 1 && uy < y + h + 1)) continue;
+      used.push([x, y, w, h]);
+      draw(x, y);
+      return;
+    }
+  };
+  const shadow = () => {
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 0.2 * s;
+    ctx.shadowOffsetX = 0.08 * s;
+    ctx.shadowOffsetY = 0.14 * s;
+  };
+  for (let n = 0; n < 2; n++)
+    place(2, 1, (x, y) => {
+      ctx.save();
+      shadow();
+      ctx.fillStyle = '#6b7383';
+      rrect(ctx, x + 0.1, y + 0.1, 1.8, 0.8, 0.06);
+      ctx.fill();
+      ctx.restore();
+      for (const cx of [x + 0.55, x + 1.45]) {
+        ctx.fillStyle = '#22262e';
+        ctx.beginPath();
+        ctx.arc(cx, y + 0.5, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#8a93a5';
+        ctx.lineWidth = 0.04;
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI * 2) / 3;
+          ctx.moveTo(cx, y + 0.5);
+          ctx.lineTo(cx + Math.cos(a) * 0.26, y + 0.5 + Math.sin(a) * 0.26);
+        }
+        ctx.stroke();
+      }
+    });
+  for (let n = 0; n < 2; n++)
+    place(2, 2, (x, y) => {
+      ctx.save();
+      shadow();
+      ctx.fillStyle = '#3a404d';
+      ctx.fillRect(x + 0.15, y + 0.15, 1.7, 1.7);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(110, 160, 210, 0.35)';
+      ctx.fillRect(x + 0.3, y + 0.3, 1.4, 1.4);
+      ctx.strokeStyle = '#3a404d';
+      ctx.lineWidth = 0.06;
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y + 0.3);
+      ctx.lineTo(x + 1, y + 1.7);
+      ctx.moveTo(x + 0.3, y + 1);
+      ctx.lineTo(x + 1.7, y + 1);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(210, 235, 255, 0.35)';
+      ctx.lineWidth = 0.03;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.4, y + 0.85);
+      ctx.lineTo(x + 0.85, y + 0.4);
+      ctx.stroke();
+    });
+  for (let n = 0; n < 4; n++)
+    place(1, 1, (x, y) => {
+      ctx.save();
+      shadow();
+      ctx.fillStyle = '#5d6576';
+      ctx.beginPath();
+      ctx.arc(x + 0.5, y + 0.5, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#1b1e25';
+      ctx.beginPath();
+      ctx.arc(x + 0.5, y + 0.5, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  return cv;
+}
+
 export function renderFog(level: Level, s: number, dpr: number): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;

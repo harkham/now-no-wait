@@ -3,7 +3,7 @@
 import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, TEAMS, VISION_NEAR } from '../../shared/constants';
 import { DISGUISES } from '../../shared/crew';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
-import type { ISnap } from '../../shared/protocol';
+import type { ISnap, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
@@ -32,7 +32,7 @@ import {
   ellipse,
 } from './sprites';
 import { makeCanvas, type Stage } from './stage';
-import { renderFog, renderLitStatic } from './textures';
+import { renderFog, renderLitStatic, renderRoof } from './textures';
 import { hexA } from './theme';
 
 export interface Actor {
@@ -88,18 +88,26 @@ export interface SceneState {
   alarm: number;
   highlight: { x: number; y: number; r: number } | null;
   pings: { x: number; y: number; t0: number; color: string }[];
+  /** tableau : tracés de l'équipe, à la couleur de leur auteur */
+  board?: { s: Stroke; color: string }[];
   /** cibles du pouvoir armé (opérateur, console), cerclées */
   armed?: { pts: { x: number; y: number }[]; color: string } | null;
   now: number;
   postFx?: boolean;
   labels?: boolean;
   bubbles?: Bubble[];
+  /** invite d'action (en pixels d'écran) : les bulles montent au-dessus */
+  prompt?: { x0: number; y0: number; x1: number; y1: number };
   /** consoles du local technique occupées */
   plugged?: Set<string>;
+  /** gardes assommés (les autres corps sont neutralisés) ; absent : tous assommés */
+  stun?: Record<string, number>;
   /** écran du van : scanner, dispositifs de sa couche sur tout le plan, balises des coéquipiers */
   tactical?: boolean;
   /** portée de la vision autour des viewers (VISION_NEAR par défaut) */
   viewRadius?: number;
+  /** toit du bâtiment : l'intérieur (et ceux qui s'y trouvent) reste caché */
+  roof?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -137,6 +145,7 @@ export class Scene {
   layers: number = ALL_LAYERS;
   private litStatic!: HTMLCanvasElement;
   private fog!: HTMLCanvasElement;
+  private roof!: HTMLCanvasElement;
   private lit!: HTMLCanvasElement;
   private mask!: HTMLCanvasElement;
   private segs: number[] = [];
@@ -166,6 +175,7 @@ export class Scene {
     const s = this.stage.texScale;
     this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0);
     this.fog = renderFog(this.level, s, this.stage.dpr);
+    this.roof = renderRoof(this.level, s);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
   }
@@ -181,6 +191,60 @@ export class Scene {
   startArrival(at: number) {
     this.arrivalAt = at;
     this.rebuild();
+  }
+
+  /** Le van n'est pas encore garé (arrivée en cours ou à venir). */
+  get arriving(): boolean {
+    return this.arrivalAt >= 0;
+  }
+
+  /** Tableau : traits à main levée, flèches et textes de l'équipe (en pixels d'écran). */
+  private drawBoard(ctx: CanvasRenderingContext2D, st: SceneState) {
+    if (!st.board?.length) return;
+    const stage = this.stage;
+    const lw = Math.max(2, stage.scale * 0.09);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.max(12, stage.scale * 0.5)}px "Space Grotesk Variable", sans-serif`;
+    for (const { s, color } of st.board) {
+      const p: { x: number; y: number }[] = [];
+      for (let i = 0; i + 1 < s.pts.length; i += 2) p.push(stage.toScreen(s.pts[i], s.pts[i + 1]));
+      if (!p.length) continue;
+      if (s.k === 'text') {
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(5, 8, 16, 0.85)';
+        ctx.strokeText(s.text ?? '', p[0].x, p[0].y);
+        ctx.fillStyle = color;
+        ctx.fillText(s.text ?? '', p[0].x, p[0].y);
+        continue;
+      }
+      // Pointe de flèche : deux branches au bout du trait.
+      const heads: [number, number][] = [];
+      if (s.k === 'arrow' && p.length > 1) {
+        const [a, b] = [p[0], p[p.length - 1]];
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const len = Math.max(9, stage.scale * 0.4);
+        for (const d of [-0.5, 0.5]) heads.push([b.x - Math.cos(ang + d) * len, b.y - Math.sin(ang + d) * len]);
+      }
+      // Liseré sombre dessous : le tracé reste lisible sur le plan comme dans le brouillard.
+      for (const [w, c] of [[lw + 3, 'rgba(5, 8, 16, 0.7)'], [lw, color]] as const) {
+        ctx.lineWidth = w;
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(p[0].x, p[0].y);
+        for (const q of p.slice(1)) ctx.lineTo(q.x, q.y);
+        const end = p[p.length - 1];
+        for (const [hx, hy] of heads) {
+          ctx.moveTo(end.x, end.y);
+          ctx.lineTo(hx, hy);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /** L'inverse de la fuite : le van entre par le début de la rue, freine et se gare devant l'entrée. */
@@ -399,6 +463,9 @@ export class Scene {
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
 
+    // Toit : il recouvre le bâtiment et tout ce qui s'y passe
+    if (st.roof) stage.drawLayer(this.roof);
+
     // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
     if (st.tactical) this.drawTactical(ctx, st, guards);
 
@@ -435,8 +502,6 @@ export class Scene {
     for (const tm of w.terminals) check(tm.id, tm.x + 0.5, tm.y + 0.5);
     for (const c of w.consoles) check(c.id, c.x + 0.5, c.y + 0.5);
     for (const lv of w.levers) check(lv.o.id, lv.ix, lv.iy);
-    for (const k of w.keycards) check(k.id, k.x + 0.5, k.y + 0.5);
-    for (const v of w.valuables) check(v.id, v.x + 0.5, v.y + 0.5);
     check(w.vault.id, w.vault.x + 1, w.vault.y + 1);
     void guardPos;
   }
@@ -487,8 +552,9 @@ export class Scene {
       if (it.k === 'body') {
         // Corps au sol, ou porté sur l'épaule d'un cambrioleur.
         const a = it.c ? st.actors.find((x) => x.id === it.c) : null;
-        if (a) drawBody(l, a.x - Math.cos(a.a) * 0.35, a.y - Math.sin(a.a) * 0.35, a.a, t);
-        else if (!it.c) drawBody(l, it.x, it.y, 0, t);
+        const dead = !!st.stun && !st.stun[it.id.slice('body:'.length)];
+        if (a) drawBody(l, a.x - Math.cos(a.a) * 0.35, a.y - Math.sin(a.a) * 0.35, a.a, t, dead);
+        else if (!it.c) drawBody(l, it.x, it.y, 0, t, dead);
         continue;
       }
       if (it.c || it.sec) continue;
@@ -721,7 +787,11 @@ export class Scene {
       ctx.setLineDash([]);
     }
     // Cambrioleurs (ceux du trottoir sont montés dans le van qui s'enfuit)
-    const aboard = (a: Actor) => (this.getawayAt >= 0 || this.arrivalAt >= 0) && this.world.isOutside(a.x, a.y);
+    // Sous le toit : on ne voit pas ceux qui sont à l'intérieur.
+    const aboard = (a: Actor) => {
+      const out = this.world.isOutside(a.x, a.y);
+      return out ? this.getawayAt >= 0 || this.arrivalAt >= 0 : !!st.roof;
+    };
     for (const a of st.actors) {
       if (aboard(a)) continue;
       const col = TEAMS[a.team].color;
@@ -758,6 +828,7 @@ export class Scene {
     this.fx.draw(ctx);
     // Indicateurs de détection au-dessus des gardes/caméras qui voient le joueur local
     stage.screen(ctx);
+    this.drawBoard(ctx, st);
     for (const [id, lvl] of st.watchers) {
       if (lvl <= 0) continue;
       let px = 0,
@@ -851,23 +922,34 @@ export class Scene {
     }
     // Bulles de dialogue
     ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
-    for (const b of st.bubbles ?? []) {
-      const sp = stage.toScreen(b.x, b.y - 1.55);
-      const w = Math.min(240, ctx.measureText(b.text).width + 18);
+    // Une bulle qui en chevaucherait une autre (Leurre et garde côte à côte), ou l'invite d'action, remonte au-dessus.
+    const boxes: { x: number; y: number; w: number }[] = [];
+    const pr = st.prompt;
+    const sorted = (st.bubbles ?? [])
+      .map((b) => ({ b, sp: stage.toScreen(b.x, b.y - 1.55), w: Math.min(240, ctx.measureText(b.text).width + 18) }))
+      .sort((p, q) => q.sp.y - p.sp.y);
+    for (const { b, sp, w } of sorted) {
+      let y = sp.y;
+      while (
+        boxes.some((q) => Math.abs(q.x - sp.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < 28) ||
+        (pr && sp.x + w / 2 > pr.x0 - 4 && sp.x - w / 2 < pr.x1 + 4 && y - 26 < pr.y1 + 4 && y + 5 > pr.y0 - 4)
+      )
+        y -= 28;
+      boxes.push({ x: sp.x, y, w });
       ctx.fillStyle = 'rgba(250, 248, 240, 0.95)';
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, sp.y - 26, w, 24, 10);
-      ctx.moveTo(sp.x - 6, sp.y - 3);
-      ctx.lineTo(sp.x, sp.y + 5);
-      ctx.lineTo(sp.x + 6, sp.y - 3);
+      ctx.roundRect(sp.x - w / 2, y - 26, w, 24, 10);
+      ctx.moveTo(sp.x - 6, y - 3);
+      ctx.lineTo(sp.x, y + 5);
+      ctx.lineTo(sp.x + 6, y - 3);
       ctx.fill();
       ctx.strokeStyle = b.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, sp.y - 26, w, 24, 10);
+      ctx.roundRect(sp.x - w / 2, y - 26, w, 24, 10);
       ctx.stroke();
       ctx.fillStyle = '#15171c';
-      ctx.fillText(b.text, sp.x, sp.y - 13.5, w - 12);
+      ctx.fillText(b.text, sp.x, y - 13.5, w - 12);
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
   }

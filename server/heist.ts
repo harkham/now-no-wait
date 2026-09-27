@@ -5,6 +5,9 @@ import {
   ALARM_CUT,
   ALARM_DURATION,
   BARATIN_COOLDOWN,
+  BOARD_MAX,
+  BOARD_POINTS,
+  BOARD_TEXT,
   BARATIN_COST,
   BARATIN_RANGE,
   BARATIN_TIME,
@@ -25,6 +28,8 @@ import {
   ESCAPE_TIME,
   EMP_DURATION,
   FREE_TIME,
+  GRID_H,
+  GRID_W,
   IMMUNITY_TIME,
   INTERACT_RANGE,
   JAM_TIME,
@@ -57,7 +62,7 @@ import {
 import { cloneLevel } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
-import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
+import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, Stroke } from '../shared/protocol';
 import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TECH_TALENT, type Skill } from '../shared/talents';
 import { TUTO_STAGES, type TutoAction } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
@@ -123,6 +128,8 @@ export interface HeistOpts {
   swap?: boolean;
   /** mode Expert : toute faute fait rater le casse */
   expert?: boolean;
+  /** tableau : tracés sur le plan (réglage du salon) */
+  board?: boolean;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -203,6 +210,11 @@ export class HeistInstance {
   whistled = 0;
   /** complices restés dans le bâtiment au départ du van */
   left = 0;
+  /** tableau activé pour la partie */
+  private boardOn: boolean;
+  /** tableau : tracés sur le plan */
+  board: Stroke[] = [];
+  private strokeN = 0;
   /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
   tuto = -1;
   tutoDone: boolean[] = [];
@@ -249,6 +261,7 @@ export class HeistInstance {
     this.crew = this.operators.size > 0;
     this.swap = !!o.swap && this.crew;
     this.expert = !!o.expert;
+    this.boardOn = !!o.board;
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -357,6 +370,7 @@ export class HeistInstance {
       tuto: this.tuto >= 0 ? this.tuto : undefined,
       swap: this.swap,
       expert: this.expert,
+      board: this.boardOn ? this.board : undefined,
     };
   }
 
@@ -430,6 +444,30 @@ export class HeistInstance {
       if (!pt || Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.3) this.unplug(p);
     }
     this.checkExtraction(p);
+  }
+
+  // ── Tableau ───────────────────────────────────────────────
+  /** Ajouter un tracé, effacer l'un des siens, tout effacer : toute l'équipe, au van comme dans le bâtiment, pendant le casse. */
+  onDraw(id: string, op: DrawOp) {
+    if (!this.boardOn || !this.running() || !(this.players.has(id) || this.operators.has(id))) return;
+    let out: DrawOp;
+    if (op?.k === 'add') {
+      const s = cleanStroke(op.s);
+      if (!s || this.board.length >= BOARD_MAX) return;
+      const st: Stroke = { id: `${id}:${++this.strokeN}`, by: id, ...s };
+      this.board.push(st);
+      out = { k: 'add', s: st };
+    } else if (op?.k === 'del') {
+      const i = this.board.findIndex((s) => s.id === op.id && s.by === id);
+      if (i < 0) return;
+      this.board.splice(i, 1);
+      out = { k: 'del', id: op.id };
+    } else if (op?.k === 'clear') {
+      if (!this.board.length) return;
+      this.board = [];
+      out = { k: 'clear' };
+    } else return;
+    this.send(this.audience(), { t: 'draw', h: this.id, op: out });
   }
 
   // ── Van ou terrain ────────────────────────────────────────
@@ -745,6 +783,7 @@ export class HeistInstance {
     const term = this.world.terminals.find((tt) => tt.id === target);
     if (term) {
       if ((this.terms[term.id] ?? -1) > t || this.tutoBlock(id, 'hack')) return;
+      if (this.crew && p.info.post !== 'hacker') return this.deny(p, 'Seul le Hacker peut pirater un terminal');
       p.act = { target, p: 0 };
       return;
     }
@@ -1413,4 +1452,24 @@ export class HeistInstance {
 
 function newStats(): PlayerStats {
   return { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0, powers: 0 };
+}
+
+/** Tracé reçu d'un joueur : forme connue, points dans la grille (arrondis), texte court. */
+function cleanStroke(s: Partial<Stroke> | undefined): Pick<Stroke, 'k' | 'pts' | 'text'> | null {
+  const k = s?.k;
+  if ((k !== 'line' && k !== 'arrow' && k !== 'text') || !Array.isArray(s?.pts)) return null;
+  const n = k === 'line' ? Math.min(s.pts.length >> 1, BOARD_POINTS) : k === 'arrow' ? 2 : 1;
+  if (s.pts.length >> 1 < n || (k === 'line' && n < 2)) return null;
+  const pts: number[] = [];
+  for (let i = 0; i < n * 2; i++) {
+    const v = Number(s.pts[i]);
+    if (!Number.isFinite(v)) return null;
+    pts.push(Math.round(Math.max(0, Math.min(i % 2 ? GRID_H : GRID_W, v)) * 100) / 100);
+  }
+  if (k !== 'text') return { k, pts };
+  const text = String(s.text ?? '')
+    .replace(/[\u0000-\u001f]/g, '')
+    .trim()
+    .slice(0, BOARD_TEXT);
+  return text ? { k, pts, text } : null;
 }
