@@ -38,7 +38,7 @@ test('postes : chacun sa menace, celles qu’aucun poste ne couvre sont vues par
 
 function heist(nOps: number) {
   const level = presetLevel('banque');
-  const mk = (id: string) => ({ id, name: id, look: 0, team: 0 });
+  const mk = (id: string) => ({ id, name: id, look: 0, color: 0 });
   const ops = Array.from({ length: nOps }, (_, i) => mk('op' + i));
   const posts: Post[] = ['guard', 'hacker', 'tech'];
   const layers = postLayers(ops.map((o, i) => ({ id: o.id, post: posts[i % 3] })));
@@ -48,7 +48,6 @@ function heist(nOps: number) {
     mode: 'real',
     level,
     levelName: 'Banque',
-    team: 0,
     startAt: Date.now() - 1000,
     duration: 120,
     players: [mk('run')],

@@ -152,9 +152,20 @@ export const KEY_COLORS = [
   { name: 'bleue', color: '#4d9dff' },
 ];
 
-export const TEAMS = [
-  { name: 'Les Renards', short: 'Renards', color: '#ff7847', dark: '#b3431c', emoji: '🦊' },
-  { name: 'Les Hiboux', short: 'Hiboux', color: '#5cc8ff', dark: '#1f6f9e', emoji: '🦉' },
+/** Couleurs des joueurs, une par joueur (autant que de places dans une salle). Pas de rouge : c'est celui des gardes. */
+export const PLAYER_COLORS = [
+  { name: 'Orange', color: '#ff7847' },
+  { name: 'Bleu', color: '#5cc8ff' },
+  { name: 'Jaune', color: '#ffcc4d' },
+  { name: 'Vert', color: '#6ee35a' },
+  { name: 'Violet', color: '#b69cff' },
+  { name: 'Rose', color: '#ff7ab6' },
+  { name: 'Citron', color: '#e6ff6b' },
+  { name: 'Blanc', color: '#eef2f8' },
+  { name: 'Indigo', color: '#6f7dff' },
+  { name: 'Marron', color: '#c08457' },
+  { name: 'Magenta', color: '#e05cff' },
+  { name: 'Turquoise', color: '#2ec4b6' },
 ];
 
 export const DECOR_TYPES = ['Plante', 'Bureau', 'Canapé', 'Statue', 'Vitrine', 'Étagère'];

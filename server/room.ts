@@ -1,7 +1,7 @@
 // Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
 // soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { DEFAULT_SETTINGS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
+import { DEFAULT_SETTINGS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
@@ -24,7 +24,8 @@ export interface SPlayer {
   profile: string;
   name: string;
   look: number;
-  team: number;
+  /** indice dans PLAYER_COLORS, unique dans la salle */
+  color: number;
   ws: WebSocket | null;
   ready: boolean;
   lastSeen: number;
@@ -118,7 +119,7 @@ export class Room {
   }
 
   // ── Connexions ────────────────────────────────────────────
-  join(session: string, name: string, look: number, ws: WebSocket, dev = false, profile = session): SPlayer | string {
+  join(session: string, name: string, look: number, ws: WebSocket, dev = false, profile = session, color = 0): SPlayer | string {
     let p = [...this.players.values()].find((q) => q.session === session);
     if (p) {
       if (p.ws && p.ws !== ws) {
@@ -134,14 +135,14 @@ export class Room {
       if (this.tutorial && this.players.size) return 'L’entraînement se joue seul';
       if (this.kind === 'atelier' && this.players.size) return 'L’Atelier se joue seul';
       if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
-      if (this.players.size >= 12) return 'La salle est pleine';
+      if (this.players.size >= PLAYER_COLORS.length) return 'La salle est pleine';
       p = {
         id: 'P' + ++this.pid + Math.random().toString(36).slice(2, 6),
         session,
         profile,
         name,
         look,
-        team: 0,
+        color: this.colorFree(color) ? color : PLAYER_COLORS.findIndex((_, i) => this.colorFree(i)),
         ws,
         ready: false,
         lastSeen: Date.now(),
@@ -164,7 +165,7 @@ export class Room {
   /** Renvoie à un joueur (re)connecté tout ce dont il a besoin pour reprendre la partie. */
   private resync(p: SPlayer) {
     if (this.phase === 'design') {
-      this.send(p.id, { t: 'level', team: 0, level: this.plan.level, version: this.plan.version });
+      this.send(p.id, { t: 'level', level: this.plan.level, version: this.plan.version });
       const test = this.test;
       if (test) this.send(p.id, { t: 'heist', info: test.info(test.players.has(p.id) ? 'robber' : 'spectator') });
     }
@@ -244,8 +245,8 @@ export class Room {
       players: [...this.players.values()].map((p) => ({
         id: p.id,
         name: p.name,
-        team: p.team,
         look: p.look,
+        color: p.color,
         host: p.id === this.hostId,
         online: !!p.ws,
         ready: p.ready,
@@ -288,6 +289,11 @@ export class Room {
       case 'look':
         if ((m.look | 0) >= looksUnlocked(p.progress, p.dev)) return;
         p.look = Math.max(0, Math.min(7, m.look | 0));
+        this.broadcastRoom();
+        return;
+      case 'color':
+        if (!this.colorFree(m.color | 0, p)) return;
+        p.color = m.color | 0;
         this.broadcastRoom();
         return;
       case 'post': {
@@ -481,6 +487,11 @@ export class Room {
     return (['guard', 'hacker', 'tech'] as Post[]).reduce((a, b) => (held(b) < held(a) ? b : a));
   }
 
+  /** Couleur existante et prise par personne d'autre que `by`. */
+  private colorFree(color: number, by?: SPlayer): boolean {
+    return color >= 0 && color < PLAYER_COLORS.length && ![...this.players.values()].some((q) => q !== by && q.color === color);
+  }
+
   /** Mise à jour de la progression d'un profil (achat de talent hors de la salle). */
   refreshProgress(profile: string, progress: Progress) {
     let changed = false;
@@ -510,7 +521,7 @@ export class Room {
     }
     if (res.patch) {
       plan.version++;
-      this.broadcast({ t: 'patch', team: 0, patch: res.patch, version: plan.version, by: p.id, opId });
+      this.broadcast({ t: 'patch', patch: res.patch, version: plan.version, by: p.id, opId });
       if (res.error) this.send(p.id, { t: 'toast', msg: res.error, kind: 'warn' });
       // La validation dépend de la version : on prévient si elle devient caduque.
       if (plan.validated === plan.version - 1) this.broadcastRoom();
@@ -566,14 +577,13 @@ export class Room {
     const layers = postLayers(operators);
     if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
     // L'entraînement apprend les règles de base : pas de talents (Sprint, Fantôme, Coup double…).
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: this.tutorial ? 0 : p.progress.talents[p.post] });
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, color: p.color, post: p.post, lvl: this.tutorial ? 0 : p.progress.talents[p.post] });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,
       mode: 'real',
       level: lv.level,
       levelName: lv.name,
-      team: 0,
       startAt,
       duration,
       players: runner ? [info(runner)] : [],
@@ -635,11 +645,14 @@ export class Room {
     const h = this.heist!;
     this.roundEndAt = 0;
     const names: RoundResult['names'] = {};
-    for (const p of this.players.values()) names[p.id] = { name: p.name, team: p.team, look: p.look, post: p.post };
+    for (const p of this.players.values()) names[p.id] = { name: p.name, look: p.look, color: p.color, post: p.post };
     const heist = h.result();
     const { lines, total } = scoreHeist(heist, h.duration, true);
-    this.score += total;
-    this.reward([...h.players.keys(), ...h.operators.keys()], total, heist.success);
+    // L'entraînement ne rapporte rien : ni butin, ni casse réussi au compteur.
+    if (!this.tutorial) {
+      this.score += total;
+      this.reward([...h.players.keys(), ...h.operators.keys()], total, heist.success);
+    }
     const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };
     this.history.push(result);
     this.heist = null;
@@ -700,7 +713,7 @@ export class Room {
     if (test?.players.has(p.id)) return;
     if (test) {
       test.spectators.delete(p.id);
-      test.addPlayer({ id: p.id, name: p.name, look: p.look, team: 0 });
+      test.addPlayer({ id: p.id, name: p.name, look: p.look, color: p.color });
       this.send(p.id, { t: 'heist', info: test.info('robber') });
       this.broadcastRoom();
       return;
@@ -711,10 +724,9 @@ export class Room {
       mode: 'test',
       level: plan.level,
       levelName: plan.name || 'Votre plan',
-      team: 0,
       startAt: Date.now() + TEST_COUNTDOWN_MS,
       duration: this.settings.heistTime,
-      players: [{ id: p.id, name: p.name, look: p.look, team: 0 }],
+      players: [{ id: p.id, name: p.name, look: p.look, color: p.color }],
       version: plan.version,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),

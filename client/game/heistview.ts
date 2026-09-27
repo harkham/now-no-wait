@@ -27,10 +27,10 @@ import {
   SPEED_WITH_BODY,
   SPEED_WITH_DIAMOND,
   SPEED_WITH_VALUABLE,
+  PLAYER_COLORS,
   STUN_TIME,
   SUSP_DECAY,
   TAKEDOWN_RANGE,
-  TEAMS,
   TERMINAL_ACTIVE,
   VALUABLE_COUNT,
   VALUABLE_TYPES,
@@ -65,7 +65,7 @@ import { sound } from '../audio/sound';
 import { net } from '../net';
 import { Scene, SWEEP_PERIOD, type Actor, type Bubble } from '../render/scene';
 import { Stage } from '../render/stage';
-import { PLAYER_ACCENTS } from '../render/theme';
+import { VAN_COLOR } from '../render/theme';
 import { store } from '../store';
 import { avatar, icon } from '../ui/common';
 import { clear, h, modal, toast } from '../ui/dom';
@@ -135,7 +135,7 @@ export class HeistView {
   private tool: BoardTool | null = null;
   private boardBar = h('div', { class: 'hud board-bar panel hidden' });
   private prepText: HTMLInputElement | null = null;
-  private names = new Map<string, { name: string; look: number; team: number }>();
+  private names = new Map<string, { name: string; look: number; color: number }>();
   private ended = false;
   private lastCount = 99;
   private hudAcc = 1;
@@ -213,13 +213,13 @@ export class HeistView {
     private opts: HeistViewOpts = {},
   ) {
     this.info = info;
-    for (const p of [...info.players, ...(info.operators ?? [])]) this.names.set(p.id, { name: p.name, look: p.look, team: p.team });
+    for (const p of [...info.players, ...(info.operators ?? [])]) this.names.set(p.id, { name: p.name, look: p.look, color: p.color });
     this.el = h('div', { class: 'heist-view', style: { position: 'absolute', inset: '0' } });
     const canvasBox = h('div', { class: 'h-canvas' });
     this.el.append(canvasBox);
     container.append(this.el);
     this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
-    this.scene = new Scene(this.stage, info.level, TEAMS[info.team].color);
+    this.scene = new Scene(this.stage, info.level, VAN_COLOR);
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan.
     this.scene.discovered.add(this.world.vault.id);
@@ -316,8 +316,7 @@ export class HeistView {
       }),
       net.on('draw', (m) => m.h === this.info.id && this.onDraw(m.op)),
       net.on('mark', (m) => {
-        const pi = store.room?.players.findIndex((p) => p.id === m.id) ?? 0;
-        this.pings.push({ x: m.x, y: m.y, t0: Date.now(), color: PLAYER_ACCENTS[Math.max(0, pi) % PLAYER_ACCENTS.length] });
+        this.pings.push({ x: m.x, y: m.y, t0: Date.now(), color: this.accent(m.id) });
         if (this.pings.length > 6) this.pings.shift();
         sound.tick();
       }),
@@ -436,7 +435,7 @@ export class HeistView {
   setInfo(info: HeistInfo) {
     this.info = info;
     this.board = [...(info.board ?? this.board)];
-    for (const p of [...info.players, ...(info.operators ?? [])]) this.names.set(p.id, { name: p.name, look: p.look, team: p.team });
+    for (const p of [...info.players, ...(info.operators ?? [])]) this.names.set(p.id, { name: p.name, look: p.look, color: p.color });
     this.hudAcc = 1;
   }
 
@@ -560,9 +559,10 @@ export class HeistView {
     return !!this.info.board && this.isOperator && this.t >= 0 && !this.ended;
   }
 
+  /** Couleur choisie par le joueur (signaux, tracés). */
   private accent(id: string): string {
-    const pi = store.room?.players.findIndex((p) => p.id === id) ?? 0;
-    return PLAYER_ACCENTS[Math.max(0, pi) % PLAYER_ACCENTS.length];
+    const c = this.names.get(id)?.color ?? store.room?.players.find((p) => p.id === id)?.color ?? 0;
+    return PLAYER_COLORS[c].color;
   }
 
   private onDraw(op: DrawOp) {
@@ -765,18 +765,7 @@ export class HeistView {
       this.el.append(b);
     }
     if (!this.isRobberInfo() && !this.isOperator) {
-      const robbers = TEAMS[this.info.team];
-      const tag = h(
-        'div',
-        { class: 'hud spectate-tag' },
-        icon('eye'),
-        this.info.mode === 'test'
-          ? 'Test en cours'
-          : this.info.team === store.team
-            ? `Vous regardez ${robbers.name.toLowerCase()} en action`
-            : `${robbers.name} cambriolent VOTRE bâtiment !`,
-      );
-      tag.style.color = robbers.color;
+      const tag = h('div', { class: 'hud spectate-tag' }, icon('eye'), this.info.mode === 'test' ? 'Test en cours' : 'Vous regardez l’équipe en action');
       this.el.append(tag);
       keybar.classList.add('hidden');
     }
@@ -927,7 +916,7 @@ export class HeistView {
     // Équipe
     const team = this.hud.team;
     clear(team);
-    team.append(h('div', { class: 'kicker', style: { color: TEAMS[this.info.team].color } }, TEAMS[this.info.team].name));
+    team.append(h('div', { class: 'kicker' }, 'L’équipe'));
     const players = s?.p ?? this.info.players.map((p) => ({ id: p.id, st: 0, c: null, e: EMP_CHARGES, rt: 0 }) as unknown as PSnap);
     for (const p of players) {
       const n = this.names.get(p.id);
@@ -940,7 +929,7 @@ export class HeistView {
         h(
           'div',
           { class: 'hm' + (p.st === 1 ? ' arrested' : '') },
-          avatar(n.look, n.team, 34),
+          avatar(n.look, n.color, 34),
           h('div', null, h('div', null, (roleInfo(this.layersOf(p.id), false, this.postOf(p.id))?.emoji ?? '') + ' ' + n.name + (p.id === store.me ? ' (vous)' : '')), h('div', { class: 'st' }, status)),
           h('span', { 'data-tip': 'Brouilleur IEM', style: { opacity: p.e > 0 ? '1' : '0.25', color: '#5ce1ff' } }, icon('bolt')),
         ),
@@ -953,7 +942,7 @@ export class HeistView {
         h(
           'div',
           { class: 'hm' },
-          avatar(op.look, op.team, 34),
+          avatar(op.look, op.color, 34),
           h('div', null, h('div', null, `${r?.emoji ?? ''} ${op.name}${op.id === store.me ? ' (vous)' : ''}`), h('div', { class: 'st' }, `Au van · ${r?.name ?? ''}`)),
           h('span', { 'data-tip': cd ? `Pouvoir dans ${cd} s` : 'Pouvoir prêt', style: { color: r?.color ?? '#fff', opacity: cd ? '0.35' : '1', fontSize: '12px', fontWeight: '800' } }, cd ? `${cd} s` : '●'),
         ),
@@ -1424,7 +1413,7 @@ export class HeistView {
       if (r.buf.length > 30) r.buf.shift();
       if (!this.names.has(p.id)) {
         const rp = store.room?.players.find((q) => q.id === p.id);
-        if (rp) this.names.set(p.id, { name: rp.name, look: rp.look, team: rp.team });
+        if (rp) this.names.set(p.id, { name: rp.name, look: rp.look, color: rp.color });
       }
     }
     const me = this.me;
@@ -1611,7 +1600,8 @@ export class HeistView {
         break;
       }
       case 'takedown': {
-        sound.caught();
+        if (ev.kill) sound.stab();
+        else sound.caught();
         const g = this.world.guards.find((x) => x.o.id === ev.guard);
         if (g) this.scene.fx.ring(this.world.guardPose(g, Math.max(0, t), this.dyn).x, this.world.guardPose(g, Math.max(0, t), this.dyn).y, '#ffe07a', 1.2, 0.5);
         if (ev.kill) this.feed(`🪢 ${this.who(ev.id)} ${isMe ? 'neutralisez' : 'neutralise'} un garde. Cachez le corps : s’il est vu, c’est fini !`, 'good');
@@ -2324,23 +2314,23 @@ export class HeistView {
     };
     if (s)
       for (const p of s.p) {
-        const n = this.names.get(p.id) ?? { name: '?', look: 0, team: this.info.team };
+        const n = this.names.get(p.id) ?? { name: '?', look: 0, color: 0 };
         const item = p.c ? s.items.find((i) => i.id === p.c) : null;
         const carry = item ? (item.k === 'diamond' ? 1 : item.type + 2) : 0;
         if (this.me && p.id === store.me) {
           const me = this.me;
-          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, team: n.team, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
+          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, color: n.color, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
           continue;
         }
         const r = this.remote.get(p.id);
         if (!r) continue;
         const pos = interp(r.buf, renderT);
         if (pos.m) r.walk += dt * 10;
-        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, team: n.team, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id) });
+        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, color: n.color, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id) });
       }
     else if (this.me) {
       const n = this.names.get(store.me);
-      actors.push({ id: store.me, x: this.me.x, y: this.me.y, a: this.me.a, moving: this.me.moving, walk: this.me.walk, team: this.info.team, look: n?.look ?? store.look, carry: 0, arrested: false, name: n?.name ?? store.name, local: true, susp: 0, respawnIn: 0, act: 0 });
+      actors.push({ id: store.me, x: this.me.x, y: this.me.y, a: this.me.a, moving: this.me.moving, walk: this.me.walk, color: n?.color ?? store.myColor, look: n?.look ?? store.look, carry: 0, arrested: false, name: n?.name ?? store.name, local: true, susp: 0, respawnIn: 0, act: 0 });
     }
     let alarm = 0;
     for (const [a, b] of this.dyn.alarms) if (t >= a && t <= b) alarm = Math.max(alarm, Math.min(1, (b - t) / 2));

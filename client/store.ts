@@ -53,6 +53,8 @@ class Store {
   profile = profileId();
   name = load<string>('ct.name', '');
   look = load<number>('ct.look', 0);
+  /** couleur préférée (indice dans PLAYER_COLORS) : le serveur en donne une autre si elle est prise */
+  color = load<number>('ct.color', 0);
   /** mode développeur : tous les bâtiments et toutes les dégaines */
   dev = load<boolean>('ct.dev', false);
   /** progression enregistrée sur le serveur (lue à l'accueil) */
@@ -83,8 +85,9 @@ class Store {
     return this.room?.players.find((p) => p.id === this.me);
   }
 
-  get team(): number {
-    return this.player?.team ?? 0;
+  /** Couleur du joueur : celle attribuée par le serveur, sinon la préférée. */
+  get myColor(): number {
+    return this.player?.color ?? this.color;
   }
 
   get isHost(): boolean {
@@ -142,6 +145,11 @@ class Store {
     save('ct.name', name);
     save('ct.look', look);
     this.emit('profile');
+  }
+
+  setColor(color: number) {
+    this.color = color;
+    save('ct.color', color);
   }
 }
 

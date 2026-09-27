@@ -34,13 +34,12 @@ function stage(n: number) {
   const st = TUTO_STAGES[n];
   const events: HeistEvent[] = [];
   const level = presetLevel(st.level);
-  const me = { id: 'me', name: 'me', look: 0, team: 0, post: st.post };
+  const me = { id: 'me', name: 'me', look: 0, color: 0, post: st.post };
   const h = new HeistInstance({
     id: 'h',
     mode: 'real',
     level,
     levelName: st.level,
-    team: 0,
     startAt: now,
     duration: 900,
     players: [],
@@ -191,10 +190,9 @@ test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, 
       mode: 'real',
       level,
       levelName: 'entrainement',
-      team: 0,
       startAt: now,
       duration: 900,
-      players: [{ id: 'me', name: 'me', look: 0, team: 0, post: 'runner' }],
+      players: [{ id: 'me', name: 'me', look: 0, color: 0, post: 'runner' }],
       layers: { me: RUNNER },
       features: levelFeatures(`preset:${TUTO_STAGES[n].level}`, level),
       tuto: n,
@@ -338,8 +336,13 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     h.finish(true);
     tick(8);
     assert.equal(room.heist, h, 'entraînement terminé : on attend « J’ai compris »');
+    const money = p.progress.money;
+    const wins = p.progress.wins;
     room.handle(p, { t: 'next' });
     assert.equal(room.phase, 'results');
+    assert.equal(p.progress.money, money, 'l’entraînement ne rapporte rien');
+    assert.equal(p.progress.wins, wins);
+    assert.equal(room.score, 0);
   }));
 
 test('entraînement : en pause le temps de lire une fiche, le casse est figé puis reprend où il en était', () =>

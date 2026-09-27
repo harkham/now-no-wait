@@ -1,5 +1,5 @@
 // Éditeur de plan collaboratif : outils, traits, poses, déplacements, rondes, annulation, rendu du plan.
-import { CAMERA_RANGE, COSTS, GRID_H, GRID_W, GUARD_RANGE, TEAMS, TILE } from '../../shared/constants';
+import { CAMERA_RANGE, COSTS, GRID_H, GRID_W, GUARD_RANGE, PLAYER_COLORS, TILE } from '../../shared/constants';
 import { cellAccepts, MANDATORY, type EditOp, type Patch } from '../../shared/edit';
 import { visibilityPolygon } from '../../shared/geometry';
 import { defaultCameraDir, doorHorizontal, findObj, footprint, idx, inBuilding, isInterior, levelCost, objectMap, tileAt } from '../../shared/level';
@@ -14,7 +14,7 @@ import { Scene } from '../render/scene';
 import { circle, drawRobber } from '../render/sprites';
 import type { Stage } from '../render/stage';
 import { renderBlueprint } from '../render/textures';
-import { hexA, PLAYER_ACCENTS } from '../render/theme';
+import { hexA, VAN_COLOR } from '../render/theme';
 import { store } from '../store';
 import { toast } from '../ui/dom';
 import type { IconName } from '../ui/icons';
@@ -141,7 +141,7 @@ export class Editor {
   sim = true;
   world!: World;
   hover: { x: number; y: number; fx: number; fy: number } | null = null;
-  testers = new Map<string, { x: number; y: number; a: number; m: number; look: number; team: number; name: string; walk: number }>();
+  testers = new Map<string, { x: number; y: number; a: number; m: number; look: number; color: number; name: string; walk: number }>();
   onChange: () => void = () => {};
   private bp: HTMLCanvasElement | null = null;
   private bpKey = '';
@@ -710,7 +710,7 @@ export class Editor {
     // Testeurs (coéquipiers en train de tester)
     for (const tr of this.testers.values()) {
       if (tr.m) tr.walk += dt * 10;
-      drawRobber(ctx, tr.x, tr.y, tr.a, TEAMS[tr.team].color, tr.look, { walk: tr.walk, moving: !!tr.m, carry: 0, arrested: false, t });
+      drawRobber(ctx, tr.x, tr.y, tr.a, PLAYER_COLORS[tr.color].color, tr.look, { walk: tr.walk, moving: !!tr.m, carry: 0, arrested: false, t });
     }
     // Curseurs des coéquipiers
     this.drawCursors(ctx, u);
@@ -786,10 +786,9 @@ export class Editor {
     const room = store.room;
     for (const [id, c] of this.cursors) {
       if (now - c.t > 6000) continue;
-      const pi = room?.players.findIndex((p) => p.id === id) ?? 0;
-      const p = room?.players[pi];
+      const p = room?.players.find((q) => q.id === id);
       if (!p) continue;
-      const col = PLAYER_ACCENTS[pi % PLAYER_ACCENTS.length];
+      const col = PLAYER_COLORS[p.color].color;
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.scale(u * 1.1, u * 1.1);
@@ -824,7 +823,7 @@ export class Editor {
   private renderPreview(t: number, dt: number) {
     const key = `${this.levelKey}|${this.stage.texScale}`;
     if (!this.scene || key !== this.sceneKey) {
-      this.scene = new Scene(this.stage, this.level, TEAMS[1 - store.team].color);
+      this.scene = new Scene(this.stage, this.level, VAN_COLOR);
       this.sceneKey = key;
     }
     const w = this.scene.world;

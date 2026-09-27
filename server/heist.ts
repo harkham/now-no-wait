@@ -109,7 +109,6 @@ export interface HeistOpts {
   mode: 'real' | 'test';
   level: Level;
   levelName: string;
-  team: number;
   startAt: number;
   duration: number;
   players: HeistPlayerInfo[];
@@ -141,7 +140,6 @@ export class HeistInstance {
   level: Level;
   world: World;
   levelName: string;
-  team: number;
   startAt: number;
   duration: number;
   version: number;
@@ -241,7 +239,6 @@ export class HeistInstance {
     this.level = cloneLevel(o.level);
     this.world = new World(this.level);
     this.levelName = o.levelName;
-    this.team = o.team;
     this.startAt = o.startAt;
     this.duration = o.duration;
     this.version = o.version;
@@ -364,7 +361,6 @@ export class HeistInstance {
       id: this.id,
       mode: this.mode,
       level: this.level,
-      team: this.team,
       levelName: this.levelName,
       startAt: this.startAt,
       duration: this.duration,

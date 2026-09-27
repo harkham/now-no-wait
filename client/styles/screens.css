@@ -63,17 +63,6 @@
   color: var(--muted);
 }
 
-.look-row {
-  justify-content: space-between;
-  margin-top: 4px;
-}
-
-.look-name {
-  font-weight: 700;
-  color: var(--gold);
-  font-size: 13px;
-}
-
 .looks {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -167,6 +156,36 @@
   transform: translateY(1px) scale(0.985);
 }
 
+.mode-art {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(111, 178, 255, 0.22);
+  background:
+    linear-gradient(rgba(111, 178, 255, 0.08) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, rgba(111, 178, 255, 0.08) 1px, transparent 1px) 0 0 / 10px 10px,
+    var(--bp);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.mode-art .svg,
+.mode-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.mode-tile:hover .mode-art {
+  border-color: rgba(255, 204, 77, 0.5);
+}
+
+/* Avec la vignette, l'icône ne sert qu'aux tuiles compactes (écrans peu hauts). */
+.mode-tile .mode-icon {
+  display: none;
+}
+
 .mode-icon {
   display: grid;
   place-items: center;
@@ -207,7 +226,12 @@
     padding: 8px 10px;
   }
 
-  .mode-icon {
+  .mode-art {
+    display: none;
+  }
+
+  .mode-tile .mode-icon {
+    display: grid;
     width: 28px;
     height: 28px;
     margin: 0;
@@ -628,6 +652,35 @@
 
 .looks.small {
   grid-template-columns: repeat(8, 1fr);
+}
+
+.colors {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 6px;
+}
+
+.swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.35);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.swatch:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.swatch.on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.swatch:disabled {
+  opacity: 0.2;
+  cursor: not-allowed;
 }
 
 .start-zone {

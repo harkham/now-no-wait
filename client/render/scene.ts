@@ -1,6 +1,6 @@
 // Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
 // cambrioleurs, effets et post-traitement.
-import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, TEAMS, VISION_NEAR } from '../../shared/constants';
+import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
 import { DISGUISES } from '../../shared/crew';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap, Stroke } from '../../shared/protocol';
@@ -42,7 +42,8 @@ export interface Actor {
   a: number;
   moving: boolean;
   walk: number;
-  team: number;
+  /** indice dans PLAYER_COLORS */
+  color: number;
   look: number;
   carry: number;
   arrested: boolean;
@@ -793,7 +794,7 @@ export class Scene {
     for (const a of st.actors) {
       // Écran du van : les coéquipiers ne sont que des échos (drawTactical).
       if (aboard(a) || st.tactical) continue;
-      const col = TEAMS[a.team].color;
+      const col = PLAYER_COLORS[a.color].color;
       if (a.local) {
         ctx.strokeStyle = hexA(col, 0.55);
         ctx.lineWidth = 0.04;
@@ -868,7 +869,7 @@ export class Scene {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
-      ctx.fillStyle = a.arrested ? '#ffd0d6' : TEAMS[a.team].color;
+      ctx.fillStyle = a.arrested ? '#ffd0d6' : PLAYER_COLORS[a.color].color;
       ctx.fillText(label, sp.x, sp.y + 0.5);
       if (a.local && a.susp > 0.02 && !a.arrested) {
         const bw = 44;
@@ -1072,7 +1073,7 @@ export class Scene {
       }
     }
 
-    // Gardes : échos du scanner, là où le faisceau les a vus, qui pâlissent jusqu'au tour suivant
+    // Gardes : échos rouges du scanner (pas de confusion avec les coéquipiers), là où le faisceau les a vus, qui pâlissent jusqu'au tour suivant
     if (this.layers & LAYER.GUARDS) {
       for (const { g, p } of guards) if (crossed(p.x, p.y)) this.blips.set(g.o.id, { x: p.x, y: p.y, a: p.a, at: now });
       for (const [id, b] of this.blips) {
@@ -1082,15 +1083,15 @@ export class Scene {
         }
         const k = Math.max(0.2, 1 - (now - b.at) / SWEEP_PERIOD);
         const gl = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 0.6);
-        gl.addColorStop(0, `rgba(255, 209, 102, ${0.5 * k})`);
-        gl.addColorStop(1, 'rgba(255, 209, 102, 0)');
+        gl.addColorStop(0, `rgba(255, 30, 50, ${0.5 * k})`);
+        gl.addColorStop(1, 'rgba(255, 30, 50, 0)');
         ctx.fillStyle = gl;
         circle(ctx, b.x, b.y, 0.6);
         ctx.fill();
-        ctx.fillStyle = `rgba(255, 225, 140, ${k})`;
+        ctx.fillStyle = `rgba(255, 45, 65, ${k})`;
         circle(ctx, b.x, b.y, 0.15);
         ctx.fill();
-        ctx.strokeStyle = `rgba(255, 225, 140, ${k})`;
+        ctx.strokeStyle = `rgba(255, 45, 65, ${k})`;
         ctx.lineWidth = 0.05;
         line(ctx, b.x, b.y, b.x + Math.cos(b.a) * 0.5, b.y + Math.sin(b.a) * 0.5);
       }
@@ -1099,7 +1100,7 @@ export class Scene {
     // Coéquipiers : échos de leur balise, en direct (rouge et bleu quand ils sont arrêtés)
     st.actors.forEach((a, i) => {
       const k = (now * 0.9 + i * 0.37) % 1;
-      const col = a.arrested ? (Math.floor(t * 4) % 2 ? '#ff2840' : '#3c78ff') : TEAMS[a.team].color;
+      const col = a.arrested ? (Math.floor(t * 4) % 2 ? '#ff2840' : '#3c78ff') : PLAYER_COLORS[a.color].color;
       const gl = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, 0.6);
       gl.addColorStop(0, hexA(col, 0.5));
       gl.addColorStop(1, hexA(col, 0));

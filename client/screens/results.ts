@@ -111,7 +111,7 @@ export class ResultsScreen implements Screen {
     );
     // Rediffusion
     if (r.level) {
-      this.replay = new ReplayPlayer(r.level, hst, r.names, 0);
+      this.replay = new ReplayPlayer(r.level, hst, r.names);
       replayBox.append(h('div', { class: 'kicker' }, 'Rediffusion'), this.replay.el);
     }
     // Butin cumulé

@@ -1,5 +1,5 @@
 // Atelier : éditeur collaboratif + palette + inspecteur + tests et sauvegarde du plan.
-import { CAMERA_SWEEPS, CHANNELS, COSTS, DECOR_TYPES, KEY_COLORS, PAINTS, SCORE, TEAMS, VALUABLE_TYPES } from '../../shared/constants';
+import { CAMERA_SWEEPS, CHANNELS, COSTS, DECOR_TYPES, KEY_COLORS, PAINTS, PLAYER_COLORS, SCORE, VALUABLE_TYPES } from '../../shared/constants';
 import { levelCost, levelIssues } from '../../shared/level';
 import { PRESETS } from '../../shared/presets';
 import type { HeistInfo } from '../../shared/protocol';
@@ -43,8 +43,7 @@ export class DesignScreen implements Screen {
   private inspectorKey = '';
 
   constructor() {
-    const team = store.team;
-    this.titleEl = h('div', { class: 't1', style: { color: TEAMS[team].color } });
+    this.titleEl = h('div', { class: 't1', style: { color: PLAYER_COLORS[store.myColor].color } });
     this.budgetEl = h('div', { class: 'budget' });
     this.validEl = h('div', { class: 'validate-box' });
     this.saveEl = h('div');
@@ -64,7 +63,7 @@ export class DesignScreen implements Screen {
         h(
           'div',
           { class: 'd-title' },
-          emblem(team, 40),
+          emblem(40),
           h(
             'div',
             null,
@@ -106,7 +105,7 @@ export class DesignScreen implements Screen {
           seen.add(p.id);
           const rp = store.room?.players.find((q) => q.id === p.id);
           const prev = this.editor.testers.get(p.id);
-          this.editor.testers.set(p.id, { x: p.x, y: p.y, a: p.a, m: p.m, look: rp?.look ?? 0, team: rp?.team ?? store.team, name: rp?.name ?? '', walk: prev?.walk ?? 0 });
+          this.editor.testers.set(p.id, { x: p.x, y: p.y, a: p.a, m: p.m, look: rp?.look ?? 0, color: rp?.color ?? store.myColor, name: rp?.name ?? '', walk: prev?.walk ?? 0 });
         }
         for (const id of [...this.editor.testers.keys()]) if (!seen.has(id)) this.editor.testers.delete(id);
       }),
@@ -268,7 +267,6 @@ export class DesignScreen implements Screen {
   private refreshTop() {
     const room = store.room;
     if (!room) return;
-    const team = store.team;
     const budget = room.settings.budget;
     const used = levelCost(this.editor.level);
     clear(this.budgetEl);

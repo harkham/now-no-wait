@@ -23,8 +23,9 @@ export interface Settings {
 export interface PlayerInfo {
   id: string;
   name: string;
-  team: number;
   look: number;
+  /** couleur choisie (indice dans PLAYER_COLORS), unique dans la salle */
+  color: number;
   host: boolean;
   online: boolean;
   ready: boolean;
@@ -86,7 +87,7 @@ export interface HeistPlayerInfo {
   id: string;
   name: string;
   look: number;
-  team: number;
+  color: number;
   post?: Post;
   /** niveau du joueur à son poste (talents actifs) */
   lvl?: number;
@@ -96,8 +97,6 @@ export interface HeistInfo {
   id: string;
   mode: 'real' | 'test';
   level: Level;
-  /** équipe qui cambriole */
-  team: number;
   /** nom du bâtiment cambriolé */
   levelName: string;
   startAt: number;
@@ -334,13 +333,14 @@ export interface RoundResult {
   layers: Record<string, number>;
   /** niveau joué, pour la rediffusion (vide dans l'historique du salon) */
   level: Level | null;
-  names: Record<string, { name: string; team: number; look: number; post?: Post }>;
+  names: Record<string, { name: string; look: number; color: number; post?: Post }>;
 }
 
 export type C2S =
-  | { t: 'hello'; session: string; profile?: string; name: string; look: number; room?: string; create?: boolean; atelier?: boolean; tutorial?: boolean; dev?: boolean }
+  | { t: 'hello'; session: string; profile?: string; name: string; look: number; color?: number; room?: string; create?: boolean; atelier?: boolean; tutorial?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
   | { t: 'look'; look: number }
+  | { t: 'color'; color: number }
   | { t: 'post'; post: Post }
   | { t: 'skill'; skill: Skill }
   | { t: 'settings'; settings: Partial<Settings> }
@@ -380,8 +380,8 @@ export type S2C =
   | { t: 'room'; room: RoomState }
   | { t: 'error'; msg: string; fatal?: boolean }
   | { t: 'toast'; msg: string; kind?: 'info' | 'warn' | 'good' | 'bad' }
-  | { t: 'level'; team: number; level: Level; version: number }
-  | { t: 'patch'; team: number; patch: Patch; version: number; by: string; opId?: number }
+  | { t: 'level'; level: Level; version: number }
+  | { t: 'patch'; patch: Patch; version: number; by: string; opId?: number }
   | { t: 'reject'; opId: number; msg: string }
   | { t: 'cursor'; id: string; x: number; y: number; tool: string }
   | { t: 'heist'; info: HeistInfo }

@@ -1,19 +1,19 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
-import { BX0, BY0, TEAMS } from '../../shared/constants';
+import { BX0, BY0 } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
 import { presetLevel } from '../../shared/presets';
+import { POST_INFO, POSTS } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { emptyDyn, type GuardObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { joinRoom, type Screen } from '../main';
 import { Scene, type Actor } from '../render/scene';
 import { Stage } from '../render/stage';
-import { LOOKS } from '../render/theme';
+import { VAN_COLOR } from '../render/theme';
 import { store } from '../store';
-import { h, modal, toast } from '../ui/dom';
-import { avatar, helpButton, icon, optionsButton, showRules } from '../ui/common';
+import { h, modal, svg, toast } from '../ui/dom';
+import { helpButton, icon, optionsButton, showRules } from '../ui/common';
 import { showTalents } from '../ui/talents';
-import { lookButton } from './lobby';
 
 const L = (x: number, y: number): [number, number] => [BX0 + x, BY0 + y];
 
@@ -26,11 +26,37 @@ export function logo(size = 120): HTMLElement {
   );
 }
 
+// Vignettes des tuiles, façon plan (120×56).
+const art = (body: string) => `<svg viewBox="0 0 120 56" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ART = {
+  // Un trajet en pointillés passe sous le regard d'un garde jusqu'au drapeau.
+  training: art(
+    '<path d="M78 12L60 40h36z" fill="#ff4d5e" fill-opacity=".16"/><circle cx="78" cy="12" r="4" fill="#ff4d5e"/>' +
+      '<path d="M14 42C32 42 36 24 54 26S84 46 102 34" stroke="#ffcc4d" stroke-width="2" stroke-dasharray="1 5"/>' +
+      '<circle cx="14" cy="42" r="5" fill="#ffcc4d" stroke="#0d2a4c" stroke-width="2"/>' +
+      '<path d="M104 38V12" stroke="#eaf0fb" stroke-width="2"/><path d="M104 12l12 5-12 5z" fill="#ffcc4d"/>',
+  ),
+  // Des murs tracés, une porte, le coffre, et un mur en cours de dessin.
+  atelier: art(
+    '<path d="M8 8h104v40H8zM52 8v12M52 30v18M52 28h26M92 28h20" stroke="#6fb2ff" stroke-width="2.4"/>' +
+      '<path d="M52 20a10 10 0 0 1 10 10" stroke="#6fb2ff" stroke-width="1.2" stroke-dasharray="2 2"/>' +
+      '<rect x="86" y="34" width="10" height="10" rx="1.5" stroke="#ffcc4d" stroke-width="1.8"/><circle cx="91" cy="39" r="2" stroke="#ffcc4d" stroke-width="1.4"/>' +
+      '<path d="M18 30h22" stroke="#ffcc4d" stroke-width="2.4" stroke-dasharray="3 3"/><circle cx="40" cy="30" r="3" fill="#ffcc4d"/>',
+  ),
+  // Une barre par poste, à la couleur du rôle, qui monte vers l'étincelle.
+  talents: art(
+    POSTS.map((post, i) => `<rect x="${22 + i * 20}" y="${40 - (i + 1) * 7}" width="12" height="${(i + 1) * 7}" rx="2" fill="${POST_INFO[post].color}" fill-opacity=".85"/>`).join('') +
+      '<path d="M14 44h92" stroke="#6fb2ff" stroke-width="1.5"/>' +
+      '<path d="M100 4l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffcc4d"/>',
+  ),
+};
+
 // Tuile d'accès aux modes secondaires (entraînement, atelier, talents).
-function modeTile(ic: Parameters<typeof icon>[0], title: string, sub: string, onclick: () => void): HTMLElement {
+function modeTile(ic: Parameters<typeof icon>[0], pic: string, title: string, sub: string, onclick: () => void): HTMLElement {
   return h(
     'button',
     { class: 'mode-tile', onclick },
+    h('span', { class: 'mode-art' }, svg(pic)),
     h('span', { class: 'mode-icon' }, icon(ic)),
     h('span', { class: 'mode-title' }, title),
     h('span', { class: 'mode-sub' }, sub),
@@ -51,23 +77,6 @@ export class HomeScreen implements Screen {
     const bg = h('div', { class: 'home-bg' });
     const nameInput = h('input', { class: 'input', maxlength: 16, placeholder: 'Votre nom de code', value: store.name, spellcheck: 'false' }) as HTMLInputElement;
     const codeInput = h('input', { class: 'input code', maxlength: 4, placeholder: 'CODE', value: location.hash.replace('#', '').toUpperCase().slice(0, 4), spellcheck: 'false' }) as HTMLInputElement;
-    const lookName = h('div', { class: 'look-name' }, LOOKS[store.look].name);
-    const looks = h('div', { class: 'looks' });
-    const renderLooks = () => {
-      looks.innerHTML = '';
-      LOOKS.forEach((lk, i) => {
-        const b = lookButton(i, i === store.look, avatar(i, -1, 46));
-        if (i >= store.looks) return looks.appendChild(b);
-        b.addEventListener('click', () => {
-          store.setProfile(store.name, i);
-          lookName.textContent = lk.name;
-          sound.click();
-          renderLooks();
-        });
-        looks.appendChild(b);
-      });
-    };
-    renderLooks();
 
     // Progression (lue sur le serveur) et mode développeur.
     const progressLine = h('div', { class: 'muted progress-line' });
@@ -77,8 +86,6 @@ export class HomeScreen implements Screen {
     const renderProgress = () => {
       // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
       if (store.look >= store.looks) store.setProfile(store.name, 0);
-      lookName.textContent = LOOKS[store.look].name;
-      renderLooks();
       const { money, wins } = store.progress;
       progressLine.textContent =
         (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
@@ -168,8 +175,6 @@ export class HomeScreen implements Screen {
           { class: 'home-card panel' },
           h('label', { class: 'field-label' }, 'Nom de code'),
           nameInput,
-          h('div', { class: 'row look-row' }, h('label', { class: 'field-label' }, 'Dégaine'), lookName),
-          looks,
           progressLine,
           hasInvite
             ? h(
@@ -190,9 +195,9 @@ export class HomeScreen implements Screen {
         h(
           'div',
           { class: 'home-modes' },
-          modeTile('flag', 'Entraînement', 'Chaque rôle et ses pouvoirs, en solo', tutorial),
-          modeTile('wall', 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
-          modeTile('sparkle', 'Talents', 'Dépenser le butin pour vos postes', () => (sound.click(), showTalents())),
+          modeTile('flag', ART.training, 'Entraînement', 'Chaque rôle et ses pouvoirs, en solo', tutorial),
+          modeTile('wall', ART.atelier, 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
+          modeTile('sparkle', ART.talents, 'Talents', 'Dépenser le butin pour vos postes', () => (sound.click(), showTalents())),
         ),
         h(
           'div',
@@ -210,7 +215,7 @@ export class HomeScreen implements Screen {
     this.stage.cover = true;
     this.stage.view = { x: 1, y: 1, w: 30, h: 18 };
     this.stage.fit();
-    this.scene = new Scene(this.stage, level, TEAMS[0].color);
+    this.scene = new Scene(this.stage, level, VAN_COLOR);
     this.stage.onResize = () => this.scene.rebuild();
     const routes: [number, number][][] = [
       [L(13, 13), L(13, 9), L(22, 8), L(23, 4), L(25, 2), L(22, 8)],
@@ -219,7 +224,7 @@ export class HomeScreen implements Screen {
     ];
     const robbers = routes.map((r, i) => {
       const g: GuardObj = { id: 'r' + i, kind: 'guard', x: r[0][0], y: r[0][1], route: r.slice(1), loop: true, speed: 0, wait: 1, dir: 0 };
-      return { g, p: buildPatrol(level, g), look: [0, 4, 6][i], team: i === 1 ? 1 : 0, name: ['Le Chat', 'Lupin', 'La Fouine'][i] };
+      return { g, p: buildPatrol(level, g), look: [0, 4, 6][i], color: [0, 1, 2][i], name: ['Le Chat', 'Lupin', 'La Fouine'][i] };
     });
     const dyn = emptyDyn();
     const items = [
@@ -232,7 +237,7 @@ export class HomeScreen implements Screen {
       const t = (now - this.t0) / 1000 + 4;
       const actors: Actor[] = robbers.map((r) => {
         const p = patrolPose(r.p, t * 0.85 + Number(r.g.id.slice(1)) * 7, r.g);
-        return { id: r.g.id, x: p.x, y: p.y, a: p.a, moving: p.moving, walk: t * 8, team: r.team, look: r.look, carry: 0, arrested: false, name: r.name, local: false, susp: 0, respawnIn: 0, act: 0 };
+        return { id: r.g.id, x: p.x, y: p.y, a: p.a, moving: p.moving, walk: t * 8, color: r.color, look: r.look, carry: 0, arrested: false, name: r.name, local: false, susp: 0, respawnIn: 0, act: 0 };
       });
       // Vision réduite pour l'ambiance, pas d'étiquettes
       this.scene.render({

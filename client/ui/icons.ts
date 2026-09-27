@@ -68,12 +68,3 @@ export const FOX = `<svg viewBox="0 0 64 64" width="64" height="64"><defs><linea
 <path d="M22 32l5 3-5 2zM42 32l-5 3 5 2z" fill="#1b0f08"/>
 <path d="M29 50h6l-3 4z" fill="#1b0f08"/></svg>`;
 
-export const OWL = `<svg viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="ow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fdcff"/><stop offset="1" stop-color="#3aa6e8"/></linearGradient></defs>
-<path d="M10 8l10 8c8-4 16-4 24 0l10-8-2 18c4 14-4 32-20 32S8 40 12 26z" fill="url(#ow)"/>
-<circle cx="23" cy="28" r="9" fill="#eaf7ff"/><circle cx="41" cy="28" r="9" fill="#eaf7ff"/>
-<circle cx="23" cy="28" r="4.5" fill="#0b1b2e"/><circle cx="41" cy="28" r="4.5" fill="#0b1b2e"/>
-<circle cx="24.5" cy="26.5" r="1.4" fill="#fff"/><circle cx="42.5" cy="26.5" r="1.4" fill="#fff"/>
-<path d="M28 36l4 7 4-7z" fill="#ffcc4d"/>
-<path d="M20 46c4 3 20 3 24 0" stroke="#1f6f9e" stroke-width="2" fill="none" opacity=".6"/></svg>`;
-
-export const EMBLEMS = [FOX, OWL];

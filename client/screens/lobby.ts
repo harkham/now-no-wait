@@ -1,5 +1,5 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
-import { SETTING_CHOICES } from '../../shared/constants';
+import { PLAYER_COLORS, SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
 import { INITIATION, PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
@@ -162,7 +162,7 @@ export class LobbyScreen implements Screen {
       h(
         'div',
         { class: 'team-head' },
-        emblem(0, 58),
+        emblem(58),
         h('div', null, h('div', { class: 'team-name' }, 'L’équipe'), h('div', { class: 'team-sub' }, `${members.length} cambrioleur${members.length > 1 ? 's' : ''}`)),
       ),
     );
@@ -172,7 +172,7 @@ export class LobbyScreen implements Screen {
         h(
           'div',
           { class: 'pcard' + (p.id === store.me ? ' me' : '') + (p.online ? '' : ' off') },
-          avatar(p.look, p.team, 46),
+          avatar(p.look, p.color, 46),
           h('div', null, h('div', { class: 'pname' }, p.name), h('div', { class: 'plook' }, `${POST_INFO[p.post].emoji} ${POST_INFO[p.post].name} · niv. ${p.talents[p.post]}`)),
           h(
             'div',
@@ -213,7 +213,7 @@ export class LobbyScreen implements Screen {
     const looks = h('div', { class: 'looks small' });
     const current = store.player?.look ?? store.look;
     LOOKS.forEach((lk, i) => {
-      const b = lookButton(i, i === current, avatar(i, store.team, 36));
+      const b = lookButton(i, i === current, avatar(i, store.myColor, 36));
       if (i >= store.looks) return looks.append(b);
       b.addEventListener('click', () => {
         store.setProfile(store.name, i);
@@ -221,6 +221,24 @@ export class LobbyScreen implements Screen {
         sound.click();
       });
       looks.append(b);
+    });
+    // Couleurs : une par joueur, celles des autres sont grisées.
+    const colors = h('div', { class: 'colors' });
+    PLAYER_COLORS.forEach((pc, i) => {
+      const owner = room.players.find((p) => p.color === i && p.id !== store.me);
+      colors.append(
+        h('button', {
+          class: 'swatch' + (i === store.myColor ? ' on' : ''),
+          style: { background: pc.color },
+          disabled: !!owner,
+          'data-tip': owner ? `${pc.name} · prise par ${owner.name}` : pc.name,
+          onclick: () => {
+            store.setColor(i);
+            net.send({ t: 'color', color: i });
+            sound.click();
+          },
+        }),
+      );
     });
     const s = room.settings;
     const n = room.players.length;
@@ -254,6 +272,7 @@ export class LobbyScreen implements Screen {
         h('div', { class: 'kicker' }, 'Votre profil'),
         h('div', { class: 'profile-row' }, this.nameInput),
         looks,
+        colors,
         h(
           'div',
           { class: 'row lc-head' },

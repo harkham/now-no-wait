@@ -197,7 +197,7 @@ wss.on('connection', (ws: WebSocket & { alive?: boolean }) => {
           }
         }
         const look = Math.max(0, Math.min(7, Number(msg.look) | 0));
-        const res = r.join(session, name, look, ws, msg.dev === true, profile);
+        const res = r.join(session, name, look, ws, msg.dev === true, profile, Number(msg.color) | 0);
         if (typeof res === 'string') {
           ws.send(JSON.stringify({ t: 'error', msg: res, fatal: true }));
           return;

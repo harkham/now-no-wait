@@ -27,13 +27,12 @@ const NAMES: Record<Post, string> = { runner: 'run', guard: 'gu', hacker: 'ha', 
 function heist(posts: Post[] = ['guard', 'hacker', 'tech'], swap = false, expert = false) {
   const events: HeistEvent[] = [];
   const level = presetLevel('musee');
-  const info = (post: Post, i: number): HeistPlayerInfo => ({ id: NAMES[post], name: NAMES[post], look: i, team: 0, post });
+  const info = (post: Post, i: number): HeistPlayerInfo => ({ id: NAMES[post], name: NAMES[post], look: i, color: 0, post });
   const h = new HeistInstance({
     id: 'h',
     mode: 'real',
     level,
     levelName: 'Musée',
-    team: 0,
     startAt: now,
     duration: 240,
     players: [info('runner', 0)],

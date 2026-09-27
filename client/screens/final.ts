@@ -1,8 +1,8 @@
 // Bilan final : butin cumulé de l'équipe, manche par manche, et distinctions.
-import { TEAMS } from '../../shared/constants';
 import { fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
+import { VAN_COLOR } from '../render/theme';
 import { net } from '../net';
 import { store } from '../store';
 import { h } from '../ui/dom';
@@ -24,7 +24,7 @@ export class FinalScreen implements Screen {
     const hero = h(
       'div',
       { class: 'final-hero' },
-      h('div', { class: 'emblem', style: { width: '150px', height: '150px' } }, emblem(0, 150)),
+      h('div', { class: 'emblem', style: { width: '150px', height: '150px' } }, emblem(150)),
       h('div', { class: 'kicker' }, `${won} casse${won > 1 ? 's' : ''} réussi${won > 1 ? 's' : ''} sur ${room.history.length}`),
       h('div', { class: 'ft', style: { color: 'var(--gold)' } }, fmtMoney(room.score)),
       h('div', { style: { fontSize: '20px', fontWeight: '700', marginTop: '8px' } }, 'Butin total de l’équipe'),
@@ -65,7 +65,7 @@ export class FinalScreen implements Screen {
     );
     sound.music('results');
     sound.success();
-    this.confetti(TEAMS[0].color);
+    this.confetti(VAN_COLOR);
     this.renderActions();
     this.off = store.on('room', () => this.renderActions());
   }

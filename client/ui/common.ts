@@ -1,18 +1,18 @@
 // Composants d'interface partagés : réglages audio, règles, avatars, compte à rebours.
-import { EMP_DURATION, ESCAPE_TIME, NEUTRALIZE, SCORE, STUN_TIME, TEAMS, VALUABLE_COUNT } from '../../shared/constants';
+import { EMP_DURATION, ESCAPE_TIME, NEUTRALIZE, SCORE, PLAYER_COLORS, STUN_TIME, VALUABLE_COUNT } from '../../shared/constants';
 import { POWER_COOLDOWN, ROLE_LIST } from '../../shared/roles';
 import { EXPERT_BONUS, fmtMoney } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { drawPortrait } from '../render/portrait';
 import { LOOKS } from '../render/theme';
 import { h, modal, svg } from './dom';
-import { EMBLEMS, ICONS } from './icons';
+import { FOX, ICONS } from './icons';
 
 export function icon(name: keyof typeof ICONS, cls = '') {
   return svg(ICONS[name], cls);
 }
 
-export function avatar(look: number, team: number, size = 44): HTMLCanvasElement {
+export function avatar(look: number, color: number, size = 44): HTMLCanvasElement {
   const c = document.createElement('canvas');
   const dpr = Math.min(2, devicePixelRatio || 1);
   c.width = c.height = size * dpr;
@@ -20,7 +20,7 @@ export function avatar(look: number, team: number, size = 44): HTMLCanvasElement
   c.className = 'avatar';
   const ctx = c.getContext('2d')!;
   ctx.scale(dpr * size, dpr * size);
-  const col = TEAMS[team]?.color ?? '#8a93a8';
+  const col = PLAYER_COLORS[color]?.color ?? '#8a93a8';
   const g = ctx.createRadialGradient(0.5, 0.35, 0.05, 0.5, 0.5, 0.75);
   g.addColorStop(0, 'rgba(255,255,255,0.14)');
   g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -36,8 +36,8 @@ export function avatar(look: number, team: number, size = 44): HTMLCanvasElement
   return c;
 }
 
-export function emblem(team: number, size = 40): HTMLElement {
-  const e = svg(EMBLEMS[team], 'emblem');
+export function emblem(size = 40): HTMLElement {
+  const e = svg(FOX, 'emblem');
   e.style.width = e.style.height = size + 'px';
   return e;
 }

@@ -395,3 +395,20 @@ test('recommencer la mission : l’hôte relance le casse en cours, même manche
   assert.equal(room.score, 0);
   assert.equal(b.ws.last('heist')?.info.id, room.heist!.id, 'chacun reçoit le nouveau casse');
 });
+
+test('couleurs : chacun la sienne, jamais deux fois la même', () => {
+  const room = new Room('COLR');
+  const a = join(room, 'A');
+  const b = join(room, 'B');
+  assert.notEqual(a.p.color, b.p.color);
+  // Couleur préférée déjà prise : le serveur en donne une libre.
+  const c = room.join('s-C', 'C', 0, new FakeWS() as never, false, 's-C', a.p.color) as SPlayer;
+  assert.ok(![a.p.color, b.p.color].includes(c.color));
+  // Changer pour une couleur prise : refusé ; pour une libre : accepté.
+  const before = b.p.color;
+  b.send({ t: 'color', color: a.p.color });
+  assert.equal(b.p.color, before);
+  b.send({ t: 'color', color: 7 });
+  assert.equal(b.p.color, 7);
+  assert.equal(b.ws.last('room')!.room.players.find((p) => p.id === b.p.id)!.color, 7);
+});

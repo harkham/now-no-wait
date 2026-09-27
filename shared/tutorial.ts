@@ -91,8 +91,8 @@ export const TUTO_WELCOME: TutoCard[] = [
       {
         title: 'Les quatre postes',
         items: [
-          '🏃 **Coureur** : il entre dans le bâtiment, ramasse la clé du coffre, vole les objets de valeur et ouvre le coffre. Il ne voit **ni les caméras ni les lasers** : il dépend de ses opérateurs.',
-          '👁 **Guetteur** : au van, il voit les gardes. Sur le terrain, déguisé, il les baratine, les assomme ou les neutralise.',
+          '🏃 **Coureur** : il entre dans le bâtiment, ramasse la clé du coffre (une fois que le 👁 Guetteur l’a fait tomber), vole les objets de valeur et ouvre le coffre. Il ne voit **ni les caméras ni les lasers** : il dépend de ses opérateurs.',
+          '👁 **Guetteur** : au van, il voit les gardes. Sur le terrain, déguisé, il les baratine, les assomme ou les neutralise. C’est lui qui doit **trouver la clé du coffre** : un des gardes la porte, et elle tombe quand il lui fait les poches ou le met à terre.',
           '📡 **Hacker** : il voit les caméras. Branché à la console du local technique, il les coupe, coupe l’alarme du coffre et pirate les terminaux.',
           '🔧 **Technicien** : il voit les lasers et les grilles. Il les coupe à distance, crochète la porte de service, coupe un laser à la pince et lit les vibrations du coffre.',
         ],
@@ -161,6 +161,14 @@ export const TUTO_STAGES: TutoStage[] = [
             `**Baratiner** (sur le terrain, face au garde) : [E] maintenu ${BARATIN_TIME} s, il s’arrête et vous fixe. Mené au bout, vous lui faites les poches.`,
             `**Assommer** (dans son dos) : [E], il tombe et se relève ${STUN_TIME} s plus tard.`,
             '**Neutraliser** (dans son dos) : [R], il ne se relève plus. Une seule fois par casse : cachez le corps !',
+          ],
+        },
+        {
+          title: 'Votre tâche : la clé du coffre',
+          items: [
+            'En vrai casse, **un des gardes porte la clé du coffre**, sans qu’on sache lequel. Sans elle, personne n’ouvre le coffre : la trouver est votre travail.',
+            'La clé tombe quand vous faites les poches du garde qui la porte (baratin mené au bout), ou quand vous l’assommez ou le neutralisez. Le fil d’actualité annonce où elle est tombée.',
+            'Vous ne pouvez pas la ramasser : c’est le 🏃 Coureur qui la prend. Dites-lui où elle est.',
           ],
         },
       ],
@@ -555,7 +563,7 @@ export const TUTO_STAGES: TutoStage[] = [
         {
           title: 'Vos capacités',
           items: [
-            '**Ramasser la clé du coffre et les badges** : [E] dessus. La clé ne prend pas les mains.',
+            '**Ramasser la clé du coffre et les badges** : [E] dessus. En équipe, c’est le 👁 Guetteur qui fait tomber la clé d’un garde ; à vous de la ramasser. Elle ne prend pas les mains.',
             '**Voler les objets de valeur** : [E] devant eux. En équipe, vous seul le pouvez.',
             `**Siffler** : [C], les gardes à moins de ${WHISTLE_RANGE} cases de marche viennent voir, fouillent ${WHISTLE_WAIT} s, puis repartent.`,
             '**Ouvrir le coffre** au cadran : [E] pour vous installer, ← → pour tourner, [Espace] pour valider.',
@@ -565,7 +573,7 @@ export const TUTO_STAGES: TutoStage[] = [
     },
     outro: {
       title: 'Entraînement terminé !',
-      body: ['Vous avez tenu les quatre postes : place au vrai casse, **en équipe et à la voix**. Vous retrouverez toutes ces fiches dans le carnet si vous refaites l’entraînement.'],
+      body: ['Vous avez tenu les quatre postes : place au vrai casse, **en équipe et à la voix**. Vous retrouverez toutes ces fiches dans le carnet si vous refaites l’entraînement.', 'L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.'],
       sections: [
         {
           title: 'En vrai casse, côté Coureur',

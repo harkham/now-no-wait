@@ -1,5 +1,5 @@
 // Palette et apparences.
-import { CHANNELS, KEY_COLORS, TEAMS } from '../../shared/constants';
+import { CHANNELS, KEY_COLORS } from '../../shared/constants';
 
 export const C = {
   // Plan (éditeur)
@@ -36,7 +36,6 @@ export const C = {
   diamond: '#8ff0ff',
 };
 
-export const TEAM_COLORS = TEAMS.map((t) => t.color);
 export const CH_COLORS = CHANNELS.map((c) => c.color);
 export const KEY_COLS = KEY_COLORS.map((k) => k.color);
 
@@ -59,8 +58,8 @@ export const LOOKS: Look[] = [
   { name: 'Lupin', hat: 'tophat', c1: '#15161c', c2: '#c8a24a', skin: '#f5d6bb' },
 ];
 
-/** Couleur d'accent par joueur (curseurs, pastilles). */
-export const PLAYER_ACCENTS = ['#ffcc4d', '#ff7ab6', '#7dffb2', '#b69cff', '#ffa24d', '#5ce1ff', '#ff5a5f', '#e6ff6b'];
+/** Couleur du van de l'équipe. */
+export const VAN_COLOR = '#ff7847';
 
 export function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);

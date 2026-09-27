@@ -261,6 +261,14 @@ class Sound {
     this.tone(330, 0.3, { type: 'sawtooth', gain: 0.08, to: 250, lp: 1400, when: t + 0.05 });
     this.tone(250, 0.55, { type: 'sawtooth', gain: 0.08, to: 150, lp: 1200, when: t + 0.35 });
   }
+  /** Coup de couteau : la lame fend l'air, frotte le métal, puis s'enfonce (impact sourd et mat). */
+  stab() {
+    const t = this.ctx?.currentTime ?? 0;
+    this.noise(0.12, { type: 'highpass', freq: 2500, to: 6000, gain: 0.1, attack: 0.06 });
+    this.tone(3400, 0.08, { type: 'sine', gain: 0.03, to: 2600, when: t + 0.04 });
+    this.noise(0.1, { type: 'lowpass', freq: 700, to: 250, gain: 0.35, when: t + 0.12 });
+    this.tone(120, 0.16, { type: 'sine', gain: 0.25, to: 55, when: t + 0.12 });
+  }
   freed() {
     const t = this.ctx?.currentTime ?? 0;
     [67, 71, 74, 79].forEach((n, i) => this.tone(mtof(n), 0.2, { type: 'triangle', gain: 0.09, when: t + i * 0.06 }));

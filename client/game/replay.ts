@@ -1,5 +1,5 @@
 // Rediffusion d'un casse sur le plan du bâtiment : trajets, arrestations, coffre, butin.
-import { ALARM_DURATION, CAMERA_RANGE, GUARD_RANGE, TEAMS } from '../../shared/constants';
+import { ALARM_DURATION, CAMERA_RANGE, GUARD_RANGE, PLAYER_COLORS } from '../../shared/constants';
 import { visibilityPolygon } from '../../shared/geometry';
 import { doorHorizontal } from '../../shared/level';
 import type { HeistResult } from '../../shared/protocol';
@@ -33,8 +33,7 @@ export class ReplayPlayer {
   constructor(
     private level: Level,
     private heist: HeistResult,
-    private names: Record<string, { name: string; team: number; look: number }>,
-    private team: number,
+    private names: Record<string, { name: string; look: number; color: number }>,
   ) {
     const box = h('div', { class: 'replay-canvas' });
     this.world = new World(level);
@@ -129,9 +128,8 @@ export class ReplayPlayer {
     // Trajets
     const f = Math.min(replay.frames.length - 1, Math.floor(t / replay.dt));
     const k = Math.min(1, t / replay.dt - f);
-    const col = TEAMS[this.team].color;
     replay.ids.forEach((id, pi) => {
-      ctx.strokeStyle = hexA(col, 0.55);
+      ctx.strokeStyle = hexA(PLAYER_COLORS[this.names[id]?.color ?? 0].color, 0.55);
       ctx.lineWidth = 2 * u;
       ctx.beginPath();
       let pen = false;
@@ -206,15 +204,15 @@ export class ReplayPlayer {
         const moving = x1 >= 0 && Math.hypot(x1 - x0, y1 - y0) > 0.05;
         const arrested = fr[pi * 4 + 2] === 1;
         const carry = fr[pi * 4 + 3];
-        const n = this.names[id] ?? { name: '?', team: this.team, look: 0 };
+        const n = this.names[id] ?? { name: '?', look: 0, color: 0 };
         if (arrested) {
           ctx.fillStyle = 'rgba(255, 60, 80, 0.35)';
           circle(ctx, x, y, 0.55);
           ctx.fill();
         }
-        drawRobber(ctx, x, y, a, TEAMS[n.team].color, n.look, { walk: t * 12, moving, carry: carry === 1 ? 1 : carry === 2 ? 2 : 0, arrested, t });
+        drawRobber(ctx, x, y, a, PLAYER_COLORS[n.color].color, n.look, { walk: t * 12, moving, carry: carry === 1 ? 1 : carry === 2 ? 2 : 0, arrested, t });
         if (carry === 1) drawDiamond(ctx, x, y - 0.55, 0.14, t);
-        label(ctx, n.name, x, y - 0.62, hexA(TEAMS[n.team].color, 0.95), 0.3);
+        label(ctx, n.name, x, y - 0.62, hexA(PLAYER_COLORS[n.color].color, 0.95), 0.3);
       });
     }
   }

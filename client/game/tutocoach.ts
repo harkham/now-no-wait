@@ -3,6 +3,7 @@
 import { POST_INFO } from '../../shared/roles';
 import { TUTO_STAGES, TUTO_WELCOME, type TutoCard } from '../../shared/tutorial';
 import { sound } from '../audio/sound';
+import { quitGame } from '../main';
 import { net } from '../net';
 import { clear, h } from '../ui/dom';
 import { isTyping } from './input';
@@ -129,7 +130,8 @@ export class TutoCoach {
     const label = next ? `Rôle suivant : ${POST_INFO[next.post].emoji} ${POST_INFO[next.post].name}` : 'Terminer l’entraînement';
     this.close();
     this.queue = [];
-    this.show([outroEntry(this.stage)], { label, act: () => net.send({ t: 'next' }) });
+    // Dernier rôle : l'entraînement ne rapporte rien, pas de bilan de butin, on revient à l'accueil.
+    this.show([outroEntry(this.stage)], { label, act: () => (next ? net.send({ t: 'next' }) : quitGame()) });
   }
 
   destroy() {
