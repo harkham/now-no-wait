@@ -539,9 +539,12 @@ export class Room {
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
-    // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste (à l'entraînement, on peut être seul au van).
+    // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
+    // (ou seul, ou à l'entraînement), le Coureur entre d'office (à l'entraînement, on peut être seul au van).
     // À l'entraînement, même sans opérateur, le Coureur a sa vue du vrai casse.
-    const runner = all.find((p) => p.post === 'runner');
+    const features = levelFeatures(this.levelKey, lv.level);
+    const inVan = features.field && !this.tutorial && all.length > 1;
+    const runner = inVan ? undefined : all.find((p) => p.post === 'runner');
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);
     if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
@@ -560,7 +563,7 @@ export class Room {
       version: 1,
       layers,
       hints: this.levelKey.startsWith('preset:') ? presetHints(this.levelKey.slice(7)) : undefined,
-      features: levelFeatures(this.levelKey, lv.level),
+      features,
       tuto: this.tutorial ? this.tutoStage : undefined,
       swap: !this.tutorial && all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,

@@ -137,15 +137,20 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   a.send({ t: 'start' });
   assert.equal(room.phase, 'heist');
   const hA = room.heist!;
-  assert.equal(hA.players.size, 1, 'un seul cambrioleur dans le bâtiment');
-  assert.equal(hA.operators.size, 2, 'deux opérateurs au van');
+  assert.equal(hA.players.size, 0, 'tout le monde part du van, le Coureur compris');
+  assert.equal(hA.operators.size, 3, 'trois opérateurs au van');
   assert.equal(hA.levelName, 'Boutique Souvenirs', 'premier bâtiment de la campagne');
-  const runner = all.find((x) => hA.players.has(x.p.id))!;
-  assert.equal(runner, a, 'le Coureur est le joueur à ce poste');
+  const runner = a;
+  assert.equal(runner.p.post, 'runner', 'le Coureur est le joueur à ce poste');
   const op = all.find((x) => x !== runner)!;
   assert.equal(op.ws.last('heist')?.info.role, 'operator');
-  assert.equal(runner.ws.last('heist')?.info.role, 'robber');
+  assert.equal(runner.ws.last('heist')?.info.role, 'operator');
   advance(room, 13100);
+  // Le Coureur sort du van quand il veut
+  runner.send({ t: 'switch' });
+  assert.equal(hA.players.has(runner.p.id), true, 'le Coureur est entré');
+  assert.equal(runner.ws.last('heist')?.info.role, 'robber');
+  advance(room, 2000); // fin de l'immunité à la sortie du van
   // Le Coureur se fait prendre : seul dans le bâtiment, il repart vite du van
   walk(room, runner, 15.5, 15.5);
   runner.send({ t: 'caught', by: 'camera' });
@@ -181,6 +186,9 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   a.send({ t: 'next' });
   assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);
+  assert.equal(room.heist!.operators.has(runner.p.id), true, 'le Coureur repart du van');
+  advance(room, 13100);
+  runner.send({ t: 'switch' });
   assert.equal(room.heist!.players.has(runner.p.id), true, 'même Coureur toute la partie');
   assert.deepEqual(room.heist!.layers[b.p.id], LAYER.GUARDS, 'à moins de 4, chacun ne voit que sa couche : pour les lasers, on prend le poste de Technicien');
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
