@@ -677,14 +677,15 @@ export class HeistInstance {
       return;
     }
     // Actions maintenues
-    // Neutraliser (R dans le dos) : le garde ne se relèvera pas. Seul le Guetteur le peut, un nombre limité de fois.
+    // Neutraliser (R dans le dos, ou sur un garde assommé) : le garde ne se relèvera pas. Seul le Guetteur le peut, un nombre limité de fois.
     if (target.startsWith('kill:')) {
       const gid = target.slice(5);
       const g = this.world.guards.find((x) => x.o.id === gid);
-      if (!g || this.dyn.ko[gid] || this.tutoBlock(id, 'neutralize')) return;
+      const down = !!this.stuns[gid];
+      if (!g || (this.dyn.ko[gid] && !down) || this.tutoBlock(id, 'neutralize')) return;
       if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur peut neutraliser un garde');
       if (this.neutralized >= this.neutralizeMax(p)) return this.deny(p, 'Plus de neutralisation pour ce casse');
-      if (!behindGuard(this.world.guardPose(g, t, this.dyn), p.x, p.y) || this.baratins[gid]) return this.deny(p, 'Il vous voit ! Passez dans son dos');
+      if (!down && (!behindGuard(this.world.guardPose(g, t, this.dyn), p.x, p.y) || this.baratins[gid])) return this.deny(p, 'Il vous voit ! Passez dans son dos');
       p.act = { target, p: 0 };
       return;
     }
@@ -1045,8 +1046,9 @@ export class HeistInstance {
           const gid = tg.slice(tg.indexOf(':') + 1);
           const g = this.world.guards.find((x) => x.o.id === gid)!;
           const pose = this.world.guardPose(g, t, this.dyn);
-          // Le garde s'est retourné : raté.
-          if (this.dyn.ko[gid] || !behindGuard(pose, p.x, p.y)) {
+          // Le garde s'est retourné (ou relevé) : raté. Assommé, il se neutralise sans passer dans son dos.
+          const down = tg.startsWith('kill:') && !!this.stuns[gid];
+          if ((this.dyn.ko[gid] && !down) || (!down && !behindGuard(pose, p.x, p.y))) {
             p.act = null;
             continue;
           }
@@ -1199,10 +1201,13 @@ export class HeistInstance {
   /** Garde à terre : il ne patrouille plus et son corps reste au sol. Assommé, il se relève au bout de STUN_TIME ; neutralisé (`kill`), jamais, et son corps se porte. */
   private takedown(gid: string, x: number, y: number, by: string, kill: boolean) {
     const t = this.t;
+    // Déjà assommé (neutralisé à terre) : il ne se relèvera pas, son corps reste où il est.
+    const down = !!this.stuns[gid];
+    delete this.stuns[gid];
     this.dyn.ko[gid] = true;
     delete this.baratins[gid];
     // Le porteur de la clé du coffre : elle tombe par terre, à ramasser.
-    const key = gid === this.keyGuard && this.todo.has('key');
+    const key = !down && gid === this.keyGuard && this.todo.has('key');
     if (key) this.dropKey(x, y);
     const home = this.lureHome(gid);
     if (kill) this.neutralized++;
@@ -1221,7 +1226,7 @@ export class HeistInstance {
       stops.push([t, t + STUN_TIME, x, y]);
       this.stuns[gid] = t + STUN_TIME;
     }
-    this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false });
+    if (!down) this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false });
     this.emit({ k: 'takedown', id: by, guard: gid, key, kill });
   }
 

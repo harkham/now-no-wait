@@ -457,6 +457,37 @@ test('sifflet puis assommé : le garde se relève où il est tombé, puis retour
     assert.ok(Math.hypot(back.x - q.x, back.y - q.y) < 1e-3, 'retourné à sa ronde');
   }));
 
+test('garde assommé : le Guetteur peut encore le neutraliser à terre ; il ne se relève plus et son corps se porte', () =>
+  withClock(() => {
+    const { h, advance, enter } = heist();
+    advance(1);
+    const g = h.world.guards[0];
+    const gid = g.o.id;
+    (h.dyn.stops[gid] ??= []).push([h.t, h.t + 30, 0, 0]);
+    advance(0.1);
+    const gu = enter('gu');
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    gu.x = pose.x - Math.cos(pose.a) * 0.9;
+    gu.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('gu', gid);
+    advance(1.2);
+    assert.ok(h.dyn.ko[gid], 'assommé');
+    // À terre, peu importe de quel côté on se trouve.
+    gu.x = pose.x + Math.cos(pose.a) * 0.9;
+    gu.y = pose.y + Math.sin(pose.a) * 0.9;
+    h.onAct('gu', 'kill:' + gid);
+    assert.equal(gu.act?.target, 'kill:' + gid, 'neutralisation acceptée');
+    advance(1.2);
+    assert.equal(h.neutralized, 1);
+    assert.equal(h.items.filter((i) => i.id === 'body:' + gid).length, 1, 'un seul corps');
+    advance(STUN_TIME + 1);
+    assert.ok(h.dyn.ko[gid], 'il ne se relève plus');
+    const body = h.items.find((i) => i.id === 'body:' + gid)!;
+    [gu.x, gu.y] = [body.x, body.y];
+    h.onAct('gu', body.id);
+    assert.equal(gu.carry, body.id, 'son corps se porte');
+  }));
+
 test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien', () =>
   withClock(() => {
     const { h, advance, events } = heist();

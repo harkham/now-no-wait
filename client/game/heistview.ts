@@ -2079,6 +2079,13 @@ export class HeistView {
         continue;
       }
       if (it.k === 'body') {
+        // Garde assommé : le Guetteur peut encore le neutraliser (R), sans passer dans son dos.
+        const gid = it.id.slice(5);
+        if (s.stun[gid] && this.canStrike()) {
+          const left = this.neutralizeMax() > (s.nz ?? 0);
+          cands.push({ id: gid, x: it.x, y: it.y, r: TAKEDOWN_RANGE, label: left ? 'Garde assommé (R : le neutraliser)' : 'Garde assommé : il va se relever', hold: false, strike: true });
+          continue;
+        }
         cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Porter le corps (G pour le déposer)', hold: false, deny: !!me.carry });
         continue;
       }
