@@ -1,5 +1,5 @@
-// Progression d'un joueur : argent gagné dans les casses, talents achetés, dégaines gagnées au fil des casses réussis.
-// Le mode développeur débloque tous les bâtiments et toutes les dégaines, sans rien effacer de la progression.
+// Progression d'un joueur : argent gagné dans les casses, talents achetés, casses réussis.
+// Le mode développeur débloque tous les bâtiments, sans rien effacer de la progression.
 import type { Post } from './roles';
 import { emptyTalents } from './talents';
 
@@ -13,8 +13,8 @@ export interface Progress {
 }
 
 export const LOOK_COUNT = 8;
-/** Dégaines disponibles dès le départ ; une de plus par casse réussi. */
-export const START_LOOKS = 2;
+/** Toutes les dégaines sont disponibles dès le départ. */
+export const START_LOOKS = LOOK_COUNT;
 
 export function emptyProgress(): Progress {
   return { money: 0, wins: 0, talents: emptyTalents() };

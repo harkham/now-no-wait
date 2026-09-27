@@ -71,7 +71,7 @@ export class HomeScreen implements Screen {
     // Progression (lue sur le serveur) et mode développeur.
     const progressLine = h('div', { class: 'muted progress-line' });
     const devLabel = h('span');
-    const devBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Débloque tous les bâtiments et toutes les dégaines', onclick: () => (sound.click(), store.setDev(!store.dev)) }, icon('bolt'), devLabel);
+    const devBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Débloque tous les bâtiments', onclick: () => (sound.click(), store.setDev(!store.dev)) }, icon('bolt'), devLabel);
     const renderProgress = () => {
       // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
       if (store.look >= store.looks) store.setProfile(store.name, 0);
@@ -79,7 +79,7 @@ export class HomeScreen implements Screen {
       renderLooks();
       const { money, wins } = store.progress;
       progressLine.textContent =
-        (store.dev ? 'Mode développeur : tous les bâtiments et dégaines · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
+        (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
     };

@@ -598,15 +598,13 @@ export class Room {
     this.broadcastRoom();
   }
 
-  /** Fin de manche : chaque membre de l'équipe empoche le butin (et une dégaine si le casse est réussi). */
+  /** Fin de manche : chaque membre de l'équipe empoche le butin. */
   private reward(ids: string[], loot: number, success: boolean) {
     for (const id of ids) {
       const p = this.players.get(id);
       if (!p) continue;
-      const before = p.progress;
-      p.progress = afterHeist(before, loot, success);
+      p.progress = afterHeist(p.progress, loot, success);
       setProgress(p.profile, p.progress);
-      if (looksUnlocked(p.progress, false) > looksUnlocked(before, false)) this.send(id, { t: 'toast', msg: 'Nouvelle dégaine débloquée !', kind: 'good' });
     }
   }
 

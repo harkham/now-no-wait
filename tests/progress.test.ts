@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
-import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked, START_LOOKS } from '../shared/progress';
+import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
 import { buyTalent, emptyTalents, MAX_TALENT, missing, reqText, TALENT_COST } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
@@ -44,7 +44,6 @@ test('talents : achat au prix du niveau suivant, jusqu’au niveau 5', () => {
   assert.equal(buyTalent(p, 'hacker'), 'Pas assez d’argent');
   p = afterHeist(p, 2_000_000, true);
   assert.deepEqual([p.money, p.wins], [2_000_000, 1]);
-  assert.equal(looksUnlocked(p, false), START_LOOKS + 1, 'une dégaine par casse réussi');
   p = afterHeist(p, 100_000, false);
   assert.deepEqual([p.money, p.wins], [2_100_000, 1], 'un casse raté rapporte quand même son butin');
   const q = buyTalent(p, 'hacker');
@@ -56,7 +55,7 @@ test('talents : achat au prix du niveau suivant, jusqu’au niveau 5', () => {
   for (let i = 0; i < MAX_TALENT; i++) r = buyTalent(r, 'guard') as typeof r;
   assert.equal(r.talents.guard, MAX_TALENT);
   assert.equal(buyTalent(r, 'guard'), 'Niveau maximum atteint');
-  assert.equal(looksUnlocked(emptyProgress(), true), LOOK_COUNT);
+  assert.equal(looksUnlocked(emptyProgress(), false), LOOK_COUNT, 'toutes les dégaines dès le départ');
 });
 
 test('exigences : le bon poste, au bon niveau', () => {
@@ -110,11 +109,11 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.equal(c.post, 'runner');
   room.handle(a, { t: 'start' });
   assert.equal(room.phase, 'heist');
-  // Dégaine verrouillée refusée
+  // Toutes les dégaines disponibles sans casse réussi
   const solo = new Room('LOOK');
   const s = solo.join('s-lock-s', 'Solo', 0, new FakeWS() as never) as SPlayer;
   solo.handle(s, { t: 'look', look: 7 });
-  assert.equal(s.look, 0);
+  assert.equal(s.look, 7);
   const dev = new Room('DEVM');
   const d = dev.join('s-lock-d', 'Dev', 7, new FakeWS() as never, true) as SPlayer;
   assert.equal(d.look, 7, 'toutes les dégaines en mode développeur');
@@ -139,7 +138,6 @@ test('fin de manche : chacun empoche le butin et c’est enregistré', () => {
     const loot = room.history[0].total;
     assert.ok(loot >= 1_000_000, 'le diamant au moins');
     for (const p of [a, b]) assert.deepEqual([p.progress.money, p.progress.wins], [loot, 1], p.name);
-    assert.equal(room.state().players.find((p) => p.id === a.id)?.looks, START_LOOKS + 1);
     // Relu depuis le disque
     resetProgressCache();
     assert.deepEqual(getProgress('s-win-b'), { money: loot, wins: 1, talents: emptyTalents() });

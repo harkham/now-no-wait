@@ -5,7 +5,7 @@ Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui,
 
 - 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
-- **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant et une nouvelle dégaine
+- **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Rediffusion de chaque casse et distinctions à la fin de la manche
@@ -110,11 +110,11 @@ Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à
 
 La campagne compte 13 bâtiments, de la Boutique Souvenirs (une caméra, un laser) à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
-On commence avec 2 dégaines ; chaque casse réussi (n'importe quel bâtiment) en débloque une de plus.
+Toutes les dégaines sont disponibles dès le départ.
 
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
-**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments et toutes les dégaines sont débloqués, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
+**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
 
 ### L'Atelier
 
@@ -193,7 +193,7 @@ shared/     règles communes au client et au serveur
   patrol.ts      rondes des gardes (A*, lissage, chronologie déterministe)
   geometry.ts    polygones de visibilité, ligne de vue
   presets.ts     plans prêts à jouer et ordre de la campagne
-  progress.ts    règles de progression (bâtiments et dégaines débloqués)
+  progress.ts    règles de progression (bâtiments débloqués)
 server/     Node + ws : salles, phases, arbitrage des casses
 client/     TypeScript + Canvas 2D, sans framework
   render/        scène éclairée, plan d'architecte, sprites procéduraux
