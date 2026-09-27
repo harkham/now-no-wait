@@ -216,6 +216,8 @@ export class HeistInstance {
   /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
   tuto = -1;
   tutoDone: boolean[] = [];
+  /** entraînement : en pause depuis cette heure (ms), 0 sinon ; le temps du casse est figé */
+  private pausedAt = 0;
   /** crédibilité du Leurre conservée quand il remonte dans le van */
   private cred: Record<string, number> = {};
   /** recharge du pouvoir au van, conservée pendant qu'on est sur le terrain */
@@ -282,7 +284,18 @@ export class HeistInstance {
   }
 
   get t(): number {
-    return (Date.now() - this.startAt) / 1000;
+    return ((this.pausedAt || Date.now()) - this.startAt) / 1000;
+  }
+
+  /** Entraînement : figer le casse le temps de lire une fiche, puis le reprendre là où il en était. */
+  setPause(on: boolean) {
+    if (this.tuto < 0 || this.done || on === !!this.pausedAt) return;
+    if (on) this.pausedAt = Date.now();
+    else {
+      this.startAt += Date.now() - this.pausedAt;
+      this.pausedAt = 0;
+    }
+    this.send(this.audience(), { t: 'hpause', h: this.id, startAt: this.startAt, pz: this.pausedAt || undefined });
   }
 
   /** Joueurs partis (test) : on garde leur état pour qu'un retour ne remette rien à zéro. */
@@ -366,6 +379,7 @@ export class HeistInstance {
       stages: this.stages,
       crew: this.crew,
       tuto: this.tuto >= 0 ? this.tuto : undefined,
+      pz: this.pausedAt || undefined,
       swap: this.swap,
       expert: this.expert,
       board: this.boardOn ? this.board : undefined,
@@ -416,7 +430,7 @@ export class HeistInstance {
   }
 
   private running(): boolean {
-    return !this.done && this.t >= 0;
+    return !this.done && this.t >= 0 && !this.pausedAt;
   }
 
   // ── Messages des joueurs ───────────────────────────────────

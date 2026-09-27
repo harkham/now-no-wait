@@ -122,6 +122,8 @@ export interface HeistInfo {
   crew?: boolean;
   /** entraînement : rôle en cours (indice dans TUTO_STAGES, voir shared/tutorial.ts) */
   tuto?: number;
+  /** entraînement : casse en pause depuis cette heure serveur (ms), le temps de lire une fiche */
+  pz?: number;
   /** moins de 4 joueurs : chacun peut changer de poste en cours de casse */
   swap?: boolean;
   /** mode Expert : toute faute fait rater le casse */
@@ -369,6 +371,7 @@ export type C2S =
   | { t: 'next' }
   | { t: 'finish' }
   | { t: 'restart' }
+  | { t: 'tpause'; on: boolean }
   | { t: 'lobby' }
   | { t: 'leave' };
 
@@ -385,6 +388,7 @@ export type S2C =
   | { t: 'snap'; h: string; s: HeistSnap }
   | { t: 'hev'; h: string; ev: HeistEvent }
   | { t: 'hend'; h: string; result: HeistResult; mode: 'real' | 'test'; validated: boolean }
+  | { t: 'hpause'; h: string; startAt: number; pz?: number }
   | { t: 'pong'; c: number; s: number }
   | { t: 'mark'; id: string; x: number; y: number }
   | { t: 'draw'; h: string; op: DrawOp }

@@ -299,6 +299,7 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     const room = new Room('TUTO', 'game', true);
     const ws = new FakeWS();
     const p = room.join('s', 'Solo', 0, ws as never) as SPlayer;
+    p.progress.talents.guard = 3;
     room.handle(p, { t: 'start' });
     const tick = (s: number) => {
       for (let i = 0; i < s * 20; i++) {
@@ -311,6 +312,7 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     assert.ok(h.operators.has(p.id) && h.players.size === 0, 'seul au van');
     assert.equal(h.info('operator').tuto, 0);
     assert.equal(h.info('operator').board, undefined, 'pas de tableau à l’entraînement');
+    assert.equal(h.operators.get(p.id)!.info.lvl, 0, 'règles de base : pas de talents (Coup double…)');
     tick(12);
     h.tutoDone.fill(true);
     tick(20);
@@ -335,7 +337,30 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     assert.equal(h.layers[p.id], RUNNER, 'seul, le Coureur a sa vue du vrai casse : ni caméras ni lasers');
     h.finish(true);
     tick(8);
+    assert.equal(room.heist, h, 'entraînement terminé : on attend « J’ai compris »');
+    room.handle(p, { t: 'next' });
     assert.equal(room.phase, 'results');
+  }));
+
+test('entraînement : en pause le temps de lire une fiche, le casse est figé puis reprend où il en était', () =>
+  withClock(() => {
+    const { h, advance, events } = stage(0);
+    const guard = h.world.guards[0];
+    advance(3);
+    const t0 = h.t;
+    const pose0 = h.world.guardPose(guard, h.t, h.dyn);
+    h.setPause(true);
+    assert.ok(h.info('operator').pz, 'la fiche du casse dit qu’il est en pause');
+    advance(30);
+    assert.equal(h.t, t0, 'temps figé');
+    assert.deepEqual(h.world.guardPose(guard, h.t, h.dyn), pose0, 'les gardes ne bougent plus');
+    h.onPower('me', guard.o.id);
+    assert.equal(events.filter((e) => e.k === 'power').length, 0, 'aucune action pendant la pause');
+    h.setPause(false);
+    assert.equal(h.info('operator').pz, undefined);
+    assert.ok(Math.abs(h.t - t0) < 0.01, 'le casse reprend là où il en était');
+    h.onPower('me', guard.o.id);
+    assert.equal(events.filter((e) => e.k === 'power').length, 1);
   }));
 
 test('entraînement : pas de chrono, le temps du casse peut s’écouler sans rien rater', () =>

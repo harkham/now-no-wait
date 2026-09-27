@@ -434,6 +434,9 @@ export class Room {
         if (p.id !== this.hostId || this.phase !== 'results') return;
         this.finish();
         return;
+      case 'tpause':
+        if (this.tutorial) this.heist?.setPause(m.on === true);
+        return;
       case 'restart':
         // Menu pause : l'hôte recommence la mission en cours (même manche, rien n'est compté).
         if (p.id !== this.hostId || this.phase !== 'heist' || !this.heist) return;
@@ -562,7 +565,8 @@ export class Room {
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);
     if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: p.progress.talents[p.post] });
+    // L'entraînement apprend les règles de base : pas de talents (Sprint, Fantôme, Coup double…).
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, team: p.team, post: p.post, lvl: this.tutorial ? 0 : p.progress.talents[p.post] });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,
@@ -615,7 +619,7 @@ export class Room {
     }
     this.sendMany(h.audience(), { t: 'hend', h: h.id, result: h.result(), mode: 'real', validated: true });
     // Entraînement : rôle maîtrisé, on attend « J'ai compris » (le dernier mène aux résultats).
-    this.roundEndAt = this.tutorial && h.done === 1 && this.tutoStage < TUTO_STAGES.length - 1 ? 0 : Date.now() + ROUND_END_DELAY;
+    this.roundEndAt = this.tutorial && h.done === 1 ? 0 : Date.now() + ROUND_END_DELAY;
   }
 
   /** Entraînement : rôle réussi, on passe au suivant (le dernier mène aux résultats) ; raté, on le recommence. */

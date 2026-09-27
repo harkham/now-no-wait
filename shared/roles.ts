@@ -43,14 +43,14 @@ const FIELD_PERK: Record<Post, string> = {
 
 const ROLE_INFO: Record<number, RoleInfo> = {
   [LAYER.GUARDS]: { name: 'Guetteur', emoji: '👁', color: '#ffd166', sees: 'les gardes', perk: `Clic sur un garde : il se retourne ${POWER_TIME.guard} s.` },
-  [LAYER.CAMERAS]: { name: 'Hacker', emoji: '📡', color: '#ff5c8a', sees: 'les caméras', perk: `Clic sur une caméra : coupée ${POWER_TIME.camera} s.` },
+  [LAYER.CAMERAS]: { name: 'Hacker', emoji: '📡', color: '#ff5c8a', sees: 'les caméras', perk: `Clic sur une caméra : coupée ${POWER_TIME.camera} s (avec un local technique, seulement depuis sa console).` },
   [LAYER.LASERS]: { name: 'Technicien', emoji: '🔧', color: '#5cf0c8', sees: 'les lasers', perk: `Clic sur un laser ou une grille : coupé ou ouverte ${POWER_TIME.laser} s.` },
   [LAYER.CAMERAS | LAYER.LASERS]: {
     name: 'Hacker',
     emoji: '📡',
     color: '#ff5c8a',
     sees: 'les caméras et les lasers',
-    perk: `Clic sur une caméra, un laser ou une grille : coupé ou ouverte ${POWER_TIME.camera} s.`,
+    perk: `Clic sur une caméra, un laser ou une grille : coupé ou ouverte ${POWER_TIME.camera} s (caméras : avec un local technique, seulement depuis sa console).`,
   },
   [ALL_LAYERS]: {
     name: 'Opérateur',

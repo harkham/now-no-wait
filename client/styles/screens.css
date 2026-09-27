@@ -2252,11 +2252,303 @@ input[type='range'] {
   left: calc(var(--van-side) + 12px);
 }
 
-.tuto-hint-title {
-  margin-bottom: 4px;
-  color: #ffcc4d;
-  font-size: 18px;
+.tuto-hint.coach {
+  --role: var(--gold);
+  padding: 14px 16px 12px;
+  border: 1px solid color-mix(in srgb, var(--role) 55%, transparent);
+  border-left: 4px solid var(--role);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 24px color-mix(in srgb, var(--role) 18%, transparent);
+  font-size: 13.5px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+
+.tuto-hint-kicker {
+  font-size: 11px;
   font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--role);
+}
+
+.tuto-hint-title {
+  margin: 2px 0 6px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.tuto-hint-how {
+  color: #c9d3e8;
+}
+
+.tuto-hint-how kbd,
+.tc-card kbd {
+  margin: 0 1px;
+  vertical-align: 1px;
+}
+
+.tuto-hint-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tuto-hint-actions .btn {
+  flex: 1;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+/* Entraînement : fiches à valider (le casse attend), carnet des fiches déjà vues */
+.tc-back {
+  background: rgba(3, 5, 12, 0.5);
+  backdrop-filter: blur(2px);
+}
+
+.tc-wrap {
+  --role: var(--gold);
+  width: min(640px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--role) 9%, #0d1428), #0a1020 60%);
+  border: 1px solid color-mix(in srgb, var(--role) 45%, transparent);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 40px color-mix(in srgb, var(--role) 16%, transparent);
+  overflow: hidden;
+  animation: modal-in 0.35s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.tc-wrap > .tc-card {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 28px 8px;
+}
+
+.tc-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.tc-emoji {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  font-size: 28px;
+  background: color-mix(in srgb, var(--role) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--role) 50%, transparent);
+}
+
+.tc-kicker {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--role);
+}
+
+.tc-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.tc-done {
+  margin-top: 16px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: rgba(61, 220, 151, 0.12);
+  border: 1px solid rgba(61, 220, 151, 0.45);
+  color: var(--green);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.tc-done strong {
+  color: #fff;
+}
+
+.tc-body {
+  margin-top: 14px;
+  color: #c9d3e8;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.tc-body p {
+  margin: 0 0 10px;
+}
+
+.tc-body strong {
+  color: #fff;
+}
+
+.tc-sec {
+  margin: 14px 0 6px;
+  padding: 12px 16px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+}
+
+.tc-sec-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--role);
+}
+
+.tc-sec ul {
+  margin: 8px 0 6px;
+  padding-left: 18px;
+}
+
+.tc-sec li {
+  margin-bottom: 7px;
+}
+
+.tc-sec li::marker {
+  color: var(--role);
+}
+
+.tc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 28px 18px;
+  border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.tc-foot .btn kbd {
+  margin-left: 8px;
+  background: rgba(0, 0, 0, 0.14);
+  border-color: rgba(0, 0, 0, 0.25);
+  color: inherit;
+}
+
+.tc-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.tc-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-2);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.tc-dots span.past {
+  background: color-mix(in srgb, var(--role) 50%, transparent);
+}
+
+.tc-dots span.on {
+  background: var(--role);
+  transform: scale(1.3);
+}
+
+.tcj {
+  width: min(980px, 95vw);
+  height: min(680px, 88vh);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  animation: modal-in 0.35s cubic-bezier(0.2, 1, 0.3, 1);
+}
+
+.tcj-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.tcj-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.tcj-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 18px;
+}
+
+.tcj-list {
+  overflow: auto;
+  padding-right: 6px;
+}
+
+.tcj-group {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tcj-group:first-child {
+  margin-top: 0;
+}
+
+.tcj-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tcj-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.tcj-item.on {
+  background: rgba(255, 204, 77, 0.12);
+  color: #fff;
+  font-weight: 700;
+}
+
+.tcj-view {
+  overflow: auto;
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 720px) {
+  .tcj-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 160px 1fr;
+  }
 }
 
 /* ── Mécaniques d'équipe : clavier du coffre, notice, van ── */

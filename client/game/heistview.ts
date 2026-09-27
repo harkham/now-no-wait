@@ -54,11 +54,12 @@ import {
 } from '../../shared/crew';
 import { distToSegment, lerpAngle } from '../../shared/geometry';
 import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap, Stroke } from '../../shared/protocol';
-import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER_INFO, type Post } from '../../shared/roles';
+import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, GUARD_TALENT, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, TECH_TALENT, type Skill } from '../../shared/talents';
-import { TUTO_STAGES, TUTO_WELCOME } from '../../shared/tutorial';
+import { TUTO_STAGES } from '../../shared/tutorial';
+import { TutoCoach } from './tutocoach';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
 import { net } from '../net';
@@ -155,8 +156,8 @@ export class HeistView {
   /** Dispositif survolé par un opérateur (cible de son pouvoir). */
   private powerTarget: { id: string; x: number; y: number } | null = null;
   private hint = h('div', { class: 'hud tuto-hint hidden' });
-  /** entraînement : missions déjà accomplies (pour féliciter à chaque nouvelle) */
-  private tutoSeen: boolean[] | null = null;
+  /** entraînement : fiches à valider, rappel de la mission en cours, carnet */
+  private coach: TutoCoach | null = null;
   /** Fuite après le perçage du coffre : compte à rebours avant la police, flash rouge. */
   private escape = h('div', { class: 'escape-hud hidden' });
   private escapeFlash = h('div', { class: 'escape-flash hidden' });
@@ -237,11 +238,8 @@ export class HeistView {
     this.fitPads();
     this.board = [...(info.board ?? [])];
     this.buildHud();
-    // Entraînement : un mot d'accueil au tout premier rôle (pas à la reconnexion en cours de route).
-    if (info.tuto === 0 && !this.went) this.showWelcome();
-    // Rôle suivant : on dit clairement lequel on quitte et lequel on prend (pas quand on recommence le même).
-    else if (info.tuto && !this.went && info.tuto !== tutoAnnounced) this.showNextRole();
-    if (info.tuto !== undefined) tutoAnnounced = info.tuto;
+    // Entraînement : accueil, présentation du rôle puis une fiche par mission (le casse attend qu'on les valide).
+    if (info.tuto !== undefined) this.coach = new TutoCoach(info.id, info.tuto, !!info.pz, this.hint);
     // Tableau : on dessine sur le plan (avant les pouvoirs et les signaux).
     canvasBox.addEventListener('pointerdown', (e) => this.boardDown(e), true);
     canvasBox.addEventListener('pointermove', (e) => this.boardMove(e, canvasBox), true);
@@ -311,6 +309,11 @@ export class HeistView {
       net.on('snap', (m) => m.h === info.id && this.onSnap(m.s)),
       net.on('hev', (m) => m.h === info.id && this.onEvent(m.ev)),
       net.on('hend', (m) => m.h === info.id && this.onEnd(m.result, m.validated)),
+      net.on('hpause', (m) => {
+        if (m.h !== this.info.id) return;
+        this.info.startAt = m.startAt;
+        this.info.pz = m.pz;
+      }),
       net.on('draw', (m) => m.h === this.info.id && this.onDraw(m.op)),
       net.on('mark', (m) => {
         const pi = store.room?.players.findIndex((p) => p.id === m.id) ?? 0;
@@ -354,7 +357,8 @@ export class HeistView {
   }
 
   get t(): number {
-    return (net.now() - this.info.startAt) / 1000;
+    // Entraînement en pause (fiche ouverte) : le temps est figé.
+    return ((this.info.pz ?? net.now()) - this.info.startAt) / 1000;
   }
 
   get isRobber(): boolean {
@@ -822,42 +826,6 @@ export class HeistView {
     return [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.id === store.me)?.post;
   }
 
-  /** Entraînement : fenêtre d'accueil, avant le premier rôle. */
-  private showWelcome() {
-    let close = () => {};
-    close = modal(
-      h(
-        'div',
-        null,
-        h('h2', null, TUTO_WELCOME.title),
-        ...TUTO_WELCOME.text.map((t) => h('p', null, t)),
-        h('button', { class: 'btn primary', onclick: () => close() }, 'C’est parti !'),
-      ),
-      { width: '560px' },
-    );
-  }
-
-  /** Entraînement : fenêtre de changement de rôle, au départ de chaque rôle après le premier. */
-  private showNextRole() {
-    const i = this.info.tuto!;
-    const prev = POST_INFO[TUTO_STAGES[i - 1].post];
-    const cur = POST_INFO[TUTO_STAGES[i].post];
-    let close = () => {};
-    close = modal(
-      h(
-        'div',
-        null,
-        h('div', { class: 'kicker', style: { color: cur.color } }, `Entraînement ${i + 1}/${TUTO_STAGES.length}`),
-        h('h2', null, `Nouveau rôle : ${cur.emoji} ${cur.name}`),
-        h('p', null, `Fini le ${prev.emoji} ${prev.name} : vous êtes maintenant le ${cur.emoji} ${cur.name}.`),
-        h('p', null, cur === RUNNER_INFO ? cur.perk : `Au van, vous voyez ${cur.sees}. ${cur.perk}`),
-        h('p', null, 'Vos nouvelles missions s’affichent en haut à droite. Tab pour revoir vos commandes.'),
-        h('button', { class: 'btn primary', onclick: () => close() }, 'C’est parti !'),
-      ),
-      { width: '560px' },
-    );
-  }
-
   /** Fenêtre « Mon rôle » : carte de rôle (selon sa place du moment), mécaniques du bâtiment, commandes. */
   private showRole() {
     if (this.info.role === 'spectator') return;
@@ -1108,7 +1076,13 @@ export class HeistView {
         this.sensorEl.append(
           h('div', { class: 'kicker' }, '🔐 Capteur de vibrations du coffre'),
           dots(),
-          h('div', { class: 'muted small' }, `Seul le Technicien lit les vibrations du coffre : passez Technicien (Tab) pour guider ${this.runnerName()} jusqu’aux bons nombres.`),
+          h(
+            'div',
+            { class: 'muted small' },
+            this.postState('tech') === 'off'
+              ? `Seul le Technicien lit les vibrations du coffre, au van : il doit y remonter pour guider ${this.runnerName()} jusqu’aux bons nombres.`
+              : `Seul le Technicien lit les vibrations du coffre : passez Technicien (Tab) pour guider ${this.runnerName()} jusqu’aux bons nombres.`,
+          ),
         );
       } else if (showSensor) {
         clear(this.sensorEl);
@@ -1255,7 +1229,7 @@ export class HeistView {
     return true;
   }
 
-  /** Entraînement : les missions du rôle, la première à faire avec sa marche à suivre. */
+  /** Entraînement : les missions du rôle (la marche à suivre est dans le rappel, à gauche). */
   private appendTuto(obj: HTMLElement, s: HeistSnap | null) {
     const tuto = this.tuto!;
     const info = POST_INFO[tuto.post];
@@ -1271,7 +1245,7 @@ export class HeistView {
             'div',
             { class: 'mm-item' + (done[i] ? ' done' : i === cur ? '' : ' later') },
             h('div', { class: 'ck' }, done[i] ? icon('check') : null),
-            h('div', null, h('div', { class: 'mm-text' }, m.text), i === cur ? h('div', { class: 'mm-how' }, m.how) : null),
+            h('div', { class: 'mm-text' }, m.text),
           ),
         ),
       ),
@@ -1374,24 +1348,19 @@ export class HeistView {
   /** Consigne de la zone où se trouve le Coureur (ou soi-même, sur le terrain), pour son poste. */
   private updateHint(s: HeistSnap | null) {
     const hints = this.info.hints;
-    const tuto = this.tuto;
-    if (!hints && !tuto) return;
+    // Entraînement : le rappel de la mission en cours est tenu par les fiches (voir tutocoach.ts).
+    if (!hints || this.tuto) return;
     const runner = this.me ?? s?.p.find((p) => p.id === this.fieldRunner?.id);
     const x = Math.floor(runner?.x ?? -1),
       y = Math.floor(runner?.y ?? -1);
     const post = this.myPost();
-    // Entraînement : sans consigne de zone, la mission en cours et sa marche à suivre.
-    const cur = tuto?.missions.find((_, i) => !s?.tm?.[i]);
     const hidden = this.ended || (s?.t ?? -1) < 0;
-    const zone = hidden ? undefined : hints?.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
-    const mission = hidden || zone || !cur ? undefined : cur;
-    // La mission en cours : son titre en évidence, puis la marche à suivre.
-    const key = zone ?? (mission ? `${mission.text}\n${mission.how}` : '');
+    const zone = hidden ? undefined : hints.find(([x0, y0, x1, y1, , p]) => (!p || p === post) && x >= x0 && x <= x1 && y >= y0 && y <= y1)?.[4];
+    const key = zone ?? '';
     if (this.hint.dataset.key !== key) {
       this.hint.dataset.key = key;
       clear(this.hint);
       if (zone) this.hint.append(zone);
-      else if (mission) this.hint.append(h('div', { class: 'tuto-hint-title' }, `${POST_INFO[tuto!.post].emoji} ${mission.text}`), mission.how);
     }
     this.hint.classList.toggle('hidden', !key);
   }
@@ -1491,17 +1460,8 @@ export class HeistView {
         me.y = mine.y;
       }
     }
-    // Entraînement : bravo à chaque mission accomplie, puis la suivante.
-    if (s.tm) {
-      const tuto = this.tuto!;
-      const fresh = this.tutoSeen ? s.tm.some((d, i) => d && !this.tutoSeen![i]) : false;
-      this.tutoSeen = s.tm;
-      const next = tuto.missions.find((_, i) => !s.tm![i]);
-      if (fresh && next) {
-        sound.secure();
-        this.banner('BIEN JOUÉ !', `Mission suivante : ${next.text}`, '#3ddc97', 2200);
-      }
-    }
+    // Entraînement : chaque mission accomplie ouvre la fiche de la suivante.
+    if (s.tm) this.coach?.update(s.tm);
     // Fin du casse déjà actée (message de fin manqué, par exemple après une reconnexion).
     if (s.done && !this.ended) {
       this.ended = true;
@@ -1762,25 +1722,16 @@ export class HeistView {
     sound.suspicion(0);
     const isTest = this.info.mode === 'test';
     const tuto = this.tuto;
-    // Entraînement : rôle maîtrisé (le suivant arrive sur « J'ai compris »), ou raté (on le recommence).
-    if (tuto && this.info.tuto! < TUTO_STAGES.length - 1) {
-      const info = POST_INFO[tuto.post];
-      const next = POST_INFO[TUTO_STAGES[this.info.tuto! + 1].post];
+    // Entraînement : rôle maîtrisé (fiche de bilan, le suivant arrive sur « J'ai compris »), ou raté (on le recommence).
+    if (tuto) {
       if (r.success) {
         sound.secure();
         this.scene.fx.confetti(this.world.entry.van.x, this.world.entry.van.y, 90);
-        const ok = h('button', { class: 'btn primary', onclick: () => ((ok.disabled = true), sound.click(), net.send({ t: 'next' })) }, 'J’ai compris') as HTMLButtonElement;
-        this.banner('RÔLE MAÎTRISÉ !', `${info.emoji} ${tuto.outro} Prochain rôle : ${next.emoji} ${next.name}`, '#ffcc4d', 0, ok);
+        this.coach?.finish();
       } else {
         sound.fail();
-        this.banner(r.body ? 'CORPS DÉCOUVERT' : 'RATÉ', 'Pas grave : on recommence ce rôle dans quelques secondes…', '#ff8a95', 0);
+        this.banner(r.police ? 'LA POLICE EST LÀ' : r.body ? 'CORPS DÉCOUVERT' : 'RATÉ', 'Pas grave : on recommence ce rôle dans quelques secondes…', '#ff8a95', 0);
       }
-      this.opts.onEnded?.(r, validated);
-      return;
-    }
-    if (tuto && !r.success) {
-      sound.fail();
-      this.banner(r.police ? 'LA POLICE EST LÀ' : 'RATÉ', 'Pas grave : on recommence ce rôle dans quelques secondes…', '#ff8a95', 0);
       this.opts.onEnded?.(r, validated);
       return;
     }
@@ -1816,7 +1767,7 @@ export class HeistView {
   // ── Entrées ─────────────────────────────────────────────
   private onPress(code: string) {
     const me = this.me;
-    if (!me) return;
+    if (!me || this.info.pz) return;
     // Installé au cadran : les flèches tournent (voir updateLocal), Espace valide, E ou Échap pour se relever.
     if (this.dialing) {
       // Un cran dès l'appui (même bref) ; le maintien fait tourner en continu (voir updateLocal).
@@ -1958,7 +1909,7 @@ export class HeistView {
     this.adaptQuality(raw);
     this.syncVanMode();
     const t = this.t;
-    if (this.me) this.updateLocal(dt, t);
+    if (this.me && !this.info.pz) this.updateLocal(dt, t);
     // Arrivée du van (musique coupée, bruit du moteur), compte à rebours
     if (t < 0) {
       const n = Math.ceil(-t);
@@ -2489,6 +2440,7 @@ export class HeistView {
     sound.suspicion(0);
     this.keys?.destroy();
     this.offs.forEach((o) => o());
+    this.coach?.destroy();
     this.stage.destroy();
     clearTimeout(this.bannerTimer);
     this.el.remove();
@@ -2525,7 +2477,6 @@ function dialFace(): HTMLElement {
 }
 
 /** Entraînement : dernier rôle annoncé (pour ne pas réannoncer un rôle que l'on recommence). */
-let tutoAnnounced = -1;
 
 const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra', laser: 'un laser' };
 /** Mode Expert : faute qui a fait rater le casse, titre et sous-titre de la bannière de fin. */

@@ -73,18 +73,21 @@ export class HeistScreen implements Screen {
 }
 
 // Menu pause : le casse continue (partie en réseau), il donne accès aux options, à la relance (hôte) et à la sortie.
+// À l'entraînement, joué seul, le casse se fige vraiment.
 function showPause() {
+  const tuto = !!store.room?.tutorial;
+  if (tuto) net.send({ t: 'tpause', on: true });
   const close = modal(
     h(
       'div',
       { class: 'col' },
       h('h2', null, 'Pause'),
-      h('p', { class: 'muted' }, 'Le casse continue pendant ce temps.'),
+      h('p', { class: 'muted' }, tuto ? 'L’entraînement attend votre retour.' : 'Le casse continue pendant ce temps.'),
       h('button', { class: 'btn primary', onclick: () => close() }, 'Reprendre'),
       h('button', { class: 'btn', onclick: () => (close(), showOptions()) }, icon('gear'), 'Options'),
       store.isHost && h('button', { class: 'btn', onclick: () => (close(), sound.click(), net.send({ t: 'restart' })) }, icon('rotate'), 'Recommencer la mission'),
       h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
     ),
-    { width: '360px' },
+    { width: '360px', onClose: () => tuto && net.send({ t: 'tpause', on: false }) },
   );
 }
