@@ -404,7 +404,7 @@ test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien',
     assert.ok(events.some((e) => e.k === 'body'));
   }));
 
-test('neutraliser : jamais en solo (pas de Guetteur), assommer reste possible', () =>
+test('en solo (pas de Guetteur) : ni neutraliser, ni assommer', () =>
   withClock(() => {
     const level = presetLevel('musee');
     const h = new HeistInstance({
@@ -433,5 +433,45 @@ test('neutraliser : jamais en solo (pas de Guetteur), assommer reste possible', 
     h.onAct('run', 'kill:' + g.o.id);
     assert.equal(run.act, null, 'pas de neutralisation en solo');
     h.onAct('run', g.o.id);
-    assert.equal(h.players.get('run')!.act?.target, 'ko:' + g.o.id, 'assommer, oui');
+    assert.equal(h.players.get('run')!.act, null, 'pas d’assommage en solo');
+  }));
+
+test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé Coureur, plus rien', () =>
+  withClock(() => {
+    const level = presetLevel('musee');
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level,
+      levelName: 'Musée',
+      team: 0,
+      startAt: now,
+      duration: 240,
+      players: [],
+      operators: [{ id: 'me', name: 'Me', look: 0, team: 0, post: 'guard' }],
+      layers: { me: LAYER.GUARDS },
+      features: levelFeatures('preset:musee', level),
+      swap: true,
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    now += 1000;
+    h.tick();
+    assert.equal(h.crew, true, 'seul, mais en équipe : on change de poste');
+    h.onSwitch('me');
+    const me = h.players.get('me')!;
+    const g = h.world.guards[0];
+    (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    me.x = pose.x - Math.cos(pose.a) * 0.9;
+    me.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('me', g.o.id);
+    assert.equal(me.act?.target, 'ko:' + g.o.id, 'le Guetteur assomme');
+    h.onAct('me', 'kill:' + g.o.id);
+    assert.equal(h.players.get('me')!.act?.target, 'kill:' + g.o.id, 'le Guetteur neutralise');
+    me.act = null;
+    me.info = { ...me.info, post: 'runner' };
+    h.onAct('me', g.o.id);
+    assert.equal(h.players.get('me')!.act, null, 'Coureur : pas d’assommage');
   }));

@@ -644,11 +644,7 @@ export class HeistView {
     const f = this.features;
     const lines: string[] = [];
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
-    lines.push(
-      this.crew
-        ? `💫 Seul le Guetteur met les gardes à terre. Dans son dos : E maintenu assomme un garde (il se relève au bout de ${STUN_TIME} s), R le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`
-        : `💫 Dans le dos d’un garde, maintenez E pour l’assommer : il se relève au bout de ${STUN_TIME} s. Un garde qui le voit à terre : casse raté.`,
-    );
+    if (this.crew) lines.push(`💫 Seul le Guetteur met les gardes à terre. Dans son dos : E maintenu assomme un garde (il se relève au bout de ${STUN_TIME} s), R le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
@@ -729,7 +725,7 @@ export class HeistView {
       keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater, assommer…)'));
       keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps)'));
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
-      if (!this.crew || post === 'guard') {
+      if (this.canStrike()) {
         keys.push(line(['Dans le dos d’un garde, ', k('E')], `L’assommer (il se relève au bout de ${STUN_TIME} s)`));
         if (this.neutralizeMax()) keys.push(line(['Dans le dos d’un garde, ', k('R')], 'Le neutraliser pour de bon (cachez le corps !)'));
       }
@@ -1743,9 +1739,9 @@ export class HeistView {
     return !this.crew || this.myPost() === 'runner' ? this.myLvl() : 0;
   }
 
-  /** Assommer et neutraliser : le Guetteur (seul, tout le monde). */
+  /** Assommer et neutraliser : le Guetteur seulement (jamais en solo). */
   private canStrike(): boolean {
-    return !this.crew || this.myPost() === 'guard';
+    return this.crew && this.myPost() === 'guard';
   }
 
   /** Neutralisations permises par casse (comme le serveur) : Guetteur seulement, une de plus avec son talent. */
@@ -2119,7 +2115,7 @@ export class HeistView {
       });
     }
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
-    // Assommer ou neutraliser un garde : seulement dans son dos, et en équipe seulement le Guetteur.
+    // Assommer ou neutraliser un garde : seulement dans son dos, et seulement le Guetteur.
     if (this.canStrike()) {
       const label = this.neutralizeMax() > (s.nz ?? 0) ? 'Assommer le garde (R : le neutraliser)' : 'Assommer le garde';
       for (const g of w.guards) {

@@ -685,9 +685,9 @@ export class HeistInstance {
     const guard = this.world.guards.find((g) => g.o.id === target);
     if (guard) {
       if (this.dyn.ko[target]) return;
-      // Par derrière : le Guetteur l'assomme (en équipe, c'est son métier). De face : seul le Leurre peut l'approcher… pour le baratiner.
+      // Par derrière : le Guetteur l'assomme (lui seul, et jamais en solo). De face : seul le Leurre peut l'approcher… pour le baratiner.
       const pose = this.world.guardPose(guard, t, this.dyn);
-      const striker = !this.crew || p.info.post === 'guard';
+      const striker = this.crew && p.info.post === 'guard';
       const back = behindGuard(pose, p.x, p.y) && !this.baratins[target];
       if (this.tutoBlock(id, back ? 'takedown' : 'baratin')) return;
       if (back) {
