@@ -127,7 +127,7 @@ test('tout un test de plan : terminal, grille, levier, laser, coffre, diamant, v
   assert.notEqual(room.plan.validated, room.plan.version);
 });
 
-test('tableau : toute l’équipe dessine pendant le casse, au van comme dans le bâtiment', () => {
+test('tableau : on dessine au van pendant le casse, pas dans le bâtiment', () => {
   const room = new Room('BORD');
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
@@ -156,12 +156,13 @@ test('tableau : toute l’équipe dessine pendant le casse, au van comme dans le
   assert.equal(h.board.length, 3, 'on n’efface pas le tracé d’un autre');
   b.send({ t: 'draw', op: { k: 'del', id: arrow.id } });
   assert.deepEqual(h.board.map((s) => s.id), [line.id, text.id]);
-  // Dans le bâtiment aussi
+  // Pas dans le bâtiment
   a.send({ t: 'switch' });
   assert.equal(h.players.has(a.p.id), true);
   a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [5, 5, 6, 6] } } });
-  assert.equal(h.board.length, 3, 'dans le bâtiment aussi');
   a.send({ t: 'draw', op: { k: 'clear' } });
+  assert.equal(h.board.length, 2, 'pas depuis le bâtiment');
+  b.send({ t: 'draw', op: { k: 'clear' } });
   assert.equal(h.board.length, 0);
 });
 
@@ -358,4 +359,21 @@ test('difficulté : l’hôte choisit Expert ; l’initiation reste en Normal', 
   assert.equal(init.levelKey, 'preset:initiation');
   c.send({ t: 'start' });
   assert.equal(init.heist!.expert, false, 'initiation : toujours en Normal');
+});
+
+test('recommencer la mission : l’hôte relance le casse en cours, même manche', () => {
+  const room = new Room('RSTR');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  a.send({ t: 'start' });
+  advance(room, 13100);
+  const first = room.heist!;
+  b.send({ t: 'restart' });
+  assert.equal(room.heist, first, 'seul l’hôte peut recommencer');
+  a.send({ t: 'restart' });
+  assert.notEqual(room.heist, first);
+  assert.equal(room.phase, 'heist');
+  assert.equal(room.round, 1);
+  assert.equal(room.score, 0);
+  assert.equal(b.ws.last('heist')?.info.id, room.heist!.id, 'chacun reçoit le nouveau casse');
 });

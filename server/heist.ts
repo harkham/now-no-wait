@@ -447,9 +447,9 @@ export class HeistInstance {
   }
 
   // ── Tableau ───────────────────────────────────────────────
-  /** Ajouter un tracé, effacer l'un des siens, tout effacer : toute l'équipe, au van comme dans le bâtiment, pendant le casse. */
+  /** Ajouter un tracé, effacer l'un des siens, tout effacer : ceux qui sont au van, pendant le casse. */
   onDraw(id: string, op: DrawOp) {
-    if (!this.boardOn || !this.running() || !(this.players.has(id) || this.operators.has(id))) return;
+    if (!this.boardOn || !this.running() || !this.operators.has(id)) return;
     let out: DrawOp;
     if (op?.k === 'add') {
       const s = cleanStroke(op.s);

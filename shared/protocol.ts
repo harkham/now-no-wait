@@ -368,6 +368,7 @@ export type C2S =
   | { t: 'mark'; x: number; y: number }
   | { t: 'draw'; op: DrawOp }
   | { t: 'next' }
+  | { t: 'restart' }
   | { t: 'lobby' }
   | { t: 'leave' };
 

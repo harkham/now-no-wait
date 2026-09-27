@@ -552,9 +552,9 @@ export class HeistView {
   }
 
   // ── Tableau ───────────────────────────────────────────────
-  /** Tableau activé pour la partie : toute l'équipe dessine pendant le casse, au van comme dans le bâtiment. */
+  /** Tableau activé pour la partie : on dessine et on voit les tracés au van seulement, pendant le casse. */
   private get canDraw(): boolean {
-    return !!this.info.board && (this.isRobberInfo() || this.isOperator) && this.t >= 0 && !this.ended;
+    return !!this.info.board && this.isOperator && this.t >= 0 && !this.ended;
   }
 
   private accent(id: string): string {
@@ -2413,7 +2413,7 @@ export class HeistView {
       alarm,
       highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : this.powerTarget && this.powerReady ? { x: this.powerTarget.x, y: this.powerTarget.y, r: 0.6 } : null,
       pings: this.pings,
-      board: (this.drawing ? [...this.board, this.drawing] : this.board).map((s) => ({ s, color: this.accent(s.by) })),
+      board: this.isOperator ? (this.drawing ? [...this.board, this.drawing] : this.board).map((s) => ({ s, color: this.accent(s.by) })) : undefined,
       armed: this.armedTargets(),
       now: Date.now(),
       bubbles,

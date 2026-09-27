@@ -430,6 +430,12 @@ export class Room {
         if (this.phase === 'results') this.nextRound();
         else if (this.tutorial && this.phase === 'heist' && this.heist?.done === 1 && !this.roundEndAt) this.nextTutoStage();
         return;
+      case 'restart':
+        // Menu pause : l'hôte recommence la mission en cours (même manche, rien n'est compté).
+        if (p.id !== this.hostId || this.phase !== 'heist' || !this.heist) return;
+        this.broadcast({ t: 'toast', msg: `${p.name} recommence la mission`, kind: 'info' });
+        this.startHeist();
+        return;
       case 'lobby':
         if (p.id !== this.hostId || (this.phase !== 'final' && this.phase !== 'results')) return;
         this.resetToLobby();

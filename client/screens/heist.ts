@@ -3,6 +3,7 @@ import type { HeistInfo } from '../../shared/protocol';
 import { sound } from '../audio/sound';
 import { HeistView } from '../game/heistview';
 import { quitGame, type Screen } from '../main';
+import { net } from '../net';
 import { store } from '../store';
 import { h, modal } from '../ui/dom';
 import { isTyping } from '../game/input';
@@ -71,7 +72,7 @@ export class HeistScreen implements Screen {
   }
 }
 
-// Menu pause : le casse continue (partie en réseau), il donne accès aux options et à la sortie.
+// Menu pause : le casse continue (partie en réseau), il donne accès aux options, à la relance (hôte) et à la sortie.
 function showPause() {
   const close = modal(
     h(
@@ -81,6 +82,7 @@ function showPause() {
       h('p', { class: 'muted' }, 'Le casse continue pendant ce temps.'),
       h('button', { class: 'btn primary', onclick: () => close() }, 'Reprendre'),
       h('button', { class: 'btn', onclick: () => (close(), showOptions()) }, icon('gear'), 'Options'),
+      store.isHost && h('button', { class: 'btn', onclick: () => (close(), sound.click(), net.send({ t: 'restart' })) }, icon('rotate'), 'Recommencer la mission'),
       h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
     ),
     { width: '360px' },
