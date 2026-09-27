@@ -4,6 +4,8 @@ import { CONTRACT_LABEL } from './crew';
 import type { HeistResult, ScoreLine } from './protocol';
 
 export const ARREST_FEE = 50_000;
+/** Mode Expert : majoration du butin. */
+export const EXPERT_BONUS = 0.5;
 
 export function fmtTime(s: number): string {
   s = Math.max(0, Math.round(s));
@@ -38,6 +40,8 @@ export function scoreHeist(h: HeistResult | null, duration: number, targetValida
     lines.push({ label: 'Complices abandonnés', amount: -h.left * ARREST_FEE, detail: `${h.left} resté${h.left > 1 ? 's' : ''} dans le bâtiment` });
   if (h.arrests > 0)
     lines.push({ label: 'Frais d’avocat', amount: -h.arrests * ARREST_FEE, detail: `${h.arrests} arrestation${h.arrests > 1 ? 's' : ''}` });
+  const sum = lines.reduce((a, l) => a + l.amount, 0);
+  if (h.expert && sum > 0) lines.push({ label: 'Mode Expert', amount: Math.round(sum * EXPERT_BONUS), detail: `+${EXPERT_BONUS * 100} % du butin` });
   const total = Math.max(0, lines.reduce((a, l) => a + l.amount, 0));
   return { lines, total };
 }

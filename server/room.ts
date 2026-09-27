@@ -562,6 +562,7 @@ export class Room {
       features: levelFeatures(this.levelKey, lv.level),
       tuto: this.tutorial ? this.tutoStage : undefined,
       swap: !this.tutorial && all.length < 4,
+      expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });

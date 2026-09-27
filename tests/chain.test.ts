@@ -6,7 +6,7 @@ import { chainStages, crewContracts, radioAnswer } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
 import { LAYER, postLayers, RUNNER, type Post } from '../shared/roles';
-import { ARREST_FEE, scoreHeist } from '../shared/scoring';
+import { ARREST_FEE, EXPERT_BONUS, scoreHeist } from '../shared/scoring';
 import { HeistInstance } from '../server/heist';
 
 let now = 1_700_000_000_000;
@@ -24,7 +24,7 @@ function withClock(fn: () => void) {
 const NAMES: Record<Post, string> = { runner: 'run', guard: 'gu', hacker: 'ha', tech: 'te' };
 
 /** Musée, casse en chaîne : le Coureur entre, les autres postes demandés sont au van. */
-function heist(posts: Post[] = ['guard', 'hacker', 'tech'], swap = false) {
+function heist(posts: Post[] = ['guard', 'hacker', 'tech'], swap = false, expert = false) {
   const events: HeistEvent[] = [];
   const level = presetLevel('musee');
   const info = (post: Post, i: number): HeistPlayerInfo => ({ id: NAMES[post], name: NAMES[post], look: i, team: 0, post });
@@ -42,6 +42,7 @@ function heist(posts: Post[] = ['guard', 'hacker', 'tech'], swap = false) {
     features: levelFeatures('preset:musee', level),
     version: 0,
     swap,
+    expert,
     send: (_ids: string[], m: S2C) => {
       if (m.t === 'hev') events.push(m.ev);
     },
@@ -385,4 +386,52 @@ test('objets de valeur : seul le Coureur les vole ; en changeant de poste, il l�
     h.onPost('run', 'tech', 0);
     assert.equal(v.c, null, 'devenu Technicien, il le lâche');
     assert.equal(h.players.get('run')!.carry, null);
+  }));
+
+test('mode Expert : une arrestation fait rater le casse (en Normal, on repart du van)', () =>
+  withClock(() => {
+    const normal = heist();
+    normal.h.onCaught('run', 'camera');
+    assert.equal(normal.h.players.get('run')!.st, 1, 'arrêté');
+    assert.equal(normal.h.done, 0, 'Normal : le casse continue');
+    const { h } = heist(undefined, false, true);
+    assert.equal(h.info('robber').expert, true);
+    h.onCaught('run', 'camera');
+    assert.equal(h.done, 2, 'Expert : casse raté');
+    const r = h.result();
+    assert.equal(r.cause, 'arrest');
+    assert.equal(r.expert, true);
+  }));
+
+test('mode Expert : un pointage manqué fait rater le casse', () =>
+  withClock(() => {
+    const { h, advance, knockOut } = heist(undefined, false, true);
+    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
+    knockOut('gu', other);
+    advance(CHECKIN_DELAY + CHECKIN_TIME + 0.5);
+    assert.equal(h.done, 2);
+    assert.equal(h.result().cause, 'checkin');
+  }));
+
+test('mode Expert : un Leurre démasqué fait rater le casse', () =>
+  withClock(() => {
+    const { h, enter } = heist(undefined, false, true);
+    const gu = enter('gu');
+    assert.ok(gu.dg > 0, 'déguisé');
+    h.onPos('gu', gu.x, gu.y, 0, 0, 0, 0);
+    assert.equal(h.done, 2);
+    assert.equal(h.result().cause, 'unmask');
+  }));
+
+test('mode Expert : butin majoré, rien quand il n’y a rien', () =>
+  withClock(() => {
+    const { h } = heist(undefined, false, true);
+    const r = h.result();
+    assert.equal(scoreHeist(r, 240, true).total, 0, 'rien volé : pas de bonus');
+    r.diamond = true;
+    r.time = 240;
+    const normal = scoreHeist({ ...r, expert: false }, 240, true).total;
+    const { lines, total } = scoreHeist(r, 240, true);
+    assert.equal(total, Math.round(normal * (1 + EXPERT_BONUS)));
+    assert.ok(lines.some((l) => l.label === 'Mode Expert'));
   }));

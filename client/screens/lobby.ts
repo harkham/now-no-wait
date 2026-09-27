@@ -1,8 +1,9 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
 import { SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
-import { PRESET_SPECS } from '../../shared/presets';
+import { INITIATION, PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
+import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { missing, reqText } from '../../shared/talents';
 import { sound } from '../audio/sound';
@@ -267,6 +268,13 @@ export class LobbyScreen implements Screen {
           ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
           : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
         setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
+        room.levelKey === `preset:${INITIATION}`
+          ? setting('Difficulté', 'Toujours en Normal pour l’initiation', h('b', null, 'Normal'))
+          : setting(
+              'Difficulté',
+              s.expert ? `Toute faute fait rater le casse · butin +${EXPERT_BONUS * 100} %` : 'Arrêté, on repart du van',
+              seg(SETTING_CHOICES.expert.map((v) => ({ v, label: v ? 'Expert' : 'Normal' })), s.expert, host ? set('expert') : null),
+            ),
       ),
       h(
         'div',

@@ -15,6 +15,8 @@ export interface Settings {
   heistTime: number;
   rounds: number;
   budget: number;
+  /** 1 : mode Expert (toute faute fait rater le casse), 0 : Normal */
+  expert: number;
 }
 
 export interface PlayerInfo {
@@ -123,6 +125,8 @@ export interface HeistInfo {
   tuto?: number;
   /** moins de 4 joueurs : chacun peut changer de poste en cours de casse */
   swap?: boolean;
+  /** mode Expert : toute faute fait rater le casse */
+  expert?: boolean;
 }
 
 export interface PSnap {
@@ -282,6 +286,10 @@ export interface HeistResult {
   vaultOpened: boolean;
   /** un garde a découvert un corps : casse raté */
   body?: boolean;
+  /** mode Expert : faute qui a fait rater le casse (arrestation, pointage manqué, Leurre démasqué) */
+  cause?: 'arrest' | 'checkin' | 'unmask';
+  /** casse joué en mode Expert (butin majoré) */
+  expert?: boolean;
   diamondTouched: boolean;
   /** la police est arrivée avant que le diamant soit au van */
   police?: boolean;

@@ -277,3 +277,23 @@ test('Atelier : un seul joueur, les autres sont refusés', () => {
   assert.equal(room.join('sb', 'Bob', 0, new FakeWS() as never), 'L’Atelier se joue seul');
   assert.equal(room.players.size, 1);
 });
+
+test('difficulté : l’hôte choisit Expert ; l’initiation reste en Normal', () => {
+  const room = new Room('XPRT');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  assert.equal(room.settings.expert, 0, 'Normal par défaut');
+  b.send({ t: 'settings', settings: { expert: 1 } });
+  assert.equal(room.settings.expert, 0, 'seul l’hôte règle la difficulté');
+  a.send({ t: 'settings', settings: { expert: 1 } });
+  assert.equal(room.settings.expert, 1);
+  a.send({ t: 'start' });
+  assert.equal(room.heist!.expert, true);
+  const init = new Room('INIT');
+  const c = join(init, 'Chloé');
+  c.send({ t: 'settings', settings: { expert: 1 } });
+  c.send({ t: 'pick', key: 'preset:initiation' });
+  assert.equal(init.levelKey, 'preset:initiation');
+  c.send({ t: 'start' });
+  assert.equal(init.heist!.expert, false, 'initiation : toujours en Normal');
+});

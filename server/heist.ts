@@ -123,6 +123,8 @@ export interface HeistOpts {
   tuto?: number;
   /** moins de 4 joueurs : chacun peut changer de poste en cours de casse */
   swap?: boolean;
+  /** mode Expert : toute faute fait rater le casse */
+  expert?: boolean;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -157,6 +159,10 @@ export class HeistInstance {
   diamondTouched = false;
   /** un garde a découvert un corps (casse raté) */
   bodyFound = false;
+  /** mode Expert : toute faute (arrestation, pointage manqué, Leurre démasqué) fait rater le casse */
+  expert: boolean;
+  /** faute qui a fait rater le casse (mode Expert) */
+  cause: HeistResult['cause'];
   /** temps pendant lequel chaque garde voit un corps */
   private bodySeen: Record<string, number> = {};
   /** couches de sécurité visibles par joueur (rôles, vrais casses uniquement) */
@@ -245,6 +251,7 @@ export class HeistInstance {
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.swap = !!o.swap && this.crew;
+    this.expert = !!o.expert;
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -354,6 +361,7 @@ export class HeistInstance {
       crew: this.crew,
       tuto: this.tuto >= 0 ? this.tuto : undefined,
       swap: this.swap,
+      expert: this.expert,
     };
   }
 
@@ -495,12 +503,13 @@ export class HeistInstance {
     this.emit({ k: 'plug', id: p.info.id, on: false });
   }
 
-  /** Le Leurre est démasqué : les gardes sont en alerte et il redevient un cambrioleur ordinaire. */
+  /** Le Leurre est démasqué : les gardes sont en alerte et il redevient un cambrioleur ordinaire (Expert : casse raté). */
   private unmask(p: HP) {
     p.dg = -1;
     this.cred[p.info.id] = 0;
     this.addAlarm(this.t, 6);
     this.emit({ k: 'unmask', id: p.info.id });
+    this.fail('unmask');
   }
 
   // ── Coffre à combinaison ──────────────────────────────────
@@ -597,6 +606,7 @@ export class HeistInstance {
     if (!this.radioOps().length) {
       this.addAlarm(t);
       this.emit({ k: 'checkinend', guard, by: '', ok: false });
+      this.fail('checkin');
       return;
     }
     const answer = radioAnswer(this.radioBook!, guard);
@@ -612,6 +622,7 @@ export class HeistInstance {
     // Entraînement : raté, la centrale rappelle un peu plus tard.
     if (!ok && this.tuto >= 0) this.checkins.push({ guard: c.guard, at: this.t + 5 });
     this.emit({ k: 'checkinend', guard: c.guard, by, ok });
+    if (!ok) this.fail('checkin');
   }
 
   // ── Casse en chaîne ───────────────────────────────────────
@@ -940,8 +951,17 @@ export class HeistInstance {
     this.dropCarry(p);
     this.addAlarm(t);
     this.emit({ k: 'arrest', id, by: String(by).slice(0, 40), x: p.x, y: p.y });
+    if (this.fail('arrest')) return;
     // Plus personne de libre : tout le monde repart vite du van.
     if ([...this.players.values()].every((q) => q.st === 1)) for (const q of this.players.values()) q.rt = Math.min(q.rt, t + 2.5);
+  }
+
+  /** Mode Expert : une faute fait rater le casse sur-le-champ. */
+  private fail(cause: NonNullable<HeistResult['cause']>): boolean {
+    if (!this.expert) return false;
+    this.cause = cause;
+    this.finish(false);
+    return true;
   }
 
   // ── Mécanique ─────────────────────────────────────────────
@@ -1377,6 +1397,8 @@ export class HeistInstance {
       valuables: this.items.filter((i) => i.k === 'valuable' && i.sec).length,
       vaultOpened: this.vaultOpened,
       body: this.bodyFound,
+      cause: this.cause,
+      expert: this.expert,
       diamondTouched: this.diamondTouched,
       police: this.police,
       contracts: [...this.contractsDone],

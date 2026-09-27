@@ -66,8 +66,8 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse et le nombre de manches.
-2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard.
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, le nombre de manches et la difficulté (Normal ou Expert).
+2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
 3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
@@ -93,7 +93,7 @@ Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe 
 3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, le Coureur la ramasse.
 4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
 
-Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur au van doit répondre à sa place avec le carnet de codes, sinon les gardes sont en alerte. Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
+Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur au van doit répondre à sa place avec le carnet de codes, sinon les gardes sont en alerte (en Expert, le casse est raté). Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
 
 **Contrats** : chaque opérateur a un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), copier les fichiers du serveur à la console (Hacker), couper 2 lasers à la pince (Technicien).
 

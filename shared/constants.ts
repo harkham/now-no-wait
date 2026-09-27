@@ -164,6 +164,7 @@ export const DEFAULT_SETTINGS = {
   heistTime: 240,
   rounds: 2,
   budget: 100,
+  expert: 0,
 };
 
 export const SETTING_CHOICES = {
@@ -171,4 +172,5 @@ export const SETTING_CHOICES = {
   heistTime: [150, 240, 330, 420],
   rounds: [1, 2, 3],
   budget: [60, 100, 150],
+  expert: [0, 1],
 };

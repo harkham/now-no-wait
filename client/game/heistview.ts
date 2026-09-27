@@ -939,7 +939,7 @@ export class HeistView {
           h('div', { class: 'radio-book' }, h('div', { class: 'kicker' }, '📒 Carnet de codes : nom du garde → phrase à répondre'), ...book.map(([sign, ans]) => h('div', null, h('b', null, sign), ` → ${ans}`))),
           h('div', { class: 'kicker radio-answer' }, 'Votre réponse à la radio'),
           h('div', { class: 'radio-opts' }, ...rc.opts.map((o) => h('button', { class: 'btn small', onclick: () => (net.send({ t: 'radio', answer: o }), sound.click()) }, `« ${o} »`))),
-          h('div', { class: 'muted small' }, 'Mauvaise phrase ou pas de réponse à temps : arrestation.'),
+          h('div', { class: 'muted small' }, this.info.expert ? 'Mauvaise phrase ou pas de réponse à temps : arrestation, et le casse est raté.' : 'Mauvaise phrase ou pas de réponse à temps : arrestation.'),
         );
       }
       if (radioOp && ci) {
@@ -959,7 +959,7 @@ export class HeistView {
           h('div', { class: 'radio-book' }, h('div', { class: 'kicker' }, '📒 Carnet de codes : nom du garde → phrase à répondre'), ...book.map(([sign, ans]) => h('div', null, h('b', null, sign), ` → ${ans}`))),
           h('div', { class: 'kicker radio-answer' }, 'Votre réponse à la radio'),
           h('div', { class: 'radio-opts' }, ...ci.opts.map((o) => h('button', { class: 'btn small', onclick: () => (net.send({ t: 'radio', answer: o, checkin: true }), sound.click()) }, `« ${o} »`))),
-          h('div', { class: 'muted small' }, 'Mauvaise phrase ou pas de réponse à temps : les gardes sont en alerte.'),
+          h('div', { class: 'muted small' }, this.info.expert ? 'Mauvaise phrase ou pas de réponse à temps : le casse est raté.' : 'Mauvaise phrase ou pas de réponse à temps : les gardes sont en alerte.'),
         );
       }
     }
@@ -1366,7 +1366,7 @@ export class HeistView {
           me.susp = 1;
           this.releaseHold();
           const alone = (this.snap?.p.length ?? this.info.players.length) <= 1;
-          const sub = alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.';
+          const sub = this.info.expert ? 'Le casse est raté.' : alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.';
           if (blind) this.banner('ARRÊTÉ !', `Par ${cause} que vous ne pouviez pas voir… personne ne vous a prévenu ?`, '#ff4d5e', 3200);
           else this.banner('ARRÊTÉ !', sub, '#ff4d5e');
         }
@@ -1652,6 +1652,9 @@ export class HeistView {
     } else if (r.body) {
       sound.fail();
       this.banner('CORPS DÉCOUVERT', 'Un garde a trouvé votre victime : alerte générale, le casse est fichu.', '#ff4d5e', 0);
+    } else if (r.cause) {
+      sound.fail();
+      this.banner(...FAIL[r.cause], '#ff4d5e', 0);
     } else if (r.police) {
       sound.fail();
       this.banner('LA POLICE EST LÀ', 'Le diamant n’a pas quitté le bâtiment à temps…', '#ff4d5e', 0);
@@ -2296,6 +2299,12 @@ function dialFace(): HTMLElement {
 let tutoAnnounced = -1;
 
 const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra', laser: 'un laser' };
+/** Mode Expert : faute qui a fait rater le casse, titre et sous-titre de la bannière de fin. */
+const FAIL: Record<NonNullable<HeistResult['cause']>, [string, string]> = {
+  arrest: ['ARRÊTÉ', 'Une seule arrestation suffit : le casse est fichu.'],
+  checkin: ['POINTAGE MANQUÉ', 'La centrale a donné l’alerte : le casse est fichu.'],
+  unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu le Leurre : le casse est fichu.'],
+};
 const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };
 const POWER_DONE: Record<string, string> = { guard: 'Garde détourné', camera: 'Caméra coupée', laser: 'Laser coupé', gate: 'Grille ouverte' };
 
