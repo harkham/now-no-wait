@@ -104,8 +104,6 @@ export interface SceneState {
   stun?: Record<string, number>;
   /** écran du van : scanner, dispositifs de sa couche sur tout le plan, balises des coéquipiers */
   tactical?: boolean;
-  /** portée de la vision autour des viewers (VISION_NEAR par défaut) */
-  viewRadius?: number;
   /** toit du bâtiment : l'intérieur (et ceux qui s'y trouvent) reste caché */
   roof?: boolean;
 }
@@ -420,7 +418,7 @@ export class Scene {
         for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
         m.closePath();
         m.clip();
-        const R = st.viewRadius ?? VISION_NEAR;
+        const R = VISION_NEAR;
         const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, R);
         g.addColorStop(0, 'rgba(255,255,255,1)');
         g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
@@ -793,7 +791,8 @@ export class Scene {
       return out ? this.getawayAt >= 0 || this.arrivalAt >= 0 : !!st.roof;
     };
     for (const a of st.actors) {
-      if (aboard(a)) continue;
+      // Écran du van : les coéquipiers ne sont que des échos (drawTactical).
+      if (aboard(a) || st.tactical) continue;
       const col = TEAMS[a.team].color;
       if (a.local) {
         ctx.strokeStyle = hexA(col, 0.55);
@@ -1097,12 +1096,23 @@ export class Scene {
       }
     }
 
-    // Balises des coéquipiers
+    // Coéquipiers : échos de leur balise, en direct (rouge et bleu quand ils sont arrêtés)
     st.actors.forEach((a, i) => {
       const k = (now * 0.9 + i * 0.37) % 1;
-      const col = TEAMS[a.team].color;
-      ctx.strokeStyle = hexA(col, 0.7 * (1 - k));
+      const col = a.arrested ? (Math.floor(t * 4) % 2 ? '#ff2840' : '#3c78ff') : TEAMS[a.team].color;
+      const gl = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, 0.6);
+      gl.addColorStop(0, hexA(col, 0.5));
+      gl.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = gl;
+      circle(ctx, a.x, a.y, 0.6);
+      ctx.fill();
+      ctx.fillStyle = col;
+      circle(ctx, a.x, a.y, 0.15);
+      ctx.fill();
+      ctx.strokeStyle = col;
       ctx.lineWidth = 0.05;
+      line(ctx, a.x, a.y, a.x + Math.cos(a.a) * 0.5, a.y + Math.sin(a.a) * 0.5);
+      ctx.strokeStyle = hexA(col, 0.7 * (1 - k));
       circle(ctx, a.x, a.y, 0.35 + k * 1.1);
       ctx.stroke();
     });

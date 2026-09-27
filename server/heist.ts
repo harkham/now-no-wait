@@ -17,13 +17,11 @@ import {
   LASER_CUTS,
   EMP_CHARGES,
   BODY_SPOT_TIME,
-  FILES_TIME,
   FOREVER,
   DIAL_ALARM,
   NEUTRALIZE,
   STUN_TIME,
   TAKEDOWN_RANGE,
-  TAKEDOWN_TIME,
   WEDGE_TIME,
   ESCAPE_TIME,
   EMP_DURATION,
@@ -198,12 +196,11 @@ export class HeistInstance {
   camKills = CAM_DESTROY;
   /** lasers que le Technicien peut encore couper à la pince */
   laserCuts = LASER_CUTS;
-  /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien, fichiers copiés */
+  /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien */
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
   pockets = new Set<string>();
   techCuts = 0;
-  files = 0;
   /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par le Guetteur */
   private stuns: Record<string, number> = {};
   neutralized = 0;
@@ -602,7 +599,7 @@ export class HeistInstance {
   /** Durée d'une étape : son responsable va plus vite que les autres. */
 
   private ctCount(c: ContractPost): number {
-    return c === 'guard' ? this.pockets.size : c === 'hacker' ? this.files : this.techCuts;
+    return c === 'guard' ? this.pockets.size : this.techCuts;
   }
 
   private bumpContract(c: ContractPost) {
@@ -623,7 +620,7 @@ export class HeistInstance {
     this.bumpContract('guard');
   }
 
-  /** Branché à la console : couper l'alarme du coffre, copier les fichiers, brouiller l'appel à la police. */
+  /** Branché à la console : couper l'alarme du coffre, brouiller l'appel à la police. */
   onConsole(id: string, k: string) {
     const p = this.players.get(id);
     if (!p || !p.plug || p.st !== 0 || !this.running() || this.tutoBlock(id, `console:${k}`)) return;
@@ -639,10 +636,6 @@ export class HeistInstance {
       return;
     }
     if (k === 'alarm' && this.todo.has('alarm')) p.job = { k, p: 0 };
-    else if (k === 'files' && this.contracts.hacker && !this.files) {
-      if (p.info.post !== 'hacker') return this.deny(p, 'Ces fichiers sont le contrat du Hacker : laissez-le faire');
-      p.job = { k, p: 0 };
-    }
   }
 
   onAct(id: string, target: string | null) {
@@ -724,8 +717,9 @@ export class HeistInstance {
       if (!g || (this.dyn.ko[gid] && !down) || this.tutoBlock(id, 'neutralize')) return;
       if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur peut neutraliser un garde');
       if (this.neutralized >= this.neutralizeMax(p)) return this.deny(p, 'Plus de neutralisation pour ce casse');
-      if (!down && (!behindGuard(this.world.guardPose(g, t, this.dyn), p.x, p.y) || this.baratins[gid])) return this.deny(p, 'Il vous voit ! Passez dans son dos');
-      p.act = { target, p: 0 };
+      const pose = this.world.guardPose(g, t, this.dyn);
+      if (!down && (!behindGuard(pose, p.x, p.y) || this.baratins[gid])) return this.deny(p, 'Il vous voit ! Passez dans son dos');
+      this.takedown(gid, pose.x, pose.y, id, true);
       return;
     }
     const guard = this.world.guards.find((g) => g.o.id === target);
@@ -738,7 +732,8 @@ export class HeistInstance {
       if (this.tutoBlock(id, back ? 'takedown' : 'baratin')) return;
       if (back) {
         if (!striker) return this.deny(p, 'Seul le Guetteur peut assommer un garde');
-        p.act = { target: 'ko:' + target, p: 0 };
+        if (Math.hypot(pose.x - p.x, pose.y - p.y) > TAKEDOWN_RANGE + 0.45) return;
+        this.takedown(target, pose.x, pose.y, id, false);
         return;
       }
       if (!(p.dg > 0)) return this.deny(p, striker ? 'Il vous voit ! Passez dans son dos pour l’assommer' : 'Seul le Guetteur peut assommer un garde');
@@ -988,7 +983,7 @@ export class HeistInstance {
     if (target === '@service') return { x: w.entry.x + 0.5, y: w.entry.y + 0.5, r: INTERACT_RANGE + 0.3 };
     const con = w.consoles.find((c) => c.id === target);
     if (con) return { x: con.x + 0.5, y: con.y + 0.5, r: INTERACT_RANGE + 0.2 };
-    const g = w.guards.find((x) => x.o.id === target || 'ko:' + x.o.id === target || 'kill:' + x.o.id === target);
+    const g = w.guards.find((x) => x.o.id === target || 'kill:' + x.o.id === target);
     if (g && target !== g.o.id) {
       const pose = w.guardPose(g, this.t, this.dyn);
       return { x: pose.x, y: pose.y, r: TAKEDOWN_RANGE };
@@ -1084,23 +1079,6 @@ export class HeistInstance {
           }
           continue;
         }
-        if (tg.startsWith('ko:') || tg.startsWith('kill:')) {
-          const gid = tg.slice(tg.indexOf(':') + 1);
-          const g = this.world.guards.find((x) => x.o.id === gid)!;
-          const pose = this.world.guardPose(g, t, this.dyn);
-          // Le garde s'est retourné (ou relevé) : raté. Assommé, il se neutralise sans passer dans son dos.
-          const down = tg.startsWith('kill:') && !!this.stuns[gid];
-          if ((this.dyn.ko[gid] && !down) || (!down && !behindGuard(pose, p.x, p.y))) {
-            p.act = null;
-            continue;
-          }
-          p.act.p += dt / TAKEDOWN_TIME;
-          if (p.act.p >= 1) {
-            p.act = null;
-            this.takedown(gid, pose.x, pose.y, p.info.id, tg.startsWith('kill:'));
-          }
-          continue;
-        }
         if (this.baratins[tg] === p.info.id) {
           const stop = this.dyn.stops[tg][this.dyn.stops[tg].length - 1];
           p.act.p = Math.min(1, (t - stop[0]) / BARATIN_TIME);
@@ -1182,15 +1160,10 @@ export class HeistInstance {
           p.job = null;
           continue;
         }
-        p.job.p += dt / (p.job.k === 'alarm' ? ALARM_CUT : FILES_TIME);
+        p.job.p += dt / ALARM_CUT;
         if (p.job.p < 1) continue;
-        const k = p.job.k;
         p.job = null;
-        if (k === 'alarm') this.clearStage('alarm', p.info.id);
-        else {
-          this.files = 1;
-          this.bumpContract('hacker');
-        }
+        this.clearStage('alarm', p.info.id);
       }
       this.endBaratins(t);
       this.spotBodies(t, dt);

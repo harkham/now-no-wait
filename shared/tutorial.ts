@@ -14,7 +14,6 @@ export type TutoAction =
   | 'destroy'
   | 'plug'
   | 'console:alarm'
-  | 'console:files'
   | 'baratin'
   | 'takedown'
   | 'neutralize'
@@ -69,8 +68,8 @@ export const TUTO_STAGES: TutoStage[] = [
       { text: 'Retourner un garde depuis le van', how: 'Cliquez sur l’écho d’un garde (point jaune du scanner) : il se retourne 3 s. Parfait pour laisser passer le 🏃 Coureur.', done: (e) => e.k === 'power' && e.kind === 'guard', allow: ['power:guard'] },
       { text: 'Descendre du van', how: 'E (ou le bouton « Sortir du van », en bas de l’écran), puis ZQSD ou les flèches pour vous déplacer. Vous entrez déguisé 🎭.', done: (e) => e.k === 'switch' && e.field, allow: ['switch'] },
       { text: 'Baratiner un garde jusqu’au bout', how: 'Salle de gauche : ce garde regarde la porte. Face à lui, maintenez E sans bouger : vous lui faites les poches.', done: (e) => e.k === 'pocket', allow: ['baratin'] },
-      { text: 'Assommer un garde', how: `Salles du milieu ou de droite : ces gardes tournent le dos à la porte. Dans leur dos, maintenez E. Il se relève au bout de ${STUN_TIME} s : de quoi laisser passer le 🏃 Coureur.`, done: (e) => e.k === 'takedown' && !e.kill, allow: ['takedown'] },
-      { text: 'Neutraliser un garde', how: 'Dans le dos de l’autre garde, maintenez R : il ne se relèvera pas. Une seule fois par casse : gardez-la pour le garde qui vous gêne vraiment.', done: (e) => e.k === 'takedown' && e.kill, allow: ['neutralize'] },
+      { text: 'Assommer un garde', how: `Salles du milieu ou de droite : ces gardes tournent le dos à la porte. Dans leur dos, appuyez sur E. Il se relève au bout de ${STUN_TIME} s : de quoi laisser passer le 🏃 Coureur.`, done: (e) => e.k === 'takedown' && !e.kill, allow: ['takedown'] },
+      { text: 'Neutraliser un garde', how: 'Dans le dos de l’autre garde, appuyez sur R : il ne se relèvera pas. Une seule fois par casse : gardez-la pour le garde qui vous gêne vraiment.', done: (e) => e.k === 'takedown' && e.kill, allow: ['neutralize'] },
       { text: 'Cacher le corps', how: 'E sur le corps du garde neutralisé pour le porter, G pour le lâcher. Ici, aucun autre garde ne peut le voir.', done: (e) => e.k === 'dropped' && e.item.startsWith('body:'), allow: ['pick', 'drop'] },
       { text: 'Remonter dans le van', how: 'Sortez sur le trottoir, les mains vides, et appuyez sur E.', done: (e) => e.k === 'switch' && !e.field, allow: ['switch'] },
     ],
@@ -85,7 +84,6 @@ export const TUTO_STAGES: TutoStage[] = [
       { text: 'Couper l’alarme du coffre', how: 'Panneau de la console : « Couper l’alarme du coffre ». Restez branché jusqu’au bout.', done: (e) => e.k === 'stage' && e.stage === 'alarm', allow: ['plug', 'console:alarm'] },
       { text: 'Couper une caméra', how: 'Toujours branché : touche 1 (ou sa case en bas), puis clic sur la caméra du terminal. Elle s’éteint 5 s… trop peu pour courir jusqu’au terminal.', done: (e) => (e.k === 'power' && e.kind === 'camera') || e.k === 'destroy', allow: ['plug', 'power:camera'] },
       { text: 'Détruire une caméra', how: 'Touche 2 (ou sa case en bas), puis clic sur la caméra du terminal : éteinte pour tout le casse. Une seule fois par casse : gardez-la pour une caméra qui surveille un endroit où l’on doit rester.', done: (e) => e.k === 'destroy', allow: ['plug', 'destroy'] },
-      { text: 'Copier les fichiers du serveur', how: 'Panneau de la console : « Copier les fichiers ». C’est votre contrat : 10 s branché.', done: (e) => e.k === 'contract' && e.post === 'hacker', allow: ['plug', 'console:files'] },
       { text: 'Pirater un terminal', how: 'Au fond du hall, maintenez E devant le terminal : la grille de la salle du coffre s’ouvre. En équipe, vous seul savez pirater les terminaux.', done: (e) => e.k === 'hack', allow: ['plug', 'hack'] },
     ],
   },

@@ -21,7 +21,7 @@ await sleep(900);
 await p.type('.home-card input.input', 'Lupin');
 await p.click('.home-card .btn.primary');
 await sleep(900);
-await p.evaluate(() => window.__ct.net.send({ t: 'settings', settings: { designTime: 3, heistTime: 90, rounds: 1 } }));
+await p.evaluate(() => window.__ct.net.send({ t: 'settings', settings: { designTime: 3, heistTime: 90 } }));
 await sleep(200);
 await p.click('.start-zone .btn.primary');
 await sleep(3000 + 3500);

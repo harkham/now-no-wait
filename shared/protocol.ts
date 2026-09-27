@@ -13,7 +13,6 @@ export type RoomKind = 'game' | 'atelier';
 export interface Settings {
   designTime: number;
   heistTime: number;
-  rounds: number;
   budget: number;
   /** 1 : mode Expert (toute faute fait rater le casse), 0 : Normal */
   expert: number;
@@ -163,12 +162,12 @@ export interface PSnap {
   dg: number;
   /** console du local technique à laquelle le joueur est branché ('' sinon) */
   pl: string;
-  /** travail en cours à la console : couper l'alarme du coffre, copier les fichiers */
+  /** travail en cours à la console : couper l'alarme du coffre */
   jb?: { k: ConsoleJob; p: number } | null;
 }
 
 /** Travaux à la console du local technique. */
-export type ConsoleJob = 'alarm' | 'files';
+export type ConsoleJob = 'alarm';
 
 export interface ISnap {
   id: string;
@@ -368,6 +367,7 @@ export type C2S =
   | { t: 'mark'; x: number; y: number }
   | { t: 'draw'; op: DrawOp }
   | { t: 'next' }
+  | { t: 'finish' }
   | { t: 'restart' }
   | { t: 'lobby' }
   | { t: 'leave' };

@@ -103,7 +103,7 @@ export class ResultsScreen implements Screen {
         h(
           'div',
           null,
-          h('div', { class: 'kicker' }, `Manche ${r.round} / ${room.settings.rounds} · ${r.levelName}`),
+          h('div', { class: 'kicker' }, `Manche ${r.round} · ${r.levelName}`),
           h('div', { class: 'title' }, hst.success ? 'Casse réussi !' : hst.vaultOpened ? 'Si près du but…' : 'Casse raté'),
         ),
       ),
@@ -192,7 +192,8 @@ export class ResultsScreen implements Screen {
     const room = store.room;
     if (!room) return;
     clear(this.actions);
-    const last = room.round >= room.settings.rounds;
+    // L'entraînement s'arrête là ; sinon on enchaîne tant que l'hôte ne termine pas.
+    const last = room.tutorial;
     // Prochain casse : l'hôte choisit le niveau
     if (this.next) {
       clear(this.next);
@@ -226,8 +227,24 @@ export class ResultsScreen implements Screen {
             },
           },
           icon(last ? 'trophy' : 'play'),
-          last ? 'Voir le bilan' : `Manche suivante (${room.round + 1}/${room.settings.rounds})`,
+          last ? 'Voir le bilan' : `Manche suivante (${room.round + 1})`,
         ),
+        ...(last
+          ? []
+          : [
+              h(
+                'button',
+                {
+                  class: 'btn big',
+                  onclick: () => {
+                    sound.click();
+                    net.send({ t: 'finish' });
+                  },
+                },
+                icon('trophy'),
+                'Terminer · voir le bilan',
+              ),
+            ]),
       );
     this.actions.append(
       h(

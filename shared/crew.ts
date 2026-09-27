@@ -49,20 +49,18 @@ export function keyGuardOf(guards: { id: string; key?: boolean }[], rnd: () => n
 }
 
 /** Contrats personnels des opérateurs : un objectif secondaire payé, pour remplir les temps morts. */
-export type ContractPost = 'guard' | 'hacker' | 'tech';
+export type ContractPost = 'guard' | 'tech';
 export const CONTRACT_TEXT: Record<ContractPost, (need: number) => string> = {
   guard: (n) => `Faire les poches de ${n} garde${n > 1 ? 's' : ''} (baratin complet)`,
-  hacker: () => 'Copier les fichiers du serveur (console)',
   tech: (n) => `Couper ${n} laser${n > 1 ? 's' : ''} à la pince`,
 };
 
-export const CONTRACT_LABEL: Record<ContractPost, string> = { guard: 'du Guetteur', hacker: 'du Hacker', tech: 'du Technicien' };
+export const CONTRACT_LABEL: Record<ContractPost, string> = { guard: 'du Guetteur', tech: 'du Technicien' };
 
 /** Contrats de l'équipe et objectif de chacun, d'après les postes présents et le bâtiment. */
 export function crewContracts(posts: (Post | undefined)[], level: { guards: number; consoles: number; lasers: number }): Partial<Record<ContractPost, number>> {
   const out: Partial<Record<ContractPost, number>> = {};
   if (posts.includes('guard') && level.guards > 0) out.guard = Math.min(2, level.guards);
-  if (posts.includes('hacker') && level.consoles > 0) out.hacker = 1;
   if (posts.includes('tech') && level.lasers > 0) out.tech = Math.min(LASER_CUTS, level.lasers);
   return out;
 }

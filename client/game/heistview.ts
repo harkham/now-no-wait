@@ -35,7 +35,6 @@ import {
   VALUABLE_COUNT,
   VALUABLE_TYPES,
   VAN_ARRIVAL,
-  VISION_NEAR,
   WHISTLE,
 } from '../../shared/constants';
 import {
@@ -366,7 +365,7 @@ export class HeistView {
     return this.info.role === 'operator';
   }
 
-  /** Au van, en équipe : on regarde l'écran du scanner (vision réduite autour des coéquipiers), une fois le van garé. */
+  /** Au van, en équipe : on regarde l'écran du scanner (pas d'image en direct, les coéquipiers en échos), une fois le van garé. */
   private get tactical(): boolean {
     return this.isOperator && this.crew && !this.scene.arriving;
   }
@@ -790,7 +789,7 @@ export class HeistView {
     const f = this.features;
     const lines: string[] = [];
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
-    if (this.crew) lines.push(`💫 Seul le Guetteur met les gardes à terre. Dans son dos : E maintenu assomme un garde (il se relève au bout de ${STUN_TIME} s), R le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
+    if (this.crew) lines.push(`💫 Seul le Guetteur met les gardes à terre. Dans son dos : E assomme un garde (il se relève au bout de ${STUN_TIME} s), R le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
@@ -868,7 +867,7 @@ export class HeistView {
     const keys: HTMLElement[] = [];
     if (this.me) {
       keys.push(line([k('Z'), k('Q'), k('S'), k('D'), ' / flèches'], 'Se déplacer'));
-      keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater, assommer…)'));
+      keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater…)'));
       keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps)'));
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
       if (this.canStrike()) {
@@ -923,7 +922,7 @@ export class HeistView {
                 'Vous êtes au van, devant l’écran du scanner : vous voyez ',
                 h('b', null, role.sees),
                 this.layers & LAYER.GUARDS ? ' (les gardes en échos, à chaque passage du faisceau)' : ' sur tout le plan',
-                '. L’image en direct, elle, ne se voit qu’autour de vos coéquipiers.',
+                '. Pas d’image en direct : vos coéquipiers ne sont que des échos sur le radar.',
               )
             : h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
           runner
@@ -1124,29 +1123,26 @@ export class HeistView {
   }
 
   private consoleKey = '';
-  /** Branché à la console : couper l'alarme du coffre, copier les fichiers, brouiller la police. */
+  /** Branché à la console : couper l'alarme du coffre, brouiller la police. */
   private updateConsole(s: HeistSnap | null) {
     const mine = this.mine;
     const on = !!mine?.pl && !this.ended && !!s;
     const hacker = this.myPost() === 'hacker';
     const alarm = on && hacker && !!s!.todo?.includes('alarm');
-    const hk = s?.ct?.hacker;
-    const files = on && hacker && !!hk && hk[0] < hk[1];
     const jam = on && hacker && (s!.esc ?? 0) > 0 && (s!.jam ?? 0) > 0;
     const job = mine?.jb?.k ?? '';
-    const show = alarm || files || jam;
-    const key = [show, alarm, files, jam, job].join('|');
+    const show = alarm || jam;
+    const key = [show, alarm, jam, job].join('|');
     if (key !== this.consoleKey) {
       this.consoleKey = key;
       this.consoleEl.classList.toggle('hidden', !show);
       clear(this.consoleEl);
-      const btn = (k: 'alarm' | 'files' | 'jam', label: string) =>
+      const btn = (k: 'alarm' | 'jam', label: string) =>
         h('button', { class: 'btn small' + (job === k ? ' primary' : ''), disabled: job === k, onclick: () => (net.send({ t: 'console', k }), sound.click()) }, job === k ? `${label}…` : label);
       if (show)
         this.consoleEl.append(
           h('div', { class: 'kicker' }, '🖥 Console du local technique'),
           ...(alarm ? [btn('alarm', 'Couper l’alarme du coffre')] : []),
-          ...(files ? [btn('files', `Copier les fichiers du serveur (contrat · ${fmtMoney(SCORE.contract)})`)] : []),
           ...(jam ? [btn('jam', `🚨 Brouiller l’appel à la police (+${JAM_TIME} s)`)] : []),
           ...(job ? [h('div', { class: 'console-bar' }, h('span'))] : []),
           h('div', { class: 'muted small' }, job ? 'Restez branché jusqu’au bout : s’éloigner interrompt.' : 'Cliquez une tâche : elle avance tant que vous restez branché.'),
@@ -1331,7 +1327,7 @@ export class HeistView {
       }
       if (this.neutralizeMax()) {
         const n = this.neutralizeMax() - (s.nz ?? 0);
-        slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: 'Dans le dos d’un garde, maintenez R : il ne se relèvera pas. Cachez son corps !', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
+        slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: 'Dans le dos d’un garde, appuyez sur R : il ne se relèvera pas. Cachez son corps !', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.layers === ALL_LAYERS) slots.push({ icon: '⚡', name: 'Brouilleur', key: 'F', tip: 'Coupe caméras et lasers alentour quelques secondes.', frac: this.me.emp > 0 ? 1 : 0, text: `×${this.me.emp}`, state: this.me.emp > 0 ? 'ready' : 'used' });
     }
@@ -1868,7 +1864,6 @@ export class HeistView {
         return;
       }
       net.send({ t: 'act', target: 'kill:' + c.id });
-      this.hold = c.id;
     }
     else if (code === 'KeyC' && this.canWhistle()) {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
@@ -2328,7 +2323,7 @@ export class HeistView {
       for (const g of w.guards) {
         if (this.dyn.ko[g.o.id]) continue;
         const p = w.guardPose(g, s.t, this.dyn);
-        if (behindGuard(p, me.x, me.y)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label, hold: true, strike: true });
+        if (behindGuard(p, me.x, me.y)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label, hold: false, strike: true });
       }
     }
     let best: Cand | null = null,
@@ -2398,8 +2393,8 @@ export class HeistView {
     }
     let alarm = 0;
     for (const [a, b] of this.dyn.alarms) if (t >= a && t <= b) alarm = Math.max(alarm, Math.min(1, (b - t) / 2));
-    // Branché à la console, on regarde les écrans : tout le plan. Au van, l'écran du scanner : on voit
-    // autour des coéquipiers, un peu moins loin qu'eux.
+    // Branché à la console, on regarde les écrans : tout le plan. Au van, l'écran du scanner : pas d'image
+    // en direct, les coéquipiers ne sont que des échos.
     const tactical = this.tactical;
     const full = !tactical && (!this.me || this.plugged);
     const tgt = this.target;
@@ -2418,7 +2413,7 @@ export class HeistView {
       cardsTaken: new Set(s?.kc ?? []),
       actors,
       fullVision: full,
-      viewers: actors.map((a) => ({ x: a.x, y: a.y })),
+      viewers: tactical ? [] : actors.map((a) => ({ x: a.x, y: a.y })),
       watchers: this.watchers,
       alarm,
       highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : this.powerTarget && this.powerReady ? { x: this.powerTarget.x, y: this.powerTarget.y, r: 0.6 } : null,
@@ -2430,7 +2425,6 @@ export class HeistView {
       prompt: bubbles.length ? this.promptRect() : undefined,
       plugged: new Set((s?.p ?? []).map((p) => p.pl).filter(Boolean)),
       tactical,
-      viewRadius: tactical ? VISION_NEAR * 0.7 : undefined,
       // Le toit ne s'efface qu'une fois entré dans le bâtiment.
       roof: this.scene.arriving || (!!this.me && this.world.isOutside(this.me.x, this.me.y)),
     });

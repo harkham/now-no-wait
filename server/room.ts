@@ -114,7 +114,6 @@ export class Room {
     if (kind === 'atelier') this.phase = 'design';
     if (tutorial) {
       this.levelKey = `preset:${TUTO_STAGES[0].level}`;
-      this.settings.rounds = 1;
     }
   }
 
@@ -430,6 +429,11 @@ export class Room {
         if (this.phase === 'results') this.nextRound();
         else if (this.tutorial && this.phase === 'heist' && this.heist?.done === 1 && !this.roundEndAt) this.nextTutoStage();
         return;
+      case 'finish':
+        // L'hôte arrête la partie après une mission : place au bilan.
+        if (p.id !== this.hostId || this.phase !== 'results') return;
+        this.finish();
+        return;
       case 'restart':
         // Menu pause : l'hôte recommence la mission en cours (même manche, rien n'est compté).
         if (p.id !== this.hostId || this.phase !== 'heist' || !this.heist) return;
@@ -657,17 +661,19 @@ export class Room {
     if (online.length && online.every((p) => p.ready) && this.phase === 'results') this.nextRound();
   }
 
+  /** Mission suivante sur le bâtiment choisi par l'hôte ; l'entraînement, lui, se termine au bilan. */
   private nextRound() {
-    if (this.round < this.settings.rounds) {
-      const why = this.blocker();
-      if (why) return this.send(this.hostId, { t: 'toast', msg: why, kind: 'warn' });
-      this.round++;
-      this.startHeist();
-    } else {
-      this.phase = 'final';
-      this.phaseEndsAt = 0;
-      this.broadcastRoom();
-    }
+    if (this.tutorial) return this.finish();
+    const why = this.blocker();
+    if (why) return this.send(this.hostId, { t: 'toast', msg: why, kind: 'warn' });
+    this.round++;
+    this.startHeist();
+  }
+
+  private finish() {
+    this.phase = 'final';
+    this.phaseEndsAt = 0;
+    this.broadcastRoom();
   }
 
   private resetToLobby() {

@@ -66,9 +66,9 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, le nombre de manches et la difficulté (Normal ou Expert).
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse et la difficulté (Normal ou Expert).
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
-3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
+3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -78,7 +78,7 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
 - **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
-- **Au van** : on regarde l'écran du scanner. Le faisceau capte les gardes à son passage, les caméras et les lasers de son poste sont tracés sur tout le plan, et l'image en direct ne se voit qu'autour des coéquipiers (un peu moins loin qu'eux).
+- **Au van** : on regarde l'écran du scanner. Le faisceau capte les gardes à son passage, les caméras et les lasers de son poste sont tracés sur tout le plan, et il n'y a pas d'image en direct : les coéquipiers ne sont que des échos sur le radar.
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
 - **Assommer** : c'est le métier du Guetteur : dans le dos d'un garde, il l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
@@ -95,14 +95,14 @@ Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe 
 
 Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur doit répondre à sa place avec le carnet de codes (où qu'il soit : il l'a sur lui), sinon les gardes sont en alerte (en Expert, le casse est raté). Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
 
-**Contrats** : chaque opérateur a un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), copier les fichiers du serveur à la console (Hacker), couper 2 lasers à la pince (Technicien).
+**Contrats** : le Guetteur et le Technicien ont chacun un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), couper 2 lasers à la pince (Technicien).
 
 ### Progression
 
 L'**Entraînement** se lance depuis l'accueil et se joue seul, hors campagne : on y essaie chaque rôle à tour de rôle, sur un tout petit plan, avec une liste de missions et une consigne pour la mission en cours. Toutes les missions faites, on passe au rôle suivant ; un rôle raté se recommence.
 
 1. **👁 Guetteur** (au van) : retourner un garde, descendre déguisé, baratiner un garde jusqu'à ses poches, en assommer un autre, cacher le corps, remonter au van et répondre au pointage de la centrale.
-2. **📡 Hacker** : entrer, se brancher à la console du local technique, couper l'alarme du coffre, couper et orienter une caméra, copier les fichiers, pirater un terminal.
+2. **📡 Hacker** : entrer, se brancher à la console du local technique, couper l'alarme du coffre, couper et orienter une caméra, pirater un terminal.
 3. **🔧 Technicien** : couper un laser et ouvrir une grille depuis le van, entrer, crocheter la porte de service, couper le laser à la pince, tirer le levier et caler la grille.
 4. **🏃 Coureur** : le couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne à l'approche de chacun, le cadran, le coffre et le diamant à ramener au van.
 

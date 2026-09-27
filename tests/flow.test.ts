@@ -258,7 +258,6 @@ test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guette
   a.send({ t: 'start' });
   let h = room.heist!;
   assert.equal(h.levelName, 'Entraînement · Guetteur');
-  assert.equal(room.settings.rounds, 1, 'un seul casse');
   assert.ok(h.operators.has(a.p.id) && h.players.size === 0, 'seul au van');
   assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
   assert.equal(room.players.size, 1);
@@ -272,6 +271,25 @@ test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guette
   assert.equal(h.operators.size, 0);
   assert.equal(h.layers[b.p.id], RUNNER, 'le Coureur a sa vue du vrai casse');
   assert.deepEqual(h.items.map((i) => i.k), ['diamond', 'valuable'], 'le diamant et un objet de valeur');
+});
+
+test('fin de mission : on enchaîne sur un autre bâtiment tant que l’hôte ne termine pas', () => {
+  const room = new Room('SUIT');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  a.send({ t: 'start' });
+  for (let round = 1; round <= 3; round++) {
+    assert.equal(room.phase, 'heist');
+    assert.equal(room.round, round);
+    advance(room, 13100 + room.settings.heistTime * 1000 + 8000);
+    assert.equal(room.phase, 'results');
+    if (round < 3) a.send({ t: 'next' });
+  }
+  b.send({ t: 'finish' });
+  assert.equal(room.phase, 'results', 'seul l’hôte termine');
+  a.send({ t: 'finish' });
+  assert.equal(room.phase, 'final');
+  assert.equal(room.history.length, 3);
 });
 
 test('reconnexion : même session, même joueur', () => {

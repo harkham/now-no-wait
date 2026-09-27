@@ -1,7 +1,7 @@
 // Casse en chaîne : étapes tenues chacune par un poste, fuite et contrats d'opérateurs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALARM_CUT, ESCAPE_TIME, FILES_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
+import { ALARM_CUT, ESCAPE_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
 import { chainStages, crewContracts } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
@@ -94,7 +94,7 @@ test('étapes et contrats : seulement ceux des postes présents dans l’équipe
   assert.deepEqual(chainStages(['guard', 'hacker', 'tech'], lv), ['service', 'alarm', 'key']);
   assert.deepEqual(chainStages(['guard', 'hacker'], lv), ['alarm', 'key'], 'sans Technicien, la porte de service est ouverte');
   assert.deepEqual(chainStages(['hacker'], { ...lv, consoles: 0 }), [], 'sans console, pas d’alarme à couper');
-  assert.deepEqual(crewContracts(['guard', 'hacker', 'tech'], lv), { guard: 2, hacker: 1, tech: 1 });
+  assert.deepEqual(crewContracts(['guard', 'hacker', 'tech'], lv), { guard: 2, tech: 1 });
   assert.deepEqual(crewContracts(['tech'], { ...lv, lasers: 1 }), { tech: 1 });
 });
 
@@ -230,16 +230,10 @@ test('fuite : le Hacker branché brouille une fois l’appel à la police', () =
     assert.ok(h.escapeUntil - h.t > ESCAPE_TIME - 8, 'du temps en plus');
   }));
 
-test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; payés au butin', () =>
+test('contrats : poches du Guetteur, lasers du Technicien ; payés au butin', () =>
   withClock(() => {
-    const { h, advance, at, enter, plug, knockOut, events } = heist();
-    // Fichiers : seulement le Hacker (le seul à pouvoir se brancher).
+    const { h, advance, at, enter, knockOut, events } = heist();
     const te = enter('te');
-    enter('ha');
-    plug('ha');
-    h.onConsole('ha', 'files');
-    advance(FILES_TIME + 0.3);
-    assert.ok(events.some((e) => e.k === 'contract' && e.post === 'hacker'));
     // Laser : un coupé à la pince (une seule par casse).
     const la = h.world.lasers[0].o.id;
     at('te', la);
@@ -249,11 +243,11 @@ test('contrats : fichiers du Hacker, poches du Guetteur, lasers du Technicien ; 
     // Assommer n'est pas faire les poches.
     knockOut('gu', h.world.guards[1].o.id);
     assert.equal(h.pockets.size, 0);
-    assert.deepEqual(h.snapshot().ct, { guard: [0, 2], hacker: [1, 1], tech: [1, 1] });
+    assert.deepEqual(h.snapshot().ct, { guard: [0, 2], tech: [1, 1] });
     const res = h.result();
-    assert.deepEqual(res.contracts?.sort(), ['hacker', 'tech']);
+    assert.deepEqual(res.contracts, ['tech']);
     const { lines } = scoreHeist(res, 240, true);
-    assert.equal(lines.filter((l) => l.label.startsWith('Contrat')).reduce((a, l) => a + l.amount, 0), 2 * SCORE.contract);
+    assert.equal(lines.filter((l) => l.label.startsWith('Contrat')).reduce((a, l) => a + l.amount, 0), SCORE.contract);
   }));
 
 test('départ du van : les complices restés dans le bâtiment coûtent des frais', () =>

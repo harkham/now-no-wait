@@ -66,7 +66,6 @@ const ROLE_DETAILS: Record<Post, [string, string][]> = {
   hacker: [
     ['Au van :', 'voit toutes les caméras.'],
     ['Dedans :', 'à la console du local technique, coupe l’alarme du coffre, coupe les caméras et en détruit une, brouille la police pendant la fuite.'],
-    ['Contrat :', 'copier les fichiers du serveur.'],
   ],
   tech: [
     ['Au van :', 'voit les lasers (clic : laser coupé ou grille ouverte 5 s) et les vibrations du cadran : il guide le Coureur jusqu’aux bons nombres.'],
@@ -267,7 +266,6 @@ export class LobbyScreen implements Screen {
         imposed
           ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
           : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
-        setting('Manches', 'Nombre de casses d’affilée', seg(SETTING_CHOICES.rounds.map((v) => ({ v, label: String(v) })), s.rounds, host ? set('rounds') : null)),
         room.levelKey === `preset:${INITIATION}`
           ? setting('Difficulté', 'Toujours en Normal pour l’initiation', h('b', null, 'Normal'))
           : setting(
@@ -303,7 +301,7 @@ export class LobbyScreen implements Screen {
           { class: 'hint' + (miss.length ? ' warn' : '') },
           miss.length
             ? `${room.levelName} · il manque : ${reqText(miss)}`
-            : n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · ${s.rounds} manche${s.rounds > 1 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
+            : n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
         ),
       ),
     );

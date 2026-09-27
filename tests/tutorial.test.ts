@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, SERVICE_PICK, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { postLayers, POWER_COOLDOWN, RUNNER } from '../shared/roles';
@@ -110,14 +110,12 @@ test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, neutra
     // Ceux du milieu et de droite tournent le dos : on assomme l'un, on neutralise l'autre.
     facing(mid, -0.9);
     h.onAct('me', mid);
-    advance(TAKEDOWN_TIME + 0.3);
     assert.ok(h.dyn.ko[mid], 'assommé');
     at('body:' + mid);
     h.onAct('me', 'body:' + mid);
     assert.equal(h.players.get('me')!.carry, null, 'un garde assommé ne se porte pas');
     facing(right, -0.9);
     h.onAct('me', 'kill:' + right);
-    advance(TAKEDOWN_TIME + 0.3);
     assert.ok(h.dyn.ko[right], 'neutralisé');
     at('body:' + right);
     h.onAct('me', 'body:' + right);
@@ -131,7 +129,7 @@ test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, neutra
     assert.equal(h.done, 1, 'rôle réussi');
   }));
 
-test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et détruire une caméra, copier les fichiers, pirater', () =>
+test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et détruire une caméra, pirater', () =>
   withClock(() => {
     const { h, advance, at } = stage(1);
     const cam = h.world.cams[0].o.id;
@@ -147,8 +145,6 @@ test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper e
     assert.ok(h.powers[cam], 'caméra coupée depuis la console');
     advance(CONSOLE_COOLDOWN + 0.1);
     h.onDestroy('me', cam);
-    h.onConsole('me', 'files');
-    advance(FILES_TIME + 0.3);
     assert.equal(h.done, 0);
     const term = h.world.terminals[0].id;
     at(term);

@@ -94,7 +94,7 @@ await shot(A, '02-lobby');
 
 const designTime = Number(process.env.DESIGN || 90);
 const heistTime = Number(process.env.HEIST || 45);
-await A.evaluate((d, hh) => window.__ct.net.send({ t: 'settings', settings: { designTime: d, heistTime: hh, rounds: 1 } }), designTime, heistTime);
+await A.evaluate((d, hh) => window.__ct.net.send({ t: 'settings', settings: { designTime: d, heistTime: hh } }), designTime, heistTime);
 await sleep(300);
 await A.click('.start-zone .btn.primary');
 await sleep(1500);
@@ -171,7 +171,7 @@ await sleep(6000);
 await shot(A, '14-results');
 await sleep(2500);
 await shot(A, '15-results-later');
-await A.evaluate(() => window.__ct.net.send({ t: 'next' }));
+await A.evaluate(() => window.__ct.net.send({ t: 'finish' }));
 await sleep(1500);
 await shot(A, '16-final');
 

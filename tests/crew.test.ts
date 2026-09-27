@@ -126,7 +126,7 @@ test('casse d’initiation : à quatre, toutes les étapes, tous les contrats et
   const n = (k: string) => l.objects.filter((o) => o.kind === k).length;
   const counts = { guards: n('guard'), consoles: n('console'), lasers: n('laser') };
   assert.deepEqual(chainStages(POSTS, counts), ['service', 'alarm', 'key']);
-  assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, hacker: 1, tech: 1 });
+  assert.deepEqual(crewContracts(POSTS, counts), { guard: 2, tech: 1 });
   // La clé du coffre : toujours sur le garde de la réserve.
   const guards = l.objects.filter((o) => o.kind === 'guard');
   const holder = guards.find((g) => g.kind === 'guard' && g.key)!;
@@ -371,9 +371,7 @@ test('assommer : le Guetteur seulement, par derrière ; le garde se relève au b
     gu.x = run.x;
     gu.y = run.y;
     h.onAct('gu', g.o.id);
-    assert.equal(gu.act?.target, 'ko:' + g.o.id, 'par derrière : le Guetteur l’assomme');
-    advance(1.2);
-    assert.ok(h.dyn.ko[g.o.id], 'garde assommé');
+    assert.ok(h.dyn.ko[g.o.id], 'par derrière : le Guetteur l’assomme, sur-le-champ');
     assert.ok(events.some((e) => e.k === 'takedown'));
     const body = h.items.find((i) => i.id === 'body:' + g.o.id)!;
     h.onCaught('run', g.o.id);
@@ -411,9 +409,7 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     const gu = enter('gu');
     behind('gu', g1);
     h.onAct('gu', 'kill:' + g1.o.id);
-    assert.equal(gu.act?.target, 'kill:' + g1.o.id);
-    advance(1.2);
-    assert.ok(h.dyn.ko[g1.o.id], 'neutralisé');
+    assert.ok(h.dyn.ko[g1.o.id], 'neutralisé sur-le-champ');
     assert.ok(events.some((e) => e.k === 'takedown' && e.kill));
     assert.equal(h.neutralized, NEUTRALIZE);
     const body = h.items.find((i) => i.id === 'body:' + g1.o.id)!;
@@ -430,10 +426,10 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     // Plus de neutralisation… sauf avec le talent du Guetteur.
     behind('gu', g2);
     h.onAct('gu', 'kill:' + g2.o.id);
-    assert.equal(gu.act, null, 'plus de neutralisation');
+    assert.ok(!h.dyn.ko[g2.o.id], 'plus de neutralisation');
     gu.info.lvl = 3;
     h.onAct('gu', 'kill:' + g2.o.id);
-    assert.equal(h.players.get('gu')!.act?.target, 'kill:' + g2.o.id, 'Coup double : une de plus');
+    assert.ok(h.dyn.ko[g2.o.id], 'Coup double : une de plus');
   }));
 
 /** Place le Coureur à quelques cases (à pied) d'un garde, à portée de sifflet. */
@@ -523,15 +519,12 @@ test('garde assommé : le Guetteur peut encore le neutraliser à terre ; il ne s
     gu.x = pose.x - Math.cos(pose.a) * 0.9;
     gu.y = pose.y - Math.sin(pose.a) * 0.9;
     h.onAct('gu', gid);
-    advance(1.2);
     assert.ok(h.dyn.ko[gid], 'assommé');
     // À terre, peu importe de quel côté on se trouve.
     gu.x = pose.x + Math.cos(pose.a) * 0.9;
     gu.y = pose.y + Math.sin(pose.a) * 0.9;
     h.onAct('gu', 'kill:' + gid);
-    assert.equal(gu.act?.target, 'kill:' + gid, 'neutralisation acceptée');
-    advance(1.2);
-    assert.equal(h.neutralized, 1);
+    assert.equal(h.neutralized, 1, 'neutralisation acceptée');
     assert.equal(h.items.filter((i) => i.id === 'body:' + gid).length, 1, 'un seul corps');
     advance(STUN_TIME + 1);
     assert.ok(h.dyn.ko[gid], 'il ne se relève plus');
@@ -626,11 +619,15 @@ test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé
     me.x = pose.x - Math.cos(pose.a) * 0.9;
     me.y = pose.y - Math.sin(pose.a) * 0.9;
     h.onAct('me', g.o.id);
-    assert.equal(me.act?.target, 'ko:' + g.o.id, 'le Guetteur assomme');
+    assert.ok(h.dyn.ko[g.o.id], 'le Guetteur assomme');
     h.onAct('me', 'kill:' + g.o.id);
-    assert.equal(h.players.get('me')!.act?.target, 'kill:' + g.o.id, 'le Guetteur neutralise');
-    me.act = null;
+    assert.equal(h.neutralized, 1, 'le Guetteur neutralise');
+    const g2 = h.world.guards[1];
+    (h.dyn.stops[g2.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);
+    const pose2 = h.world.guardPose(g2, h.t, h.dyn);
+    me.x = pose2.x - Math.cos(pose2.a) * 0.9;
+    me.y = pose2.y - Math.sin(pose2.a) * 0.9;
     me.info = { ...me.info, post: 'runner' };
-    h.onAct('me', g.o.id);
-    assert.equal(h.players.get('me')!.act, null, 'Coureur : pas d’assommage');
+    h.onAct('me', g2.o.id);
+    assert.ok(!h.dyn.ko[g2.o.id], 'Coureur : pas d’assommage');
   }));

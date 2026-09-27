@@ -89,8 +89,7 @@ export const CONSOLE_COOLDOWN = 6;
 export const CAM_DESTROY = 1;
 /** Coffre à cadran : alarme après une mauvaise validation (s). */
 export const DIAL_ALARM = 6;
-/** Assommer un garde par derrière (s, cases) ; porter un corps ralentit ; un garde qui voit un corps donne l'alerte (s). */
-export const TAKEDOWN_TIME = 1;
+/** Assommer un garde par derrière (cases) ; porter un corps ralentit ; un garde qui voit un corps donne l'alerte (s). */
 export const TAKEDOWN_RANGE = 1.3;
 export const SPEED_WITH_BODY = 2.1;
 export const BODY_SPOT_TIME = 0.4;
@@ -104,8 +103,6 @@ export const WHISTLE_WAIT = 4;
 /** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). */
 export const SERVICE_PICK = 4;
 export const ALARM_CUT = 5;
-/** Contrat du Hacker : copier les fichiers du serveur à la console (s). */
-export const FILES_TIME = 10;
 /** Fuite : brouiller l'appel à la police depuis la console (s gagnées, nombre par casse). */
 export const JAM_TIME = 10;
 export const JAMS = 1;
@@ -166,7 +163,6 @@ export const VALUABLE_TYPES = ['Tableau', 'Lingots', 'Vase Ming'];
 export const DEFAULT_SETTINGS = {
   designTime: 300,
   heistTime: 240,
-  rounds: 2,
   budget: 100,
   expert: 0,
   board: 1,
@@ -175,7 +171,6 @@ export const DEFAULT_SETTINGS = {
 export const SETTING_CHOICES = {
   designTime: [180, 300, 420, 600],
   heistTime: [150, 240, 330, 420],
-  rounds: [1, 2, 3],
   budget: [60, 100, 150],
   expert: [0, 1],
   board: [0, 1],
