@@ -7,14 +7,14 @@ export const MAX_TALENT = 5;
 /** Prix du niveau suivant (index = niveau actuel). Un casse réussi rapporte environ 1,2 à 2,5 M€. */
 export const TALENT_COST = [300_000, 700_000, 1_400_000, 2_500_000, 4_000_000];
 
-/** Talents du Coureur : niveau à partir duquel chacun est actif (au niveau 5, un coup de sifflet de plus). */
-export const RUNNER_TALENT = { soft: 1, sprint: 2, lockpick: 3, ghost: 4, whistle: 5 } as const;
+/** Talents du Coureur : niveau à partir duquel chacun est actif (au niveau 4, un coup de sifflet de plus). */
+export const RUNNER_TALENT = { soft: 1, sprint: 2, ghost: 3, whistle: 4 } as const;
 /** Pas feutré : distance à laquelle un garde vous sent, même de dos (au lieu de GUARD_FEEL). */
 export const SOFT_FEEL = 0.7;
 /** Sprint : durée (s) et multiplicateur de vitesse, une fois par manche. */
 export const SPRINT_TIME = 3;
 export const SPRINT_MULT = 1.6;
-/** Crochetage : temps pour ouvrir une porte à badge sans badge (s). */
+/** Crochetage (Technicien) : temps pour ouvrir une porte à badge sans badge (s). */
 export const LOCKPICK_TIME = 6;
 /** Fantôme : invisible pour les gardes et les caméras (s), une fois par manche. */
 export const GHOST_TIME = 5;
@@ -22,6 +22,9 @@ export type Skill = 'sprint' | 'ghost';
 
 /** Talents du Guetteur actifs en jeu : niveau à partir duquel chacun l'est. */
 export const GUARD_TALENT = { neutralize: 3 } as const;
+
+/** Talents du Technicien actifs en jeu : niveau à partir duquel chacun l'est. */
+export const TECH_TALENT = { lockpick: 3 } as const;
 
 /** Niveau minimum exigé par poste. */
 export type Requirement = Partial<Record<Post, number>>;

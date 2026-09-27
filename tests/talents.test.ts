@@ -1,4 +1,4 @@
-// Talents du Coureur : Pas feutré, Sprint, Crochetage, Fantôme.
+// Talents du Coureur : Pas feutré, Sprint, Fantôme ; Crochetage du Technicien.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +17,7 @@ process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-talents-'));
 let now = 1_700_000_000_000;
 const realNow = Date.now;
 
-function heist(lvl: number) {
+function heist(lvl: number, post: 'runner' | 'tech' = 'runner') {
   const events: HeistEvent[] = [];
   const h = new HeistInstance({
     id: 'h',
@@ -27,7 +27,7 @@ function heist(lvl: number) {
     team: 0,
     startAt: now,
     duration: 240,
-    players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl }],
+    players: [{ id: 'run', name: 'Run', look: 0, team: 0, post, lvl }],
     version: 0,
     send: (_ids: string[], m: S2C) => {
       if (m.t === 'hev') events.push(m.ev);
@@ -96,10 +96,10 @@ test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
     low.h.onSkill('run', 'sprint');
     assert.deepEqual(low.run.sk, [0, 0], 'niveau 1 : pas de Sprint');
 
-    const { h, run, advance, events } = heist(3);
+    const { h, run, advance, events } = heist(2);
     advance(0.1);
     h.onSkill('run', 'ghost');
-    assert.equal(run.sk[1], 0, 'niveau 3 : pas de Fantôme');
+    assert.equal(run.sk[1], 0, 'niveau 2 : pas de Fantôme');
     h.onSkill('run', 'sprint');
     const until = run.sk[0];
     assert.ok(Math.abs(until - h.t - SPRINT_TIME) < 0.01);
@@ -109,7 +109,7 @@ test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
     assert.equal(run.sk[0], until, 'une seule fois par manche');
     assert.equal(events.filter((e) => e.k === 'skill').length, 1);
 
-    const top = heist(4);
+    const top = heist(3);
     top.advance(0.1);
     top.h.onSkill('run', 'ghost');
     assert.ok(Math.abs(top.run.sk[1] - top.h.t - GHOST_TIME) < 0.01);
@@ -157,4 +157,38 @@ test('en équipe, les talents du Coureur restent au Coureur', () =>
     assert.equal(h.players.get('te')!.sk[0], 0, 'un Technicien niveau 5 n’a pas le Sprint');
     h.onSkill('run', 'sprint');
     assert.ok(h.players.get('run')!.sk[0] > 0, 'le Coureur, si');
+  }));
+
+test('en équipe, le Crochetage est réservé au Technicien', () =>
+  withClock(() => {
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level: presetLevel('labo'),
+      levelName: 'Labo',
+      team: 0,
+      startAt: now,
+      duration: 240,
+      players: [{ id: 'run', name: 'Run', look: 0, team: 0, post: 'runner', lvl: 5 }],
+      operators: [{ id: 'te', name: 'Te', look: 1, team: 0, post: 'tech', lvl: 3 }],
+      features: { dial: false, field: true, console: false, chain: false },
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    now += 100;
+    h.tick();
+    const door = h.world.lockdoors[0].id;
+    const run = h.players.get('run')!;
+    const pt = h.targetPoint(door)!;
+    run.x = pt.x;
+    run.y = pt.y;
+    h.onAct('run', door);
+    assert.equal(run.act, null, 'un Coureur niveau 5 ne crochète pas');
+    h.onSwitch('te');
+    const te = h.players.get('te')!;
+    te.x = pt.x;
+    te.y = pt.y;
+    h.onAct('te', door);
+    assert.equal(te.act?.target, door, 'le Technicien niveau 3, si');
   }));

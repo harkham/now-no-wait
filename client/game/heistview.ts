@@ -56,7 +56,7 @@ import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../..
 import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER_INFO, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
-import { GHOST_TIME, GUARD_TALENT, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, type Skill } from '../../shared/talents';
+import { GHOST_TIME, GUARD_TALENT, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, TECH_TALENT, type Skill } from '../../shared/talents';
 import { TUTO_STAGES, TUTO_WELCOME } from '../../shared/tutorial';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
@@ -1762,6 +1762,11 @@ export class HeistView {
     return !this.crew || this.myPost() === 'runner' ? this.myLvl() : 0;
   }
 
+  /** Niveau des talents du Technicien (comme le serveur). */
+  private techLvl(): number {
+    return !this.crew || this.myPost() === 'tech' ? this.myLvl() : 0;
+  }
+
   /** Assommer et neutraliser : le Guetteur seulement (jamais en solo). */
   private canStrike(): boolean {
     return this.crew && this.myPost() === 'guard';
@@ -2143,7 +2148,7 @@ export class HeistView {
     for (const d of w.lockdoors) {
       if (this.dyn.unlocked[d.id]) continue;
       const has = s.keys.includes(d.color);
-      const pick = !has && this.runnerLvl() >= RUNNER_TALENT.lockpick;
+      const pick = !has && this.techLvl() >= TECH_TALENT.lockpick;
       cands.push({
         id: d.id,
         x: d.x + 0.5,

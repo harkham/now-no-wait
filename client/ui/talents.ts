@@ -18,7 +18,6 @@ const BRANCHES: Branch[] = [
     talents: [
       ['Pas feutré', 'Les gardes vous sentent de moins loin quand ils vous tournent le dos.'],
       ['Sprint', `Maj : vitesse ×${SPRINT_MULT} pendant ${SPRINT_TIME} s, une fois par manche.`],
-      ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
       ['Fantôme', `R : invisible pour les gardes et les caméras pendant ${GHOST_TIME} s, une fois par manche.`],
       ['Double sifflet', 'C : un coup de sifflet de plus par casse pour attirer les gardes proches (un seul sans ce talent).'],
     ],
@@ -48,7 +47,7 @@ const BRANCHES: Branch[] = [
     talents: [
       ['Dérivation', 'Au van : lasers coupés et grilles ouvertes plus longtemps.'],
       ['Pince de rechange', 'Un laser de plus à couper pour de bon par casse.'],
-      ['Stéthoscope', 'Cadran du coffre : les vibrations sont plus nettes, le bon nombre plus facile à repérer.'],
+      ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
       ['Détecteur', 'Le Coureur aperçoit les lasers tout proches.'],
       ['Court-circuit', 'Une fois par casse : coupe tout un circuit ▲ ● ■ (lasers, caméras, grilles reliés).'],
     ],
@@ -67,7 +66,7 @@ export function showTalents() {
         'p',
         null,
         'Le butin de vos casses fait monter vos postes jusqu’au niveau 5. ',
-        h('span', { class: 'muted' }, 'Talents du Coureur et Coup double du Guetteur actifs en jeu ; les autres arrivent bientôt.'),
+        h('span', { class: 'muted' }, 'Talents du Coureur, Coup double du Guetteur et Crochetage du Technicien actifs en jeu ; les autres arrivent bientôt.'),
       ),
       h(
         'div',

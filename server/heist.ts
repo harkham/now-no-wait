@@ -58,7 +58,7 @@ import { cloneLevel } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
-import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
+import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TECH_TALENT, type Skill } from '../shared/talents';
 import { TUTO_STAGES, type TutoAction } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
@@ -659,8 +659,8 @@ export class HeistInstance {
     if (door) {
       if (this.dyn.unlocked[door.id] || this.tutoBlock(id, 'unlock')) return;
       if (!this.keys.has(door.color)) {
-        // Crochetage : sans badge, la porte s'ouvre lentement.
-        if (this.runnerLvl(p) >= RUNNER_TALENT.lockpick) p.act = { target, p: 0 };
+        // Crochetage (Technicien) : sans badge, la porte s'ouvre lentement.
+        if (this.techLvl(p) >= TECH_TALENT.lockpick) p.act = { target, p: 0 };
         else this.deny(p, 'Il vous faut le badge de cette couleur');
         return;
       }
@@ -1320,6 +1320,11 @@ export class HeistInstance {
   /** Niveau des talents du Coureur : seulement à ce poste (seul, on les a tous). */
   private runnerLvl(p: HP): number {
     return !this.crew || p.info.post === 'runner' ? (p.info.lvl ?? 0) : 0;
+  }
+
+  /** Niveau des talents du Technicien : seulement à ce poste (seul, on les a tous). */
+  private techLvl(p: HP): number {
+    return !this.crew || p.info.post === 'tech' ? (p.info.lvl ?? 0) : 0;
   }
 
   snapshot(): HeistSnap {
