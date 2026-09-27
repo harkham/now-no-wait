@@ -77,6 +77,8 @@ export const POST_INFO: Record<Post, RoleInfo> = { runner: RUNNER_INFO, guard: R
  */
 export function roleInfo(layers: number, operator: boolean, post?: Post): RoleInfo | null {
   if (!operator && layers === ALL_LAYERS) return null;
+  // Le Coureur remonté au van : il surveille les gardes, comme un opérateur.
+  if (post === 'runner' && operator) return { ...RUNNER_INFO, sees: seesText(layers), perk: ROLE_INFO[layers]?.perk ?? ROLE_INFO[ALL_LAYERS].perk };
   // Dans le bâtiment : on ne voit que ce qui est devant soi.
   if (post === 'runner' || (!operator && !post)) return layers === RUNNER ? RUNNER_INFO : { ...RUNNER_INFO, sees: `${seesText(layers)} devant lui` };
   if (!operator) return { ...POST_INFO[post!], sees: `${seesText(layers)} devant lui`, perk: FIELD_PERK[post!] };
@@ -110,11 +112,12 @@ export function empCharges(layers: number, base: number): number {
 
 /**
  * Couches des opérateurs d'après leur poste. Une menace qu'aucun poste ne couvre est vue par tous
- * les opérateurs : un opérateur seul voit donc tout.
+ * les opérateurs : un opérateur seul voit donc tout. Sauf si l'on peut changer de poste (`share`
+ * faux) : chacun ne voit que la sienne, il suffit de prendre le poste qui manque.
  */
-export function postLayers(ops: { id: string; post: Post }[]): Record<string, number> {
+export function postLayers(ops: { id: string; post: Post }[], share = true): Record<string, number> {
   const covered = ops.reduce((m, o) => m | POST_LAYER[o.post], 0);
-  const extra = ALL_LAYERS & ~covered;
+  const extra = share ? ALL_LAYERS & ~covered : 0;
   const out: Record<string, number> = {};
   for (const o of ops) out[o.id] = POST_LAYER[o.post] | extra;
   return out;

@@ -3,7 +3,7 @@
 import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from '../../shared/presets';
 import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
-import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, reqText, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
+import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, reqText, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { store } from '../store';
 import { clear, h, modal, toast } from './dom';
@@ -20,8 +20,8 @@ const BRANCHES: Branch[] = [
       ['Pas feutré', 'Les gardes vous sentent de moins loin quand ils vous tournent le dos.'],
       ['Sprint', `Maj : vitesse ×${SPRINT_MULT} pendant ${SPRINT_TIME} s, une fois par manche.`],
       ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
-      ['Mains agiles', `Perce le coffre ${AGILE_MULT} fois plus vite.`],
       ['Fantôme', `R : invisible pour les gardes et les caméras pendant ${GHOST_TIME} s, une fois par manche.`],
+      ['Métier', 'Pas de nouveau talent : ce niveau compte pour les bâtiments qui exigent un Coureur expérimenté.'],
     ],
   },
   {

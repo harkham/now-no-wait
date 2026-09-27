@@ -85,10 +85,10 @@ export interface CrewMember {
  * autre opérateur au van ne couvre). Sur le terrain, chacun voit les gardes qui sont devant lui (un
  * spécialiste voit aussi sa couche dans son champ de vision) ; branché à la console, toutes les caméras.
  */
-export function crewLayers(crew: CrewMember[]): Record<string, number> {
+export function crewLayers(crew: CrewMember[], share = true): Record<string, number> {
   if (crew.length <= 1) return Object.fromEntries(crew.map((c) => [c.id, ALL_LAYERS]));
   const van = crew.filter((c) => !c.field).map((c) => ({ id: c.id, post: c.post ?? 'guard' }));
-  const out = postLayers(van);
+  const out = postLayers(van, share);
   for (const c of crew) {
     if (!c.field) continue;
     const own = RUNNER | (!c.post || c.post === 'runner' ? 0 : POST_LAYER[c.post]);

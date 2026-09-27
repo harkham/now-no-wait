@@ -182,7 +182,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);
   assert.equal(room.heist!.players.has(runner.p.id), true, 'même Coureur toute la partie');
-  assert.deepEqual(room.heist!.layers[b.p.id], LAYER.GUARDS | LAYER.LASERS, 'sans Technicien, les lasers sont vus par tous les opérateurs');
+  assert.deepEqual(room.heist!.layers[b.p.id], LAYER.GUARDS, 'à moins de 4, chacun ne voit que sa couche : pour les lasers, on prend le poste de Technicien');
   assert.equal(room.heist!.levelName, 'Musée des Beaux-Arts');
   assert.equal(room.heist!.layers[[...room.heist!.players.keys()][0]], RUNNER, 'hors entraînement, le Coureur ne voit que les gardes (devant lui)');
   assert.equal(room.heist!.hints, undefined);

@@ -42,8 +42,8 @@ interface PlanState {
 }
 
 const DEBUG = process.env.CT_DEBUG === '1';
-/** Briefing, puis arrivée du van (le temps de lecture reste le même). */
-const BRIEFING_MS = 8000 + VAN_ARRIVAL * 1000;
+/** Lancement d'un casse : juste le temps de l'arrivée du van (plus une marge pour le réseau). */
+const START_DELAY_MS = VAN_ARRIVAL * 1000 + 500;
 const TEST_COUNTDOWN_MS = 2500;
 /** Délai avant les résultats : le temps de voir le van s'enfuir, la police aux trousses. */
 const ROUND_END_DELAY = 6500;
@@ -510,7 +510,7 @@ export class Room {
       for (const p of all) p.post = st.post;
     }
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
-    const startAt = Date.now() + BRIEFING_MS;
+    const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Le Coureur entre seul ; les autres sont opérateurs au van, chacun à son poste (à l'entraînement, on peut être seul au van).
     const runner = all.find((p) => p.post === 'runner');

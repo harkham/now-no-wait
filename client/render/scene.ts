@@ -56,6 +56,8 @@ export interface Actor {
   ghost?: boolean;
   /** Leurre : déguisement porté (index de DISGUISES), -1 ou absent sinon */
   disguise?: number;
+  /** rôle affiché à côté du nom (en équipe) */
+  role?: { emoji: string; color: string };
 }
 
 /** Bulle de dialogue (baratin, radio) au-dessus d'un point. */
@@ -90,9 +92,16 @@ export interface SceneState {
   bubbles?: Bubble[];
   /** consoles du local technique occupées */
   plugged?: Set<string>;
+  /** écran du van : scanner, dispositifs de sa couche sur tout le plan, balises des coéquipiers */
+  tactical?: boolean;
+  /** portée de la vision autour des viewers (VISION_NEAR par défaut) */
+  viewRadius?: number;
 }
 
 const TAU = Math.PI * 2;
+/** Scanner du van : durée d'un tour (s) et traîne du faisceau (rad). */
+export const SWEEP_PERIOD = 2.6;
+const SWEEP_TRAIL = 1.1;
 /** Arrivée du van : durée du trajet jusqu'à l'arrêt (s). */
 const ARRIVAL_DRIVE = 2.2;
 const chColor = (ch: number) => CHANNELS[ch]?.color ?? '#ffffff';
@@ -134,6 +143,10 @@ export class Scene {
   private getawayAt = -1;
   /** Arrivée du van au début du casse (horodatage, -1 : van déjà garé) */
   private arrivalAt = -1;
+  /** scanner : gardes captés au dernier passage du faisceau, dispositifs balayés (id → instant), angle précédent */
+  private blips = new Map<string, { x: number; y: number; a: number; at: number }>();
+  private swept = new Map<string, number>();
+  private sweepPrev = -1;
 
   constructor(
     public stage: Stage,
@@ -339,13 +352,14 @@ export class Scene {
         for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
         m.closePath();
         m.clip();
-        const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, VISION_NEAR);
+        const R = st.viewRadius ?? VISION_NEAR;
+        const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, R);
         g.addColorStop(0, 'rgba(255,255,255,1)');
         g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
         g.addColorStop(0.85, 'rgba(255,255,255,0.55)');
         g.addColorStop(1, 'rgba(255,255,255,0)');
         m.fillStyle = g;
-        m.fillRect(v.x - VISION_NEAR, v.y - VISION_NEAR, VISION_NEAR * 2, VISION_NEAR * 2);
+        m.fillRect(v.x - R, v.y - R, R * 2, R * 2);
         m.restore();
         const walls = this.polyCache[i]?.walls ?? [];
         if (walls.length) {
@@ -380,6 +394,9 @@ export class Scene {
     this.drawLights(ctx, st, guards);
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
+
+    // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
+    if (st.tactical) this.drawTactical(ctx, st, guards);
 
     // 4. Au-dessus : IEM, repères, cambrioleurs, particules
     this.drawOverlay(ctx, st, guards);
@@ -750,13 +767,19 @@ export class Scene {
     for (const a of st.labels === false ? [] : st.actors) {
       if (aboard(a)) continue;
       const sp = stage.toScreen(a.x, a.y - 0.86);
-      const label = a.arrested && a.respawnIn > 0 ? `${a.name} · ${Math.ceil(a.respawnIn)}s` : a.name;
+      const name = a.role ? `${a.role.emoji} ${a.name}` : a.name;
+      const label = a.arrested && a.respawnIn > 0 ? `${name} · ${Math.ceil(a.respawnIn)}s` : name;
       ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
       const w = ctx.measureText(label).width + 14;
       ctx.fillStyle = a.arrested ? 'rgba(120, 10, 25, 0.85)' : 'rgba(5, 8, 16, 0.72)';
       ctx.beginPath();
       ctx.roundRect(sp.x - w / 2, sp.y - 10, w, 20, 10);
       ctx.fill();
+      if (a.role) {
+        ctx.strokeStyle = a.role.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
       ctx.fillStyle = a.arrested ? '#ffd0d6' : TEAMS[a.team].color;
       ctx.fillText(label, sp.x, sp.y + 0.5);
       if (a.local && a.susp > 0.02 && !a.arrested) {
@@ -788,6 +811,160 @@ export class Scene {
       ctx.fillText(b.text, sp.x, sp.y - 13.5, w - 12);
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
+  }
+
+  /**
+   * Écran du van : le faisceau du scanner tourne autour du van ; il capte les gardes à son passage (ils
+   * restent affichés là où il les a vus), fait réagir caméras et lasers de sa couche, tracés sur tout le
+   * plan, et les coéquipiers portent une balise.
+   */
+  private drawTactical(ctx: CanvasRenderingContext2D, st: SceneState, guards: { g: World['guards'][number]; p: { x: number; y: number; a: number } }[]) {
+    const { stage, world: w } = this;
+    const t = st.t;
+    const now = st.now / 1000;
+    const v = w.entry.van;
+    const sweep = ((now / SWEEP_PERIOD) * TAU) % TAU;
+    const prev = this.sweepPrev < 0 ? sweep : this.sweepPrev;
+    this.sweepPrev = sweep;
+    const span = (sweep - prev + TAU) % TAU;
+    const crossed = (x: number, y: number) => (Math.atan2(y - v.y, x - v.x) - prev + 2 * TAU) % TAU <= span;
+    stage.world(ctx);
+
+    // Cercles de portée et faisceau
+    const R = Math.hypot(GRID_W, GRID_H);
+    ctx.strokeStyle = 'rgba(90, 255, 200, 0.07)';
+    ctx.lineWidth = 0.05;
+    ctx.setLineDash([0.3, 0.3]);
+    for (let r = 8; r < R; r += 8) {
+      circle(ctx, v.x, v.y, r);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalCompositeOperation = 'lighter';
+    const cg = ctx.createConicGradient(sweep - SWEEP_TRAIL, v.x, v.y);
+    cg.addColorStop(0, 'rgba(80, 255, 190, 0)');
+    cg.addColorStop(SWEEP_TRAIL / TAU, 'rgba(80, 255, 190, 0.24)');
+    cg.addColorStop(SWEEP_TRAIL / TAU + 0.0001, 'rgba(80, 255, 190, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.moveTo(v.x, v.y);
+    ctx.arc(v.x, v.y, R, sweep - SWEEP_TRAIL, sweep);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 255, 210, 0.45)';
+    ctx.lineWidth = 0.06;
+    line(ctx, v.x, v.y, v.x + Math.cos(sweep) * R, v.y + Math.sin(sweep) * R);
+    ctx.globalCompositeOperation = 'source-over';
+    // Le van, centre du scanner
+    ctx.fillStyle = '#6ff5c8';
+    circle(ctx, v.x, v.y, 0.18);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(111, 245, 200, ${0.8 - (now % 1) * 0.8})`;
+    ctx.lineWidth = 0.05;
+    circle(ctx, v.x, v.y, 0.3 + (now % 1) * 0.8);
+    ctx.stroke();
+    // Onde au passage du faisceau sur un dispositif
+    const ping = (id: string, x: number, y: number, col: string) => {
+      if (crossed(x, y)) this.swept.set(id, now);
+      const age = now - (this.swept.get(id) ?? -9);
+      if (age > 0.8) return;
+      ctx.strokeStyle = hexA(col, 1 - age / 0.8);
+      ctx.lineWidth = 0.05;
+      circle(ctx, x, y, 0.25 + age * 1.3);
+      ctx.stroke();
+    };
+
+    // Caméras : cône en fil de fer (coupé par les murs), gris quand elle est coupée
+    if (this.layers & LAYER.CAMERAS)
+      for (const c of w.cams) {
+        const s = w.camState(c, t, st.dyn);
+        let cp = this.camPolys.get(c.o.id);
+        if (!cp) {
+          cp = { key: '', poly: visibilityPolygon(c.ox, c.oy, this.segs, CAMERA_RANGE + 0.5) };
+          this.camPolys.set(c.o.id, cp);
+        }
+        ctx.save();
+        clipPoly(ctx, cp.poly);
+        ctx.beginPath();
+        ctx.moveTo(c.ox, c.oy);
+        ctx.arc(c.ox, c.oy, CAMERA_RANGE, s.a - CAMERA_FOV / 2, s.a + CAMERA_FOV / 2);
+        ctx.closePath();
+        ctx.fillStyle = s.on ? 'rgba(255, 60, 90, 0.08)' : 'rgba(150, 170, 190, 0.04)';
+        ctx.fill();
+        ctx.setLineDash(s.on ? [] : [0.15, 0.15]);
+        ctx.strokeStyle = s.on ? 'rgba(255, 90, 120, 0.6)' : 'rgba(150, 170, 190, 0.35)';
+        ctx.lineWidth = 0.04;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        ctx.fillStyle = s.on ? '#ff4d6a' : '#8a96a8';
+        circle(ctx, c.ox, c.oy, 0.16);
+        ctx.fill();
+        ping(c.o.id, c.ox, c.oy, '#ff7a90');
+      }
+
+    // Lasers et grilles
+    if (this.layers & LAYER.LASERS) {
+      for (const la of w.lasers) {
+        const s = w.laserState(la, t, st.dyn);
+        const blink = s.arming && Math.floor(t * 8) % 2 === 0;
+        ctx.setLineDash(s.on ? [] : [0.15, 0.15]);
+        ctx.strokeStyle = s.on ? 'rgba(255, 60, 90, 0.8)' : blink ? 'rgba(255, 60, 90, 0.6)' : 'rgba(150, 170, 190, 0.35)';
+        ctx.lineWidth = s.on ? 0.07 : 0.04;
+        line(ctx, la.x1, la.y1, la.x2, la.y2);
+        ctx.setLineDash([]);
+        for (const [ex, ey] of [
+          [la.x1, la.y1],
+          [la.x2, la.y2],
+        ]) {
+          ctx.fillStyle = s.on ? '#ff4d6a' : '#8a96a8';
+          circle(ctx, ex, ey, 0.1);
+          ctx.fill();
+        }
+        ping(la.o.id, (la.x1 + la.x2) / 2, (la.y1 + la.y2) / 2, '#ff7a90');
+      }
+      for (const g of w.gates) {
+        const open = w.gateOpen(g, st.dyn);
+        ctx.strokeStyle = open ? 'rgba(92, 240, 200, 0.8)' : 'rgba(255, 200, 90, 0.8)';
+        ctx.lineWidth = 0.05;
+        ctx.strokeRect(g.x + 0.2, g.y + 0.2, 0.6, 0.6);
+        ping(g.id, g.x + 0.5, g.y + 0.5, '#5cf0c8');
+      }
+    }
+
+    // Gardes : échos du scanner, là où le faisceau les a vus, qui pâlissent jusqu'au tour suivant
+    if (this.layers & LAYER.GUARDS) {
+      for (const { g, p } of guards) if (crossed(p.x, p.y)) this.blips.set(g.o.id, { x: p.x, y: p.y, a: p.a, at: now });
+      for (const [id, b] of this.blips) {
+        if (st.dyn.ko[id]) {
+          this.blips.delete(id);
+          continue;
+        }
+        const k = Math.max(0.2, 1 - (now - b.at) / SWEEP_PERIOD);
+        const gl = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 0.6);
+        gl.addColorStop(0, `rgba(255, 209, 102, ${0.5 * k})`);
+        gl.addColorStop(1, 'rgba(255, 209, 102, 0)');
+        ctx.fillStyle = gl;
+        circle(ctx, b.x, b.y, 0.6);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 225, 140, ${k})`;
+        circle(ctx, b.x, b.y, 0.15);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 225, 140, ${k})`;
+        ctx.lineWidth = 0.05;
+        line(ctx, b.x, b.y, b.x + Math.cos(b.a) * 0.5, b.y + Math.sin(b.a) * 0.5);
+      }
+    }
+
+    // Balises des coéquipiers
+    st.actors.forEach((a, i) => {
+      const k = (now * 0.9 + i * 0.37) % 1;
+      const col = TEAMS[a.team].color;
+      ctx.strokeStyle = hexA(col, 0.7 * (1 - k));
+      ctx.lineWidth = 0.05;
+      circle(ctx, a.x, a.y, 0.35 + k * 1.1);
+      ctx.stroke();
+    });
   }
 
   private post(ctx: CanvasRenderingContext2D, st: SceneState) {

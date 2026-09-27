@@ -348,3 +348,42 @@ test('changement de poste : le déguisement se range et se remet ; à 4, impossi
     four.onPost('gu', 'hacker', 0);
     assert.equal(four.operators.get('gu')!.info.post, 'guard');
   }));
+
+test('changement de poste : on ne voit que la couche de son poste (pas celles des postes non tenus)', () =>
+  withClock(() => {
+    const { h } = heist(['guard'], true);
+    assert.equal(h.layers.gu, LAYER.GUARDS, 'Guetteur seul au van : seulement les gardes');
+    h.onPost('gu', 'hacker', 0);
+    assert.equal(h.layers.gu, LAYER.CAMERAS);
+    h.onPost('gu', 'tech', 0);
+    assert.equal(h.layers.gu, LAYER.LASERS);
+  }));
+
+test('le Coureur remonte au van depuis le trottoir ; il y surveille les gardes', () =>
+  withClock(() => {
+    const { h } = heist();
+    const run = h.players.get('run')!;
+    assert.ok(h.world.isOutside(run.x, run.y), 'au départ, sur le trottoir');
+    h.onSwitch('run');
+    assert.ok(h.operators.has('run'), 'au van');
+    assert.equal(h.layers.run, LAYER.GUARDS, 'les gardes, comme au terrain, avec le pouvoir de les retourner');
+    h.onSwitch('run');
+    assert.ok(h.players.has('run'), 'ressorti');
+  }));
+
+test('objets de valeur : seul le Coureur les vole ; en changeant de poste, il lâche le sien', () =>
+  withClock(() => {
+    const { h, at, enter, events } = heist(['guard'], true);
+    const v = h.items.find((i) => i.k === 'valuable')!;
+    enter('gu');
+    at('gu', v.id);
+    h.onAct('gu', v.id);
+    assert.equal(v.c, null, 'le Guetteur ne peut pas');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'gu'));
+    at('run', v.id);
+    h.onAct('run', v.id);
+    assert.equal(v.c, 'run', 'le Coureur le prend');
+    h.onPost('run', 'tech', 0);
+    assert.equal(v.c, null, 'devenu Technicien, il le lâche');
+    assert.equal(h.players.get('run')!.carry, null);
+  }));

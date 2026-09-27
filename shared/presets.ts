@@ -380,7 +380,7 @@ PRESET_SPECS.entrainement = {
   channel: { X: [0, 1], T: [1], K: [0], P: [2, 2, 2] },
   keyColor: [0],
   hints: [
-    [12, 12, 25, 14, 'Entraînement : suivez le couloir vers la gauche. Chaque piège a sa consigne. Le but : percer le coffre et ramener le diamant au van.'],
+    [12, 12, 25, 14, 'Entraînement : suivez le couloir vers la gauche. Chaque piège a sa consigne. Le but : ouvrir le coffre et ramener le diamant au van.'],
     [1, 12, 11, 14, '📹 Caméra : son cône balaie le couloir. Passez quand il regarde ailleurs. Repéré, la jauge « ? » se remplit : pleine, vous êtes arrêté.'],
     [1, 8, 9, 10, '🔴 Laser : il clignote. Traversez quand il est éteint ; il scintille juste avant de se rallumer. Le toucher déclenche l’alarme.'],
     [10, 8, 24, 10, '👮 Garde : il voit devant lui (lampe torche) et vous sent si vous le frôlez. Suivez-le de dos : le mur central vous cache.'],
@@ -388,7 +388,7 @@ PRESET_SPECS.entrainement = {
     [9, 5, 16, 6, '💻 Terminal : maintenez E pour le pirater. La grille reste ouverte 12 secondes : filez !'],
     [1, 5, 7, 6, '⬆️ Montez à gauche : le coffre est au bout du couloir du haut.'],
     [1, 1, 16, 3, '⚠️ Plaques piégées : marcher dessus allume la caméra. Contournez-les.'],
-    [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Puis maintenez E pour percer : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
+    [18, 1, 26, 3, `🔐 Coffre : d’abord la combinaison ! E pour s’installer au cadran, ← → pour tourner : au pic de vibration (en bas), Espace pour valider. 3 nombres ; un mauvais déclenche l’alarme. En équipe, c’est le Technicien qui voit les vibrations. Au 3e nombre, le coffre s’ouvre : ${ESCAPE_TIME} s avant la police ! Prenez le diamant, tirez le levier (E contre le mur du haut) : la grille ouvre un raccourci vers le van.`],
     [26, 4, 26, 14, '🚐 Raccourci : descendez, puis ramenez le diamant au van pour réussir le casse.'],
   ],
 };
@@ -553,9 +553,9 @@ PRESET_SPECS.initiation = {
   hints: [
     // Dehors, devant le van
     [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
-    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : entrez déguisé (« Entrer dans le bâtiment ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
+    [0, 16, 27, 17, '👁 Vous voyez tous les gardes, partout. Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour la radio.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
-    [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Entrer dans le bâtiment », puis maintenez E devant la porte pour la crocheter.', 'tech'],
+    [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte pour la crocheter.', 'tech'],
     // Hall d'entrée
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
     [8, 11, 19, 15, '👁 Au van, clic sur un garde : il se retourne 3 s. Si un garde repère quelqu’un, il appelle la centrale : répondez avec le carnet de codes.', 'guard'],

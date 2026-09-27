@@ -59,7 +59,7 @@ import {
 import { cloneLevel } from '../shared/level';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
-import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
+import { GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
@@ -240,6 +240,8 @@ export class HeistInstance {
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.swap = !!o.swap && this.crew;
+    // Changement de poste : chacun ne voit que la couche de son poste, dès le départ.
+    if (this.swap) this.relayer();
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -358,10 +360,13 @@ export class HeistInstance {
   /** Couches de sécurité de chacun d'après sa place (van, terrain, console). */
   private relayer() {
     if (!this.crew) return;
-    this.layers = crewLayers([
-      ...[...this.players.values()].map((p) => ({ id: p.info.id, post: p.info.post, field: true, plugged: !!p.plug })),
-      ...[...this.operators.values()].map((o) => ({ id: o.info.id, post: o.info.post, field: false })),
-    ]);
+    this.layers = crewLayers(
+      [
+        ...[...this.players.values()].map((p) => ({ id: p.info.id, post: p.info.post, field: true, plugged: !!p.plug })),
+        ...[...this.operators.values()].map((o) => ({ id: o.info.id, post: o.info.post, field: false })),
+      ],
+      !this.swap,
+    );
   }
 
   audience(): string[] {
@@ -428,7 +433,7 @@ export class HeistInstance {
       p.dg = op.info.post === 'guard' && cred > 0 ? cred : -1;
     } else {
       const p = this.players.get(id);
-      if (!p || !p.info.post || p.info.post === 'runner') return;
+      if (!p || !p.info.post) return;
       if (p.st !== 0 || p.carry || !this.world.isOutside(p.x, p.y)) return this.deny(p, 'Revenez sur le trottoir, les mains vides, pour remonter dans le van');
       if (p.dg >= 0 || this.cred[id] !== undefined) this.cred[id] = Math.max(0, p.dg);
       p.plug = '';
@@ -451,12 +456,13 @@ export class HeistInstance {
     const info = op?.info ?? p?.info;
     if (!info || info.post === post) return;
     if ([...this.players.values(), ...this.operators.values()].some((q) => q.info.id !== id && q.info.post === post)) return this.deny(id, `Un autre joueur est déjà ${POST_INFO[post].name}`);
-    if (op && post === 'runner') return this.deny(id, 'Le Coureur est sur le terrain : entrez d’abord dans le bâtiment');
     const next = { ...info, post, lvl };
     if (op) op.info = next;
     else if (p) {
       p.act = null;
       this.unplug(p);
+      // Les objets de valeur, c'est le Coureur : en changeant de poste, on lâche celui qu'on porte.
+      if (this.items.find((i) => i.id === p.carry)?.k === 'valuable') this.dropCarry(p);
       // Le déguisement va avec le poste de Guetteur : on le range, on le remet (démasqué, il le reste).
       if (info.post === 'guard' && p.dg >= 0) this.cred[id] = Math.max(0, p.dg);
       const cred = this.cred[id] ?? 1;
@@ -499,17 +505,32 @@ export class HeistInstance {
     this.dialV = ((Math.round(v) % DIAL_SIZE) + DIAL_SIZE) % DIAL_SIZE;
   }
 
-  /** Validation du nombre affiché : bon, un cran de plus ; mauvais, alarme et tout est à refaire. */
+  /** Validation du nombre affiché : bon, un cran de plus (le dernier ouvre le coffre) ; mauvais, alarme et tout est à refaire. */
   onCrack(id: string) {
     if (!this.atDial(id)) return;
     if (this.dialV === this.combo![this.cracked]) {
       this.cracked++;
-      this.emit({ k: 'crack', id, ok: true, done: this.cracked >= DIAL_STEPS });
+      const done = this.cracked >= DIAL_STEPS;
+      this.emit({ k: 'crack', id, ok: true, done });
+      if (done) this.openVault(id);
     } else {
       this.cracked = 0;
       this.addAlarm(this.t, DIAL_ALARM);
       this.emit({ k: 'crack', id, ok: false, done: false });
     }
+  }
+
+  /** Coffre ouvert (combinaison trouvée, ou perçage sans cadran) : l'alarme sonne jusqu'à l'arrivée de la police. */
+  private openVault(by: string) {
+    const t = this.t;
+    this.dyn.vaultOpen = true;
+    this.vaultOpened = true;
+    this.vaultProgress = 1;
+    // Alarme jusqu'à l'arrivée de la police : les gardes sont en alerte.
+    this.escapeUntil = t + ESCAPE_TIME;
+    this.addAlarm(t, ESCAPE_TIME);
+    for (const p of this.players.values()) if (p.act?.target === 'vault') p.act = null;
+    this.emit({ k: 'vault', by });
   }
 
   private atDial(id: string): boolean {
@@ -698,6 +719,7 @@ export class HeistInstance {
         return;
       }
       if (item.k === 'diamond' && !this.dyn.vaultOpen) return;
+      if (item.k === 'valuable' && this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur peut voler les objets de valeur');
       if (p.carry) return this.deny(p, 'Mains pleines — lâchez d’abord ce que vous portez (G)');
       item.c = id;
       p.carry = item.id;
@@ -1010,8 +1032,7 @@ export class HeistInstance {
       this.updateChannels(t);
       this.updatePowers(t);
       // Coffre : progression partagée.
-      let drillers = 0,
-        agile = false;
+      let drillers = 0;
       for (const p of this.players.values()) {
         if (p.st !== 0 || !p.act) continue;
         const pt = this.targetPoint(p.act.target, p);
@@ -1019,23 +1040,11 @@ export class HeistInstance {
           p.act = null;
           continue;
         }
-        if (p.act.target === 'vault') {
-          drillers++;
-          if (lvl(p) >= RUNNER_TALENT.agile) agile = true;
-        }
+        if (p.act.target === 'vault') drillers++;
       }
       if (drillers > 0 && !this.dyn.vaultOpen) {
-        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1) * (agile ? AGILE_MULT : 1));
-        if (this.vaultProgress >= 1) {
-          this.dyn.vaultOpen = true;
-          this.vaultOpened = true;
-          // Alarme jusqu'à l'arrivée de la police : les gardes sont en alerte.
-          this.escapeUntil = t + ESCAPE_TIME;
-          this.addAlarm(t, ESCAPE_TIME);
-          const by = [...this.players.values()].find((p) => p.act?.target === 'vault');
-          for (const p of this.players.values()) if (p.act?.target === 'vault') p.act = null;
-          this.emit({ k: 'vault', by: by?.info.id ?? '' });
-        }
+        this.vaultProgress = Math.min(1, this.vaultProgress + (dt / VAULT_TIME) * (drillers >= 2 ? 1.8 : 1));
+        if (this.vaultProgress >= 1) this.openVault([...this.players.values()].find((p) => p.act?.target === 'vault')?.info.id ?? '');
       }
       for (const p of this.players.values()) {
         if (!p.act) continue;

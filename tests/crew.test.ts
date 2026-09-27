@@ -124,7 +124,7 @@ test('cadran : trois nombres bien espacés ; la vibration culmine sur le bon nom
   assert.ok(dialSignal(99, 1) > 0, 'le cadran fait le tour');
 });
 
-test('cadran : mauvais nombre = alarme et on recommence ; combinaison trouvée = on peut percer', () =>
+test('cadran : mauvais nombre = alarme et on recommence ; combinaison trouvée = coffre ouvert, sans perçage', () =>
   withClock(() => {
     const { h, at, events } = heist();
     const run = h.players.get('run')!;
@@ -145,8 +145,9 @@ test('cadran : mauvais nombre = alarme et on recommence ; combinaison trouvée =
     for (const v of combo) crack(v);
     assert.equal(h.cracked, 3);
     assert.ok(events.some((e) => e.k === 'crack' && e.done));
-    h.onAct('run', 'vault');
-    assert.equal(h.players.get('run')!.act?.target, 'vault', 'combinaison trouvée : perçage');
+    assert.ok(h.dyn.vaultOpen, 'combinaison trouvée : le coffre s’ouvre aussitôt');
+    assert.ok(events.some((e) => e.k === 'vault' && e.by === 'run'));
+    assert.ok(h.escapeUntil > h.t, 'la police est en route');
   }));
 
 test('van ou terrain : l’opérateur entre (et perd sa vue du van), puis remonte depuis le trottoir', () =>
@@ -169,12 +170,12 @@ test('van ou terrain : l’opérateur entre (et perd sa vue du van), puis remont
     h.onSwitch('te');
     assert.ok(h.operators.has('te') && !h.players.has('te'));
     assert.equal(h.layers.te, LAYER.LASERS);
-    // Le Coureur ne remonte jamais dans le van.
+    // Le Coureur aussi remonte dans le van depuis le trottoir.
     const run = h.players.get('run')!;
     run.x = sx;
     run.y = sy;
     h.onSwitch('run');
-    assert.ok(h.players.has('run'));
+    assert.ok(h.operators.has('run') && !h.players.has('run'));
   }));
 
 test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arrêté ; démasqué, alarme', () =>

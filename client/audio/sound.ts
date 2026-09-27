@@ -360,6 +360,10 @@ class Sound {
     const t = this.ctx?.currentTime ?? 0;
     [67, 63, 60, 55].forEach((n, i) => this.tone(mtof(n), 0.4, { type: 'triangle', gain: 0.09, when: t + i * 0.18 }));
   }
+  /** Scanner du van : un « ping » discret à chaque tour du faisceau. */
+  sonar() {
+    this.tone(1480, 0.45, { type: 'sine', gain: 0.03, to: 1240 });
+  }
   beep(high = false) {
     this.tone(high ? 988 : 659, high ? 0.5 : 0.18, { type: 'square', gain: 0.06, lp: 2500 });
   }

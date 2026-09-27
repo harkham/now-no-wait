@@ -1,4 +1,4 @@
-// Talents du Coureur : Pas feutré, Sprint, Crochetage, Mains agiles, Fantôme.
+// Talents du Coureur : Pas feutré, Sprint, Crochetage, Fantôme.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -89,21 +89,6 @@ test('Crochetage : une porte à badge s’ouvre sans badge au niveau 3', () =>
     assert.ok(events.some((e) => e.k === 'unlock' && e.door === door));
   }));
 
-test('Mains agiles : le coffre se perce plus vite au niveau 4', () =>
-  withClock(() => {
-    const progress = (lvl: number) => {
-      const { h, at, advance } = heist(lvl);
-      advance(0.1);
-      at('vault');
-      h.onAct('run', 'vault');
-      advance(2);
-      return h.vaultProgress;
-    };
-    const slow = progress(3),
-      fast = progress(4);
-    assert.ok(Math.abs(fast / slow - 1.5) < 0.05, `×1,5 attendu (${slow} → ${fast})`);
-  }));
-
 test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
   withClock(() => {
     const low = heist(1);
@@ -111,10 +96,10 @@ test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
     low.h.onSkill('run', 'sprint');
     assert.deepEqual(low.run.sk, [0, 0], 'niveau 1 : pas de Sprint');
 
-    const { h, run, advance, events } = heist(4);
+    const { h, run, advance, events } = heist(3);
     advance(0.1);
     h.onSkill('run', 'ghost');
-    assert.equal(run.sk[1], 0, 'niveau 4 : pas de Fantôme');
+    assert.equal(run.sk[1], 0, 'niveau 3 : pas de Fantôme');
     h.onSkill('run', 'sprint');
     const until = run.sk[0];
     assert.ok(Math.abs(until - h.t - SPRINT_TIME) < 0.01);
@@ -124,7 +109,7 @@ test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
     assert.equal(run.sk[0], until, 'une seule fois par manche');
     assert.equal(events.filter((e) => e.k === 'skill').length, 1);
 
-    const top = heist(5);
+    const top = heist(4);
     top.advance(0.1);
     top.h.onSkill('run', 'ghost');
     assert.ok(Math.abs(top.run.sk[1] - top.h.t - GHOST_TIME) < 0.01);

@@ -107,7 +107,7 @@ export function showRules() {
         { class: 'rules-steps' },
         ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk} Recharge : ${POWER_COOLDOWN} s.`)),
       ),
-      h('p', null, 'Chacun choisit son poste au salon. Une menace qu’aucun opérateur ne surveille est vue par tous les opérateurs : à deux, l’opérateur voit toute la sécurité. Seul, vous voyez tout. Chaque casse rapporte de l’argent pour monter vos postes dans l’arbre de talents ; certains bâtiments exigent des spécialistes.'),
+      h('p', null, 'Chacun choisit son poste au salon. À moins de 4, chacun ne voit que la couche de son poste, mais peut changer de poste en plein casse (Tab) pour surveiller ce qui manque. Seul, vous voyez tout. Chaque casse rapporte de l’argent pour monter vos postes dans l’arbre de talents ; certains bâtiments exigent des spécialistes.'),
       h('h3', null, 'L’Atelier'),
       h(
         'p',
@@ -130,9 +130,9 @@ export function showRules() {
       h(
         'ul',
         null,
-        h('li', null, h('b', null, '🔐 Coffre à cadran'), ' : devant le coffre, E pour s’installer au cadran, ← → pour le tourner, Espace pour valider un nombre. Le Coureur ne sent rien : c’est le Technicien, au van, qui voit les vibrations du mécanisme. Le pic, c’est le bon nombre : il y en a 3. Un mauvais nombre déclenche l’alarme et tout est à refaire.'),
+        h('li', null, h('b', null, '🔐 Coffre à cadran'), ' : devant le coffre, E pour s’installer au cadran, ← → pour le tourner, Espace pour valider un nombre. Le Coureur ne sent rien : c’est le Technicien, au van, qui voit les vibrations du mécanisme. Le pic, c’est le bon nombre : il y en a 3, et au 3e le coffre s’ouvre. Un mauvais nombre déclenche l’alarme et tout est à refaire.'),
         h('li', null, h('b', null, '📻 Radio'), ' : repéré par un garde, le Coureur est interpellé. Il lit l’insigne du garde (« Castor 4 ») ; le Guetteur trouve la réponse dans son carnet de codes et bluffe la centrale. Deux bluffs par casse.'),
-        h('li', null, h('b', null, '🚪 Van ou terrain'), ' : un opérateur peut entrer dans le bâtiment (bouton « Entrer ») et remonter dans le van depuis le trottoir. Sur le terrain, il ne voit plus que ce qui est dans son champ de vision : s’il n’y a plus personne au van, l’équipe joue à l’aveugle.'),
+        h('li', null, h('b', null, '🚪 Van ou terrain'), ' : un opérateur peut entrer dans le bâtiment (bouton « Sortir du van ») et remonter dans le van depuis le trottoir, le Coureur aussi (au van, il surveille les gardes). Seul le Coureur vole les objets de valeur. Sur le terrain, il ne voit plus que ce qui est dans son champ de vision : s’il n’y a plus personne au van, l’équipe joue à l’aveugle.'),
         h('li', null, h('b', null, '🎭 Le Leurre'), ' : le Guetteur entre déguisé. Gardes et caméras le laissent passer tant qu’il reste crédible : porter du butin, s’activer ou rôder près du coffre le trahit. Maintenez E près d’un garde pour le baratiner : il s’arrête et le regarde.'),
         h('li', null, h('b', null, '💫 Assommer'), ' : c’est le métier du Guetteur (seul, vous le pouvez aussi). Dans le bâtiment, arrivez dans le dos d’un garde et maintenez E : il est assommé pour le reste du casse. Portez son corps (E) et cachez-le (G pour le déposer) : si un autre garde voit un corps, l’alerte générale est donnée et le casse est raté.'),
         h('li', null, h('b', null, '✂️ La pince'), ' : sur le terrain, le Technicien coupe un laser à sa source ou cale une grille ouverte, pour tout le casse.'),

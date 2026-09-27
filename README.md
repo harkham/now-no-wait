@@ -67,8 +67,8 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 ## Comment jouer
 
 1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse et le nombre de manches.
-2. **Le casse** : le Coureur perce le coffre, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard.
-3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun, frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
+2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard.
+3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Entre deux manches, l'hôte choisit le prochain bâtiment et les rôles tournent.
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -76,12 +76,13 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 
 Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
-- **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Un mauvais nombre déclenche l'alarme.
+- **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
-- **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince.
+- **Au van** : on regarde l'écran du scanner. Le faisceau capte les gardes à son passage, les caméras et les lasers de son poste sont tracés sur tout le plan, et l'image en direct ne se voit qu'autour des coéquipiers (un peu moins loin qu'eux).
+- **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
 - **Assommer** : c'est le métier du Guetteur : dans le dos d'un garde, il l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
-- **Moins de 4 joueurs** : chacun peut changer de poste en plein casse, sur place, avec la touche `Tab` (poste libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible, et on ne devient Coureur que dans le bâtiment). Toutes les étapes du casse en chaîne sont alors au programme.
+- **Moins de 4 joueurs** : chacun peut changer de poste en plein casse, sur place, avec la touche `Tab` (poste libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). En changeant de poste, le Coureur lâche l'objet de valeur qu'il porte. Chacun ne voit et ne neutralise que ce que surveille son poste, et toutes les étapes du casse en chaîne sont au programme.
 
 ### Le casse en chaîne
 
@@ -130,7 +131,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
 | 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 
-À deux, l'unique opérateur voit toute la sécurité ; à trois, l'un voit les gardes, l'autre caméras et lasers. Seul, on voit tout et on garde un brouilleur IEM. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
+À moins de 4, chaque opérateur ne voit que la couche de son poste : pour surveiller ce qui manque, il change de poste. Seul, on voit tout et on garde un brouilleur IEM. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
 
 ### Commandes
 
