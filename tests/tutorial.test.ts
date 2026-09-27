@@ -243,3 +243,18 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     tick(8);
     assert.equal(room.phase, 'results');
   }));
+
+test('entraînement : pas de chrono, le temps du casse peut s’écouler sans rien rater', () =>
+  withClock(() => {
+    const room = new Room('CHRO', 'game', true);
+    const ws = new FakeWS();
+    const p = room.join('s', 'Solo', 0, ws as never) as SPlayer;
+    room.handle(p, { t: 'start' });
+    const h = room.heist!;
+    for (let i = 0; i < (h.duration + 30) * 20; i++) {
+      now += 50;
+      room.tick();
+    }
+    assert.equal(room.heist, h, 'toujours le même rôle');
+    assert.equal(h.done, 0, 'casse toujours en cours');
+  }));

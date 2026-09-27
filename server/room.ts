@@ -719,7 +719,7 @@ export class Room {
     this.heist?.tick();
     this.test?.tick();
     if (this.phase === 'heist' && this.heist) {
-      if (now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
+      if (!this.tutorial && now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
       if (this.roundEndAt && now >= this.roundEndAt) {
         if (this.tutorial) this.nextTutoStage();
         else this.computeResults();

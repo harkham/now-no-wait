@@ -790,10 +790,11 @@ export class HeistView {
     const t = this.t;
     const s = this.snap;
     this.updateHint(s);
-    // Minuteur
+    // Minuteur (pas de chrono à l'entraînement)
     const remain = t < 0 ? this.info.duration : Math.max(0, this.info.duration - t);
     this.hud.timer.textContent = fmtTime(remain);
-    this.hud.timerBox.classList.toggle('urgent', t >= 0 && remain <= 30 && !this.ended);
+    this.hud.timer.classList.toggle('hidden', !!this.tuto);
+    this.hud.timerBox.classList.toggle('urgent', t >= 0 && remain <= 30 && !this.ended && !this.tuto);
     // Équipe
     const team = this.hud.team;
     clear(team);

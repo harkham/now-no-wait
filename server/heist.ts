@@ -1224,7 +1224,8 @@ export class HeistInstance {
       }
       // Entraînement : toutes les missions du rôle sont faites.
       if (this.tuto >= 0 && this.tutoDone.every(Boolean)) this.finish(true);
-      if (t >= this.duration) this.finish(false);
+      // Entraînement : pas de chrono.
+      if (t >= this.duration && this.tuto < 0) this.finish(false);
     }
     // Enregistrement de la rediffusion.
     if (t >= 0 && !this.ended && t >= this.nextFrameT) {
