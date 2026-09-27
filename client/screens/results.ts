@@ -8,7 +8,7 @@ import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { store } from '../store';
 import { clear, h } from '../ui/dom';
-import { helpButton, icon, soundButton } from '../ui/common';
+import { icon, soundButton } from '../ui/common';
 import { levelList } from './lobby';
 
 export interface Award {
@@ -76,7 +76,7 @@ export class ResultsScreen implements Screen {
   constructor() {
     this.body = h('div', { class: 'results-wrap' });
     this.actions = h('div', { class: 'r-actions' });
-    this.el = h('div', { class: 'screen results' }, h('div', { class: 'corner-tools' }, helpButton(), soundButton()), this.body);
+    this.el = h('div', { class: 'screen results' }, h('div', { class: 'corner-tools' }, soundButton()), this.body);
     this.offs.push(
       store.on('round', () => this.render()),
       store.on('room', () => this.renderActions()),

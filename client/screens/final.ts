@@ -6,7 +6,7 @@ import { VAN_COLOR } from '../render/theme';
 import { net } from '../net';
 import { store } from '../store';
 import { h } from '../ui/dom';
-import { emblem, helpButton, icon, soundButton } from '../ui/common';
+import { emblem, icon, soundButton } from '../ui/common';
 import { computeAwards } from './results';
 
 export class FinalScreen implements Screen {
@@ -47,7 +47,7 @@ export class FinalScreen implements Screen {
       'div',
       { class: 'screen final' },
       this.canvas,
-      h('div', { class: 'corner-tools' }, helpButton(), soundButton()),
+      h('div', { class: 'corner-tools' }, soundButton()),
       h(
         'div',
         { class: 'results-wrap' },

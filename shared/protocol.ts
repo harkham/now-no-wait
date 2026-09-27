@@ -224,6 +224,8 @@ export interface HeistSnap {
   stun: Record<string, number>;
   /** gardes neutralisés pour de bon par le Guetteur */
   nz: number;
+  /** baratins lancés par le Guetteur */
+  bz?: number;
   /** coups de sifflet donnés par le Coureur */
   wh?: number;
   /** casse en chaîne : étapes restantes, brouillages de la police restants (le porteur de la clé reste secret) */
@@ -242,7 +244,7 @@ export type HeistEvent =
   | { k: 'free'; id: string; by: string }
   | { k: 'respawn'; id: string; x: number; y: number }
   | { k: 'pick'; id: string; item: string; kind: string }
-  | { k: 'dropped'; id: string; item: string }
+  | { k: 'dropped'; id: string; item: string; x: number; y: number }
   | { k: 'vault'; by: string }
   | { k: 'secure'; id: string; item: string; kind: string }
   | { k: 'key'; id: string; color: number }

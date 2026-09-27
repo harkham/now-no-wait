@@ -12,7 +12,7 @@ import { net } from '../net';
 import { LOOKS } from '../render/theme';
 import { store } from '../store';
 import { clear, h, modal, seg, toast } from '../ui/dom';
-import { avatar, emblem, helpButton, icon, soundButton } from '../ui/common';
+import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { logo } from './home';
 
@@ -126,7 +126,6 @@ export class LobbyScreen implements Screen {
           'div',
           { class: 'row' },
           h('button', { class: 'btn small ghost', 'data-tip': 'Arbre de talents', onclick: () => (sound.click(), showTalents()) }, icon('sparkle')),
-          helpButton(),
           soundButton(),
           h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie (Échap)', onclick: () => quitGame() }, icon('exit')),
         ),

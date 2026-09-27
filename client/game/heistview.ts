@@ -2,7 +2,10 @@
 // HUD et rendu. Sert au vrai casse, aux tests de plan et au mode spectateur.
 import { moveCircle } from '../../shared/collision';
 import {
+  BARATIN_COST,
+  BARATIN_MAX,
   BARATIN_RANGE,
+  BARATIN_TIME,
   BOARD_POINTS,
   BOARD_TEXT,
   CHANNELS,
@@ -58,7 +61,7 @@ import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDO
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, GUARD_TALENT, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, TECH_TALENT, type Skill } from '../../shared/talents';
-import { TUTO_STAGES } from '../../shared/tutorial';
+import { spotCenter, TUTO_STAGES } from '../../shared/tutorial';
 import { TutoCoach } from './tutocoach';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
@@ -129,6 +132,8 @@ export class HeistView {
   private target: Cand | null = null;
   private watchers = new Map<string, number>();
   private pings: { x: number; y: number; t0: number; color: string }[] = [];
+  /** entraînement : dernier repère posé sur l'endroit de la mission en cours */
+  private spotPing = 0;
   /** tableau : tracés de l'équipe, tracé en cours, outil choisi */
   private board: Stroke[] = [];
   private drawing: Stroke | null = null;
@@ -1289,6 +1294,12 @@ export class HeistView {
         slots.push({ icon: '📣', name: 'Sifflet', key: 'C', tip: 'Les gardes proches viennent voir d’où vient le bruit, fouillent un moment puis retournent à leur ronde.', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.neutralizeMax()) {
+        // Guetteur : de face, le baratin (tant qu'il reste de la crédibilité) ; de dos, assommer (illimité) ou neutraliser.
+        const dg = mine?.dg ?? 0;
+        const left = Math.min(BARATIN_MAX - (s.bz ?? 0), Math.ceil(dg / BARATIN_COST - 1e-9));
+        const bar = dg <= 0 ? 'Démasqué' : left > 0 ? `×${left}` : 'Utilisé';
+        slots.push({ icon: '🗣️', name: 'Baratiner', key: 'E', tip: `Face à un garde, tout près, maintenez E ${BARATIN_TIME} s : il s’arrête et ne regarde que vous ; mené au bout, vous lui faites les poches. ${BARATIN_MAX} fois par casse, ${Math.round(BARATIN_COST * 100)} % de crédibilité chacun.`, frac: left > 0 && dg > 0 ? 1 : 0, text: bar, state: left > 0 && dg > 0 ? 'ready' : 'used' });
+        slots.push({ icon: '💫', name: 'Assommer', key: 'E', tip: `Dans le dos d’un garde, appuyez sur E : il tombe et se relève ${STUN_TIME} s plus tard. Qu’aucun autre garde ne voie le corps !`, frac: 1, text: 'Illimité', state: 'ready' });
         const n = this.neutralizeMax() - (s.nz ?? 0);
         slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: 'Dans le dos d’un garde, appuyez sur R : il ne se relèvera pas. Cachez son corps !', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
@@ -1450,7 +1461,18 @@ export class HeistView {
       }
     }
     // Entraînement : chaque mission accomplie ouvre la fiche de la suivante.
-    if (s.tm) this.coach?.update(s.tm);
+    if (s.tm) {
+      this.coach?.update(s.tm);
+      // Mission à faire à un endroit précis : un repère le signale, en continu.
+      const spot = this.tuto?.missions[s.tm.indexOf(false)]?.spot;
+      const now = Date.now();
+      if (spot && now - this.spotPing > 2000) {
+        this.spotPing = now;
+        const [x, y] = spotCenter(spot);
+        this.pings.push({ x, y, t0: now, color: '#ffcc4d' });
+        if (this.pings.length > 6) this.pings.shift();
+      }
+    }
     // Fin du casse déjà actée (message de fin manqué, par exemple après une reconnexion).
     if (s.done && !this.ended) {
       this.ended = true;

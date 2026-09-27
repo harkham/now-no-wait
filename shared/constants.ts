@@ -1,7 +1,10 @@
 // ─────────────────────────────────────────────────────────────
-//  BlindHeist — constantes de jeu partagées client / serveur
+//  Constantes de jeu partagées client / serveur
 //  Toutes les distances sont exprimées en cases (tiles).
 // ─────────────────────────────────────────────────────────────
+
+/** Nom du jeu, affiché partout (logo, titre de la page, textes). Le dernier mot du logo est en couleur. */
+export const GAME_NAME = 'Now! No WAIT!';
 
 export const GRID_W = 32;
 export const GRID_H = 20;
@@ -70,10 +73,11 @@ export const IMMUNITY_TIME = 1.6;
 export const VALUABLE_COUNT = 3;
 
 // ── Équipe : van ou terrain ─────────────────────────────────
-/** Leurre : durée maximale d'un baratin (s), délai avant de rebaratiner le même garde (s), crédibilité perdue. */
+/** Leurre : durée maximale d'un baratin (s), délai avant de rebaratiner le même garde (s), crédibilité perdue, baratins par casse. */
 export const BARATIN_TIME = 6;
 export const BARATIN_COOLDOWN = 12;
 export const BARATIN_COST = 0.2;
+export const BARATIN_MAX = 2;
 export const BARATIN_RANGE = 1.5;
 /** Crédibilité perdue par seconde quand on voit le Leurre faire quelque chose de louche. */
 export const CRED_DECAY = 0.45;

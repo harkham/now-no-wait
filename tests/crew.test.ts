@@ -1,7 +1,7 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
+import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
 import { createBaseLevel, idx } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
@@ -268,6 +268,30 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
     assert.ok(events.some((e) => e.k === 'unmask'));
     h.onCaught('gu', g.o.id);
     assert.ok(gu.st !== 0, 'démasqué : il peut être pris');
+  }));
+
+test('Leurre : deux baratins par casse, pas un de plus', () =>
+  withClock(() => {
+    const { h, advance, enter, events } = heist();
+    const gu = enter('gu');
+    const g = h.world.guards[0];
+    const baratin = () => {
+      const pose = h.world.guardPose(g, h.t, h.dyn);
+      gu.x = pose.x + Math.cos(pose.a) * 0.9;
+      gu.y = pose.y + Math.sin(pose.a) * 0.9;
+      h.onAct('gu', g.o.id);
+    };
+    for (let i = 0; i < BARATIN_MAX; i++) {
+      baratin();
+      assert.equal(gu.act?.target, g.o.id, `baratin n° ${i + 1}`);
+      advance(BARATIN_TIME + BARATIN_COOLDOWN);
+    }
+    assert.equal(h.snapshot().bz, BARATIN_MAX);
+    const dg = gu.dg;
+    baratin();
+    assert.equal(gu.act, null, 'plus de baratin pour ce casse');
+    assert.equal(gu.dg, dg, 'sans perdre de crédibilité');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'gu' && e.msg === 'Plus de baratin pour ce casse'));
   }));
 
 test('repéré par un garde : arrestation directe, sans radio pour bluffer', () =>

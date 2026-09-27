@@ -1,10 +1,11 @@
-// Serveur BlindHeist : fichiers statiques (dist/) + WebSocket /ws.
+// Serveur du jeu : fichiers statiques (dist/) + WebSocket /ws.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { GAME_NAME } from '../shared/constants';
 import type { C2S } from '../shared/protocol';
 import { POSTS, type Post } from '../shared/roles';
 import { buyTalent } from '../shared/talents';
@@ -120,7 +121,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(
       '<body style="font-family:sans-serif;background:#0b1020;color:#eee;padding:40px">' +
-        '<h1>BlindHeist</h1><p>Le client n’est pas compilé. Lancez <code>npm run play</code> (compile + serveur), ' +
+        `<h1>${GAME_NAME}</h1>` + '<p>Le client n’est pas compilé. Lancez <code>npm run play</code> (compile + serveur), ' +
         'ou <code>npm run dev</code> puis ouvrez <a style="color:#5cc8ff" href="http://localhost:5173">http://localhost:5173</a>.</p></body>',
     );
     return;
@@ -279,7 +280,7 @@ server.listen(PORT, () => {
     .flat()
     .filter((i) => i && i.family === 'IPv4' && !i.internal)
     .map((i) => i!.address);
-  console.log('\n  🦊 BlindHeist — serveur prêt\n');
+  console.log(`\n  🦊 ${GAME_NAME} — serveur prêt\n`);
   console.log(`  Local :   http://localhost:${PORT}`);
   for (const ip of ips) console.log(`  Réseau :  http://${ip}:${PORT}`);
   if (!fs.existsSync(DIST)) console.log('\n  (client non compilé : lancez « npm run build » ou utilisez « npm run dev »)');

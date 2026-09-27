@@ -14,7 +14,7 @@ import { net } from '../net';
 import { Stage } from '../render/stage';
 import { store } from '../store';
 import { clear, h, modal, seg, toast } from '../ui/dom';
-import { emblem, helpButton, icon, soundButton } from '../ui/common';
+import { emblem, icon, soundButton } from '../ui/common';
 
 const DIR_ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 const COMPASS_ORDER = [5, 6, 7, 4, -1, 0, 3, 2, 1];
@@ -75,7 +75,6 @@ export class DesignScreen implements Screen {
         this.budgetEl,
         this.validEl,
         this.saveEl,
-        helpButton(),
         soundButton(),
         h('button', { class: 'btn small ghost', 'data-tip': 'Quitter l’Atelier', onclick: () => leaveRoom() }, icon('exit')),
       ),

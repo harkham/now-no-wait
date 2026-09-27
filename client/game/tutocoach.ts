@@ -1,7 +1,7 @@
 // Entraînement : fiches d'explication à valider une à une (le casse est en pause pendant la lecture),
 // rappel de la mission en cours, et carnet pour relire toutes les fiches déjà vues.
 import { POST_INFO } from '../../shared/roles';
-import { TUTO_STAGES, TUTO_WELCOME, type TutoCard } from '../../shared/tutorial';
+import { TUTO_STAGES, TUTO_WELCOME, WIKI_CARDS, type TutoCard, type TutoText } from '../../shared/tutorial';
 import { sound } from '../audio/sound';
 import { quitGame } from '../main';
 import { net } from '../net';
@@ -9,12 +9,16 @@ import { clear, h } from '../ui/dom';
 import { isTyping } from './input';
 
 interface Entry {
-  /** rôle (indice dans TUTO_STAGES), -1 pour l'accueil */
+  /** rôle (indice dans TUTO_STAGES), -1 pour l'accueil et les fiches du wiki */
   stage: number;
+  /** groupe du sommaire, s'il n'est pas celui du rôle */
+  group?: string;
   kicker: string;
   card: TutoCard;
   /** mission tout juste accomplie, félicitée en tête de fiche */
   done?: string;
+  /** fiche complète (wiki) ; sinon, l'essentiel seulement (entraînement) */
+  full?: boolean;
 }
 
 /** Ce que le joueur a déjà vu (survit au changement de vue van ↔ terrain, pas au rechargement de la page). */
@@ -33,8 +37,14 @@ function stageKicker(i: number): string {
   return `Entraînement ${i + 1}/${TUTO_STAGES.length} · ${info.emoji} ${info.name}`;
 }
 
-function welcomeEntries(): Entry[] {
-  return TUTO_WELCOME.map((card, i) => ({ stage: -1, kicker: `Bienvenue · ${i + 1}/${TUTO_WELCOME.length}`, card }));
+function welcomeEntries(full = false): Entry[] {
+  const cards = TUTO_WELCOME.filter((c) => full || !c.wiki);
+  return cards.map((card, i) => ({ stage: -1, kicker: `Bienvenue · ${i + 1}/${cards.length}`, card }));
+}
+
+/** Textes à afficher : tout dans le wiki, sans le détail réservé au wiki à l'entraînement. */
+function texts(items: TutoText[], full?: boolean): string[] {
+  return items.flatMap((t) => (typeof t === 'string' ? [t] : full ? [t.wiki] : []));
 }
 
 function introEntry(i: number): Entry {
@@ -65,8 +75,12 @@ function renderCard(e: Entry): HTMLElement {
     h(
       'div',
       { class: 'tc-body' },
-      ...e.card.body.map((p) => h('p', null, ...rich(p))),
-      ...(e.card.sections ?? []).map((s) => h('div', { class: 'tc-sec' + (s.risk ? ' risk' : '') }, h('div', { class: 'tc-sec-title' }, s.title), h('ul', null, ...s.items.map((it) => h('li', null, ...rich(it)))))),
+      ...texts(e.card.body, e.full).map((p) => h('p', null, ...rich(p))),
+      ...(e.card.sections ?? [])
+        .filter((s) => e.full || !s.wiki)
+        .map((s) => ({ ...s, items: texts(s.items, e.full) }))
+        .filter((s) => s.items.length)
+        .map((s) => h('div', { class: 'tc-sec' + (s.risk ? ' risk' : '') }, h('div', { class: 'tc-sec-title' }, s.title), h('ul', null, ...s.items.map((it) => h('li', null, ...rich(it)))))),
     ),
   );
 }
@@ -284,34 +298,49 @@ export class TutoCoach {
     };
     window.addEventListener('keydown', onKey, true);
     this.offs.push(() => window.removeEventListener('keydown', onKey, true));
-    const list = h('div', { class: 'tcj-list' });
-    const view = h('div', { class: 'tcj-view' });
-    const open = (i: number) => {
-      clear(view);
-      view.append(renderCard(entries[i]));
-      view.scrollTo(0, 0);
-      list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
-    };
-    let group = -2;
-    entries.forEach((e, i) => {
-      if (e.stage !== group) {
-        group = e.stage;
-        const info = e.stage < 0 ? null : POST_INFO[TUTO_STAGES[e.stage].post];
-        list.append(h('div', { class: 'tcj-group', style: { color: info?.color ?? 'var(--gold)' } }, info ? `${info.emoji} ${info.name}` : '🦊 Bienvenue'));
-      }
-      list.append(h('button', { class: 'tcj-item', onclick: () => (sound.click(), open(i)) }, e.card.title));
-    });
     back.addEventListener('pointerdown', (e) => e.target === back && close());
-    back.append(
-      h(
-        'div',
-        { class: 'tcj panel' },
-        h('div', { class: 'tcj-head' }, h('h2', null, 'Carnet de l’entraînement'), h('button', { class: 'btn small ghost', onclick: () => close() }, 'Fermer ', h('kbd', null, 'H'))),
-        h('div', { class: 'tcj-main' }, list, view),
-      ),
-    );
     // On ouvre sur la fiche la plus récente.
-    open(entries.length - 1);
-    list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+    fillBrowser(back, 'Carnet de l’entraînement', 'H', entries, entries.length - 1, close);
   }
+}
+
+/** Fiches entières de l'entraînement, dans l'ordre, pour le wiki. */
+export function allEntries(): Entry[] {
+  const out = welcomeEntries(true);
+  TUTO_STAGES.forEach((st, i) => out.push(introEntry(i), ...st.missions.map((_, m) => missionEntry(i, m)), outroEntry(i)));
+  const group = '🛠 Pour aller plus loin';
+  out.push(...WIKI_CARDS.map((card, i) => ({ stage: -1, group, kicker: `Pour aller plus loin · ${i + 1}/${WIKI_CARDS.length}`, card })));
+  return out.map((e) => ({ ...e, full: true }));
+}
+
+/** Fenêtre de lecture (carnet, wiki) : titres des fiches par rôle à gauche, fiche choisie à droite. */
+export function fillBrowser(back: HTMLElement, title: string, key: string, entries: Entry[], start: number, close: () => void) {
+  const list = h('div', { class: 'tcj-list' });
+  const view = h('div', { class: 'tcj-view' });
+  const open = (i: number) => {
+    clear(view);
+    view.append(renderCard(entries[i]));
+    view.scrollTo(0, 0);
+    list.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+  };
+  let group = '';
+  entries.forEach((e, i) => {
+    const info = e.stage < 0 ? null : POST_INFO[TUTO_STAGES[e.stage].post];
+    const label = e.group ?? (info ? `${info.emoji} ${info.name}` : '🦊 Bienvenue');
+    if (label !== group) {
+      group = label;
+      list.append(h('div', { class: 'tcj-group', style: { color: info?.color ?? 'var(--gold)' } }, label));
+    }
+    list.append(h('button', { class: 'tcj-item', onclick: () => (sound.click(), open(i)) }, e.card.title));
+  });
+  back.append(
+    h(
+      'div',
+      { class: 'tcj panel' },
+      h('div', { class: 'tcj-head' }, h('h2', null, title), h('button', { class: 'btn small ghost', onclick: () => close() }, 'Fermer ', h('kbd', null, key))),
+      h('div', { class: 'tcj-main' }, list, view),
+    ),
+  );
+  open(start);
+  list.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }

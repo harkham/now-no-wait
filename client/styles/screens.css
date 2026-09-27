@@ -1920,35 +1920,6 @@ input[type='range'] {
   accent-color: var(--gold);
 }
 
-/* ── Règles ────────────────────────────────────────────── */
-.rules-steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 18px 0 6px;
-}
-
-.rule-step {
-  display: flex;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--line);
-}
-
-.rule-step p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.rule-n {
-  font-size: 44px;
-  color: var(--gold);
-  line-height: 0.9;
-}
-
 /* ── Arbre de talents ────────────────────────────────────── */
 .talent-tree {
   display: grid;
@@ -2076,22 +2047,6 @@ input[type='range'] {
 .talent-money {
   font-size: 30px;
   color: var(--gold);
-}
-
-.keys-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 18px;
-  align-items: center;
-  font-size: 13.5px;
-  color: #c9d3e8;
-}
-
-.keys-grid > div:nth-child(odd) {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  flex-wrap: wrap;
 }
 
 @media (max-width: 1180px) {

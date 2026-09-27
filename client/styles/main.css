@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   BlindHeist — système visuel
+   Système visuel
    ───────────────────────────────────────────────────────────── */
 :root {
   --bg: #070b16;
@@ -458,7 +458,8 @@ kbd {
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: baseline;
-  gap: 0;
+  gap: 0.25em;
+  white-space: nowrap;
   user-select: none;
 }
 

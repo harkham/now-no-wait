@@ -9,6 +9,7 @@ import {
   BOARD_POINTS,
   BOARD_TEXT,
   BARATIN_COST,
+  BARATIN_MAX,
   BARATIN_RANGE,
   BARATIN_TIME,
   CAM_DESTROY,
@@ -202,6 +203,8 @@ export class HeistInstance {
   /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par le Guetteur */
   private stuns: Record<string, number> = {};
   neutralized = 0;
+  /** baratins lancés par le Guetteur (l'entraînement ne les compte pas) */
+  baratined = 0;
   /** coups de sifflet donnés par le Coureur */
   whistled = 0;
   /** complices restés dans le bâtiment au départ du van */
@@ -750,6 +753,8 @@ export class HeistInstance {
       if (this.baratins[target]) return;
       if (this.lureHome(target)) return this.deny(p, 'Il a entendu quelque chose : il ne vous écoute pas');
       if ((this.baratinCd[target] ?? 0) > t) return this.deny(p, 'Ce garde se méfie de vous maintenant… essayez-en un autre');
+      if (this.baratined >= BARATIN_MAX) return this.deny(p, 'Plus de baratin pour ce casse');
+      if (this.tuto < 0) this.baratined++;
       p.act = { target, p: 0 };
       this.baratins[target] = p.info.id;
       (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME, p.x, p.y]);
@@ -971,7 +976,7 @@ export class HeistInstance {
     item.c = null;
     item.x = p.x;
     item.y = p.y;
-    this.emit({ k: 'dropped', id: p.info.id, item: item.id });
+    this.emit({ k: 'dropped', id: p.info.id, item: item.id, x: item.x, y: item.y });
   }
 
   private checkExtraction(p: HP) {
@@ -1403,6 +1408,7 @@ export class HeistInstance {
       ko: Object.keys(this.dyn.ko),
       stun: this.stuns,
       nz: this.neutralized,
+      bz: this.baratined,
       wh: this.whistled,
       todo: [...this.todo],
       jam: this.jams,

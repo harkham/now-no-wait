@@ -1,4 +1,4 @@
-# 🦊 BlindHeist 🦉
+# 🦊 Now! No WAIT! 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
 Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van, devant l'écran du scanner : chacun y voit une partie de la sécurité (le Guetteur les gardes, en échos, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.

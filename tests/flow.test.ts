@@ -252,12 +252,12 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   assert.equal(room.heist!.hints, undefined);
 });
 
-test('entraînement : lancé seul depuis l’accueil, d’abord au van en Guetteur ; le Coureur finit, diamant seul, vue du vrai casse', () => {
+test('entraînement : lancé seul depuis l’accueil, d’abord au van en Technicien ; le Coureur finit, diamant seul, vue du vrai casse', () => {
   const room = new Room('TUTO', 'game', true);
   const a = join(room, 'Alice');
   a.send({ t: 'start' });
   let h = room.heist!;
-  assert.equal(h.levelName, 'Entraînement · Guetteur');
+  assert.equal(h.levelName, 'Entraînement · Technicien');
   assert.ok(h.operators.has(a.p.id) && h.players.size === 0, 'seul au van');
   assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
   assert.equal(room.players.size, 1);

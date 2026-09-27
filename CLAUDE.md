@@ -1,0 +1,26 @@
+# Now! No WAIT!
+
+Le nom du jeu est la constante `GAME_NAME` (`shared/constants.ts`) : le changer là suffit pour le jeu (logo, titre de la page, textes). Le README et ce fichier l’écrivent en dur.
+
+Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir README.md.
+
+## Commandes
+
+- `npm run typecheck` : vérification des types
+- `npm test` : tests (`tests/*.test.ts`)
+- `npm run dev` : serveur + client Vite (http://localhost:5173)
+- `npm run smoke:solo` : partie de bout en bout, en solo
+
+## Architecture
+
+- `shared/` : règles du jeu, constantes, simulation, fiches de l'entraînement (`tutorial.ts`)
+- `server/` : salons et casses (WebSocket)
+- `client/` : écrans (`screens/`), rendu, interface (`ui/`)
+
+## Règles
+
+- **Tenir le wiki à jour à chaque changement de gameplay.** Le wiki (bouton « Wiki » à l'accueil et dans le menu pause) affiche les fiches de `shared/tutorial.ts` : celles de l'entraînement (`TUTO_WELCOME`, `TUTO_STAGES`) et celles du wiki seul (`WIKI_CARDS` : mécanismes, Atelier). C'est la seule aide du jeu. Toute nouvelle mécanique, commande, valeur, règle de butin ou modification d'un rôle doit y être reportée dans la ou les fiches concernées, dans le même commit.
+- L'entraînement ne montre que l'essentiel ; le wiki montre tout. Dans `shared/tutorial.ts`, le détail secondaire est marqué `wiki('…')` (ligne), `wiki: true` (section, ou fiche d'accueil). Une nouvelle info va au wiki par défaut : ne l'afficher à l'entraînement que si elle est indispensable pour jouer. L'entraînement doit rester court (partie de soirée).
+- Dans les fiches, préférer les constantes (`shared/constants.ts`, `roles.ts`, `talents.ts`) aux valeurs écrites en dur : elles suivent les réglages. Quand une valeur est écrite en dur (20 % de crédibilité, montants du butin…), la corriger si la règle change.
+- Textes du jeu en français, typographie française (’, « », espace avant « : »).
+- Commits : ajouter seulement les fichiers modifiés pendant la session, jamais `git add -A` (le dépôt est modifié en parallèle).

@@ -5,6 +5,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles/main.css';
 import './styles/screens.css';
 
+import { GAME_NAME } from '../shared/constants';
 import { applyPatch } from '../shared/edit';
 import { sound } from './audio/sound';
 import { net } from './net';
@@ -258,7 +259,7 @@ window.addEventListener('hashchange', () => {
 });
 
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) {
-  const w = h('div', { class: 'touch-warning' }, 'BlindHeist se joue au clavier et à la souris : ouvrez-le sur un ordinateur pour une meilleure expérience.');
+  const w = h('div', { class: 'touch-warning' }, `${GAME_NAME} se joue au clavier et à la souris : ouvrez-le sur un ordinateur pour une meilleure expérience.`);
   document.body.appendChild(w);
   setTimeout(() => w.remove(), 8000);
 }

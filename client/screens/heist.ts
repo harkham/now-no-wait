@@ -7,7 +7,7 @@ import { net } from '../net';
 import { store } from '../store';
 import { h, modal } from '../ui/dom';
 import { isTyping } from '../game/input';
-import { helpButton, icon, showOptions } from '../ui/common';
+import { icon, showOptions, showWiki } from '../ui/common';
 
 export class HeistScreen implements Screen {
   el: HTMLElement;
@@ -22,7 +22,7 @@ export class HeistScreen implements Screen {
       { class: 'overlay-center' },
       h('div', { class: 'panel', style: { padding: '26px 30px', textAlign: 'center' } }, h('div', { class: 'spinner', style: { margin: '0 auto 12px' } }), 'Préparation du casse…'),
     );
-    this.el = h('div', { class: 'screen heist' }, this.waiting, h('div', { class: 'corner-tools', style: { top: 'auto', bottom: '14px' } }, helpButton(), h('button', { class: 'btn small icon ghost', 'data-tip': 'Pause (Échap)', onclick: () => (sound.click(), showPause()) }, icon('pause'))));
+    this.el = h('div', { class: 'screen heist' }, this.waiting, h('div', { class: 'corner-tools', style: { top: 'auto', bottom: '14px' } }, h('button', { class: 'btn small icon ghost', 'data-tip': 'Pause (Échap)', onclick: () => (sound.click(), showPause()) }, icon('pause'))));
     this.offs.push(store.on('heist', () => this.pick()));
     // Échap : menu pause. Écouteur posé avant la vue : au cadran, Échap sert d'abord à se relever.
     const onKey = (e: KeyboardEvent) => {
@@ -72,7 +72,7 @@ export class HeistScreen implements Screen {
   }
 }
 
-// Menu pause : le casse continue (partie en réseau), il donne accès aux options, à la relance (hôte) et à la sortie.
+// Menu pause : le casse continue (partie en réseau), il donne accès aux options, au wiki, à la relance (hôte) et à la sortie.
 // À l'entraînement, joué seul, le casse se fige vraiment.
 function showPause() {
   const tuto = !!store.room?.tutorial;
@@ -85,6 +85,7 @@ function showPause() {
       h('p', { class: 'muted' }, tuto ? 'L’entraînement attend votre retour.' : 'Le casse continue pendant ce temps.'),
       h('button', { class: 'btn primary', onclick: () => close() }, 'Reprendre'),
       h('button', { class: 'btn', onclick: () => (close(), showOptions()) }, icon('gear'), 'Options'),
+      h('button', { class: 'btn', onclick: () => showWiki() }, icon('map'), 'Wiki'),
       store.isHost && h('button', { class: 'btn', onclick: () => (close(), sound.click(), net.send({ t: 'restart' })) }, icon('rotate'), 'Recommencer la mission'),
       h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
     ),

@@ -72,7 +72,8 @@ export function modal(content: HTMLElement, opts: { onClose?: () => void; width?
     opts.onClose?.();
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    // Fenêtres empilées (le wiki sur le menu pause) : Échap ne ferme que celle du dessus.
+    if (e.key === 'Escape' && [...document.querySelectorAll('.modal-back')].pop() === back) {
       e.stopPropagation();
       close();
     }

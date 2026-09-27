@@ -1,5 +1,5 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
-import { BX0, BY0, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/constants';
+import { BX0, BY0, GAME_NAME, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
 import { presetLevel } from '../../shared/presets';
 import { POST_INFO, POSTS } from '../../shared/roles';
@@ -12,17 +12,18 @@ import { Stage } from '../render/stage';
 import { VAN_COLOR } from '../render/theme';
 import { store } from '../store';
 import { h, modal, svg, toast } from '../ui/dom';
-import { helpButton, icon, optionsButton, showRules } from '../ui/common';
+import { icon, optionsButton, showWiki } from '../ui/common';
 import { showTalents } from '../ui/talents';
 
 const L = (x: number, y: number): [number, number] => [BX0 + x, BY0 + y];
 
 export function logo(size = 120): HTMLElement {
+  const cut = GAME_NAME.lastIndexOf(' ');
   return h(
     'div',
     { class: 'logo', style: { fontSize: size + 'px' } },
-    h('span', { class: 'blind' }, 'BLIND'),
-    h('span', { class: 'heist' }, 'HEIST'),
+    h('span', { class: 'blind' }, GAME_NAME.slice(0, cut).toUpperCase()),
+    h('span', { class: 'heist' }, GAME_NAME.slice(cut + 1).toUpperCase()),
   );
 }
 
@@ -163,7 +164,7 @@ export class HomeScreen implements Screen {
       { class: 'screen home' },
       bg,
       h('div', { class: 'home-shade' }),
-      h('div', { class: 'corner-tools' }, resetBtn, devBtn, helpButton(), optionsButton()),
+      h('div', { class: 'corner-tools' }, resetBtn, devBtn, optionsButton()),
       h(
         'div',
         { class: 'home-ui' },
@@ -202,7 +203,7 @@ export class HomeScreen implements Screen {
         h(
           'div',
           { class: 'home-foot' },
-          h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
+          h('button', { class: 'btn ghost small', onclick: () => showWiki() }, icon('map'), 'Wiki'),
           h('span', { class: 'muted' }, `${MIN_PLAYERS} à ${MAX_PLAYERS} joueurs`),
           online,
         ),

@@ -1,9 +1,10 @@
 // Écran-titre à l'arrivée sur le site : le plan d'un bâtiment se trace, une caméra le balaie, puis
 // le titre sort de l'ombre sous le faisceau d'une lampe torche. Un geste du joueur lance le jeu
 // (et débloque le son, que les navigateurs refusent avant toute interaction).
-import { GRID_H, GRID_W, TILE } from '../../shared/constants';
+import { GAME_NAME, GRID_H, GRID_W, TILE } from '../../shared/constants';
 import { presetLevel } from '../../shared/presets';
 import { sound } from '../audio/sound';
+import { logo } from '../screens/home';
 import { h } from './dom';
 
 const SEEN = 'ct.intro';
@@ -37,10 +38,12 @@ export function showIntro(): Promise<void> {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
     const canvas = h('canvas', { class: 'intro-canvas' }) as HTMLCanvasElement;
-    const title = h('div', { class: 'intro-title logo' }, h('span', { class: 'blind' }, 'BLIND'), h('span', { class: 'heist' }, 'HEIST'));
+    const title = logo();
+    title.className = 'intro-title logo';
+    title.style.fontSize = '';
     const tag = h('p', { class: 'intro-tag' }, 'Dedans, on voit mal. Au van, on voit tout.');
     const prompt = h('p', { class: 'intro-prompt' }, touch ? 'Touchez l’écran pour commencer' : 'Appuyez sur une touche pour commencer');
-    const el = h('div', { class: 'intro', role: 'dialog', 'aria-label': 'BlindHeist' }, canvas, h('div', { class: 'intro-center' }, title, tag, prompt), h('div', { class: 'intro-grain' }));
+    const el = h('div', { class: 'intro', role: 'dialog', 'aria-label': GAME_NAME }, canvas, h('div', { class: 'intro-center' }, title, tag, prompt), h('div', { class: 'intro-grain' }));
     document.body.appendChild(el);
 
     const ctx = canvas.getContext('2d')!;

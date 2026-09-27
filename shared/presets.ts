@@ -376,7 +376,7 @@ PRESET_SPECS.entrainement = {
 };
 
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
-/** Guetteur : trois gardes immobiles, chacun dans sa salle (on ne voit pas les corps d'une salle à l'autre). */
+/** Guetteur : trois gardes immobiles, chacun dans sa salle (on ne voit pas les corps d'une salle à l'autre), et un recoin où cacher un corps. */
 PRESET_SPECS.tuto_guetteur = {
   name: 'Entraînement · Guetteur',
   time: 900,
@@ -392,10 +392,10 @@ PRESET_SPECS.tuto_guetteur = {
     '#..........................#',
     '#.p......................p.#',
     '#..........................#',
-    '#..........................#',
+    '#......................#####',
+    '#...VV.................#...#',
     '#...VV.....................#',
-    '#...VV.....................#',
-    '#..........................#',
+    '#......................#...#',
     '#############E##############',
   ],
   paint: [
@@ -403,6 +403,8 @@ PRESET_SPECS.tuto_guetteur = {
     [9, 1, 17, 5, 2],
     [19, 1, 26, 5, 2],
     [1, 7, 26, 14, 1],
+    // Recoin où cacher le corps (voir la mission « Cacher le corps »).
+    [24, 12, 26, 14, 4],
   ],
   guards: [
     // À gauche, il regarde la porte : on arrive face à lui, pour le baratiner.
