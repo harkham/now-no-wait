@@ -135,7 +135,6 @@ export class HeistView {
   private tickerKey = '';
   private sweepRev = 0;
   private hackAcc = 0;
-  private lastVault = 0;
   private bannerTimer = 0;
   private perf = { acc: 0, n: 0 };
   /** Couches de sécurité visibles par le joueur local. */
