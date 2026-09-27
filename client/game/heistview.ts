@@ -51,7 +51,7 @@ import {
 } from '../../shared/crew';
 import { distToSegment, lerpAngle } from '../../shared/geometry';
 import type { HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap } from '../../shared/protocol';
-import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER_INFO } from '../../shared/roles';
+import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, RUNNER_INFO, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, type Skill } from '../../shared/talents';
@@ -166,6 +166,11 @@ export class HeistView {
   /** branché à la console : travaux (alarme du coffre, fichiers) et brouillage de la police */
   private consoleEl = h('div', { class: 'hud console-panel panel hidden' });
   private vanBtn = h('button', { class: 'btn primary small van-btn hidden', onclick: () => this.switchPlace() }, '🚪 Entrer dans le bâtiment');
+  /** moins de 4 joueurs : changer de poste sur place */
+  private postBar = h('div', { class: 'post-bar hidden' });
+  private postKey = '';
+  /** étiquette du rôle sous le chrono (le poste peut changer en cours de casse) */
+  private roleChip = h('div', { class: 'role-chip' });
   private panelKey = '';
   /** barre des pouvoirs, en bas au centre */
   private abilityEl = h('div', { class: 'hud ability-bar' });
@@ -284,11 +289,12 @@ export class HeistView {
         sound.tick();
       }),
     );
-    // Tab : relire son rôle à tout moment.
+    // Tab : changer de poste (moins de 4 joueurs), sinon relire son rôle à tout moment.
     const onTab = (e: KeyboardEvent) => {
       if (e.code !== 'Tab' || e.repeat || document.querySelector('.modal-back')) return;
       e.preventDefault();
-      this.showRole();
+      if (this.canSwap) this.nextPost();
+      else this.showRole();
     };
     window.addEventListener('keydown', onTab);
     this.offs.push(() => window.removeEventListener('keydown', onTab));
@@ -405,6 +411,66 @@ export class HeistView {
     return !!this.me;
   }
 
+  /** Moins de 4 joueurs, casse en cours : on peut changer de poste. */
+  private get canSwap(): boolean {
+    return !!this.info.swap && (this.isOperator || this.isRobber) && this.t >= 0 && !this.ended;
+  }
+
+  /** Poste tenu par soi, pris (par un autre, ou le Coureur depuis le van) ou libre. */
+  private postState(post: Post): 'me' | 'off' | 'free' {
+    const holder = [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.post === post);
+    return holder?.id === store.me ? 'me' : holder || (post === 'runner' && this.isOperator) ? 'off' : 'free';
+  }
+
+  /** Tab : le poste libre suivant, dans l'ordre des boutons. */
+  private nextPost() {
+    const i = POSTS.indexOf(this.myPost() ?? 'runner');
+    const post = [...POSTS.slice(i + 1), ...POSTS.slice(0, i)].find((p) => this.postState(p) === 'free');
+    if (!post) return;
+    net.send({ t: 'post', post });
+    sound.click();
+  }
+
+  /** Étiquette du rôle sous le chrono, d'après le poste et la place du moment. */
+  private updateRoleChip() {
+    const role = roleInfo(this.layers, this.isOperator, this.myPost());
+    if (role) {
+      this.roleChip.textContent = `${role.emoji} ${role.name} · voit ${role.sees}`;
+      this.roleChip.style.color = role.color;
+    }
+    return role;
+  }
+
+  /** Boutons de poste : ceux tenus par un autre joueur sont grisés ; au van, pas de Coureur. */
+  private updatePostBar(show: boolean) {
+    this.postBar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const held = new Set([...this.info.players, ...(this.info.operators ?? [])].map((p) => p.post));
+    const key = POSTS.map((p) => this.postState(p)).join();
+    if (key === this.postKey) return;
+    this.postKey = key;
+    clear(this.postBar);
+    for (const post of POSTS) {
+      const st = this.postState(post);
+      const info = POST_INFO[post];
+      this.postBar.append(
+        h(
+          'button',
+          {
+            class: 'btn small' + (st === 'me' ? ' primary' : ''),
+            disabled: st !== 'free',
+            title: st === 'me' ? `Vous êtes ${info.name}` : st === 'off' ? (held.has(post) ? `Un autre joueur est ${info.name}` : 'Le Coureur est sur le terrain : entrez d’abord') : `Devenir ${info.name}`,
+            onclick: () => {
+              net.send({ t: 'post', post });
+              sound.click();
+            },
+          },
+          `${info.emoji} ${info.name}`,
+        ),
+      );
+    }
+  }
+
   /** Entrer dans le bâtiment (depuis le van) ou y remonter (depuis le trottoir). */
   private switchPlace() {
     if (this.t < 0 || this.ended) return;
@@ -422,7 +488,7 @@ export class HeistView {
     const feed = h('div', { class: 'hud hud-feed' });
     const prompt = h('div', { class: 'prompt floating hidden' });
     const keybar = h('div', { class: 'keybar' });
-    const bottom = h('div', { class: 'hud hud-bottom' }, this.vanBtn, keybar);
+    const bottom = h('div', { class: 'hud hud-bottom' }, this.postBar, this.vanBtn, keybar);
     const banner = h('div', { class: 'banner hidden' });
     const briefCount = h('div', { class: 'brief-count' }, '');
     const brief = this.buildBriefing(briefCount);
@@ -432,11 +498,11 @@ export class HeistView {
     this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, brief, this.hint, this.escape, this.dialEl, this.sensorEl, this.radioEl, this.consoleEl);
     // Entrée en cours de casse (retour du van) : pas de nouveau briefing.
     if (this.t >= 0) brief.classList.add('hidden');
-    const role = roleInfo(this.layers, this.isOperator, this.myPost());
+    const role = this.updateRoleChip();
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(
-        h('div', { class: 'role-chip', style: { color: role.color } }, `${role.emoji} ${role.name} · voit ${role.sees}`),
-        h('button', { class: 'role-help', onclick: () => this.showRole(), 'data-tip': 'Touche Tab' }, 'ⓘ Mon rôle et mes actions'),
+        this.roleChip,
+        h('button', { class: 'role-help', onclick: () => this.showRole(), 'data-tip': this.info.swap ? undefined : 'Touche Tab' }, 'ⓘ Mon rôle et mes actions'),
       );
     if (this.opts.onLeave) {
       const b = h(
@@ -581,7 +647,7 @@ export class HeistView {
       if (this.features.radio && this.layers & LAYER.GUARDS) keys.push(line(['Appel radio'], 'Trouvez la réponse du garde dans le carnet et bluffez'));
       if (this.features.dial && this.readsSensor()) keys.push(line(['Capteur du coffre'], 'Guidez le Coureur jusqu’au pic de vibration'));
     }
-    keys.push(line([k('Tab')], 'Revoir cette fiche'));
+    keys.push(line([k('Tab')], this.info.swap ? 'Changer de poste (le suivant libre)' : 'Revoir cette fiche'));
     let close = () => {};
     close = modal(
       h(
@@ -735,6 +801,8 @@ export class HeistView {
       );
     }
     this.vanBtn.classList.toggle('hidden', !(this.isOperator && this.features.field && this.crew && t >= 0 && !this.ended));
+    this.updatePostBar(this.canSwap);
+    this.updateRoleChip();
     this.updateAbilities();
     // Le fil d'actualité se range sous le panneau des objectifs, quelle que soit sa hauteur ; la consigne, sous le chrono.
     this.hud.feed.style.top = `${obj.offsetTop + obj.offsetHeight + 10}px`;
@@ -1331,6 +1399,10 @@ export class HeistView {
       case 'switch':
         sound.whoosh();
         this.feed(ev.field ? `🚪 ${this.who(ev.id)} ${isMe ? 'entrez' : 'entre'} dans le bâtiment${this.postOf(ev.id) === 'guard' ? ' (déguisé 🎭)' : ''}` : `🚐 ${this.who(ev.id)} ${isMe ? 'remontez' : 'remonte'} dans le van`, 'info');
+        break;
+      case 'post':
+        sound.whoosh();
+        this.feed(`🔄 ${this.who(ev.id)} ${isMe ? 'devenez' : 'devient'} ${POST_INFO[ev.post].name}`, 'info');
         break;
       case 'plug':
         sound.hackDone();

@@ -119,6 +119,8 @@ export interface HeistInfo {
   crew?: boolean;
   /** entraînement : rôle en cours (indice dans TUTO_STAGES, voir shared/tutorial.ts) */
   tuto?: number;
+  /** moins de 4 joueurs : chacun peut changer de poste en cours de casse */
+  swap?: boolean;
 }
 
 export interface PSnap {
@@ -225,6 +227,7 @@ export type HeistEvent =
   | { k: 'power'; id: string; target: string; kind: string; until: number }
   | { k: 'skill'; id: string; skill: Skill; until: number }
   | { k: 'switch'; id: string; field: boolean }
+  | { k: 'post'; id: string; post: Post }
   | { k: 'plug'; id: string; on: boolean }
   | { k: 'baratin'; id: string; guard: string }
   | { k: 'unmask'; id: string }

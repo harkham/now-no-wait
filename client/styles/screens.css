@@ -2293,6 +2293,12 @@ input[type='range'] {
   pointer-events: auto;
 }
 
+.hud-bottom .post-bar {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
 .radio-panel {
   left: 50%;
   top: 96px;

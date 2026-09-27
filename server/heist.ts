@@ -57,7 +57,7 @@ import {
   type StageKey,
 } from '../shared/crew';
 import { cloneLevel } from '../shared/level';
-import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
+import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C } from '../shared/protocol';
 import { AGILE_MULT, GHOST_TIME, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, type Skill } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
@@ -120,6 +120,8 @@ export interface HeistOpts {
   features?: Features;
   /** entraînement : rôle joué (indice dans TUTO_STAGES) */
   tuto?: number;
+  /** moins de 4 joueurs : chacun peut changer de poste en cours de casse */
+  swap?: boolean;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -165,6 +167,8 @@ export class HeistInstance {
   features: Features;
   /** partie en équipe (Coureur et opérateurs) : les rôles et les mécaniques d'équipe s'appliquent */
   crew: boolean;
+  /** moins de 4 joueurs : chacun peut changer de poste en cours de casse (tous les postes comptent) */
+  swap = false;
   /** coffre à combinaison et symboles déjà composés */
   /** coffre à cadran : combinaison, nombres trouvés, position du cadran */
   combo: number[] | null = null;
@@ -235,6 +239,7 @@ export class HeistInstance {
     for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
+    this.swap = !!o.swap && this.crew;
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -243,7 +248,8 @@ export class HeistInstance {
     if (this.features.dial) this.combo = makeCombination();
     if (this.features.radio) this.radioBook = makeRadio(this.world.guards.map((g) => g.o.id));
     if (this.features.chain && this.crew) {
-      const posts = [...this.operators.values()].map((o) => o.info.post);
+      // Changement de poste possible : chaque poste a son étape, même s'il n'est pas tenu au départ.
+      const posts = this.swap ? POSTS : [...this.operators.values()].map((o) => o.info.post);
       const counts = { guards: this.world.guards.length, consoles: this.world.consoles.length, lasers: this.world.lasers.length };
       this.stages = chainStages(posts, counts);
       for (const st of this.stages) this.todo.add(st);
@@ -340,6 +346,7 @@ export class HeistInstance {
       stages: this.stages,
       crew: this.crew,
       tuto: this.tuto >= 0 ? this.tuto : undefined,
+      swap: this.swap,
     };
   }
 
@@ -432,6 +439,33 @@ export class HeistInstance {
     this.relayer();
     this.rev++;
     this.emit({ k: 'switch', id, field: !!op });
+    this.broadcastInfo();
+  }
+
+  // ── Changer de poste ──────────────────────────────────────
+  /** Moins de 4 joueurs : on prend sur place un poste qu'aucun autre joueur ne tient (au van, un poste d'opérateur). */
+  onPost(id: string, post: Post, lvl: number) {
+    if (!this.swap || !this.running() || !POSTS.includes(post)) return;
+    const op = this.operators.get(id);
+    const p = this.players.get(id);
+    const info = op?.info ?? p?.info;
+    if (!info || info.post === post) return;
+    if ([...this.players.values(), ...this.operators.values()].some((q) => q.info.id !== id && q.info.post === post)) return this.deny(id, `Un autre joueur est déjà ${POST_INFO[post].name}`);
+    if (op && post === 'runner') return this.deny(id, 'Le Coureur est sur le terrain : entrez d’abord dans le bâtiment');
+    const next = { ...info, post, lvl };
+    if (op) op.info = next;
+    else if (p) {
+      p.act = null;
+      this.unplug(p);
+      // Le déguisement va avec le poste de Guetteur : on le range, on le remet (démasqué, il le reste).
+      if (info.post === 'guard' && p.dg >= 0) this.cred[id] = Math.max(0, p.dg);
+      const cred = this.cred[id] ?? 1;
+      p.dg = post === 'guard' && cred > 0 ? cred : -1;
+      p.info = next;
+    }
+    this.relayer();
+    this.rev++;
+    this.emit({ k: 'post', id, post });
     this.broadcastInfo();
   }
 

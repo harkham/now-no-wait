@@ -5,7 +5,7 @@ import { ALARM_CUT, CHECKIN_DELAY, CHECKIN_TIME, ESCAPE_TIME, FILES_TIME, JAM_TI
 import { chainStages, crewContracts, radioAnswer } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
-import { postLayers, RUNNER, type Post } from '../shared/roles';
+import { LAYER, postLayers, RUNNER, type Post } from '../shared/roles';
 import { ARREST_FEE, scoreHeist } from '../shared/scoring';
 import { HeistInstance } from '../server/heist';
 
@@ -24,7 +24,7 @@ function withClock(fn: () => void) {
 const NAMES: Record<Post, string> = { runner: 'run', guard: 'gu', hacker: 'ha', tech: 'te' };
 
 /** Musée, casse en chaîne : le Coureur entre, les autres postes demandés sont au van. */
-function heist(posts: Post[] = ['guard', 'hacker', 'tech']) {
+function heist(posts: Post[] = ['guard', 'hacker', 'tech'], swap = false) {
   const events: HeistEvent[] = [];
   const level = presetLevel('musee');
   const info = (post: Post, i: number): HeistPlayerInfo => ({ id: NAMES[post], name: NAMES[post], look: i, team: 0, post });
@@ -41,6 +41,7 @@ function heist(posts: Post[] = ['guard', 'hacker', 'tech']) {
     layers: { ...postLayers(posts.map((post) => ({ id: NAMES[post], post }))), run: RUNNER },
     features: levelFeatures('preset:musee', level),
     version: 0,
+    swap,
     send: (_ids: string[], m: S2C) => {
       if (m.t === 'hev') events.push(m.ev);
     },
@@ -304,4 +305,46 @@ test('clé du coffre : un garde tiré au hasard ; les autres n’ont rien sur eu
     knockOut('gu', other);
     assert.ok(!h.items.some((i) => i.k === 'vaultkey'), 'pas de clé sur lui');
     assert.ok(events.some((e) => e.k === 'takedown' && !e.key));
+  }));
+
+test('changement de poste (moins de 4) : tous les postes ont leur étape, on prend sur place un poste libre', () =>
+  withClock(() => {
+    const { h, at, advance, events } = heist(['guard'], true);
+    assert.deepEqual([...h.todo], ['service', 'alarm', 'key'], 'étapes de tous les postes, même non tenus');
+    assert.ok(h.info('operator').swap);
+    // Au van : le Guetteur devient Hacker et voit les caméras.
+    h.onPost('gu', 'hacker', 0);
+    assert.equal(h.operators.get('gu')!.info.post, 'hacker');
+    assert.ok(h.layers.gu & LAYER.CAMERAS);
+    assert.ok(events.some((e) => e.k === 'post' && e.id === 'gu' && e.post === 'hacker'));
+    // Poste tenu par un autre, ou Coureur depuis le van : refusé.
+    h.onPost('run', 'hacker', 0);
+    assert.equal(h.players.get('run')!.info.post, 'runner');
+    h.onPost('gu', 'runner', 0);
+    assert.equal(h.operators.get('gu')!.info.post, 'hacker');
+    // Sur le terrain : le Coureur devient Technicien et crochète la porte de service.
+    h.onPost('run', 'tech', 0);
+    assert.equal(h.players.get('run')!.info.post, 'tech');
+    at('run', '@service');
+    h.onAct('run', '@service');
+    advance(SERVICE_PICK + 0.2);
+    assert.equal(h.dyn.sealed, false);
+    // Plus de Coureur : l'opérateur, une fois entré, peut le devenir.
+    h.onSwitch('gu');
+    h.onPost('gu', 'runner', 0);
+    assert.equal(h.players.get('gu')!.info.post, 'runner');
+  }));
+
+test('changement de poste : le déguisement se range et se remet ; à 4, impossible', () =>
+  withClock(() => {
+    const { h, enter } = heist(['guard'], true);
+    const gu = enter('gu');
+    assert.ok(gu.dg > 0, 'déguisé');
+    h.onPost('gu', 'hacker', 0);
+    assert.equal(gu.dg, -1);
+    h.onPost('gu', 'guard', 0);
+    assert.ok(gu.dg > 0, 'redéguisé');
+    const four = heist().h;
+    four.onPost('gu', 'hacker', 0);
+    assert.equal(four.operators.get('gu')!.info.post, 'guard');
   }));
