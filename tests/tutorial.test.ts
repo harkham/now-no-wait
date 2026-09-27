@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, CHECKIN_DELAY, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, CHECKIN_DELAY, CHECKIN_TIME, CONSOLE_COOLDOWN, CUT_TIME, FILES_TIME, SERVICE_PICK, TAKEDOWN_TIME, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
 import { radioAnswer } from '../shared/crew';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
@@ -125,6 +125,10 @@ test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, cacher
     assert.ok(h.operators.has('me'), 'remonté dans le van');
     advance(0.2);
     assert.ok(h.checkin, 'la centrale appelle');
+    // Pas de chrono : la centrale attend, le temps de lire le carnet de codes.
+    advance(CHECKIN_TIME * 3);
+    assert.ok(h.checkin, 'la centrale attend la réponse');
+    assert.equal(h.dyn.alarms.length, 0);
     // Mauvaise réponse : elle rappelle un peu plus tard.
     h.onRadio('me', 'n’importe quoi', true);
     advance(5.5);

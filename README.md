@@ -82,7 +82,7 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
 - **Assommer** : c'est le métier du Guetteur : dans le dos d'un garde, il l'assomme ; son corps se porte et se cache. Si un autre garde le voit, le casse est raté.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
-- **Moins de 4 joueurs** : chacun peut changer de poste en plein casse, sur place, avec la touche `Tab` (poste libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). En changeant de poste, le Coureur lâche l'objet de valeur qu'il porte. Chacun ne voit et ne neutralise que ce que surveille son poste, et toutes les étapes du casse en chaîne sont au programme.
+- **Moins de 4 joueurs** : chacun peut changer de poste en plein casse, **depuis le van uniquement**, avec la touche `Tab` (poste libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). Pour remonter au van, il faut être sur le trottoir, les mains vides. Chacun ne voit et ne neutralise que ce que surveille son poste, et toutes les étapes du casse en chaîne sont au programme.
 
 ### Le casse en chaîne
 
@@ -93,7 +93,7 @@ Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe 
 3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, le Coureur la ramasse.
 4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
 
-Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur au van doit répondre à sa place avec le carnet de codes, sinon les gardes sont en alerte (en Expert, le casse est raté). Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
+Pendant ce temps, les autres couvrent. Un garde assommé ne répond plus : 20 s plus tard, la centrale l'appelle pour son pointage et le Guetteur doit répondre à sa place avec le carnet de codes (où qu'il soit : il l'a sur lui), sinon les gardes sont en alerte (en Expert, le casse est raté). Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
 
 **Contrats** : chaque opérateur a un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), copier les fichiers du serveur à la console (Hacker), couper 2 lasers à la pince (Technicien).
 

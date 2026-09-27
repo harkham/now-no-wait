@@ -448,7 +448,8 @@ export class HeistInstance {
       const p = this.players.get(id);
       if (!p || !p.info.post) return;
       if (p.st !== 0 || p.carry || !this.world.isOutside(p.x, p.y)) return this.deny(p, 'Revenez sur le trottoir, les mains vides, pour remonter dans le van');
-      if (p.dg >= 0 || this.cred[id] !== undefined) this.cred[id] = Math.max(0, p.dg);
+      // Crédibilité du Leurre gardée pour sa prochaine sortie (démasqué : zéro) ; un autre poste n'y touche pas.
+      if (p.info.post === 'guard' && (p.dg >= 0 || this.cred[id] !== undefined)) this.cred[id] = Math.max(0, p.dg);
       p.plug = '';
       p.act = null;
       this.players.delete(id);
@@ -461,27 +462,14 @@ export class HeistInstance {
   }
 
   // ── Changer de poste ──────────────────────────────────────
-  /** Moins de 4 joueurs : on prend sur place un poste qu'aucun autre joueur ne tient (au van, un poste d'opérateur). */
+  /** Moins de 4 joueurs : au van seulement, on prend un poste qu'aucun autre joueur ne tient. */
   onPost(id: string, post: Post, lvl: number) {
     if (!this.swap || !this.running() || !POSTS.includes(post)) return;
     const op = this.operators.get(id);
-    const p = this.players.get(id);
-    const info = op?.info ?? p?.info;
-    if (!info || info.post === post) return;
+    if (!op) return this.players.has(id) ? this.deny(id, 'Remontez dans le van pour changer de poste') : undefined;
+    if (op.info.post === post) return;
     if ([...this.players.values(), ...this.operators.values()].some((q) => q.info.id !== id && q.info.post === post)) return this.deny(id, `Un autre joueur est déjà ${POST_INFO[post].name}`);
-    const next = { ...info, post, lvl };
-    if (op) op.info = next;
-    else if (p) {
-      p.act = null;
-      this.unplug(p);
-      // Les objets de valeur, c'est le Coureur : en changeant de poste, on lâche celui qu'on porte.
-      if (this.items.find((i) => i.id === p.carry)?.k === 'valuable') this.dropCarry(p);
-      // Le déguisement va avec le poste de Guetteur : on le range, on le remet (démasqué, il le reste).
-      if (info.post === 'guard' && p.dg >= 0) this.cred[id] = Math.max(0, p.dg);
-      const cred = this.cred[id] ?? 1;
-      p.dg = post === 'guard' && cred > 0 ? cred : -1;
-      p.info = next;
-    }
+    op.info = { ...op.info, post, lvl };
     this.relayer();
     this.rev++;
     this.emit({ k: 'post', id, post });
@@ -582,36 +570,45 @@ export class HeistInstance {
     return opts.sort(() => Math.random() - 0.5);
   }
 
-  /** Réponse du van : à l'appel d'un garde (interpellation) ou au pointage d'un garde assommé. */
+  /** Réponse radio : à l'appel d'un garde (interpellation, depuis le van) ou au pointage d'un garde assommé. */
   onRadio(id: string, answer: string, checkin = false) {
-    if (!this.radioOps().includes(id)) return;
     if (checkin) {
-      if (this.checkin) this.endCheckin(answer === this.checkin.answer, id);
+      if (this.checkin && this.checkinOps().includes(id)) this.endCheckin(answer === this.checkin.answer, id);
       return;
     }
+    if (!this.radioOps().includes(id)) return;
     const rc = this.radioCall;
     if (!rc) return;
     this.endRadio(answer === rc.answer, id);
   }
 
   // ── Pointage radio ────────────────────────────────────────
-  /** La centrale appelle un garde assommé : le Guetteur au van doit répondre à sa place. */
+  /** Qui répond au pointage : le Guetteur, où qu'il soit (il a le carnet sur lui) ; sans Guetteur libre, un opérateur au van. */
+  private checkinOps(): string[] {
+    const free = [...this.operators.values(), ...[...this.players.values()].filter((p) => p.st === 0)];
+    const guard = free.find((q) => q.info.post === 'guard');
+    return guard ? [guard.info.id] : this.radioOps();
+  }
+
+  /** La centrale appelle un garde assommé : le Guetteur doit répondre à sa place. */
   private updateCheckin(t: number) {
     if (this.checkin && t >= this.checkin.until) this.endCheckin(false, '');
     if (this.checkin || this.radioCall || !this.checkins.length || this.checkins[0].at > t) return;
     // Entraînement : la centrale attend que le Guetteur soit remonté au van.
     if (this.tuto >= 0 && !this.radioOps().length) return;
     const { guard } = this.checkins.shift()!;
-    // Personne au van pour répondre : la centrale s'inquiète aussitôt.
-    if (!this.radioOps().length) {
+    // Personne pour répondre : la centrale s'inquiète aussitôt.
+    if (!this.checkinOps().length) {
       this.addAlarm(t);
       this.emit({ k: 'checkinend', guard, by: '', ok: false });
       this.fail('checkin');
       return;
     }
     const answer = radioAnswer(this.radioBook!, guard);
-    this.checkin = { guard, until: t + CHECKIN_TIME, answer, opts: this.radioOpts(answer) };
-    this.emit({ k: 'checkin', guard, until: t + CHECKIN_TIME });
+    // Entraînement : pas de chrono, le temps de lire le carnet de codes.
+    const until = this.tuto >= 0 ? FOREVER : t + CHECKIN_TIME;
+    this.checkin = { guard, until, answer, opts: this.radioOpts(answer) };
+    this.emit({ k: 'checkin', guard, until });
   }
 
   private endCheckin(ok: boolean, by: string) {

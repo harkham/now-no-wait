@@ -68,7 +68,7 @@ import { PLAYER_ACCENTS } from '../render/theme';
 import { store } from '../store';
 import { avatar, icon } from '../ui/common';
 import { clear, h, modal, toast } from '../ui/dom';
-import { Keys } from './input';
+import { isTyping, Keys } from './input';
 
 interface Local {
   x: number;
@@ -172,8 +172,8 @@ export class HeistView {
   private radioEl = h('div', { class: 'hud radio-panel panel hidden' });
   /** branché à la console : travaux (alarme du coffre, fichiers) et brouillage de la police */
   private consoleEl = h('div', { class: 'hud console-panel panel hidden' });
-  private vanBtn = h('button', { class: 'btn primary small van-btn hidden', onclick: () => this.switchPlace() }, '🚪 Sortir du van');
-  /** moins de 4 joueurs : changer de poste sur place */
+  private vanBtn = h('button', { class: 'btn primary small van-btn hidden', onclick: () => this.switchPlace() }, '🚪 Sortir du van', h('kbd', null, 'E'));
+  /** moins de 4 joueurs : changer de poste au van */
   private postBar = h('div', { class: 'post-bar hidden' });
   private postKey = '';
   /** étiquette du rôle sous le chrono (le poste peut changer en cours de casse) */
@@ -303,6 +303,13 @@ export class HeistView {
     };
     window.addEventListener('keydown', onTab);
     this.offs.push(() => window.removeEventListener('keydown', onTab));
+    // Au van : E pour sortir dans le bâtiment, comme le bouton.
+    const onExit = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyE' || e.repeat || !this.canExitVan || isTyping(e) || document.querySelector('.modal-back')) return;
+      this.switchPlace();
+    };
+    window.addEventListener('keydown', onExit);
+    this.offs.push(() => window.removeEventListener('keydown', onExit));
     this.raf = requestAnimationFrame(() => this.frame());
     (window as unknown as { __heist: HeistView }).__heist = this;
   }
@@ -337,6 +344,13 @@ export class HeistView {
   private get answersRadio(): boolean {
     if (!this.isOperator || !(this.layers & LAYER.GUARDS)) return false;
     return this.myPost() === 'guard' || !(this.info.operators ?? []).some((o) => o.post === 'guard');
+  }
+
+  /** Pointage : le Guetteur répond où qu'il soit ; sans Guetteur libre, comme à l'appel radio (voir checkinOps côté serveur). */
+  private get answersCheckin(): boolean {
+    const free = (id: string) => (this.info.operators ?? []).some((o) => o.id === id) || this.snap?.p.find((p) => p.id === id)?.st === 0;
+    const guard = [...(this.info.operators ?? []), ...this.info.players].find((p) => p.post === 'guard' && free(p.id));
+    return guard ? guard.id === store.me : this.answersRadio;
   }
 
   /** Au van, en équipe : on regarde l'écran du scanner (vision réduite autour des coéquipiers). */
@@ -431,9 +445,14 @@ export class HeistView {
     return !!this.me;
   }
 
-  /** Moins de 4 joueurs, casse en cours : on peut changer de poste. */
+  /** Au van, casse en cours : on peut sortir dans le bâtiment (bouton ou E). */
+  private get canExitVan(): boolean {
+    return this.isOperator && this.features.field && this.crew && this.t >= 0 && !this.ended;
+  }
+
+  /** Moins de 4 joueurs, casse en cours, au van : on peut changer de poste. */
   private get canSwap(): boolean {
-    return !!this.info.swap && (this.isOperator || this.isRobber) && this.t >= 0 && !this.ended;
+    return !!this.info.swap && this.isOperator && this.t >= 0 && !this.ended;
   }
 
   /** Poste tenu par soi, pris par un autre joueur, ou libre. */
@@ -498,7 +517,10 @@ export class HeistView {
   }
 
   // ── Poste de commande du van ──────────────────────────────
-  /** Habillage du van : écran cathodique, cadre, tableau de bord à voyants et télémétrie qui défile. */
+  /**
+   * Habillage du van : l'écran cathodique est monté dans la caisse du camion (plafond à plafonnier,
+   * parois de tôle ondulée, désodorisant qui se balance), posé sur un établi (tableau de bord, tasse de café).
+   */
   private buildCockpit(): HTMLElement {
     const leds = (colors: string[]) => h('div', { class: 'vc-leds' }, ...colors.map((c, i) => h('span', { class: `led ${c}`, style: { animationDelay: `${((i * 0.73) % 2.3).toFixed(2)}s` } })));
     return h(
@@ -506,14 +528,24 @@ export class HeistView {
       { class: 'van-cockpit' },
       h('div', { class: 'vc-crt' }),
       h('div', { class: 'vc-frame' }, h('span', { class: 'vc-c tl' }), h('span', { class: 'vc-c tr' }), h('span', { class: 'vc-c bl' }), h('span', { class: 'vc-c br' })),
+      h('div', { class: 'vc-wall l' }),
+      h('div', { class: 'vc-wall r' }),
+      h('div', { class: 'vc-ceiling' }, h('span', { class: 'vc-dome' })),
+      h('div', { class: 'vc-glow' }),
+      h('div', { class: 'vc-tree' }, h('span', { class: 'cord' }), h('span', { class: 'leaf' })),
       h(
         'div',
-        { class: 'vc-dash' },
-        leds(['g', 'g', 'a', 'g', 'r']),
-        h('div', { class: 'vc-rec' }, h('span', { class: 'dot' }), 'LIAISON'),
-        h('div', { class: 'vc-screen' }, this.ticker),
-        h('div', { class: 'vc-bars' }, h('span'), h('span'), h('span'), h('span')),
-        leds(['a', 'g', 'g', 'r', 'g', 'a']),
+        { class: 'vc-desk' },
+        h(
+          'div',
+          { class: 'vc-dash' },
+          leds(['g', 'g', 'a', 'g', 'r']),
+          h('div', { class: 'vc-rec' }, h('span', { class: 'dot' }), 'LIAISON'),
+          h('div', { class: 'vc-screen' }, this.ticker),
+          h('div', { class: 'vc-bars' }, h('span'), h('span'), h('span'), h('span')),
+          leds(['a', 'g', 'g', 'r', 'g', 'a']),
+        ),
+        h('div', { class: 'vc-mug' }, h('span', { class: 'steam' }), h('span', { class: 'steam' })),
       ),
     );
   }
@@ -609,7 +641,7 @@ export class HeistView {
       if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète.');
       if (st.includes('alarm')) lines.push('📡 Coffre sous alarme : le Hacker la coupe à la console (et brouille la police pendant la fuite).');
       if (st.includes('key')) lines.push('👁 Clé du coffre sur un garde 🔑, mais lequel ? Le Guetteur déguisé fait les poches… ou l’assomme : la clé tombe par terre.');
-      if (f.radio) lines.push('📻 Garde assommé = pointage radio 20 s plus tard : le Guetteur au van répond à sa place.');
+      if (f.radio) lines.push('📻 Garde assommé = pointage radio 20 s plus tard : le Guetteur répond à sa place, où qu’il soit.');
       lines.push(`🚐 Tout le monde dehors avant le départ du van : ${fmtMoney(ARREST_FEE)} par complice abandonné.`);
     }
     if (!lines.length) return null;
@@ -692,11 +724,12 @@ export class HeistView {
     } else {
       keys.push(line(['Clic sur un écho ou un dispositif'], 'Utiliser votre pouvoir (puis recharge)'));
       keys.push(line(['Clic ailleurs'], 'Signaler un endroit à l’équipe'));
-      if (this.features.field) keys.push(line(['Bouton « Sortir du van »'], 'Rejoindre le bâtiment (vous perdez la vue du van)'));
+      if (this.features.field) keys.push(line([k('E'), ' ou « Sortir du van »'], 'Rejoindre le bâtiment (vous perdez la vue du van)'));
       if (this.features.radio && this.layers & LAYER.GUARDS) keys.push(line(['Appel radio'], 'Trouvez la réponse du garde dans le carnet et bluffez'));
       if (this.features.dial && this.readsSensor()) keys.push(line(['Capteur du coffre'], 'Guidez le Coureur jusqu’au pic de vibration'));
     }
-    keys.push(line([k('Tab')], this.info.swap ? 'Changer de poste (le suivant libre)' : 'Revoir cette fiche'));
+    keys.push(line([k('Tab')], this.canSwap ? 'Changer de poste (le suivant libre)' : 'Revoir cette fiche'));
+    if (this.info.swap && !this.canSwap) keys.push(line(['Au van'], 'Changer de poste (Tab ou boutons en bas à gauche)'));
     let close = () => {};
     close = modal(
       h(
@@ -803,7 +836,7 @@ export class HeistView {
     clear(obj);
     // Changement de poste : sans Coureur, personne ne ramasse la clé du coffre ni les objets de valeur.
     if (this.info.swap && ![...this.info.players, ...(this.info.operators ?? [])].some((p) => p.post === 'runner'))
-      obj.append(h('div', { class: 'obj-warn' }, '⚠ Personne n’est Coureur : lui seul ramasse la clé du coffre et vole les objets de valeur. Prenez le poste (Tab) !'));
+      obj.append(h('div', { class: 'obj-warn' }, '⚠ Personne n’est Coureur : lui seul ramasse la clé du coffre et vole les objets de valeur. Prenez le poste au van (Tab) !'));
     // Entraînement : les missions du rôle remplacent les objectifs du casse.
     if (this.tuto) this.appendTuto(obj, s);
     else {
@@ -864,7 +897,7 @@ export class HeistView {
         h('span', null, 'Clic ailleurs', ' Signaler au Coureur'),
       );
     }
-    this.vanBtn.classList.toggle('hidden', !(this.isOperator && this.features.field && this.crew && t >= 0 && !this.ended));
+    this.vanBtn.classList.toggle('hidden', !this.canExitVan);
     this.updatePostBar(this.canSwap);
     this.updateRoleChip();
     this.updateAbilities();
@@ -889,7 +922,7 @@ export class HeistView {
     const rc = s?.radio ?? null;
     // Pointage d'un garde assommé : seulement quand aucun garde n'appelle la centrale.
     const ci = rc ? null : (s?.checkin ?? null);
-    const radioOp = !!(rc || ci) && this.answersRadio;
+    const radioOp = rc ? this.answersRadio : !!ci && this.answersCheckin;
     const selfSensor = showDial && this.readsSensor();
     const key = [showDial, showSensor, selfSensor, dl?.n, rc?.id, rc?.guard, ci?.guard, radioOp].join('|');
     if (key !== this.panelKey) {
@@ -956,11 +989,12 @@ export class HeistView {
             h('li', null, 'Ce garde est assommé : il ne répondra pas. Répondez à sa place !'),
             h('li', null, h('b', null, call.split(' ')[0]), ' : cherchez ce nom dans le carnet de codes et cliquez sa phrase.'),
           ),
-          h('div', { class: 'radio-bar' }, h('span')),
+          // Entraînement : pas de chrono, la centrale attend la réponse.
+          ...(this.tuto ? [] : [h('div', { class: 'radio-bar' }, h('span'))]),
           h('div', { class: 'radio-book' }, h('div', { class: 'kicker' }, '📒 Carnet de codes : nom du garde → phrase à répondre'), ...book.map(([sign, ans]) => h('div', null, h('b', null, sign), ` → ${ans}`))),
           h('div', { class: 'kicker radio-answer' }, 'Votre réponse à la radio'),
           h('div', { class: 'radio-opts' }, ...ci.opts.map((o) => h('button', { class: 'btn small', onclick: () => (net.send({ t: 'radio', answer: o, checkin: true }), sound.click()) }, `« ${o} »`))),
-          h('div', { class: 'muted small' }, this.info.expert ? 'Mauvaise phrase ou pas de réponse à temps : le casse est raté.' : 'Mauvaise phrase ou pas de réponse à temps : les gardes sont en alerte.'),
+          h('div', { class: 'muted small' }, this.tuto ? 'Prenez votre temps : à l’entraînement, la centrale attend votre réponse.' : this.info.expert ? 'Mauvaise phrase ou pas de réponse à temps : le casse est raté.' : 'Mauvaise phrase ou pas de réponse à temps : les gardes sont en alerte.'),
         );
       }
     }
@@ -1073,7 +1107,7 @@ export class HeistView {
     const items: [boolean, string, string][] = [];
     // Étapes du casse confiées à ce poste
     const how: Record<string, string> = {
-      service: inside ? 'Maintenez E devant la porte d’entrée.' : 'Cliquez « Sortir du van », puis maintenez E devant la porte.',
+      service: inside ? 'Maintenez E devant la porte d’entrée.' : 'Sortez du van (E), puis maintenez E devant la porte.',
       alarm: inside ? 'Branchez-vous à la console (E), puis « Couper l’alarme du coffre ».' : 'Entrez, rejoignez la console du local technique et branchez-vous (E).',
       key: inside ? 'Un garde l’a, mais lequel ? Baratinez-les jusqu’au bout (poches) ou assommez-les : la clé tombe par terre, et seul le Coureur peut la ramasser.' : 'Entrez déguisé : un des gardes a la clé, à vous de trouver lequel.',
     };
@@ -1592,7 +1626,7 @@ export class HeistView {
       case 'checkin': {
         sound.alarm();
         const call = this.info.radio?.calls[ev.guard] ?? '?';
-        if (!this.answersRadio) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! Le Guetteur au van doit répondre.`, '#ffd166', 2600);
+        if (!this.answersCheckin) this.banner('📻 POINTAGE', `La centrale appelle ${call} — un garde assommé ! Le Guetteur doit répondre.`, '#ffd166', 2600);
         this.feed(`📻 La centrale appelle ${call} pour son pointage…`, 'bad');
         break;
       }

@@ -292,7 +292,7 @@ export class Room {
         this.broadcastRoom();
         return;
       case 'post': {
-        // En plein casse : changement de poste sur place (moins de 4 joueurs).
+        // En plein casse : changement de poste au van (moins de 4 joueurs).
         if (this.phase === 'heist' && POSTS.includes(m.post)) return this.heist?.onPost(p.id, m.post, p.progress.talents[m.post]);
         if (this.kind !== 'game' || this.phase !== 'lobby' || !POSTS.includes(m.post)) return;
         // Un seul Coureur : prendre sa place échange les postes.

@@ -107,7 +107,7 @@ export function showRules() {
         { class: 'rules-steps' },
         ...ROLE_LIST.map((r, i) => step(String(i + 1), `${r.emoji} ${r.name}`, `Voit ${r.sees}. ${r.perk} Recharge : ${POWER_COOLDOWN} s.`)),
       ),
-      h('p', null, 'Chacun choisit son poste au salon. À moins de 4, chacun ne voit que la couche de son poste, mais peut changer de poste en plein casse (Tab) pour surveiller ce qui manque. Seul, vous voyez tout. Chaque casse rapporte de l’argent pour monter vos postes dans l’arbre de talents ; certains bâtiments exigent des spécialistes.'),
+      h('p', null, 'Chacun choisit son poste au salon. À moins de 4, chacun ne voit que la couche de son poste, mais peut changer de poste en plein casse, depuis le van (Tab), pour surveiller ce qui manque. Seul, vous voyez tout. Chaque casse rapporte de l’argent pour monter vos postes dans l’arbre de talents ; certains bâtiments exigent des spécialistes.'),
       h('h3', null, 'L’Atelier'),
       h(
         'p',

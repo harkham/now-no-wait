@@ -39,7 +39,7 @@ export const TUTO_STAGES: TutoStage[] = [
     outro: 'En vrai casse, restez au van tant que le 🏃 Coureur a besoin de vos yeux : la radio n’attend pas !',
     missions: [
       { text: 'Retourner un garde depuis le van', how: 'Cliquez sur l’écho d’un garde (point jaune du scanner) : il se retourne 3 s. Parfait pour laisser passer le 🏃 Coureur.', done: (e) => e.k === 'power' && e.kind === 'guard' },
-      { text: 'Descendre du van', how: 'Bouton « Sortir du van », en bas de l’écran, puis ZQSD ou les flèches pour vous déplacer. Vous entrez déguisé 🎭.', done: (e) => e.k === 'switch' && e.field },
+      { text: 'Descendre du van', how: 'E (ou le bouton « Sortir du van », en bas de l’écran), puis ZQSD ou les flèches pour vous déplacer. Vous entrez déguisé 🎭.', done: (e) => e.k === 'switch' && e.field },
       { text: 'Baratiner un garde jusqu’au bout', how: 'Salle de gauche : ce garde regarde la porte. Face à lui, maintenez E sans bouger : vous lui faites les poches.', done: (e) => e.k === 'pocket' },
       { text: 'Assommer un garde', how: 'Salles du milieu ou de droite : ces gardes tournent le dos à la porte. Dans leur dos, maintenez E.', done: (e) => e.k === 'takedown' },
       { text: 'Cacher le corps', how: 'E sur le corps pour le porter, G pour le lâcher. Ici, aucun autre garde ne peut le voir.', done: (e) => e.k === 'dropped' && e.item.startsWith('body:') },
@@ -52,7 +52,7 @@ export const TUTO_STAGES: TutoStage[] = [
     level: 'tuto_hacker',
     outro: 'En vrai casse, gardez un œil sur la fuite : branché, « Brouiller » retarde la police de 10 s.',
     missions: [
-      { text: 'Descendre du van', how: 'Bouton « Sortir du van », en bas de l’écran, puis ZQSD ou les flèches pour vous déplacer. Une caméra surveille le terminal, au fond du hall à droite : n’en approchez pas pour l’instant.', done: (e) => e.k === 'switch' && e.field },
+      { text: 'Descendre du van', how: 'E (ou le bouton « Sortir du van », en bas de l’écran), puis ZQSD ou les flèches pour vous déplacer. Une caméra surveille le terminal, au fond du hall à droite : n’en approchez pas pour l’instant.', done: (e) => e.k === 'switch' && e.field },
       { text: 'Se brancher à la console', how: 'Local technique à gauche du hall : face à la console, appuyez sur E.', done: (e) => e.k === 'plug' && e.on },
       { text: 'Couper l’alarme du coffre', how: 'Panneau de la console : « Couper l’alarme du coffre ». Restez branché jusqu’au bout.', done: (e) => e.k === 'stage' && e.stage === 'alarm' },
       { text: 'Couper une caméra', how: 'Toujours branché : touche 1 (ou sa case en bas), puis clic sur la caméra du terminal. Elle s’éteint 5 s… trop peu pour courir jusqu’au terminal.', done: (e) => (e.k === 'power' && e.kind === 'camera') || e.k === 'destroy' },
@@ -68,7 +68,7 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       { text: 'Couper le laser depuis le van', how: 'Cliquez sur le laser rouge qui barre le hall : coupé 5 s.', done: (e) => e.k === 'power' && e.kind === 'laser' },
       { text: 'Ouvrir la grille depuis le van', how: 'Pouvoir rechargé ? Cliquez sur la grille, en haut : ouverte 5 s.', done: (e) => e.k === 'power' && e.kind === 'gate' },
-      { text: 'Descendre du van', how: 'Bouton « Sortir du van », en bas de l’écran, puis ZQSD ou les flèches pour vous déplacer.', done: (e) => e.k === 'switch' && e.field },
+      { text: 'Descendre du van', how: 'E (ou le bouton « Sortir du van », en bas de l’écran), puis ZQSD ou les flèches pour vous déplacer.', done: (e) => e.k === 'switch' && e.field },
       { text: 'Crocheter la porte de service', how: 'Devant la porte d’entrée, maintenez E (4 s). Vous seul pouvez l’ouvrir.', done: (e) => e.k === 'stage' && e.stage === 'service' },
       { text: 'Couper le laser à la pince', how: 'Ne le touchez pas ! Approchez-vous d’un bout du laser, contre le mur, et maintenez E. Coupé pour de bon… mais une seule fois par casse : choisissez bien votre laser.', done: (e) => e.k === 'cut' },
       { text: 'Tirer le levier', how: 'En haut à gauche du hall, contre le mur : E. La grille s’ouvre tant que le levier est baissé.', done: (e) => e.k === 'lever' },

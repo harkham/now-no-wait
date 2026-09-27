@@ -214,13 +214,29 @@ test('clé du coffre : assommer son porteur la fait tomber par terre ; la centra
     const c = h.snapshot().checkin!;
     assert.equal(c.guard, h.keyGuard);
     const alarms = h.dyn.alarms.length;
-    // Le Guetteur est entré : un opérateur resté au van répond à sa place. Réponse à l'appel d'un garde (pas au pointage) : ignorée.
-    h.onRadio('ha', radioAnswer(h.radioBook!, h.keyGuard));
-    assert.ok(h.checkin, 'pointage toujours en cours');
+    // Le Guetteur répond, même dans le bâtiment (il a le carnet sur lui) ; pas un autre opérateur. Réponse à l'appel d'un garde (pas au pointage) : ignorée.
     h.onRadio('ha', radioAnswer(h.radioBook!, h.keyGuard), true);
+    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard));
+    assert.ok(h.checkin, 'pointage toujours en cours');
+    h.onRadio('gu', radioAnswer(h.radioBook!, h.keyGuard), true);
     assert.equal(h.checkin, null);
-    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'ha'));
+    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
     assert.equal(h.dyn.alarms.length, alarms, 'bonne réponse : pas d’alarme');
+  }));
+
+test('pointage à deux : Coureur et Guetteur dans le bâtiment, le Guetteur répond sur place', () =>
+  withClock(() => {
+    const { h, advance, knockOut, events } = heist(['guard'], true);
+    const other = h.world.guards.find((g) => g.o.id !== h.keyGuard)!.o.id;
+    knockOut('gu', other);
+    assert.equal(h.operators.size, 0, 'personne au van');
+    h.items.find((i) => i.id === 'body:' + other)!.x = 1.5;
+    h.items.find((i) => i.id === 'body:' + other)!.y = 1.5;
+    advance(CHECKIN_DELAY + 0.2);
+    assert.ok(h.checkin, 'la centrale appelle, au lieu de conclure aussitôt à l’absence de réponse');
+    assert.ok(events.some((e) => e.k === 'checkin'));
+    h.onRadio('gu', radioAnswer(h.radioBook!, other), true);
+    assert.ok(events.some((e) => e.k === 'checkinend' && e.ok && e.by === 'gu'));
   }));
 
 test('pointage : sans réponse à temps, alarme', () =>
@@ -307,7 +323,7 @@ test('clé du coffre : un garde tiré au hasard ; les autres n’ont rien sur eu
     assert.ok(events.some((e) => e.k === 'takedown' && !e.key));
   }));
 
-test('changement de poste (moins de 4) : tous les postes ont leur étape, on prend sur place un poste libre', () =>
+test('changement de poste (moins de 4) : tous les postes ont leur étape, on prend au van un poste libre', () =>
   withClock(() => {
     const { h, at, advance, events } = heist(['guard'], true);
     assert.deepEqual([...h.todo], ['service', 'alarm', 'key'], 'étapes de tous les postes, même non tenus');
@@ -322,28 +338,36 @@ test('changement de poste (moins de 4) : tous les postes ont leur étape, on pre
     assert.equal(h.players.get('run')!.info.post, 'runner');
     h.onPost('gu', 'runner', 0);
     assert.equal(h.operators.get('gu')!.info.post, 'hacker');
-    // Sur le terrain : le Coureur devient Technicien et crochète la porte de service.
+    // Dans le bâtiment : refusé, il faut remonter au van.
     h.onPost('run', 'tech', 0);
+    assert.equal(h.players.get('run')!.info.post, 'runner');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'));
+    // Au van : le Coureur devient Technicien, ressort et crochète la porte de service.
+    h.onSwitch('run');
+    h.onPost('run', 'tech', 0);
+    h.onSwitch('run');
     assert.equal(h.players.get('run')!.info.post, 'tech');
     at('run', '@service');
     h.onAct('run', '@service');
     advance(SERVICE_PICK + 0.2);
     assert.equal(h.dyn.sealed, false);
-    // Plus de Coureur : l'opérateur, une fois entré, peut le devenir.
-    h.onSwitch('gu');
+    // Plus de Coureur : l'opérateur, au van, peut le devenir.
     h.onPost('gu', 'runner', 0);
-    assert.equal(h.players.get('gu')!.info.post, 'runner');
+    assert.equal(h.operators.get('gu')!.info.post, 'runner');
   }));
 
-test('changement de poste : le déguisement se range et se remet ; à 4, impossible', () =>
+test('changement de poste : au van seulement ; le déguisement va avec le poste de Guetteur ; à 4, impossible', () =>
   withClock(() => {
     const { h, enter } = heist(['guard'], true);
-    const gu = enter('gu');
-    assert.ok(gu.dg > 0, 'déguisé');
+    assert.ok(enter('gu').dg > 0, 'déguisé');
     h.onPost('gu', 'hacker', 0);
-    assert.equal(gu.dg, -1);
+    assert.equal(h.players.get('gu')!.info.post, 'guard', 'dans le bâtiment : refusé');
+    h.onSwitch('gu');
+    h.onPost('gu', 'hacker', 0);
+    assert.equal(enter('gu').dg, -1, 'Hacker : pas de déguisement');
+    h.onSwitch('gu');
     h.onPost('gu', 'guard', 0);
-    assert.ok(gu.dg > 0, 'redéguisé');
+    assert.ok(enter('gu').dg > 0, 'redéguisé');
     const four = heist().h;
     four.onPost('gu', 'hacker', 0);
     assert.equal(four.operators.get('gu')!.info.post, 'guard');
@@ -371,7 +395,7 @@ test('le Coureur remonte au van depuis le trottoir ; il y surveille les gardes',
     assert.ok(h.players.has('run'), 'ressorti');
   }));
 
-test('objets de valeur : seul le Coureur les vole ; en changeant de poste, il lâche le sien', () =>
+test('objets de valeur : seul le Coureur les vole ; les mains pleines, il ne peut pas changer de poste', () =>
   withClock(() => {
     const { h, at, enter, events } = heist(['guard'], true);
     const v = h.items.find((i) => i.k === 'valuable')!;
@@ -383,9 +407,10 @@ test('objets de valeur : seul le Coureur les vole ; en changeant de poste, il l�
     at('run', v.id);
     h.onAct('run', v.id);
     assert.equal(v.c, 'run', 'le Coureur le prend');
+    h.onSwitch('run');
     h.onPost('run', 'tech', 0);
-    assert.equal(v.c, null, 'devenu Technicien, il le lâche');
-    assert.equal(h.players.get('run')!.carry, null);
+    assert.equal(h.players.get('run')!.info.post, 'runner', 'pas de van les mains pleines, donc pas de changement de poste');
+    assert.equal(v.c, 'run');
   }));
 
 test('mode Expert : une arrestation fait rater le casse (en Normal, on repart du van)', () =>
