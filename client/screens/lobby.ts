@@ -1,5 +1,5 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
-import { PLAYER_COLORS, SETTING_CHOICES } from '../../shared/constants';
+import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
 import { INITIATION, PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
@@ -185,7 +185,7 @@ export class LobbyScreen implements Screen {
         ),
       );
     }
-    for (let i = members.length; i < 3; i++) roster.append(h('div', { class: 'empty-slot free' }, h('div', { class: 'ph' }, '?'), 'Place libre'));
+    for (let i = members.length; i < MAX_PLAYERS; i++) roster.append(h('div', { class: 'empty-slot free' }, h('div', { class: 'ph' }, '?'), 'Place libre'));
     col.append(roster);
   }
 
@@ -312,15 +312,17 @@ export class LobbyScreen implements Screen {
                 },
               },
               icon('play'),
-              n > 1 ? 'Lancer le casse' : 'Lancer en solo',
+              'Lancer le casse',
             )
           : h('button', { class: 'btn big', disabled: true }, h('div', { class: 'spinner' }), 'En attente de l’hôte…'),
         h(
           'div',
-          { class: 'hint' + (miss.length ? ' warn' : '') },
-          miss.length
-            ? `${room.levelName} · il manque : ${reqText(miss)}`
-            : n > 1 ? `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · parlez-vous !` : `${room.levelName} · seul, vous voyez toute la sécurité`,
+          { class: 'hint' + (n < MIN_PLAYERS || miss.length ? ' warn' : '') },
+          n < MIN_PLAYERS
+            ? `${room.levelName} · il faut au moins ${MIN_PLAYERS} joueurs (${MAX_PLAYERS} au plus) : partagez le code de la salle`
+            : miss.length
+              ? `${room.levelName} · il manque : ${reqText(miss)}`
+              : `${room.levelName} · 1 Coureur, ${n - 1} opérateur${n > 2 ? 's' : ''} · parlez-vous !`,
         ),
       ),
     );

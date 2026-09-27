@@ -16,7 +16,10 @@ p.on('console', (m) => m.type() === 'error' && (errors.push(m.text()), console.l
 p.on('pageerror', (e) => (errors.push(e.message), console.log('PAGEERROR', e.message)));
 const shot = async (name) => (await p.screenshot({ path: `${OUT}/${name}.png` }), console.log('📸', name));
 
+// Une partie se joue à 2 au moins : seul le mode développeur lance un casse en solo.
 await p.goto(BASE);
+await p.evaluate(() => localStorage.setItem('ct.dev', 'true'));
+await p.reload();
 await sleep(900);
 await p.type('.home-card input.input', 'Lupin');
 await p.click('.home-card .btn.primary');

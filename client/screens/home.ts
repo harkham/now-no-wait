@@ -1,5 +1,5 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
-import { BX0, BY0 } from '../../shared/constants';
+import { BX0, BY0, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
 import { presetLevel } from '../../shared/presets';
 import { POST_INFO, POSTS } from '../../shared/roles';
@@ -203,7 +203,7 @@ export class HomeScreen implements Screen {
           'div',
           { class: 'home-foot' },
           h('button', { class: 'btn ghost small', onclick: () => showRules() }, icon('help'), 'Comment jouer ?'),
-          h('span', { class: 'muted' }, '1 à 6 joueurs'),
+          h('span', { class: 'muted' }, `${MIN_PLAYERS} à ${MAX_PLAYERS} joueurs`),
           online,
         ),
       ),

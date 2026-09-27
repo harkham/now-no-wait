@@ -125,10 +125,12 @@ test('salle : le Coureur entre avec son niveau, et le talent passe par la salle'
     const room = new Room('TLNT');
     const a = room.join('s-tal-a', 'Alice', 0, new FakeWS() as never) as SPlayer;
     a.progress.talents.runner = 5;
+    room.join('s-tal-b', 'Bob', 0, new FakeWS() as never);
     room.handle(a, { t: 'start' });
+    now += 13_100;
+    room.handle(a, { t: 'switch' }); // à deux, le Coureur part du van
     const hp = room.heist!.players.get(a.id)!;
     assert.equal(hp.info.lvl, 5);
-    now += 13_100;
     room.handle(a, { t: 'skill', skill: 'ghost' });
     assert.ok(hp.sk[1] > 0, 'Fantôme déclenché');
   }));

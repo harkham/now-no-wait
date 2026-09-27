@@ -3,7 +3,7 @@
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
 Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van, devant l'écran du scanner : chacun y voit une partie de la sécurité (le Guetteur les gardes, en échos, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
-- 1 à 6 joueurs dans une seule équipe (seul, on voit tout)
+- 2 à 4 joueurs dans une seule équipe
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
 - **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
@@ -131,7 +131,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
 | 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 
-À moins de 4, chaque opérateur ne voit que la couche de son poste : pour surveiller ce qui manque, il change de poste. Seul, on voit tout et on garde un brouilleur IEM. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent sans rôles.
+À moins de 4, chaque opérateur ne voit que la couche de son poste : pour surveiller ce qui manque, il change de poste. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent seul et sans rôles : on y voit tout et on garde un brouilleur IEM.
 
 ### Commandes
 
@@ -140,7 +140,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | `ZQSD` / `WASD` / flèches | se déplacer |
 | `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
 | `G` | lâcher l'objet porté |
-| `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse, en solo) |
+| `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse, au test d'un plan de l'Atelier) |
 | clic | signaler un point à l'équipe |
 
 | Éditeur | |
@@ -179,7 +179,7 @@ Tests de bout en bout dans un vrai navigateur (Chrome installé), avec captures 
 ```bash
 CT_DEBUG=1 PORT=3100 npm start         # CT_DEBUG autorise des durées très courtes
 node scripts/smoke.mjs                 # 2 joueurs : salon → conception → test → casse → résultats
-node scripts/solo.mjs                  # casse complet en solo (coffre, diamant, van)
+node scripts/solo.mjs                  # casse complet en solo, en mode développeur (coffre, diamant, van)
 ```
 
 ### Architecture

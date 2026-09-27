@@ -359,6 +359,18 @@ test('Atelier : un seul joueur, les autres sont refusés', () => {
   assert.equal(room.players.size, 1);
 });
 
+test('salle : de 2 à 4 joueurs, pas de casse en solo', () => {
+  const room = new Room('DUO');
+  const a = join(room, 'Alice');
+  a.send({ t: 'start' });
+  assert.equal(room.heist, null, 'seul : pas de casse');
+  assert.match(a.ws.last('toast')?.msg ?? '', /au moins 2 joueurs/);
+  for (const n of ['Bob', 'Chloé', 'Dan']) join(room, n);
+  assert.equal(room.join('s-Eve', 'Eve', 0, new FakeWS() as never), 'La salle est pleine');
+  a.send({ t: 'start' });
+  assert.ok(room.heist, 'à 4 : le casse part');
+});
+
 test('difficulté : l’hôte choisit Expert ; l’initiation reste en Normal', () => {
   const room = new Room('XPRT');
   const a = join(room, 'Alice');
@@ -372,6 +384,7 @@ test('difficulté : l’hôte choisit Expert ; l’initiation reste en Normal', 
   assert.equal(room.heist!.expert, true);
   const init = new Room('INIT');
   const c = join(init, 'Chloé');
+  join(init, 'Dan');
   c.send({ t: 'settings', settings: { expert: 1 } });
   c.send({ t: 'pick', key: 'preset:initiation' });
   assert.equal(init.levelKey, 'preset:initiation');

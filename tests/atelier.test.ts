@@ -43,6 +43,7 @@ test('Atelier : sauvegarde refusée sans test réussi, acceptée ensuite, jouabl
   const game = new Room('GAME');
   const wb = new FakeWS();
   const b = game.join('sb', 'Bob', 0, wb as never) as SPlayer;
+  game.join('sc', 'Chloé', 0, new FakeWS() as never);
   const entry = game.state().catalog.find((c) => c.key.startsWith('plan:'));
   assert.ok(entry, 'plan au catalogue');
   game.handle(b, { t: 'pick', key: entry!.key });

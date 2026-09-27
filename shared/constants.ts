@@ -152,7 +152,11 @@ export const KEY_COLORS = [
   { name: 'bleue', color: '#4d9dff' },
 ];
 
-/** Couleurs des joueurs, une par joueur (autant que de places dans une salle). Pas de rouge : c'est celui des gardes. */
+/** Une partie se joue de 2 à 4 joueurs. */
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+
+/** Couleurs des joueurs, une par joueur. Pas de rouge : c'est celui des gardes. */
 export const PLAYER_COLORS = [
   { name: 'Orange', color: '#ff7847' },
   { name: 'Bleu', color: '#5cc8ff' },

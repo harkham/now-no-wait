@@ -1,7 +1,7 @@
 // Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
 // soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { DEFAULT_SETTINGS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
+import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
@@ -135,7 +135,7 @@ export class Room {
       if (this.tutorial && this.players.size) return 'L’entraînement se joue seul';
       if (this.kind === 'atelier' && this.players.size) return 'L’Atelier se joue seul';
       if (this.kind === 'game' && this.phase !== 'lobby') return 'La partie a déjà commencé';
-      if (this.players.size >= PLAYER_COLORS.length) return 'La salle est pleine';
+      if (this.players.size >= MAX_PLAYERS) return 'La salle est pleine';
       p = {
         id: 'P' + ++this.pid + Math.random().toString(36).slice(2, 6),
         session,
@@ -474,6 +474,8 @@ export class Room {
 
   /** Raison qui empêche de lancer le casse choisi, ou null. */
   private blocker(): string | null {
+    // L'entraînement se joue seul ; le mode développeur peut lancer un casse en solo.
+    if (!this.tutorial && !this.players.get(this.hostId)?.dev && this.players.size < MIN_PLAYERS) return `Il faut au moins ${MIN_PLAYERS} joueurs`;
     if (![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
     const miss = this.missingFor(this.levelKey);
     return miss.length ? `Il manque : ${reqText(miss)}` : null;
