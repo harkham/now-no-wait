@@ -315,13 +315,38 @@ export const TUTO_STAGES: TutoStage[] = [
       body: ['Vous savez tout faire en 👁 Guetteur. En vrai casse, tout l’enjeu est de choisir **quand rester au van et quand sortir**.'],
       sections: [
         {
-          title: 'En vrai casse',
+          title: 'Vos commandes',
           items: [
-            'Restez au van tant que le 🏃 Coureur a besoin de vos yeux : **annoncez les gardes en continu** (« garde à droite, il tourne le dos, vas-y »). Sur le terrain, vous ne voyez plus que ce qui vous entoure.',
-            '**Sortez** pour une tâche précise : récupérer la clé du coffre sur un garde, dégager une sentinelle qui bloque le passage, ou aider le Coureur dans un passage difficile. Puis remontez au van.',
-            'Déguisé, **ne vous approchez pas du coffre** : vu près de lui par un garde ou une caméra, vous êtes arrêté sur-le-champ.',
-            'Tout corps vu par un garde (assommé ou neutralisé) donne l’alerte générale et **fait rater le casse**. Assommez là où personne ne passe, neutralisez seulement si vous pouvez cacher le corps.',
+            `Au van : **clic sur l’écho** d’un garde, il se retourne ${POWER_TIME.guard} s (recharge ${POWER_COOLDOWN} s). [E] ou « Sortir du van » pour descendre.`,
+            `Sur le terrain : face au garde, [E] maintenu = **baratin** (${BARATIN_TIME} s) ; dans son dos, [E] = **assommer**, [R] = **neutraliser**.`,
+            'Corps : [E] pour le porter, [G] pour le poser. Retour au van : [E] sur le trottoir, les mains vides.',
+          ],
+        },
+        {
+          title: 'Votre casse, étape par étape',
+          items: [
+            '**Au départ**, restez au van : annoncez les gardes au 🔧 Technicien et au 📡 Hacker, qui sortent les premiers (porte de service, console).',
+            '**La clé** : descendez déguisé et faites les poches des gardes (ou assommez-les) jusqu’à trouver celui qui la porte. Dites au 🏃 Coureur où elle est tombée.',
+            '**Remontez au van** : pendant que le Coureur vole les objets de valeur puis va au coffre, **annoncez les gardes en continu** (« garde à droite, il tourne le dos, vas-y »).',
+            '**Un garde bloque le chemin** ? Retournez-le depuis le van, ou sortez l’assommer. Gardez la neutralisation pour une sentinelle qui ne bouge jamais.',
+          ],
+        },
+        {
+          title: 'Travailler avec l’équipe',
+          items: [
+            'Vous êtes le seul à voir les gardes sur tout le plan : **les autres avancent avec vos yeux**. Prévenez avant de sortir.',
             'Quand le 🏃 Coureur siffle, les gardes proches viennent voir : attendez-les sur leur chemin pour les assommer par derrière.',
+            'Le 📡 Hacker branché voit aussi les gardes : quand il est à la console, vous pouvez sortir plus sereinement.',
+          ],
+        },
+        {
+          title: '⚠ Les erreurs à éviter',
+          risk: true,
+          items: [
+            'Laisser un **corps en vue** d’un garde, même assommé : le casse est raté.',
+            '**S’approcher du coffre** déguisé : vu près de lui, vous êtes arrêté sur-le-champ.',
+            'Gaspiller sa crédibilité en baratins inutiles : à zéro, vous êtes démasqué pour tout le casse.',
+            'Rester sur le terrain sans raison : l’équipe avance à l’aveugle.',
           ],
         },
       ],
@@ -515,16 +540,42 @@ export const TUTO_STAGES: TutoStage[] = [
     },
     outro: {
       title: 'Hacker : le bilan',
-      body: ['Vous maîtrisez la console et les terminaux. En vrai casse, le 📡 Hacker est souvent le premier à sortir du van.'],
+      body: ['Vous maîtrisez la console et les terminaux. En vrai casse, le 📡 Hacker est souvent l’un des premiers à sortir du van.'],
       sections: [
         {
-          title: 'En vrai casse',
+          title: 'Vos commandes',
           items: [
-            '**Coupez l’alarme du coffre tôt** : tant qu’elle n’est pas coupée, personne ne peut ouvrir le coffre.',
-            'Pendant le trajet jusqu’au local technique, vous n’êtes pas déguisé : gardes et caméras vous repèrent comme n’importe qui. Demandez au 👁 Guetteur de vous guider.',
-            'Une fois branché, **restez-y** : vous voyez tout le plan, gardes compris. Vous êtes le meilleur guide du 🏃 Coureur.',
-            'Gardez la destruction pour une caméra qui surveille un endroit où l’on doit **rester longtemps** : le coffre, un terminal, un couloir de passage obligé.',
-            `Quand le coffre s’ouvre, la police arrive dans ${ESCAPE_TIME} s : branché, « Brouiller l’appel à la police » donne ${JAM_TIME} s de plus, une seule fois.`,
+            '[E] ou « Sortir du van » pour descendre. À la console : [E] pour se brancher ou se débrancher.',
+            `Branché : [1] puis clic = **couper** une caméra ${POWER_TIME.camera} s ; [2] puis clic = la **détruire** (recharge ${CONSOLE_COOLDOWN} s pour les deux).`,
+            'Panneau de la console : « Couper l’alarme du coffre », puis « Brouiller l’appel à la police » pendant la fuite.',
+            'Devant un terminal : [E] maintenu pour le **pirater**.',
+          ],
+        },
+        {
+          title: 'Votre casse, étape par étape',
+          items: [
+            '**Au départ**, repérez depuis le van les caméras entre l’entrée et le local technique, puis descendez, guidé par le 👁 Guetteur.',
+            `**L’alarme du coffre** : branchez-vous et coupez-la tout de suite (${ALARM_CUT} s). Sans elle, personne n’ouvre le coffre.`,
+            '**Restez branché** : vous voyez tout le plan, gardes compris. Coupez les caméras au passage du 🏃 Coureur, et comptez à voix haute.',
+            '**Les terminaux** : si l’un d’eux ouvre un passage utile, sortez le pirater au moment où le Coureur est prêt, puis revenez à la console.',
+            `**La fuite** : quand le coffre s’ouvre, soyez branché pour « Brouiller l’appel à la police » (+${JAM_TIME} s), puis sortez à temps.`,
+          ],
+        },
+        {
+          title: 'Travailler avec l’équipe',
+          items: [
+            'Branché, vous êtes les **meilleurs yeux** de l’équipe : relayez le 👁 Guetteur quand il est sur le terrain.',
+            'Prévenez avant de couper : « caméra du couloir coupée dans 3, 2, 1… ». Une coupure que personne n’utilise est perdue.',
+          ],
+        },
+        {
+          title: '⚠ Les erreurs à éviter',
+          risk: true,
+          items: [
+            'Traverser le cône d’une caméra : vous n’êtes pas déguisé.',
+            'Vous éloigner de la console pendant une tâche : elle est interrompue.',
+            'Détruire trop tôt : il n’y a qu’une destruction par casse, gardez-la pour la caméra qui gêne vraiment.',
+            'Oublier de sortir : quand le diamant quitte le bâtiment, chaque complice resté à l’intérieur coûte 50 000 €.',
           ],
         },
       ],
@@ -685,16 +736,40 @@ export const TUTO_STAGES: TutoStage[] = [
     },
     outro: {
       title: 'Technicien : le bilan',
-      body: ['Vous maîtrisez lasers et grilles. En vrai casse, votre journée suit souvent le même ordre.'],
+      body: ['Vous maîtrisez lasers et grilles. En vrai casse, vous êtes là au début et à la fin : vous ouvrez le bâtiment, et vous ouvrez le coffre.'],
       sections: [
         {
-          title: 'En vrai casse',
+          title: 'Vos commandes',
           items: [
-            '**D’abord la porte de service** : si le bâtiment en a une, personne n’entre avant vous. Sortez le premier.',
-            'Coupez à la pince le laser **le plus gênant** : celui qu’il faudra franchir plusieurs fois, ou pendant la fuite.',
-            'Calez la grille par laquelle **l’équipe devra fuir** : pendant la fuite, chaque seconde compte.',
-            '**Revenez au van pour le coffre** : vous y lisez les vibrations du cadran. Guidez le 🏃 Coureur à la voix : « encore à droite… doucement… stop, valide ! ». Un mauvais nombre déclenche l’alarme et remet la combinaison à zéro.',
-            'Au van, annoncez chaque laser au Coureur avant qu’il n’y arrive : il ne les voit pas.',
+            `Au van : **clic sur un laser** (coupé ${POWER_TIME.laser} s) ou **une grille** (ouverte ${POWER_TIME.gate} s), recharge ${POWER_COOLDOWN} s commune.`,
+            `Sur le terrain, [E] maintenu : porte de service (${SERVICE_PICK} s), **pince** au bout d’un laser (${CUT_TIME} s), **cale** sur une grille ouverte (${WEDGE_TIME} s).`,
+            'Levier : [E]. Retour au van : [E] sur le trottoir.',
+          ],
+        },
+        {
+          title: 'Votre casse, étape par étape',
+          items: [
+            '**Au départ**, sortez le premier : crochetez la porte de service, personne n’entre avant vous.',
+            'Sur place, coupez à la pince le laser **le plus gênant** : celui qu’il faudra franchir plusieurs fois, ou pendant la fuite. Calez la grille par laquelle **l’équipe devra fuir**.',
+            '**Remontez au van** : annoncez chaque laser au 🏃 Coureur avant qu’il n’y arrive, et coupez-les à distance au bon moment.',
+            '**Le coffre** : au van, lisez les vibrations du cadran et guidez le Coureur à la voix : « encore à droite… doucement… stop, valide ! ».',
+          ],
+        },
+        {
+          title: 'Travailler avec l’équipe',
+          items: [
+            'Toute l’équipe vous attend au départ : dites quand la porte de service est ouverte.',
+            'Au cadran, le Coureur ne sent rien : **c’est votre voix qui ouvre le coffre**. Soyez au van à ce moment-là.',
+          ],
+        },
+        {
+          title: '⚠ Les erreurs à éviter',
+          risk: true,
+          items: [
+            'Toucher un laser : même vous, vous êtes arrêté.',
+            'Couper à la pince le premier laser venu : une seule coupe par casse.',
+            `Faire valider trop tôt : un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet toute la combinaison à zéro.`,
+            'Couper un laser, puis vouloir ouvrir une grille dans la foulée : la recharge est commune.',
           ],
         },
       ],
@@ -833,21 +908,52 @@ export const TUTO_STAGES: TutoStage[] = [
     },
     outro: {
       title: 'Entraînement terminé !',
-      body: ['Vous avez tenu les quatre postes : place au vrai casse, **en équipe et à la voix**. Vous retrouverez toutes ces fiches dans le carnet si vous refaites l’entraînement.', 'L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.'],
+      body: [
+        'Vous avez tenu les quatre postes : place au vrai casse, **en équipe et à la voix**. Vous retrouverez toutes ces fiches dans le carnet si vous refaites l’entraînement.',
+        'L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.',
+      ],
       sections: [
         {
-          title: 'En vrai casse, côté Coureur',
+          title: 'Vos commandes de Coureur',
           items: [
-            'Caméras et lasers vous sont **invisibles** : n’avancez pas sans l’accord de vos opérateurs. Demandez : « la voie est libre ? ».',
-            '**Le sifflet ne sert qu’une fois** par casse : gardez-le pour une sentinelle qui vous barre la route. Sifflez caché derrière un mur, puis passez par un autre chemin.',
-            'Volez les objets de valeur **avant d’ouvrir le coffre** : un aller-retour au van par objet, et la fuite, elle, est chronométrée.',
-            `Au cadran, c’est le 🔧 Technicien qui voit les vibrations et vous guide. Un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet la combinaison à zéro.`,
-            `Coffre ouvert : la police arrive dans ${ESCAPE_TIME} s. Le diamant est à l’abri dès qu’il sort du bâtiment ; tout le monde doit être dehors à ce moment-là.`,
+            '[Z][Q][S][D] ou les flèches pour vous déplacer, [E] pour ramasser, voler, ouvrir une porte ou vous installer au cadran, [G] pour lâcher.',
+            'Au cadran : ← → pour tourner, [Espace] pour valider, [E] pour vous relever. [C] pour siffler.',
           ],
         },
         {
-          title: 'Le butin',
-          items: ['💎 Diamant : 1 000 000 €, plus 4 000 € par seconde d’avance.', '🖼 Objet de valeur : 150 000 € chacun. Contrat rempli : 100 000 €.', '⚖ Chaque arrestation : −50 000 € d’avocat.'],
+          title: 'Votre casse, étape par étape',
+          items: [
+            '**Au départ**, attendez au van que le 🔧 Technicien ouvre la porte de service.',
+            '**Les objets de valeur** : volez-les et sortez-les un par un, **avant d’ouvrir le coffre**.',
+            '**La clé** : ramassez-la là où le 👁 Guetteur l’a fait tomber.',
+            '**Le coffre** : une fois l’alarme coupée par le 📡 Hacker, installez-vous au cadran et écoutez le 🔧 Technicien.',
+            `**La fuite** : ${ESCAPE_TIME} s pour sortir le diamant, par le chemin préparé par l’équipe.`,
+          ],
+        },
+        {
+          title: 'Travailler avec l’équipe',
+          items: [
+            'Caméras et lasers vous sont **invisibles** : n’avancez pas sans l’accord de vos opérateurs. Demandez : « la voie est libre ? ».',
+            'Dites toujours où vous êtes et où vous allez : vos opérateurs vous suivent sur leur écran.',
+            'Gardez le sifflet pour une sentinelle qui vous barre la route, et prévenez le 👁 Guetteur : il peut attendre les gardes attirés.',
+          ],
+        },
+        {
+          title: '⚠ Les erreurs à éviter',
+          risk: true,
+          items: [
+            'Foncer sans demander : une caméra ou un laser que vous ne voyez pas, et c’est l’arrestation.',
+            'Ouvrir le coffre trop tôt : la police arrive, et les objets de valeur restent dans le bâtiment.',
+            'Valider au cadran sans l’accord du Technicien : alarme, et combinaison à refaire.',
+          ],
+        },
+        {
+          title: 'Et maintenant ?',
+          items: [
+            'Créez une partie depuis l’accueil et envoyez le lien à vos amis : un vrai casse se joue **de 2 à 4 joueurs**.',
+            'Pour débuter en équipe, choisissez le **Casse d’initiation** dans la liste des bâtiments : un grand tutoriel à quatre, hors campagne.',
+            'Ensuite, la campagne : chaque casse réussi débloque le suivant.',
+          ],
         },
       ],
     },
