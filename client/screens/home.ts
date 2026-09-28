@@ -4,6 +4,7 @@ import { buildPatrol, patrolPose } from '../../shared/patrol';
 import { presetLevel } from '../../shared/presets';
 import { POST_INFO, POSTS } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
+import { TUTO_STAGES } from '../../shared/tutorial';
 import { emptyDyn, type GuardObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { joinRoom, type Screen } from '../main';
@@ -30,13 +31,6 @@ export function logo(size = 120): HTMLElement {
 // Vignettes des tuiles, façon plan (120×56).
 const art = (body: string) => `<svg viewBox="0 0 120 56" fill="none" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const ART = {
-  // Un trajet en pointillés passe sous le regard d'un garde jusqu'au drapeau.
-  training: art(
-    '<path d="M78 12L60 40h36z" fill="#ff4d5e" fill-opacity=".16"/><circle cx="78" cy="12" r="4" fill="#ff4d5e"/>' +
-      '<path d="M14 42C32 42 36 24 54 26S84 46 102 34" stroke="#ffcc4d" stroke-width="2" stroke-dasharray="1 5"/>' +
-      '<circle cx="14" cy="42" r="5" fill="#ffcc4d" stroke="#0d2a4c" stroke-width="2"/>' +
-      '<path d="M104 38V12" stroke="#eaf0fb" stroke-width="2"/><path d="M104 12l12 5-12 5z" fill="#ffcc4d"/>',
-  ),
   // Des murs tracés, une porte, le coffre, et un mur en cours de dessin.
   atelier: art(
     '<path d="M8 8h104v40H8zM52 8v12M52 30v18M52 28h26M92 28h20" stroke="#6fb2ff" stroke-width="2.4"/>' +
@@ -52,7 +46,7 @@ const ART = {
   ),
 };
 
-// Tuile d'accès aux modes secondaires (entraînement, atelier, talents).
+// Tuile d'accès aux modes secondaires (atelier, talents).
 function modeTile(ic: Parameters<typeof icon>[0], pic: string, title: string, sub: string, onclick: () => void): HTMLElement {
   return h(
     'button',
@@ -167,7 +161,19 @@ export class HomeScreen implements Screen {
     this.onlineTimer = window.setInterval(refreshOnline, 15_000);
 
     const hasInvite = codeInput.value.length === 4;
-    const createBtn = h('button', { class: hasInvite ? 'btn big' : 'btn primary big', onclick: create });
+    const createBtn = h('button', { class: 'btn big', onclick: create });
+    // L'entraînement est la porte d'entrée du jeu : bouton principal, sauf quand on arrive avec un code.
+    const trainBtn = h(
+      'button',
+      { class: `btn big train-btn${hasInvite ? '' : ' primary'}`, onclick: tutorial },
+      icon('flag'),
+      h(
+        'span',
+        { class: 'train-label' },
+        h('span', { class: 'train-title' }, 'Campagne d’initiation'),
+        h('span', { class: 'train-sub' }, `Entraînement en solo · ${TUTO_STAGES.length} soirs, chaque poste`),
+      ),
+    );
     const talentsTile = modeTile('sparkle', ART.talents, 'Talents', 'Dépenser le butin pour vos postes', () => {
       if (!store.dev) return soon();
       sound.click();
@@ -198,10 +204,13 @@ export class HomeScreen implements Screen {
                 h('button', { class: 'btn primary big', onclick: join }, icon('users'), `Rejoindre la partie ${codeInput.value}`),
                 h('div', { class: 'or' }, h('span', null, 'ou')),
                 createBtn,
+                trainBtn,
               )
             : h(
                 'div',
                 { class: 'col' },
+                trainBtn,
+                h('div', { class: 'or' }, h('span', null, 'ou en équipe')),
                 createBtn,
                 h('div', { class: 'or' }, h('span', null, 'ou rejoindre avec un code')),
                 h('div', { class: 'row' }, codeInput, h('button', { class: 'btn big', onclick: join }, 'Rejoindre')),
@@ -210,7 +219,6 @@ export class HomeScreen implements Screen {
         h(
           'div',
           { class: 'home-modes' },
-          modeTile('flag', ART.training, 'Entraînement', 'Chaque rôle et ses pouvoirs, en solo', tutorial),
           modeTile('wall', ART.atelier, 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
           talentsTile,
         ),
