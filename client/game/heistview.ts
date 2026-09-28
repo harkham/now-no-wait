@@ -193,10 +193,11 @@ export class HeistView {
   private cockpit: HTMLElement | null = null;
   private vanBtn = h('button', { class: 'btn primary small van-btn hidden', onclick: () => this.switchPlace() }, '🚪 Sortir du van', h('kbd', null, 'E'));
   /** moins de 4 joueurs : changer de poste au van */
-  private postBar = h('div', { class: 'post-bar hidden' });
+  private postBar = h('div', { class: 'post-bar panel hidden' });
   private postKey = '';
-  /** étiquette du rôle sous le chrono (le poste peut changer en cours de casse) */
+  /** badge du rôle sous le chrono (le poste peut changer en cours de casse) */
   private roleChip = h('div', { class: 'role-chip' });
+  private roleKey = '';
   private panelKey = '';
   /** barre des pouvoirs, en bas au centre */
   private abilityEl = h('div', { class: 'hud ability-bar' });
@@ -522,9 +523,24 @@ export class HeistView {
   /** Étiquette du rôle sous le chrono, d'après le poste et la place du moment. */
   private updateRoleChip() {
     const role = roleInfo(this.layers, this.isOperator, this.myPost());
-    if (role) {
-      this.roleChip.textContent = `${role.emoji} ${role.name} · voit ${role.sees}`;
-      this.roleChip.style.color = role.color;
+    const key = role ? `${role.emoji}|${role.name}|${role.sees}` : '';
+    // Le panneau du chrono prend la couleur du rôle.
+    if (role) this.roleChip.parentElement?.style.setProperty('--role', role.color);
+    if (role && key !== this.roleKey) {
+      // Changement de poste en cours de casse : le badge ressaute.
+      const changed = !!this.roleKey;
+      this.roleKey = key;
+      clear(this.roleChip);
+      this.roleChip.style.setProperty('--role', role.color);
+      this.roleChip.append(
+        h('span', { class: 'rc-ico' }, role.emoji),
+        h('div', null, h('div', { class: 'rc-kicker' }, 'Vous êtes'), h('div', { class: 'rc-name' }, role.name), h('div', { class: 'rc-sees' }, `Voit ${role.sees}`)),
+      );
+      if (changed) {
+        this.roleChip.classList.remove('pop');
+        void this.roleChip.offsetWidth;
+        this.roleChip.classList.add('pop');
+      }
     }
     return role;
   }
@@ -533,29 +549,36 @@ export class HeistView {
   private updatePostBar(show: boolean) {
     this.postBar.classList.toggle('hidden', !show);
     if (!show) return;
-    const key = POSTS.map((p) => this.postState(p)).join();
+    const key = POSTS.map((p) => [...this.info.players, ...(this.info.operators ?? [])].find((q) => q.post === p)?.id ?? '').join();
     if (key === this.postKey) return;
     this.postKey = key;
     clear(this.postBar);
+    this.postBar.append(h('div', { class: 'kicker' }, 'Changer de poste', h('kbd', null, 'Tab')));
+    const all = [...this.info.players, ...(this.info.operators ?? [])];
+    const row = h('div', { class: 'post-toks' });
     for (const post of POSTS) {
       const st = this.postState(post);
       const info = POST_INFO[post];
-      this.postBar.append(
-        h(
-          'button',
-          {
-            class: 'btn small' + (st === 'me' ? ' primary' : ''),
-            disabled: st !== 'free',
-            title: st === 'me' ? `Vous êtes ${info.name}` : st === 'off' ? `Un autre joueur est ${info.name}` : `Devenir ${info.name}`,
-            onclick: () => {
-              net.send({ t: 'post', post });
-              sound.click();
-            },
+      const holder = all.find((p) => p.post === post);
+      const tok = h(
+        'button',
+        {
+          class: 'post-tok ' + st,
+          disabled: st !== 'free',
+          'data-tip': st === 'me' ? `Vous êtes ${info.name}` : st === 'off' ? `${holder?.name} est ${info.name}` : `Devenir ${info.name}`,
+          onclick: () => {
+            net.send({ t: 'post', post });
+            sound.click();
           },
-          `${info.emoji} ${info.name}`,
-        ),
+        },
+        h('span', { class: 'pt-ico' }, info.emoji),
+        st === 'off' && holder && avatar(holder.look, holder.color, 22),
+        h('span', { class: 'pt-name' }, st === 'me' ? 'Vous' : info.name),
       );
+      tok.style.setProperty('--role', info.color);
+      row.append(tok);
     }
+    this.postBar.append(row);
   }
 
   // ── Tableau ───────────────────────────────────────────────
