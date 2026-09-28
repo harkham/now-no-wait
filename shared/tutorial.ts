@@ -631,7 +631,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             'Vous êtes le seul à voir les gardes sur tout le plan : **les autres avancent avec vos yeux**. Prévenez avant de sortir.',
             'Quand le 🏃 Coureur siffle, les gardes proches viennent voir : attendez-les sur leur chemin pour les assommer par derrière.',
-            'Le 📡 Hacker branché voit aussi les gardes : quand il est à la console, vous pouvez sortir plus sereinement.',
+            'Le 📡 Hacker branché voit aussi les gardes filmés par les caméras : quand il est à la console, vous pouvez sortir plus sereinement.',
           ],
         },
         {
@@ -787,6 +787,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'hacker',
     level: 'tuto_hacker',
+    scene: { title: 'Écran total', chapters: ['Le local technique', 'L’alarme du coffre', 'La caméra', 'Pour de bon', 'Le terminal', 'La sortie'] },
     intro: {
       title: 'Vous êtes le Hacker',
       body: [
@@ -807,7 +808,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             'Au van : toutes les caméras du plan, leur cône, allumées ou coupées. Pas les gardes ni les lasers.',
-            'Branché à la console : **tout le plan en direct**, gardes compris (mais pas les lasers). Idéal pour guider le 🏃 Coureur à la voix.',
+            'Branché à la console : **ce que filment les caméras**, en direct, gardes compris (mais pas les lasers). Une caméra coupée ou détruite ne montre plus rien. Idéal pour guider le 🏃 Coureur à la voix.',
             'Sur le terrain, débranché : seulement ce qui est autour de vous, comme les autres.',
           ],
         },
@@ -860,7 +861,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             '**Au départ**, repérez depuis le van les caméras entre l’entrée et le local technique, puis descendez, guidé par le 👁 Guetteur.',
             `**L’alarme du coffre** : branchez-vous et coupez-la tout de suite (${ALARM_CUT} s). Sans elle, personne n’ouvre le coffre.`,
-            '**Restez branché** : vous voyez tout le plan, gardes compris. Coupez les caméras au passage du 🏃 Coureur, et comptez à voix haute.',
+            '**Restez branché** : vous voyez ce que filment les caméras, gardes compris. Coupez-les au passage du 🏃 Coureur, et comptez à voix haute.',
             '**Les terminaux** : si l’un d’eux ouvre un passage utile, sortez le pirater au moment où le Coureur est prêt, puis revenez à la console.',
             `**La fuite** : quand le coffre s’ouvre, soyez branché pour « Brouiller l’appel à la police » (+${JAM_TIME} s), puis sortez à temps.`,
           ],
@@ -869,7 +870,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Travailler avec l’équipe',
           wiki: true,
           items: [
-            'Branché, vous êtes les **meilleurs yeux** de l’équipe : relayez le 👁 Guetteur quand il est sur le terrain.',
+            'Branché, vous voyez par les caméras : relayez le 👁 Guetteur quand il est sur le terrain. Mais une caméra coupée, c’est aussi un œil de moins pour vous.',
             'Prévenez avant de couper : « caméra du couloir coupée dans 3, 2, 1… ». Une coupure que personne n’utilise est perdue.',
           ],
         },
@@ -914,7 +915,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Pour vous débrancher : [E] à nouveau.'),
         ],
         why: [
-          'Branché, vous voyez **tout le plan en direct**, gardes compris (mais pas les lasers) : vous devenez les yeux de l’équipe.',
+          'Branché, vous voyez **ce que filment les caméras**, en direct, gardes compris (mais pas les lasers) : vous devenez les yeux de l’équipe.',
           wiki('C’est d’ici que vous coupez l’alarme du coffre, pilotez les caméras et, pendant la fuite, brouillez l’appel à la police.'),
         ],
         risk: [

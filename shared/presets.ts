@@ -420,7 +420,10 @@ PRESET_SPECS.tuto_guetteur = {
   ],
 };
 
-/** Hacker : console dans le local technique, terminal au fond du hall sous l'œil d'une caméra. */
+/**
+ * Hacker : console dans le local technique (à gauche), grille de la salle du coffre et terminal qui l'ouvre en haut
+ * à droite du hall, sous l'œil d'une caméra fixe (son angle mort : juste sous elle).
+ */
 PRESET_SPECS.tuto_hacker = {
   name: 'Entraînement · Hacker',
   time: 900,
@@ -430,10 +433,10 @@ PRESET_SPECS.tuto_hacker = {
     '#...........VV.............#',
     '#...........VV.............#',
     '#..........................#',
-    '##########X#################',
+    '######################X#####',
+    '#......#................T..C',
     '#......#...................#',
-    '#......#...................#',
-    '#..S...D................T..C',
+    '#..S...D...................#',
     '#......#...................#',
     '#.e....#...................#',
     '########...................#',
@@ -448,7 +451,7 @@ PRESET_SPECS.tuto_hacker = {
     [8, 6, 26, 14, 3],
     [1, 12, 7, 14, 3],
   ],
-  // Une seule caméra, fixe, sur le terminal : trop loin de la console pour qu'une coupure suffise.
+  // Une seule caméra, fixe, sur la grille et le terminal : trop loin de la console pour qu'une coupure suffise.
   cameras: [{ dir: 4, sweep: 0, speed: 0 }],
   channel: { X: [0], T: [0] },
 };

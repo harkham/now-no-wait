@@ -1,7 +1,7 @@
 // Entraînement en scène : des complices joués par le serveur (PNJ) attendent le joueur, lui parlent
 // et avancent quand il leur ouvre la voie. Pas de fiche à valider ni de mission imposée : chaque étape
 // attend un état du casse (porte ouverte, laser éteint…), quel que soit le moyen pris pour y arriver.
-import { BARATIN_TIME, BX0, BY0, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, FOREVER, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
 import { DIAL_SIZE, DIAL_STEPS } from '../shared/crew';
 import { POWER_TIME } from '../shared/roles';
 import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
@@ -201,7 +201,7 @@ export class Scene {
 export const NPC = 'npc:lulu';
 
 /** Scènes, par clé de rôle (TUTO_STAGES[…].post). */
-const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene };
+const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene, hacker: hackerScene };
 
 /** Complices ajoutés au casse au lancement de la scène : Lulu, la Coureuse, de rôle en rôle. */
 export function sceneCast(key: string) {
@@ -450,4 +450,91 @@ function* guardScene(s: Scene): Script {
   s.line(NPC, 'L’Œil… t’es un chef.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.run([13.5, 13.8], [13.5, 16.5]);
+}
+
+// ── Hacker : « Écran total » ────────────────────────────────
+// Plan tuto_hacker : local technique à gauche (console (3, 8), porte (7, 8)) ; grille de la salle du coffre (22, 5)
+// et son terminal (24, 6) sous une caméra fixe (27, 6) qui regarde vers l'ouest ; angle mort juste sous elle.
+function* hackerScene(s: Scene): Script {
+  const h = s.h;
+  const w = h.world;
+  const cam = w.cams[0].o.id;
+  const gate = w.gates[0];
+  const term = w.terminals[0];
+  const plugged = () => !!h.players.get(s.me)?.plug;
+  const camOff = () => (h.powers[cam] ?? 0) > h.t;
+  const open = () => w.gateOpen(gate, h.dyn);
+  const con = w.consoles[0];
+
+  // Le local technique : au van, le réseau vidéo est isolé.
+  yield* s.say('Salut le Hacker ! Lulu, pour vous servir. Ce soir, les caméras, c’est toi.');
+  s.setGoal(
+    0,
+    'Se brancher à la console',
+    'Descendez du van [E] et entrez dans le local technique, à gauche du hall : [E] devant la console.',
+    'Le réseau vidéo est isolé : depuis le van, tu ne peux rien couper. Local technique, à gauche, E sur la console.',
+    [con.x + 0.5, con.y + 0.5],
+  );
+  s.line(NPC, 'Mauvaise nouvelle : ici, le réseau vidéo est isolé. Depuis le van, tu ne coupes rien. Faut aller te brancher au local technique.');
+  yield* s.until(plugged);
+  yield* s.say('Branché ! Maintenant tu vois tout ce que voient les caméras.');
+
+  // L'alarme du coffre : c'est le travail du Hacker, à la console.
+  if (h.todo.has('alarm')) {
+    s.setGoal(1, 'Couper l’alarme du coffre', `Panneau de la console : « Couper l’alarme du coffre », puis restez branché ${ALARM_CUT} s.`, 'Le panneau de la console, à gauche de l’écran : « Couper l’alarme du coffre ». Et tu bouges plus.');
+    s.line(NPC, 'D’abord, l’alarme du coffre. Tant qu’elle est armée, j’y touche pas.');
+    yield* s.until(() => !h.todo.has('alarm'));
+    yield* s.say('Alarme coupée. Le coffre est tout à nous… enfin presque.');
+  }
+
+  // La caméra : Lulu file dans son angle mort pendant qu'elle est coupée.
+  yield* s.walk([13.5, 14.5], [16, 10]);
+  if (!camOff()) {
+    s.setGoal(2, 'Couper la caméra pour Lulu', 'Branché : touche [1], puis clic sur la caméra, en haut à droite. Éteinte 5 s.', 'Touche 1, puis un clic sur la caméra. Cinq secondes de noir, et je suis passée.', [w.cams[0].ox, w.cams[0].oy]);
+    s.line(NPC, 'La caméra du fond filme la grille du coffre. Coupe-la : je file me planquer juste en dessous, c’est son angle mort.');
+    yield* s.until(camOff);
+    s.line(NPC, 'Go !');
+  }
+  yield* s.run([22, 9.5], [26.2, 8.6]);
+  yield* s.say('Sous la caméra, elle me voit pas. Magique.');
+
+  // Pour de bon : le Hacker doit aller au terminal, en plein dans son champ.
+  const destroyed = () => (h.powers[cam] ?? 0) >= FOREVER;
+  if (!destroyed() && h.camKills > 0) {
+    s.setGoal(
+      3,
+      'Détruire la caméra',
+      `Attendez la recharge (${CONSOLE_COOLDOWN} s), touche [2], puis clic sur la caméra : éteinte pour tout le casse.`,
+      'Toujours branché : touche 2, puis clic sur la caméra. Une seule destruction par casse, c’est le moment.',
+      [w.cams[0].ox, w.cams[0].oy],
+    );
+    s.line(NPC, 'Toi, tu vas devoir pirater le terminal, pile sous son nez. Détruis-la pour de bon : touche 2.');
+    yield* s.until(destroyed);
+    yield* s.say('Plus de caméra. Rideau.');
+  }
+
+  // Le terminal : il ouvre la grille de la salle du coffre.
+  s.setGoal(4, 'Pirater le terminal', 'Débranchez-vous (éloignez-vous de la console), puis maintenez [E] devant le terminal, en haut à droite du hall.', 'Le terminal, à côté de la grille. E maintenu, et elle s’ouvre.', [term.x + 0.5, term.y + 0.5]);
+  s.line(NPC, 'Maintenant, le terminal, à côté de la grille. Pirate-le, elle s’ouvre.');
+  yield* s.until(open);
+  s.line(NPC, 'Sésame ! J’y vais.');
+  yield* s.run([22.5, 5.5], [22.5, 4.5], [13, 4.6]);
+  while (h.combo && h.cracked < DIAL_STEPS) {
+    yield* s.pause(1.2);
+    h.onDial(NPC, h.combo[h.cracked]);
+    h.onCrack(NPC);
+  }
+  h.onAct(NPC, 'diamond');
+  yield* s.say('Clic, clic… clic ! Le caillou est à nous.');
+  yield* s.walk([22.5, 4.4]);
+
+  // La sortie : la grille s'est refermée entre-temps ?
+  if (!open()) {
+    s.setGoal(5, 'Rouvrir la grille pour Lulu', 'Pirater le terminal à nouveau : maintenez [E] devant lui.', 'Le terminal, encore : E maintenu, et je sors.', [term.x + 0.5, term.y + 0.5]);
+    s.line(NPC, 'La grille s’est refermée ! Tu me refais le coup du terminal ?');
+    yield* s.until(open);
+  } else s.setGoal(5, 'Faire sortir Lulu', 'La voie est libre : elle file au van.');
+  s.line(NPC, 'Le Hacker… t’es un génie.');
+  // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
+  yield* s.run([22.5, 6.5], [16, 10], [13.5, 14.5], [13.5, 16.5]);
 }

@@ -10,6 +10,8 @@ import {
   BOARD_TEXT,
   CHANNELS,
   CAM_DESTROY,
+  CAMERA_FOV,
+  CAMERA_RANGE,
   CONSOLE_COOLDOWN,
   CRED_DECAY,
   EMP_CHARGES,
@@ -1081,6 +1083,9 @@ export class HeistView {
     this.hud.feed.style.top = `${obj.offsetTop + obj.offsetHeight + 10}px`;
     this.hint.style.top = `${this.hud.team.offsetTop + this.hud.team.offsetHeight + 10}px`;
     this.updatePanels();
+    // Panneaux de la console et du cadran : au-dessus de la barre des pouvoirs, quelle que soit sa hauteur.
+    const above = `${this.el.clientHeight - this.abilityEl.offsetTop + 10}px`;
+    for (const el of [this.consoleEl, this.dialEl]) if (!el.classList.contains('hidden')) el.style.bottom = above;
   }
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
@@ -2459,7 +2464,14 @@ export class HeistView {
     // Branché à la console, on regarde les écrans : tout le plan. Au van, l'écran du scanner : pas d'image
     // en direct, les coéquipiers ne sont que des échos.
     const tactical = this.tactical && !this.peek;
-    const full = !tactical && (!this.me || this.plugged);
+    const full = !tactical && !this.me;
+    // Branché à la console : on voit ce que filment les caméras allumées (en plus de ce qui nous entoure).
+    const camViews = this.plugged
+      ? this.world.cams.flatMap((c) => {
+          const cs = this.world.camState(c, Math.max(0, t), this.dyn);
+          return cs.on ? [{ x: c.ox, y: c.oy, cone: { a: cs.a, fov: CAMERA_FOV, r: CAMERA_RANGE } }] : [];
+        })
+      : [];
     const tgt = this.target;
     const bubbles = this.bubbles(actors, t);
     this.scene.render({
@@ -2476,7 +2488,7 @@ export class HeistView {
       cardsTaken: new Set(s?.kc ?? []),
       actors,
       fullVision: full,
-      viewers: tactical ? [] : actors.map((a) => ({ x: a.x, y: a.y })),
+      viewers: tactical ? [] : [...actors.map((a) => ({ x: a.x, y: a.y })), ...camViews],
       watchers: this.watchers,
       alarm,
       highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : this.powerTarget && this.powerReady ? { x: this.powerTarget.x, y: this.powerTarget.y, r: 0.6 } : null,

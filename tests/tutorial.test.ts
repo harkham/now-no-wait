@@ -163,29 +163,54 @@ test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la cl
     assert.ok(events.some((e) => e.k === 'say'));
   }));
 
-test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et détruire une caméra, pirater', () =>
+test('entraînement du Hacker en scène : console, alarme, caméra coupée puis détruite, terminal, Lulu sort par la grille', () =>
   withClock(() => {
-    const { h, advance, at } = stage(HACKER);
+    const { h, advance, at, events } = stage(HACKER);
+    const npc = h.players.get('npc:lulu')!;
     const cam = h.world.cams[0].o.id;
+    const ch = () => h.snapshot().sc?.ch;
+    const until = (cond: () => boolean, max = 60) => {
+      for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
+      assert.ok(cond(), 'condition jamais remplie');
+    };
+    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
+    // Le local technique : pas de caméra depuis le van.
+    until(() => ch() === 0);
     h.onPower('me', cam);
     assert.equal(h.powers[cam], undefined, 'réseau vidéo isolé : pas depuis le van');
     h.onSwitch('me');
     const con = h.world.consoles[0].id;
     at(con);
     h.onAct('me', con);
+    // L'alarme du coffre.
+    until(() => ch() === 1);
     h.onConsole('me', 'alarm');
     advance(ALARM_CUT + 0.3);
+    // La caméra : coupée, Lulu file dans l'angle mort.
+    until(() => ch() === 2);
+    until(() => !npc.m);
     h.onPower('me', cam);
     assert.ok(h.powers[cam], 'caméra coupée depuis la console');
+    // Pour de bon.
+    until(() => ch() === 3);
     advance(CONSOLE_COOLDOWN + 0.1);
     h.onDestroy('me', cam);
-    assert.equal(h.done, 0);
+    // Le terminal : la grille s'ouvre, Lulu va au coffre.
+    until(() => ch() === 4);
     const term = h.world.terminals[0].id;
     at(term);
+    h.onPos('me', h.players.get('me')!.x, h.players.get('me')!.y, 0, 0, 0);
     h.onAct('me', term);
     advance(TERMINAL_HACK / 2 + 0.3);
-    assert.deepEqual(h.snapshot().tm, TUTO_STAGES[HACKER].missions.map(() => true));
+    until(() => ch() === 5);
+    assert.equal(npc.carry, 'diamond');
+    // La sortie : la grille s'est refermée, on repirate le terminal.
+    until(() => (h.terms[term] ?? 0) <= h.t && !npc.m);
+    h.onAct('me', term);
+    advance(TERMINAL_HACK / 2 + 0.3);
+    until(() => h.done !== 0);
     assert.equal(h.done, 1);
+    assert.ok(events.some((e) => e.k === 'say'));
   }));
 
 test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, la grille, puis le cadran guidé depuis le van', () =>
@@ -342,14 +367,32 @@ test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, 
 
 test('entraînement : seules les actions de la mission en cours sont permises (en scène, tout l’est)', () =>
   withClock(() => {
-    const { h, events } = stage(HACKER);
-    const cam = h.world.cams[0].o.id;
-    // Mission 1 : descendre du van. Pas encore de pouvoir sur une caméra.
-    h.onPower('me', cam);
-    assert.equal(h.powers[cam], undefined, 'caméra refusée');
+    const n = TUTO_STAGES.findIndex((st) => !st.scene);
+    const level = presetLevel(TUTO_STAGES[n].level);
+    const events: HeistEvent[] = [];
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level,
+      levelName: 'entrainement',
+      startAt: now,
+      duration: 900,
+      players: [{ id: 'me', name: 'me', look: 0, color: 0, post: 'runner' }],
+      layers: { me: RUNNER },
+      features: levelFeatures(`preset:${TUTO_STAGES[n].level}`, level),
+      tuto: n,
+      version: 0,
+      send: (_ids: string[], m: S2C) => {
+        if (m.t === 'hev') events.push(m.ev);
+      },
+      onEnd: () => {},
+    });
+    now += 100;
+    h.tick();
+    // Mission 1 (le badge) : pas encore de sifflet.
+    h.onWhistle('me');
     assert.equal(events.filter((e) => e.k === 'deny').length, 1, 'refus signalé au joueur');
-    h.onSwitch('me');
-    assert.ok(h.players.has('me'), 'descendu du van');
+    assert.equal(h.whistled, 0);
     // En scène (Technicien) : aucune mission imposée, la grille s'ouvre dès le départ.
     const tech = stage(TECH);
     const gate = tech.h.world.gates[0].id;

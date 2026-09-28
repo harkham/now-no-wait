@@ -84,7 +84,8 @@ export interface SceneState {
   cardsTaken: Set<string>;
   actors: Actor[];
   fullVision: boolean;
-  viewers: { x: number; y: number }[];
+  /** points de vue éclairés : un personnage (disque de vision), ou une caméra (`cone` : son champ, en direct) */
+  viewers: { x: number; y: number; cone?: { a: number; fov: number; r: number } }[];
   watchers: Map<string, number>;
   alarm: number;
   highlight: { x: number; y: number; r: number } | null;
@@ -413,13 +414,23 @@ export class Scene {
       st.viewers.forEach((v, i) => {
         const poly = polys[i];
         if (poly.length < 6) return;
+        // Caméra : seulement son champ.
+        const wedge = () => {
+          if (!v.cone) return;
+          m.beginPath();
+          m.moveTo(v.x, v.y);
+          m.arc(v.x, v.y, v.cone.r, v.cone.a - v.cone.fov / 2, v.cone.a + v.cone.fov / 2);
+          m.closePath();
+          m.clip();
+        };
         m.save();
+        wedge();
         m.beginPath();
         m.moveTo(poly[0], poly[1]);
         for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
         m.closePath();
         m.clip();
-        const R = VISION_NEAR;
+        const R = v.cone?.r ?? VISION_NEAR;
         const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, R);
         g.addColorStop(0, 'rgba(255,255,255,1)');
         g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
@@ -430,10 +441,13 @@ export class Scene {
         m.restore();
         const walls = this.polyCache[i]?.walls ?? [];
         if (walls.length) {
+          m.save();
+          wedge();
           m.fillStyle = g;
           m.beginPath();
           for (let j = 0; j < walls.length; j += 2) m.rect(walls[j], walls[j + 1], 1, 1);
           m.fill();
+          m.restore();
         }
       });
       l.setTransform(1, 0, 0, 1, 0, 0);
