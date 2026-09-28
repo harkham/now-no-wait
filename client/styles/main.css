@@ -172,20 +172,42 @@ kbd {
   transform: none;
 }
 
+/* Bouton principal : une plaque dorée (or patiné, reflet discret, liseré sombre), libellé en capitales espacées. */
 .btn.primary {
-  color: #1d1300;
-  border-color: rgba(255, 220, 120, 0.8);
-  background: linear-gradient(180deg, #ffe07a, #ffb52e);
+  color: #2a1a02;
+  border-color: rgba(255, 226, 150, 0.85);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #f2c65c 0%, #d8982a 100%);
   box-shadow:
-    0 8px 26px rgba(255, 180, 40, 0.28),
-    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 8px 22px -8px rgba(255, 176, 46, 0.6),
+    inset 0 -2px 0 rgba(110, 60, 0, 0.3);
+  text-shadow: 0 1px 0 rgba(255, 238, 196, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 12.5px;
+  font-weight: 800;
 }
 
 .btn.primary:hover {
-  background: linear-gradient(180deg, #ffe895, #ffbf45);
+  border-color: #ffe7a6;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #f7cf6c 0%, #e0a232 100%);
   box-shadow:
-    0 10px 32px rgba(255, 180, 40, 0.42),
-    0 1px 0 rgba(255, 255, 255, 0.6) inset;
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 10px 28px -8px rgba(255, 176, 46, 0.85),
+    inset 0 -2px 0 rgba(110, 60, 0, 0.3);
+}
+
+.btn.primary.small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.btn.primary.big {
+  font-size: 14px;
 }
 
 .btn.danger {

@@ -157,7 +157,7 @@ export class TutoCoach {
       h('div', { class: 'tuto-hint-title' }, sc.goal),
       h('div', { class: 'tuto-hint-how' }, ...rich(sc.how)),
       ...(sc.hint ? [h('div', { class: 'tuto-hint-tip' }, '💬 ', sc.hint)] : []),
-      h('div', { class: 'tuto-hint-actions' }, h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet ', h('kbd', null, 'H'))),
+      h('div', { class: 'tuto-hint-actions' }, h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet')),
     );
   }
 
@@ -201,7 +201,7 @@ export class TutoCoach {
         'div',
         { class: 'tuto-hint-actions' },
         h('button', { class: 'btn small', onclick: () => (sound.click(), this.show([missionEntry(this.stage, cur)])) }, 'Revoir la fiche'),
-        h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet ', h('kbd', null, 'H')),
+        h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet'),
       ),
     );
   }
@@ -269,7 +269,7 @@ export class TutoCoach {
             'div',
             { class: 'row', style: { gap: '8px' } },
             this.at > 0 ? h('button', { class: 'btn ghost', onclick: () => this.step(-1) }, '← Précédent') : null,
-            h('button', { class: 'btn primary', onclick: () => this.step(1) }, last ? (this.final?.label ?? 'J’ai compris') : 'Suivant →', h('kbd', null, 'Entrée')),
+            h('button', { class: 'btn primary', onclick: () => this.step(1) }, last ? (this.final?.label ?? 'J’ai compris') : 'Suivant'),
           ),
         ),
       ),
@@ -330,7 +330,7 @@ export class TutoCoach {
     this.offs.push(() => window.removeEventListener('keydown', onKey, true));
     back.addEventListener('pointerdown', (e) => e.target === back && close());
     // On ouvre sur la fiche la plus récente.
-    fillBrowser(back, 'Carnet de l’entraînement', 'H', entries, entries.length - 1, close);
+    fillBrowser(back, 'Carnet de l’entraînement', entries, entries.length - 1, close);
   }
 }
 
@@ -344,7 +344,7 @@ export function allEntries(): Entry[] {
 }
 
 /** Fenêtre de lecture (carnet, wiki) : titres des fiches par rôle à gauche, fiche choisie à droite. */
-export function fillBrowser(back: HTMLElement, title: string, key: string, entries: Entry[], start: number, close: () => void) {
+export function fillBrowser(back: HTMLElement, title: string, entries: Entry[], start: number, close: () => void) {
   const list = h('div', { class: 'tcj-list' });
   const view = h('div', { class: 'tcj-view' });
   const open = (i: number) => {
@@ -367,7 +367,7 @@ export function fillBrowser(back: HTMLElement, title: string, key: string, entri
     h(
       'div',
       { class: 'tcj panel' },
-      h('div', { class: 'tcj-head' }, h('h2', null, title), h('button', { class: 'btn small ghost', onclick: () => close() }, 'Fermer ', h('kbd', null, key))),
+      h('div', { class: 'tcj-head' }, h('h2', null, title), h('button', { class: 'btn small ghost', onclick: () => close() }, 'Fermer')),
       h('div', { class: 'tcj-main' }, list, view),
     ),
   );

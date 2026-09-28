@@ -109,7 +109,7 @@ export function showWiki() {
   window.addEventListener('keydown', onKey, true);
   back.addEventListener('pointerdown', (e) => e.target === back && close());
   document.body.append(back);
-  fillBrowser(back, 'Wiki du casse', 'Échap', allEntries(), 0, close);
+  fillBrowser(back, 'Wiki du casse', allEntries(), 0, close);
 }
 
 export function fmtClock(ms: number): string {
