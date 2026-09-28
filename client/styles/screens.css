@@ -146,6 +146,20 @@
     box-shadow 0.15s;
 }
 
+/* Accueil : ce qui n'est pas encore ouvert (le mode développeur y donne accès) */
+.btn.soon,
+.mode-tile.soon {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mode-tile.soon:hover {
+  transform: none;
+  border-color: var(--line-2);
+  box-shadow: none;
+}
+
 .mode-tile:hover {
   transform: translateY(-2px);
   border-color: rgba(255, 204, 77, 0.6);

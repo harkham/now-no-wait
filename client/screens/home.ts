@@ -84,6 +84,12 @@ export class HomeScreen implements Screen {
     const devLabel = h('span');
     const devBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Débloque tous les bâtiments', onclick: () => (sound.click(), store.setDev(!store.dev)) }, icon('bolt'), devLabel);
     const resetBtn = h('button', { class: 'btn ghost small', 'data-tip': 'Mode développeur : repartir de zéro', onclick: () => (sound.click(), askReset()) }, icon('undo'), 'Réinitialiser');
+    // Créer une partie et les talents : bientôt disponibles (le mode développeur y donne accès).
+    let renderLocks = () => {};
+    const soon = () => {
+      toast('Bientôt disponible', 'info');
+      sound.error();
+    };
     const renderProgress = () => {
       // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
       if (store.look >= store.looks) store.setProfile(store.name, 0);
@@ -93,6 +99,7 @@ export class HomeScreen implements Screen {
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
       resetBtn.classList.toggle('hidden', !store.dev);
+      renderLocks();
     };
     this.unsub = store.on('profile', renderProgress);
     renderProgress();
@@ -113,6 +120,7 @@ export class HomeScreen implements Screen {
       return true;
     };
     const create = () => {
+      if (!store.dev) return soon();
       if (!ensureName()) return;
       sound.click();
       joinRoom({ create: true });
@@ -159,6 +167,12 @@ export class HomeScreen implements Screen {
     this.onlineTimer = window.setInterval(refreshOnline, 15_000);
 
     const hasInvite = codeInput.value.length === 4;
+    const createBtn = h('button', { class: hasInvite ? 'btn big' : 'btn primary big', onclick: create });
+    const talentsTile = modeTile('sparkle', ART.talents, 'Talents', 'Dépenser le butin pour vos postes', () => {
+      if (!store.dev) return soon();
+      sound.click();
+      showTalents();
+    });
     this.el = h(
       'div',
       { class: 'screen home' },
@@ -183,12 +197,12 @@ export class HomeScreen implements Screen {
                 { class: 'col' },
                 h('button', { class: 'btn primary big', onclick: join }, icon('users'), `Rejoindre la partie ${codeInput.value}`),
                 h('div', { class: 'or' }, h('span', null, 'ou')),
-                h('button', { class: 'btn big', onclick: create }, icon('plus'), 'Créer ma propre partie'),
+                createBtn,
               )
             : h(
                 'div',
                 { class: 'col' },
-                h('button', { class: 'btn primary big', onclick: create }, icon('plus'), 'Créer une partie'),
+                createBtn,
                 h('div', { class: 'or' }, h('span', null, 'ou rejoindre avec un code')),
                 h('div', { class: 'row' }, codeInput, h('button', { class: 'btn big', onclick: join }, 'Rejoindre')),
               ),
@@ -198,7 +212,7 @@ export class HomeScreen implements Screen {
           { class: 'home-modes' },
           modeTile('flag', ART.training, 'Entraînement', 'Chaque rôle et ses pouvoirs, en solo', tutorial),
           modeTile('wall', ART.atelier, 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
-          modeTile('sparkle', ART.talents, 'Talents', 'Dépenser le butin pour vos postes', () => (sound.click(), showTalents())),
+          talentsTile,
         ),
         h(
           'div',
@@ -209,6 +223,15 @@ export class HomeScreen implements Screen {
         ),
       ),
     );
+
+    renderLocks = () => {
+      const open = store.dev;
+      createBtn.classList.toggle('soon', !open);
+      createBtn.replaceChildren(...(open ? [icon('plus'), hasInvite ? 'Créer ma propre partie' : 'Créer une partie'] : [icon('lock'), 'Bientôt disponible']));
+      talentsTile.classList.toggle('soon', !open);
+      talentsTile.querySelector('.mode-sub')!.textContent = open ? 'Dépenser le butin pour vos postes' : 'Bientôt disponible';
+    };
+    renderLocks();
 
     // ── Fond animé ──
     const level = presetLevel('banque');
