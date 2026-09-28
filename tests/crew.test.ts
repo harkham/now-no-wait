@@ -1,7 +1,7 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
+import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, NEUTRALIZE_TIME, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
 import { createBaseLevel, idx } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
@@ -430,8 +430,17 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     assert.equal(run.act, null, 'le Coureur ne neutralise pas');
     const gu = enter('gu');
     behind('gu', g1);
+    // R maintenu : pas sur-le-champ ; relâché trop tôt, le garde s'en va.
     h.onAct('gu', 'kill:' + g1.o.id);
-    assert.ok(h.dyn.ko[g1.o.id], 'neutralisé sur-le-champ');
+    assert.ok(!h.dyn.ko[g1.o.id], 'pas sur-le-champ');
+    advance(NEUTRALIZE_TIME / 2);
+    h.onAct('gu', null);
+    advance(0.2);
+    assert.ok(!h.dyn.ko[g1.o.id] && h.neutralized === 0, 'relâché : rien');
+    behind('gu', g1);
+    h.onAct('gu', 'kill:' + g1.o.id);
+    advance(NEUTRALIZE_TIME + 0.1);
+    assert.ok(h.dyn.ko[g1.o.id], 'neutralisé au bout du temps');
     assert.ok(events.some((e) => e.k === 'takedown' && e.kill));
     assert.equal(h.neutralized, NEUTRALIZE);
     const body = h.items.find((i) => i.id === 'body:' + g1.o.id)!;
@@ -451,7 +460,31 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     assert.ok(!h.dyn.ko[g2.o.id], 'plus de neutralisation');
     gu.info.lvl = 3;
     h.onAct('gu', 'kill:' + g2.o.id);
+    advance(NEUTRALIZE_TIME + 0.1);
     assert.ok(h.dyn.ko[g2.o.id], 'Coup double : une de plus');
+  }));
+
+test('neutraliser un garde en ronde : maîtrisé sur place pendant le temps de la neutralisation', () =>
+  withClock(() => {
+    const { h, advance, enter } = heist();
+    const g = h.world.guards.find((x) => !x.patrol.stationary)!;
+    advance(1);
+    const gu = enter('gu');
+    const put = () => {
+      const pose = h.world.guardPose(g, h.t, h.dyn);
+      gu.x = pose.x - Math.cos(pose.a) * 0.9;
+      gu.y = pose.y - Math.sin(pose.a) * 0.9;
+      return pose;
+    };
+    const held = put();
+    h.onAct('gu', 'kill:' + g.o.id);
+    advance(NEUTRALIZE_TIME / 2);
+    const mid = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(mid.x - held.x, mid.y - held.y) < 0.01, 'il ne bouge plus');
+    assert.ok(!h.dyn.ko[g.o.id]);
+    advance(NEUTRALIZE_TIME / 2 + 0.2);
+    assert.ok(h.dyn.ko[g.o.id], 'neutralisé');
+    assert.equal(h.neutralized, 1);
   }));
 
 /** Place le Coureur à quelques cases (à pied) d'un garde, à portée de sifflet. */
@@ -546,6 +579,7 @@ test('garde assommé : le Guetteur peut encore le neutraliser à terre ; il ne s
     gu.x = pose.x + Math.cos(pose.a) * 0.9;
     gu.y = pose.y + Math.sin(pose.a) * 0.9;
     h.onAct('gu', 'kill:' + gid);
+    advance(NEUTRALIZE_TIME + 0.1);
     assert.equal(h.neutralized, 1, 'neutralisation acceptée');
     assert.equal(h.items.filter((i) => i.id === 'body:' + gid).length, 1, 'un seul corps');
     advance(STUN_TIME + 1);
@@ -641,6 +675,10 @@ test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé
     h.onAct('me', g.o.id);
     assert.ok(h.dyn.ko[g.o.id], 'le Guetteur assomme');
     h.onAct('me', 'kill:' + g.o.id);
+    for (let i = 0; i < (NEUTRALIZE_TIME + 0.2) * 20; i++) {
+      now += 50;
+      h.tick();
+    }
     assert.equal(h.neutralized, 1, 'le Guetteur neutralise');
     const g2 = h.world.guards[1];
     (h.dyn.stops[g2.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);

@@ -16,6 +16,7 @@ import {
   ESCAPE_TIME,
   GAME_NAME,
   JAM_TIME,
+  NEUTRALIZE_TIME,
   PLAYER_SPEED,
   RESPAWN_TIME,
   SCORE,
@@ -541,6 +542,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'guard',
     level: 'tuto_guetteur',
+    scene: { title: 'L’Œil', chapters: ['Le guet', 'La clé', 'La sentinelle', 'Le corps', 'Le retour', 'La sortie'] },
     intro: {
       title: 'Vous êtes le Guetteur',
       body: [
@@ -579,7 +581,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             `**Baratiner** (face au garde, tout près) : [E] maintenu ${BARATIN_TIME} s. Il s’arrête et ne regarde que vous. Mené au bout, vous lui faites les poches. Ensuite, il se méfie ${BARATIN_COOLDOWN} s. **${BARATIN_MAX} baratins par casse.**`,
             `**Assommer** (dans son dos) : [E], il tombe aussitôt et se relève ${STUN_TIME} s plus tard. Illimité. Son corps ne se porte pas.`,
-            '**Neutraliser** (dans son dos, ou un garde déjà assommé) : [R], il ne se relève plus. **Une fois par casse.** Portez le corps ([E]) et cachez-le ([G] pour le poser).',
+            `**Neutraliser** (dans son dos, ou un garde déjà assommé) : [R] maintenu ${NEUTRALIZE_TIME} s, il ne se relève plus. Un garde debout reste maîtrisé sur place pendant ce temps ; relâcher [R] le libère. **Une fois par casse.** Portez le corps ([E]) et cachez-le ([G] pour le poser).`,
             'Faire les poches de deux gardes remplit votre **contrat** (100 000 € pour l’équipe).',
           ],
         },
@@ -609,7 +611,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `Au van : **clic sur l’écho** d’un garde, il se retourne ${POWER_TIME.guard} s (recharge ${POWER_COOLDOWN} s). [E] ou « Sortir du van » pour descendre.`,
-            `Sur le terrain : face au garde, [E] maintenu = **baratin** (${BARATIN_TIME} s) ; dans son dos, [E] = **assommer**, [R] = **neutraliser**.`,
+            `Sur le terrain : face au garde, [E] maintenu = **baratin** (${BARATIN_TIME} s) ; dans son dos, [E] = **assommer**, [R] maintenu = **neutraliser** (${NEUTRALIZE_TIME} s).`,
             'Corps : [E] pour le porter, [G] pour le poser. Retour au van : [E] sur le trottoir, les mains vides.',
           ],
         },
@@ -650,7 +652,7 @@ export const TUTO_STAGES: TutoStage[] = [
         text: 'Retourner un garde depuis le van',
         how: 'Clic sur l’écho rouge d’un garde, sur l’écran du scanner.',
         steps: [
-          'Repérez sur l’écran les **échos rouges** : ce sont les trois gardes, dans les salles du haut.',
+          'Repérez sur l’écran les **échos rouges** : ce sont les gardes.',
           `Cliquez sur l’un d’eux : il se retourne et regarde derrière lui pendant ${POWER_TIME.guard} s.`,
           wiki(`Votre pouvoir se recharge ensuite ${POWER_COOLDOWN} s : sa jauge est visible dans la barre du bas.`),
         ],
@@ -709,9 +711,9 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Assommer un garde',
-        how: 'Salle du milieu ou de droite : dans le dos du garde, [E].',
+        how: 'Dans le dos du garde, [E].',
         steps: [
-          'Allez dans la **salle du milieu** ou **de droite** : ces gardes tournent le dos à leur porte.',
+          'Approchez-vous d’un garde qui vous tourne le dos, sans passer dans son champ de vision.',
           'Arrivez **dans son dos**, tout près, et appuyez sur [E] : il tombe aussitôt.',
           `Il se relève au bout de ${STUN_TIME} s, là où il est tombé.`,
         ],
@@ -730,10 +732,10 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Neutraliser un garde',
-        how: 'Dans le dos de l’autre garde, [R].',
+        how: `Dans le dos d’un garde, ou sur un garde assommé : maintenez [R] ${NEUTRALIZE_TIME} s.`,
         steps: [
-          'Allez dans le dos du garde que vous n’avez pas assommé.',
-          'Appuyez sur [R] : il tombe et **ne se relèvera pas**.',
+          'Allez dans le dos d’un garde, ou sur un garde que vous venez d’assommer.',
+          `Maintenez [R] ${NEUTRALIZE_TIME} s : il tombe et **ne se relèvera pas**. Un garde debout ne bouge plus pendant ce temps ; relâcher [R] le libère.`,
           wiki('Vous pouvez aussi neutraliser un garde déjà assommé, sans passer dans son dos.'),
         ],
         why: [

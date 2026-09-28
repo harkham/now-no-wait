@@ -23,6 +23,7 @@ import {
   JAM_TIME,
   KEY_COLORS,
   NEUTRALIZE,
+  NEUTRALIZE_TIME,
   PLAYER_R,
   PLAYER_SPEED,
   RESTRICTED_RANGE,
@@ -398,6 +399,15 @@ export class HeistView {
   /** Au van, en équipe : on regarde l'écran du scanner (pas d'image en direct, les coéquipiers en échos), une fois le van garé. */
   private get tactical(): boolean {
     return this.isOperator && this.crew && !this.scene.arriving;
+  }
+
+  /**
+   * Entraînement en scène : un garde retourné depuis le van, l'écran montre l'intérieur le temps de l'effet,
+   * pour voir ce que fait le pouvoir (le garde qui se retourne, le complice qui passe).
+   */
+  private get peek(): boolean {
+    const s = this.snap;
+    return !!this.tuto?.scene && this.isOperator && !!s && this.world.guards.some((g) => (s.pw[g.o.id] ?? 0) > s.t);
   }
 
   /** Habillage du van affiché ou non selon `tactical` (il bascule quand le van se gare). */
@@ -831,7 +841,7 @@ export class HeistView {
     const f = this.features;
     const lines: string[] = [];
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
-    if (this.crew) lines.push(`💫 Seul le Guetteur met les gardes à terre. Dans son dos : E assomme un garde (il se relève au bout de ${STUN_TIME} s), R le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
+    if (this.crew) lines.push(`💫 Seul le Guetteur met les gardes à terre. Dans son dos : E assomme un garde (il se relève au bout de ${STUN_TIME} s), R maintenu ${NEUTRALIZE_TIME} s le neutralise pour de bon (${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
@@ -878,7 +888,7 @@ export class HeistView {
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
       if (this.canStrike()) {
         keys.push(line(['Dans le dos d’un garde, ', k('E')], `L’assommer (il se relève au bout de ${STUN_TIME} s)`));
-        if (this.neutralizeMax()) keys.push(line(['Dans le dos d’un garde, ', k('R')], 'Le neutraliser pour de bon (cachez le corps !)'));
+        if (this.neutralizeMax()) keys.push(line(['Dans le dos d’un garde, ', k('R'), ` maintenu ${NEUTRALIZE_TIME} s`], 'Le neutraliser pour de bon (cachez le corps !)'));
       }
       if (this.canWhistle()) keys.push(line([k('C')], 'Siffler : les gardes proches viennent voir (consommable)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
@@ -1373,7 +1383,7 @@ export class HeistView {
         slots.push({ icon: '🗣️', name: 'Baratiner', key: 'E', tip: `Face à un garde, tout près, maintenez E ${BARATIN_TIME} s : il s’arrête et ne regarde que vous ; mené au bout, vous lui faites les poches. ${BARATIN_MAX} fois par casse, ${Math.round(BARATIN_COST * 100)} % de crédibilité chacun.`, frac: left > 0 && dg > 0 ? 1 : 0, text: bar, state: left > 0 && dg > 0 ? 'ready' : 'used' });
         slots.push({ icon: '💫', name: 'Assommer', key: 'E', tip: `Dans le dos d’un garde, appuyez sur E : il tombe et se relève ${STUN_TIME} s plus tard. Qu’aucun autre garde ne voie le corps !`, frac: 1, text: 'Illimité', state: 'ready' });
         const n = this.neutralizeMax() - (s.nz ?? 0);
-        slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: 'Dans le dos d’un garde, appuyez sur R : il ne se relèvera pas. Cachez son corps !', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
+        slots.push({ icon: '🪢', name: 'Neutraliser', key: 'R', tip: `Dans le dos d’un garde (ou sur un garde assommé), maintenez R ${NEUTRALIZE_TIME} s : il ne se relèvera pas. Cachez son corps !`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.layers === ALL_LAYERS) slots.push({ icon: '⚡', name: 'Brouilleur', key: 'F', tip: 'Coupe caméras et lasers alentour quelques secondes.', frac: this.me.emp > 0 ? 1 : 0, text: `×${this.me.emp}`, state: this.me.emp > 0 ? 'ready' : 'used' });
     }
@@ -1914,7 +1924,9 @@ export class HeistView {
         sound.error();
         return;
       }
+      // R maintenu : le garde est neutralisé au bout de NEUTRALIZE_TIME (relâcher interrompt).
       net.send({ t: 'act', target: 'kill:' + c.id });
+      this.hold = c.id;
     }
     else if (code === 'KeyC' && this.canWhistle()) {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
@@ -2293,7 +2305,7 @@ export class HeistView {
         const gid = it.id.slice(5);
         if (s.stun[gid] && this.canStrike()) {
           const left = this.neutralizeMax() > (s.nz ?? 0);
-          cands.push({ id: gid, x: it.x, y: it.y, r: TAKEDOWN_RANGE, label: left ? 'Garde assommé (R : le neutraliser)' : 'Garde assommé : il va se relever', hold: false, strike: true });
+          cands.push({ id: gid, x: it.x, y: it.y, r: TAKEDOWN_RANGE, label: left ? `Garde assommé (R maintenu ${NEUTRALIZE_TIME} s : le neutraliser)` : 'Garde assommé : il va se relever', hold: false, strike: true });
           continue;
         }
         cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Porter le corps (G pour le déposer)', hold: false, deny: !!me.carry });
@@ -2370,7 +2382,7 @@ export class HeistView {
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
     // Assommer ou neutraliser un garde : seulement dans son dos, et seulement le Guetteur.
     if (this.canStrike()) {
-      const label = this.neutralizeMax() > (s.nz ?? 0) ? 'Assommer le garde (R : le neutraliser)' : 'Assommer le garde';
+      const label = this.neutralizeMax() > (s.nz ?? 0) ? `Assommer le garde (R maintenu ${NEUTRALIZE_TIME} s : le neutraliser)` : 'Assommer le garde';
       for (const g of w.guards) {
         if (this.dyn.ko[g.o.id]) continue;
         const p = w.guardPose(g, s.t, this.dyn);
@@ -2446,7 +2458,7 @@ export class HeistView {
     for (const [a, b] of this.dyn.alarms) if (t >= a && t <= b) alarm = Math.max(alarm, Math.min(1, (b - t) / 2));
     // Branché à la console, on regarde les écrans : tout le plan. Au van, l'écran du scanner : pas d'image
     // en direct, les coéquipiers ne sont que des échos.
-    const tactical = this.tactical;
+    const tactical = this.tactical && !this.peek;
     const full = !tactical && (!this.me || this.plugged);
     const tgt = this.target;
     const bubbles = this.bubbles(actors, t);

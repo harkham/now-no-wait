@@ -97,9 +97,13 @@ export const DIAL_ALARM = 6;
 export const TAKEDOWN_RANGE = 1.3;
 export const SPEED_WITH_BODY = 2.1;
 export const BODY_SPOT_TIME = 0.4;
-/** Assommé, un garde se relève au bout de ce délai (s) ; neutralisations (garde hors jeu pour de bon) par casse. */
+/**
+ * Assommé, un garde se relève au bout de ce délai (s) ; neutralisations (garde hors jeu pour de bon) par casse,
+ * et temps pour neutraliser (R maintenu, s) : un garde debout reste maîtrisé sur place pendant ce temps.
+ */
 export const STUN_TIME = 20;
 export const NEUTRALIZE = 1;
+export const NEUTRALIZE_TIME = 5;
 /** Sifflet du Coureur : coups de sifflet par casse, portée (cases à pied) et temps passé à fouiller sur place (s). */
 export const WHISTLE = 1;
 export const WHISTLE_RANGE = 9;

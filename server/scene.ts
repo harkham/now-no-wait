@@ -1,7 +1,7 @@
 // Entraînement en scène : des complices joués par le serveur (PNJ) attendent le joueur, lui parlent
 // et avancent quand il leur ouvre la voie. Pas de fiche à valider ni de mission imposée : chaque étape
 // attend un état du casse (porte ouverte, laser éteint…), quel que soit le moyen pris pour y arriver.
-import { BX0, BY0, PLAYER_SPEED } from '../shared/constants';
+import { BARATIN_TIME, BX0, BY0, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
 import { DIAL_SIZE, DIAL_STEPS } from '../shared/crew';
 import { POWER_TIME } from '../shared/roles';
 import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
@@ -19,6 +19,8 @@ const P = (x: number, y: number): Pt => [BX0 + x, BY0 + y];
 const HINT_DELAY = 25;
 /** Allure des complices : un peu moins vite qu'un joueur, pour qu'on les suive des yeux. */
 const NPC_SPEED = PLAYER_SPEED * 0.8;
+/** Au sprint (passer pendant qu'un garde a le dos tourné). */
+const NPC_SPRINT = PLAYER_SPEED * 1.4;
 /** Au cadran, le complice tourne de tant de crans par seconde. */
 const SWEEP = 5;
 
@@ -28,9 +30,10 @@ interface Goal extends SceneSnap {
 }
 
 export class Scene {
-  private run: Script;
+  private script: Script;
   private wait: Wait | null = null;
   private route: Pt[] = [];
+  private speed = NPC_SPEED;
   private goal: Goal | null = null;
   private dial: 'sweep' | 'hold' | null = null;
   private dialAcc = 0;
@@ -42,7 +45,7 @@ export class Scene {
     key: string,
   ) {
     const script = SCRIPTS[key];
-    this.run = script(this);
+    this.script = script(this);
   }
 
   /** Le joueur (seul humain de l'entraînement). */
@@ -65,7 +68,7 @@ export class Scene {
       this.line(NPC, g.hint);
     }
     while (!this.done && (!this.wait || this.wait())) {
-      const r = this.run.next();
+      const r = this.script.next();
       if (r.done) {
         this.done = true;
         this.goal = null;
@@ -117,10 +120,27 @@ export class Scene {
     yield () => this.h.t >= until;
   }
 
-  /** Marcher jusqu'au dernier point, en passant par les autres. */
+  /** Marcher jusqu'au dernier point, en passant par les autres (points du plan, en cases). */
   *walk(...pts: Pt[]): Script {
-    this.route = pts.map(([x, y]) => P(x, y));
+    yield* this.go(pts.map(([x, y]) => P(x, y)));
+  }
+
+  /** Filer au sprint (points du plan, en cases). */
+  *run(...pts: Pt[]): Script {
+    yield* this.go(pts.map(([x, y]) => P(x, y)), true);
+  }
+
+  /** Aller jusqu'à des points en coordonnées du monde (un objet tombé par terre, par exemple), au sprint si `fast`. */
+  *go(pts: Pt[], fast = false): Script {
+    this.route = pts;
+    this.speed = fast ? NPC_SPRINT : NPC_SPEED;
     yield () => !this.route.length;
+  }
+
+  /** Attendre quelques secondes (temps du casse). */
+  *pause(secs: number): Script {
+    const until = this.h.t + secs;
+    yield () => this.h.t >= until;
   }
 
   /** Nouvel objectif affiché au joueur ; le coup de pouce vient s'il tarde. */
@@ -159,7 +179,7 @@ export class Scene {
     const dx = next[0] - p.x,
       dy = next[1] - p.y;
     const d = Math.hypot(dx, dy);
-    const step = NPC_SPEED * dt;
+    const step = this.speed * dt;
     const a = d > 0.001 ? Math.atan2(dy, dx) : p.a;
     if (d <= step) {
       this.route.shift();
@@ -181,11 +201,11 @@ export class Scene {
 export const NPC = 'npc:lulu';
 
 /** Scènes, par clé de rôle (TUTO_STAGES[…].post). */
-const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene };
+const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene };
 
-/** Complices ajoutés au casse au lancement de la scène. */
+/** Complices ajoutés au casse au lancement de la scène : Lulu, la Coureuse, de rôle en rôle. */
 export function sceneCast(key: string) {
-  return key === 'tech' ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' as const }] : [];
+  return SCRIPTS[key] ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' as const }] : [];
 }
 
 // ── Technicien : « Le passe-muraille » ─────────────────────
@@ -301,4 +321,133 @@ function* techScene(s: Scene): Script {
   s.line(NPC, 'Le Tech… t’es embauché.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.walk([13.5, 16.5]);
+}
+
+// ── Guetteur : « L'Œil » ────────────────────────────────────
+// Plan tuto_guetteur : entrée (13, 15) gardée par un garde qui la regarde (13, 12) ; salle de gauche, le garde
+// qui a la clé du coffre, face à sa porte (4, 6) ; salle de droite, le coffre et une sentinelle qui lui fait face,
+// dos à sa porte (23, 6) ; recoin en bas à droite du hall (24-26, 12-14), hors de vue de tous les gardes.
+function* guardScene(s: Scene): Script {
+  const h = s.h;
+  const w = h.world;
+  const [keyGuard, sentinel, door] = w.guards.map((g) => g.o.id);
+  const turned = (gid: string) => (h.powers[gid] ?? 0) > h.t || !!h.dyn.ko[gid];
+  const at = (gid: string): Pt => {
+    const g = w.guards.find((x) => x.o.id === gid)!;
+    const p = w.guardPose(g, h.t, h.dyn);
+    return [p.x, p.y];
+  };
+  const body = () => h.items.find((i) => i.id === 'body:' + sentinel);
+  const [nx, ny] = P(25.5, 13.5);
+  const hidden = () => {
+    const b = body();
+    return !!b && !b.c && b.x >= nx - 1.5 && b.x <= nx + 1.5 && b.y >= ny - 1.5 && b.y <= ny + 1.5;
+  };
+
+  // Le guet : le garde de l'entrée regarde la porte, Lulu passe quand il a le dos tourné.
+  yield* s.say('Salut l’Œil ! C’est encore Lulu. Toi, tu vois les gardes ; moi, je les évite… avec ton aide.');
+  s.setGoal(
+    0,
+    'Faire tourner le garde de l’entrée',
+    `Au van : clic sur son écho rouge, il regarde derrière lui ${POWER_TIME.guard} s. Lulu file à ce moment-là.`,
+    'Clique sur le garde de l’entrée, l’écho rouge juste derrière la porte. Trois secondes de dos, c’est tout ce qu’il me faut.',
+    at(door),
+  );
+  s.line(NPC, 'Le garde de l’entrée regarde pile la porte. Tu le fais tourner ? Je file dès qu’il a le dos tourné.');
+  yield* s.until(() => turned(door));
+  s.line(NPC, 'Go !');
+  yield* s.run([13.5, 14.2], [10, 11], [8, 9]);
+  yield* s.say('Personne ne m’a vue. Merci, l’Œil.');
+
+  // La clé : le garde de la salle de gauche l'a dans sa poche.
+  s.setGoal(
+    1,
+    'Faire les poches du garde de gauche',
+    `Descendez du van [E] : vous êtes déguisé. Face au garde, tout près, maintenez [E] ${BARATIN_TIME} s.`,
+    'Déguisé, tu peux lui parler en face. E maintenu, et pendant qu’il cause, tu lui fais les poches.',
+    at(keyGuard),
+  );
+  yield* s.say('Le coffre est fermé à clé. Et la clé est dans la poche du garde de la salle de gauche.');
+  s.line(NPC, 'Descends, t’es déguisé : va lui faire la causette.');
+  yield* s.walk([6.5, 8.2]);
+  const key = () => h.items.find((i) => i.k === 'vaultkey');
+  yield* s.until(() => !!key() || !h.todo.has('key'));
+  if (h.todo.has('key')) {
+    // Pas sous le nez du garde : le Guetteur le retourne depuis le van, Lulu se glisse dans son dos.
+    if (!h.dyn.ko[keyGuard]) {
+      s.setGoal(
+        1,
+        'Faire tourner le garde de gauche',
+        'Remontez au van ([E] sur le trottoir), puis clic sur son écho : Lulu se glisse dans son dos pour prendre la clé.',
+        'Remonte au van et clique sur le garde de gauche. Trois secondes de dos, et la clé est à nous.',
+        at(keyGuard),
+      );
+      s.line(NPC, 'La clé est par terre ! Mais je vais pas la ramasser sous son nez. Remonte au van et fais-le tourner : je me glisse dans son dos.');
+      yield* s.until(() => turned(keyGuard));
+      s.line(NPC, 'J’y vais !');
+    }
+    const k = key()!;
+    yield* s.go([P(4.5, 6.5), [k.x, k.y]], true);
+    h.onAct(NPC, 'vaultkey');
+    yield* s.go([P(4.5, 6.5), P(6.5, 8.2)], true);
+    yield* s.say('Dans la poche. La mienne, cette fois.');
+  }
+
+  // La sentinelle : assommée, puis neutralisée avant qu'elle ne se relève.
+  yield* s.walk([20, 8.5]);
+  yield* s.say('Le coffre est dans la salle de droite… avec un garde planté devant, qui lui tourne autour.');
+  let first = true;
+  while (h.neutralized === 0) {
+    if (!h.dyn.ko[sentinel]) {
+      s.setGoal(
+        2,
+        'Assommer la sentinelle',
+        'Salle de droite (descendez du van si besoin) : dans son dos, tout près, [E]. Il tombe aussitôt.',
+        'Il tourne le dos à la porte : approche-toi par derrière, et E. Sans bruit.',
+        at(sentinel),
+      );
+      s.line(NPC, first ? 'Passe dans son dos : un petit coup sur la nuque, et il fait dodo.' : 'Il se réveille ! Recommence, par derrière.');
+      first = false;
+      yield* s.until(() => !!h.dyn.ko[sentinel] || h.neutralized > 0);
+    }
+    if (h.neutralized > 0) break;
+    s.setGoal(
+      2,
+      'Neutraliser la sentinelle',
+      `Il se relève dans ${STUN_TIME} s : sur lui, maintenez [R] ${NEUTRALIZE_TIME} s, et il ne se relève plus. Une seule fois par casse.`,
+      'Vite, maintiens R sur lui, avant qu’il se réveille !',
+      at(sentinel),
+    );
+    s.line(NPC, 'Il dort ! Mais pas longtemps : R maintenu, et il fait sa nuit complète.');
+    yield* s.until(() => !h.dyn.ko[sentinel] || h.neutralized > 0);
+  }
+  yield* s.say('Pour de bon. Paix à son képi.');
+
+  // Le corps : un garde qui le voit, c'est l'alerte générale.
+  s.setGoal(3, 'Cacher le corps dans le recoin', '[E] sur le corps pour le porter, puis [G] dans le recoin, en bas à droite du hall.', 'Le recoin, en bas à droite du hall : personne n’y passe. E pour porter, G pour poser.', [nx, ny]);
+  s.line(NPC, 'Un garde qui voit un corps, c’est l’alerte générale. Planque-le dans le recoin, en bas à droite.');
+  yield* s.until(hidden);
+  yield* s.say('Nickel. Personne ne le trouvera avant lundi.');
+
+  // Le retour : l'équipe a besoin de ses yeux ; Lulu ouvre le coffre et prend le diamant.
+  s.setGoal(4, 'Remonter au van', 'Sortez sur le trottoir, les mains vides, puis [E].', 'Le van, c’est dehors : sur le trottoir, E. Il me faut tes yeux pour sortir.');
+  s.line(NPC, 'Remonte au van : il me faut tes yeux pour sortir. Moi, je m’occupe du coffre.');
+  yield* s.walk([23.5, 7.5], [23.5, 6.5], [23, 4.6]);
+  while (h.combo && h.cracked < DIAL_STEPS) {
+    yield* s.pause(1.2);
+    h.onDial(NPC, h.combo[h.cracked]);
+    h.onCrack(NPC);
+  }
+  h.onAct(NPC, 'diamond');
+  yield* s.say('Clic, clic… clic ! Le caillou est à nous.');
+  yield* s.walk([23.5, 6.5], [20, 9], [16, 10]);
+  yield* s.until(() => s.inVan);
+
+  // La sortie : le garde de l'entrée, encore.
+  s.setGoal(5, 'Faire tourner le garde de l’entrée', 'Au van : clic sur son écho, et Lulu file avec le diamant.', 'Comme tout à l’heure : clic sur le garde de l’entrée, et je file.', at(door));
+  s.line(NPC, 'Dernier obstacle : le garde de l’entrée. Tu me refais le coup ?');
+  yield* s.until(() => turned(door));
+  s.line(NPC, 'L’Œil… t’es un chef.');
+  // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
+  yield* s.run([13.5, 13.8], [13.5, 16.5]);
 }

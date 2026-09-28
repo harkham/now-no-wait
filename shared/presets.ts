@@ -376,25 +376,29 @@ PRESET_SPECS.entrainement = {
 };
 
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
-/** Guetteur : trois gardes immobiles, chacun dans sa salle (on ne voit pas les corps d'une salle à l'autre), et un recoin où cacher un corps. */
+/**
+ * Guetteur : un garde qui regarde l'entrée, celui qui a la clé du coffre face à la porte de la salle de gauche,
+ * une sentinelle dos à la porte de la salle du coffre (à droite), et un recoin où cacher un corps.
+ * Tous immobiles, et aucun ne voit le chemin de la salle du coffre au recoin.
+ */
 PRESET_SPECS.tuto_guetteur = {
   name: 'Entraînement · Guetteur',
   time: 900,
   rows: [
     '############################',
     '#.......#.........#........#',
-    '#...G...#....G....#....G...#',
-    '#.......#.........#........#',
-    '#..e....#...b.....#....p...#',
-    '#.......#.........#........#',
+    '#...G...#.........#...VV...#',
+    '#.......#.........#...VV...#',
+    '#..e....#...b.....#........#',
+    '#.......#.........#...G....#',
     '####D########D#########D####',
     '#..........................#',
     '#..........................#',
     '#.p......................p.#',
     '#..........................#',
     '#......................#####',
-    '#...VV.................#...#',
-    '#...VV.....................#',
+    '#............G.........#...#',
+    '#..........................#',
     '#......................#...#',
     '#############E##############',
   ],
@@ -403,15 +407,16 @@ PRESET_SPECS.tuto_guetteur = {
     [9, 1, 17, 5, 2],
     [19, 1, 26, 5, 2],
     [1, 7, 26, 14, 1],
-    // Recoin où cacher le corps (voir la mission « Cacher le corps »).
+    // Recoin où cacher le corps (voir la scène du Guetteur, server/scene.ts).
     [24, 12, 26, 14, 4],
   ],
   guards: [
-    // À gauche, il regarde la porte : on arrive face à lui, pour le baratiner.
+    // Salle de gauche : il regarde la porte, on arrive face à lui pour le baratiner. Il a la clé du coffre.
     { dir: 2, route: [], key: true },
-    // Au milieu et à droite, ils tournent le dos à la porte : on assomme l'un, on neutralise l'autre.
+    // Salle du coffre : il fait face au coffre, dos à la porte, pour qu'on l'assomme par derrière.
     { dir: 6, route: [] },
-    { dir: 6, route: [] },
+    // Hall : il regarde l'entrée.
+    { dir: 2, route: [] },
   ],
 };
 

@@ -21,6 +21,7 @@ import {
   FOREVER,
   DIAL_ALARM,
   NEUTRALIZE,
+  NEUTRALIZE_TIME,
   STUN_TIME,
   TAKEDOWN_RANGE,
   WEDGE_TIME,
@@ -228,6 +229,8 @@ export class HeistInstance {
   private opCd: Record<string, number> = {};
   /** baratins en cours (garde → joueur) et méfiance des gardes déjà baratinés (garde → fin) */
   private baratins: Record<string, string> = {};
+  /** gardes debout en train d'être neutralisés : Guetteur qui le maîtrise, et l'arrêt de ronde posé pour l'occasion */
+  private grips: Record<string, { by: string; stop: [number, number, number, number] | null }> = {};
   private baratinCd: Record<string, number> = {};
   private send: HeistOpts['send'];
   private onEnd: HeistOpts['onEnd'];
@@ -745,8 +748,16 @@ export class HeistInstance {
       if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur peut neutraliser un garde');
       if (this.neutralized >= this.neutralizeMax(p)) return this.deny(p, 'Plus de neutralisation pour ce casse');
       const pose = this.world.guardPose(g, t, this.dyn);
-      if (!down && (!behindGuard(pose, p.x, p.y) || this.baratins[gid])) return this.deny(p, 'Il vous voit ! Passez dans son dos');
-      this.takedown(gid, pose.x, pose.y, id, true);
+      if (!down && (!behindGuard(pose, p.x, p.y) || this.baratins[gid] || this.grips[gid])) return this.deny(p, 'Il vous voit ! Passez dans son dos');
+      // Neutraliser prend du temps (R maintenu) : un garde debout est maîtrisé sur place, le regard droit devant lui.
+      if (!down) {
+        const stops = (this.dyn.stops[gid] ??= []);
+        // Déjà arrêté (une ronde suspendue) : pas de second arrêt, qui compterait double.
+        const stop: [number, number, number, number] | null = stops.some((st) => t > st[0] && t < st[1]) ? null : [t, t + NEUTRALIZE_TIME + 1, pose.x + Math.cos(pose.a), pose.y + Math.sin(pose.a)];
+        if (stop) stops.push(stop);
+        this.grips[gid] = { by: id, stop };
+      }
+      p.act = { target, p: 0 };
       return;
     }
     const guard = this.world.guards.find((g) => g.o.id === target);
@@ -1108,6 +1119,22 @@ export class HeistInstance {
           }
           continue;
         }
+        if (tg.startsWith('kill:')) {
+          const gid = tg.slice(5);
+          // Le garde assommé s'est relevé, ou un autre l'a mis à terre : on lâche.
+          if (!this.stuns[gid] && this.grips[gid]?.by !== p.info.id) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / NEUTRALIZE_TIME;
+          if (p.act.p >= 1) {
+            p.act = null;
+            delete this.grips[gid];
+            const pose = this.world.guardPose(this.world.guards.find((g) => g.o.id === gid)!, t, this.dyn);
+            this.takedown(gid, pose.x, pose.y, p.info.id, true);
+          }
+          continue;
+        }
         if (this.baratins[tg] === p.info.id) {
           const stop = this.dyn.stops[tg][this.dyn.stops[tg].length - 1];
           p.act.p = Math.min(1, (t - stop[0]) / BARATIN_TIME);
@@ -1195,6 +1222,7 @@ export class HeistInstance {
         this.clearStage('alarm', p.info.id);
       }
       this.endBaratins(t);
+      this.endGrips(t);
       this.spotBodies(t, dt);
       for (const [gid, until] of Object.entries(this.stuns)) if (t >= until) this.wake(gid);
       // Retour au van des arrêtés.
@@ -1346,6 +1374,16 @@ export class HeistInstance {
       if (stop[1] > t) stop[1] = t;
       delete this.baratins[g];
       this.baratinCd[g] = t + BARATIN_COOLDOWN;
+    }
+  }
+
+  /** Neutralisation interrompue (R relâché, trop loin, arrêté) : le garde reprend sa ronde. */
+  private endGrips(t: number) {
+    for (const [g, { by, stop }] of Object.entries(this.grips)) {
+      const p = this.players.get(by);
+      if (p && p.st === 0 && p.act?.target === 'kill:' + g) continue;
+      if (stop && stop[1] > t) stop[1] = t;
+      delete this.grips[g];
     }
   }
 

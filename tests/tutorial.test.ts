@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { postLayers, RUNNER } from '../shared/roles';
@@ -95,48 +95,72 @@ test('entraînement : quatre rôles, dans l’ordre, chacun sur un plan existant
   }
 });
 
-test('entraînement du Guetteur : retourner, entrer, baratiner, assommer, neutraliser, cacher le corps, remonter', () =>
+test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la clé, la sentinelle assommée puis neutralisée, le corps caché', () =>
   withClock(() => {
     const { h, advance, at, facing, outside, events } = stage(GUARD);
-    const [left, mid, right] = h.world.guards.map((g) => g.o.id);
-    assert.equal(h.crew, true, 'seul au van, les règles du poste s’appliquent');
-    h.onPower('me', left);
+    const npc = h.players.get('npc:lulu')!;
+    const [keyGuard, sentinel, door] = h.world.guards.map((g) => g.o.id);
+    const ch = () => h.snapshot().sc?.ch;
+    const until = (cond: () => boolean, max = 60) => {
+      for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
+      assert.ok(cond(), 'condition jamais remplie');
+    };
+    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
+    // Le guet : Lulu attend dehors tant que le garde de l'entrée regarde la porte.
+    until(() => ch() === 0);
+    advance(10);
+    assert.ok(npc.y > BY0 + 15, 'Lulu attend dehors');
+    h.onPower('me', door);
+    // La clé : baratin du garde de gauche ; Lulu ramasse la clé.
+    until(() => ch() === 1);
     h.onSwitch('me');
-    assert.ok(h.players.has('me'), 'descendu du van');
     assert.ok(h.players.get('me')!.dg > 0, 'déguisé');
-    // Le garde de gauche regarde la porte : on le baratine de face.
-    facing(left, 1);
-    h.onAct('me', left);
+    facing(keyGuard, 1);
+    h.onAct('me', keyGuard);
     advance(BARATIN_TIME + 0.3);
-    assert.ok(events.some((e) => e.k === 'pocket' && e.guard === left));
-    // Ceux du milieu et de droite tournent le dos : on assomme l'un, on neutralise l'autre.
-    facing(mid, -0.9);
-    h.onAct('me', mid);
-    assert.ok(h.dyn.ko[mid], 'assommé');
-    at('body:' + mid);
-    h.onAct('me', 'body:' + mid);
-    assert.equal(h.players.get('me')!.carry, null, 'un garde assommé ne se porte pas');
-    facing(right, -0.9);
-    h.onAct('me', 'kill:' + right);
-    assert.ok(h.dyn.ko[right], 'neutralisé');
-    at('body:' + right);
-    h.onAct('me', 'body:' + right);
-    // Lâché ailleurs que dans le recoin : la mission n'est pas faite.
-    h.onDrop('me');
-    const hide = TUTO_STAGES[GUARD].missions.findIndex((m) => m.spot);
-    assert.equal(h.snapshot().tm![hide], false, 'le corps doit aller dans le recoin');
-    h.onAct('me', 'body:' + right);
-    const p = h.players.get('me')!;
-    [p.x, p.y] = spotCenter(TUTO_STAGES[GUARD].missions[hide].spot!);
-    h.onDrop('me');
-    assert.equal(h.snapshot().tm![hide], true, 'corps caché dans le recoin');
-    assert.equal(h.bodyFound, false, 'personne ne voit le corps');
+    // La clé tombe devant le garde : Lulu attend qu'on le retourne depuis le van.
+    assert.ok(h.items.some((i) => i.k === 'vaultkey'), 'la clé est par terre');
+    advance(10);
+    assert.ok(h.todo.has('key'), 'Lulu ne la ramasse pas sous son nez');
     outside();
     h.onSwitch('me');
-    assert.ok(h.operators.has('me'), 'remonté dans le van');
-    assert.deepEqual(h.snapshot().tm, TUTO_STAGES[GUARD].missions.map(() => true));
-    advance(0.1);
-    assert.equal(h.done, 1, 'rôle réussi');
+    until(() => (h.snapshot().cd.me ?? 0) <= h.t);
+    h.onPower('me', keyGuard);
+    until(() => !h.todo.has('key'));
+    assert.ok(h.powers[keyGuard] > h.t, 'Lulu l’a prise pendant qu’il avait le dos tourné');
+    assert.ok(!h.items.some((i) => i.k === 'vaultkey'), 'Lulu a pris la clé');
+    h.onSwitch('me');
+    // La sentinelle : assommée puis neutralisée.
+    until(() => ch() === 2);
+    facing(sentinel, -0.9);
+    h.onAct('me', sentinel);
+    assert.ok(h.dyn.ko[sentinel], 'assommée');
+    advance(0.5);
+    h.onAct('me', 'kill:' + sentinel);
+    advance(NEUTRALIZE_TIME + 0.2);
+    assert.equal(h.neutralized, 1);
+    // Le corps : dans le recoin.
+    until(() => ch() === 3);
+    at('body:' + sentinel);
+    h.onAct('me', 'body:' + sentinel);
+    const p = h.players.get('me')!;
+    [p.x, p.y] = [BX0 + 25.5, BY0 + 13.5];
+    h.onDrop('me');
+    assert.equal(h.bodyFound, false, 'personne ne voit le corps');
+    // Le retour : au van ; Lulu ouvre le coffre et prend le diamant.
+    until(() => ch() === 4);
+    outside();
+    h.onSwitch('me');
+    assert.ok(h.operators.has('me'));
+    until(() => ch() === 5);
+    assert.equal(npc.carry, 'diamond');
+    // La sortie : le garde de l'entrée, encore, une fois le pouvoir rechargé.
+    until(() => (h.snapshot().cd.me ?? 0) <= h.t);
+    h.onPower('me', door);
+    until(() => h.done !== 0);
+    assert.equal(h.done, 1);
+    assert.equal(h.bodyFound, false);
+    assert.ok(events.some((e) => e.k === 'say'));
   }));
 
 test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper et détruire une caméra, pirater', () =>
@@ -318,15 +342,12 @@ test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, 
 
 test('entraînement : seules les actions de la mission en cours sont permises (en scène, tout l’est)', () =>
   withClock(() => {
-    const { h, events } = stage(GUARD);
-    const guard = h.world.guards[0].o.id;
-    // Mission 1 : retourner un garde depuis le van. Pas encore de sortie du van.
-    h.onSwitch('me');
-    assert.ok(h.operators.has('me'), 'toujours au van');
+    const { h, events } = stage(HACKER);
+    const cam = h.world.cams[0].o.id;
+    // Mission 1 : descendre du van. Pas encore de pouvoir sur une caméra.
+    h.onPower('me', cam);
+    assert.equal(h.powers[cam], undefined, 'caméra refusée');
     assert.equal(events.filter((e) => e.k === 'deny').length, 1, 'refus signalé au joueur');
-    h.onPower('me', guard);
-    assert.ok(h.powers[guard], 'garde retourné');
-    // Mission 2 : descendre du van, désormais permis.
     h.onSwitch('me');
     assert.ok(h.players.has('me'), 'descendu du van');
     // En scène (Technicien) : aucune mission imposée, la grille s'ouvre dès le départ.
