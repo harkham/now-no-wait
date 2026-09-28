@@ -1122,7 +1122,10 @@ export class HeistView {
             { class: 'muted small' },
             selfSensor
               ? 'Tournez jusqu’au pic de vibration, puis validez. Un mauvais nombre déclenche l’alarme !'
-              : 'Le Technicien voit les vibrations : laissez-le vous guider. Un mauvais nombre déclenche l’alarme !',
+              : this.tuto
+                ? // Entraînement : c'est la complice, au van, qui lit les vibrations (et pas d'alarme sur un mauvais nombre).
+                  `${this.who(this.sensorReaders()[0] ?? '')} lit les vibrations au van : tournez doucement, et validez à son « valide ! ».`
+                : 'Le Technicien voit les vibrations : laissez-le vous guider. Un mauvais nombre déclenche l’alarme !',
           ),
         );
       }
