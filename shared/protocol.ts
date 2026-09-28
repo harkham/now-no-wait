@@ -396,6 +396,8 @@ export type C2S =
   | { t: 'restart' }
   | { t: 'tpause'; on: boolean }
   | { t: 'call'; k: SceneCall }
+  /** entraînement, mode développeur : aller directement à un rôle (indice dans TUTO_STAGES) */
+  | { t: 'tstage'; stage: number }
   | { t: 'lobby' }
   | { t: 'leave' };
 

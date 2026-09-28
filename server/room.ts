@@ -446,6 +446,15 @@ export class Room {
       case 'call':
         if (this.tutorial) this.heist?.onCall(p.id, m.k);
         return;
+      case 'tstage': {
+        // Mode développeur : aller directement à un rôle de l'entraînement (pour tester).
+        const stage = Number(m.stage);
+        if (!this.tutorial || !p.dev || this.phase !== 'heist' || !Number.isInteger(stage) || !TUTO_STAGES[stage]) return;
+        this.tutoStage = stage;
+        this.roundEndAt = 0;
+        this.startHeist();
+        return;
+      }
       case 'restart':
         // Menu pause : l'hôte recommence la mission en cours (même manche, rien n'est compté).
         if (p.id !== this.hostId || this.phase !== 'heist' || !this.heist) return;

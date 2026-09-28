@@ -455,3 +455,21 @@ test('entraînement : pas de chrono, le temps du casse peut s’écouler sans ri
     assert.equal(room.heist, h, 'toujours le même rôle');
     assert.equal(h.done, 0, 'casse toujours en cours');
   }));
+
+test('entraînement, mode développeur : aller directement à un rôle (sinon, rien)', () =>
+  withClock(() => {
+    const solo = new Room('SOLO', 'game', true);
+    const p = solo.join('s', 'Solo', 0, new FakeWS() as never) as SPlayer;
+    solo.handle(p, { t: 'start' });
+    const h = solo.heist!;
+    solo.handle(p, { t: 'tstage', stage: HACKER });
+    assert.equal(solo.heist, h, 'hors mode développeur : ignoré');
+    const dev = new Room('DEVT', 'game', true);
+    const d = dev.join('s2', 'Dev', 0, new FakeWS() as never, true) as SPlayer;
+    dev.handle(d, { t: 'start' });
+    dev.handle(d, { t: 'tstage', stage: HACKER });
+    assert.equal(dev.heist!.tuto, HACKER, 'au rôle demandé');
+    assert.equal(d.post, 'hacker');
+    dev.handle(d, { t: 'tstage', stage: 99 });
+    assert.equal(dev.heist!.tuto, HACKER, 'rôle inconnu : ignoré');
+  }));

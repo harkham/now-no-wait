@@ -8,6 +8,8 @@ import { store } from '../store';
 import { h, modal } from '../ui/dom';
 import { isTyping } from '../game/input';
 import { icon, showOptions, showWiki } from '../ui/common';
+import { POST_INFO } from '../../shared/roles';
+import { TUTO_STAGES } from '../../shared/tutorial';
 
 export class HeistScreen implements Screen {
   el: HTMLElement;
@@ -76,6 +78,7 @@ export class HeistScreen implements Screen {
 // À l'entraînement, joué seul, le casse se fige vraiment.
 function showPause() {
   const tuto = !!store.room?.tutorial;
+  const stage = [...store.heists.values()].find((i) => i.tuto !== undefined)?.tuto;
   if (tuto) net.send({ t: 'tpause', on: true });
   const close = modal(
     h(
@@ -87,6 +90,25 @@ function showPause() {
       h('button', { class: 'btn', onclick: () => (close(), showOptions()) }, icon('gear'), 'Options'),
       h('button', { class: 'btn', onclick: () => showWiki() }, icon('map'), 'Wiki'),
       store.isHost && h('button', { class: 'btn', onclick: () => (close(), sound.click(), net.send({ t: 'restart' })) }, icon('rotate'), 'Recommencer la mission'),
+      // Mode développeur : aller directement à un rôle de l'entraînement, pour tester.
+      tuto &&
+        store.dev &&
+        h(
+          'div',
+          { class: 'col', style: { gap: '6px' } },
+          h('div', { class: 'kicker' }, 'Mode dev · aller au rôle'),
+          h(
+            'div',
+            { class: 'row', style: { gap: '6px' } },
+            ...TUTO_STAGES.map((st, i) =>
+              h(
+                'button',
+                { class: 'btn small' + (i === stage ? ' primary' : ''), 'data-tip': POST_INFO[st.post].name, onclick: () => (close(), sound.click(), net.send({ t: 'tstage', stage: i })) },
+                `${POST_INFO[st.post].emoji} ${i + 1}`,
+              ),
+            ),
+          ),
+        ),
       h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
     ),
     { width: '360px', onClose: () => tuto && net.send({ t: 'tpause', on: false }) },
