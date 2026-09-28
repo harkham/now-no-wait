@@ -65,7 +65,7 @@ import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, SceneCall, Stroke } from '../shared/protocol';
 import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TECH_TALENT, type Skill } from '../shared/talents';
-import { TUTO_STAGES, type TutoAction } from '../shared/tutorial';
+import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
 import { Scene, sceneCast } from './scene';
@@ -216,10 +216,9 @@ export class HeistInstance {
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
   private strokeN = 0;
-  /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
+  /** entraînement : rôle joué (-1 hors entraînement) */
   tuto = -1;
-  tutoDone: boolean[] = [];
-  /** entraînement en scène : complices joués par le serveur, à la place des missions */
+  /** entraînement : la scène du rôle, avec ses complices joués par le serveur */
   scene: Scene | null = null;
   /** entraînement : en pause depuis cette heure (ms), 0 sinon ; le temps du casse est figé */
   private pausedAt = 0;
@@ -277,7 +276,6 @@ export class HeistInstance {
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
-      this.tutoDone = TUTO_STAGES[o.tuto].missions.map(() => false);
       if (sceneStage) this.scene = new Scene(this, sceneStage.post);
     }
     // Changement de poste, entraînement : chacun ne voit que la couche de son poste, dès le départ.
@@ -425,23 +423,12 @@ export class HeistInstance {
     const t = Math.max(0, this.t);
     this.replayEvents.push([Math.round(t * 100) / 100, ev]);
     this.send(this.audience(), { t: 'hev', h: this.id, ev });
-    // Entraînement : l'événement accomplit peut-être une mission (le casse se termine au tick suivant).
-    if (this.tuto >= 0 && !this.done && !this.scene) TUTO_STAGES[this.tuto].missions.forEach((m, i) => (this.tutoDone[i] ||= m.done(ev)));
     this.scene?.onEvent(ev);
   }
 
   private deny(p: HP | string, msg: string) {
     const id = typeof p === 'string' ? p : p.info.id;
     this.send([id], { t: 'hev', h: this.id, ev: { k: 'deny', id, msg } });
-  }
-
-  /** Entraînement : seules les actions de la mission en cours sont permises (refus signalé au joueur). En scène, tout est permis. */
-  private tutoBlock(id: string, a: string): boolean {
-    if (this.tuto < 0 || this.scene) return false;
-    const m = TUTO_STAGES[this.tuto].missions[this.tutoDone.indexOf(false)];
-    if (!m || m.allow.includes(a as TutoAction)) return false;
-    this.deny(id, `Pas maintenant : votre mission est « ${m.text} »`);
-    return true;
   }
 
   private running(): boolean {
@@ -500,7 +487,7 @@ export class HeistInstance {
   // ── Van ou terrain ────────────────────────────────────────
   /** Un opérateur entre dans le bâtiment, ou y remonte depuis le trottoir. */
   onSwitch(id: string) {
-    if (!this.features.field || !this.crew || !this.running() || this.tutoBlock(id, 'switch')) return;
+    if (!this.features.field || !this.crew || !this.running()) return;
     const t = this.t;
     const op = this.operators.get(id);
     if (op) {
@@ -583,7 +570,7 @@ export class HeistInstance {
 
   /** Validation du nombre affiché : bon, un cran de plus (le dernier ouvre le coffre) ; mauvais, alarme et tout est à refaire. */
   onCrack(id: string) {
-    if (!this.atDial(id) || this.tutoBlock(id, 'vault')) return;
+    if (!this.atDial(id)) return;
     // En scène, pas d'alarme sur un mauvais nombre : le complice reprend le joueur.
     if (this.scene && this.dialV !== this.combo![this.cracked]) return this.scene.miss(id);
     if (this.dialV === this.combo![this.cracked]) {
@@ -659,7 +646,7 @@ export class HeistInstance {
   /** Branché à la console : couper l'alarme du coffre, brouiller l'appel à la police. */
   onConsole(id: string, k: string) {
     const p = this.players.get(id);
-    if (!p || !p.plug || p.st !== 0 || !this.running() || this.tutoBlock(id, `console:${k}`)) return;
+    if (!p || !p.plug || p.st !== 0 || !this.running()) return;
     const t = this.t;
     if ((k === 'jam' || k === 'alarm') && p.info.post !== 'hacker') return this.deny(p, 'C’est le travail du Hacker : laissez-le faire');
     if (k === 'jam') {
@@ -689,7 +676,7 @@ export class HeistInstance {
     // Actions instantanées
     const kc = this.world.keycards.find((k) => k.id === target);
     if (kc) {
-      if (this.pickedCards.has(kc.id) || this.tutoBlock(id, 'key')) return;
+      if (this.pickedCards.has(kc.id)) return;
       this.keys.add(kc.color);
       this.pickedCards.add(kc.id);
       this.emit({ k: 'key', id, color: kc.color });
@@ -697,7 +684,7 @@ export class HeistInstance {
     }
     const item = this.items.find((i) => i.id === target);
     if (item) {
-      if (item.sec || item.c || this.tutoBlock(id, 'pick')) return;
+      if (item.sec || item.c) return;
       // La clé du coffre se ramasse sans occuper les mains.
       if (item.k === 'vaultkey') {
         if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur peut prendre la clé : c’est lui qui va dans la salle du coffre');
@@ -717,7 +704,6 @@ export class HeistInstance {
     }
     const lever = this.world.levers.find((l) => l.o.id === target);
     if (lever) {
-      if (this.tutoBlock(id, 'lever')) return;
       this.levers[target] = !this.levers[target];
       this.emit({ k: 'lever', id, lever: target, on: this.levers[target] });
       this.updateChannels(t);
@@ -725,7 +711,7 @@ export class HeistInstance {
     }
     const door = this.world.lockdoors.find((d) => d.id === target);
     if (door) {
-      if (this.dyn.unlocked[door.id] || this.tutoBlock(id, 'unlock')) return;
+      if (this.dyn.unlocked[door.id]) return;
       if (!this.keys.has(door.color)) {
         // Crochetage (Technicien) : sans badge, la porte s'ouvre lentement.
         if (this.techLvl(p) >= TECH_TALENT.lockpick) p.act = { target, p: 0 };
@@ -738,7 +724,7 @@ export class HeistInstance {
     }
     const con = this.world.consoles.find((c) => c.id === target);
     if (con) {
-      if (!this.crew || this.tutoBlock(id, 'plug')) return;
+      if (!this.crew) return;
       if (p.info.post !== 'hacker') return this.deny(p, 'Seul le Hacker peut se brancher à la console');
       if (p.plug) this.unplug(p);
       else this.plug(p, con.id);
@@ -750,7 +736,7 @@ export class HeistInstance {
       const gid = target.slice(5);
       const g = this.world.guards.find((x) => x.o.id === gid);
       const down = !!this.stuns[gid];
-      if (!g || (this.dyn.ko[gid] && !down) || this.tutoBlock(id, 'neutralize')) return;
+      if (!g || (this.dyn.ko[gid] && !down)) return;
       if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur peut neutraliser un garde');
       if (this.neutralized >= this.neutralizeMax(p)) return this.deny(p, 'Plus de neutralisation pour ce casse');
       const pose = this.world.guardPose(g, t, this.dyn);
@@ -773,7 +759,6 @@ export class HeistInstance {
       const pose = this.world.guardPose(guard, t, this.dyn);
       const striker = this.crew && p.info.post === 'guard';
       const back = behindGuard(pose, p.x, p.y) && !this.baratins[target];
-      if (this.tutoBlock(id, back ? 'takedown' : 'baratin')) return;
       if (back) {
         if (!striker) return this.deny(p, 'Seul le Guetteur peut assommer un garde');
         if (Math.hypot(pose.x - p.x, pose.y - p.y) > TAKEDOWN_RANGE + 0.45) return;
@@ -796,26 +781,26 @@ export class HeistInstance {
     }
     const laser = this.world.lasers.find((l) => l.o.id === target);
     if (laser) {
-      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER || this.tutoBlock(id, 'cut')) return;
+      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
       if (this.laserCuts <= 0) return this.deny(p, 'Plus de pince : un seul laser coupé pour de bon par casse');
       p.act = { target, p: 0 };
       return;
     }
     const gate = this.world.gates.find((g) => g.id === target);
     if (gate) {
-      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER || this.tutoBlock(id, 'wedge')) return;
+      if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
       if (!this.world.gateOpen(gate, this.dyn)) return this.deny(p, 'La grille doit être ouverte pour que vous la caliez');
       p.act = { target, p: 0 };
       return;
     }
     if (target === '@service') {
-      if (!this.todo.has('service') || this.tutoBlock(id, 'service')) return;
+      if (!this.todo.has('service')) return;
       if (p.info.post !== STAGE_OWNER.service) return this.deny(p, 'Seul le Technicien peut crocheter la porte de service');
       p.act = { target, p: 0 };
       return;
     }
     if (target === 'vault') {
-      if (this.dyn.vaultOpen || this.tutoBlock(id, 'vault')) return;
+      if (this.dyn.vaultOpen) return;
       const block = this.vaultBlock();
       if (block) return this.deny(p, block);
       if (this.combo && this.cracked < DIAL_STEPS) return this.deny(p, 'Trouvez d’abord la combinaison du cadran');
@@ -824,13 +809,13 @@ export class HeistInstance {
     }
     const term = this.world.terminals.find((tt) => tt.id === target);
     if (term) {
-      if ((this.terms[term.id] ?? -1) > t || this.tutoBlock(id, 'hack')) return;
+      if ((this.terms[term.id] ?? -1) > t) return;
       if (this.crew && p.info.post !== 'hacker') return this.deny(p, 'Seul le Hacker peut pirater un terminal');
       p.act = { target, p: 0 };
       return;
     }
     const mate = this.players.get(target);
-    if (mate && mate.st === 1 && mate !== p && !this.tutoBlock(id, 'revive')) {
+    if (mate && mate.st === 1 && mate !== p) {
       p.act = { target, p: 0 };
       return;
     }
@@ -838,14 +823,14 @@ export class HeistInstance {
 
   onDrop(id: string) {
     const p = this.players.get(id);
-    if (!p || !this.running() || p.st !== 0 || this.tutoBlock(id, 'drop')) return;
+    if (!p || !this.running() || p.st !== 0) return;
     this.dropCarry(p);
   }
 
   /** Talent du Coureur à usage unique : Sprint ou Fantôme. */
   onSkill(id: string, skill: Skill) {
     const p = this.players.get(id);
-    if (!p || !this.running() || p.st !== 0 || (skill !== 'sprint' && skill !== 'ghost') || this.tutoBlock(id, 'skill')) return;
+    if (!p || !this.running() || p.st !== 0 || (skill !== 'sprint' && skill !== 'ghost')) return;
     const i = skill === 'sprint' ? 0 : 1;
     if (p.sk[i] || this.runnerLvl(p) < RUNNER_TALENT[skill]) return;
     p.sk[i] = this.t + (skill === 'sprint' ? SPRINT_TIME : GHOST_TIME);
@@ -855,7 +840,7 @@ export class HeistInstance {
   /** Sifflet du Coureur (consommable) : les gardes à portée de voix viennent voir, fouillent un moment puis retournent à leur ronde. */
   onWhistle(id: string) {
     const p = this.players.get(id);
-    if (!p || !this.running() || p.st !== 0 || this.tutoBlock(id, 'whistle')) return;
+    if (!p || !this.running() || p.st !== 0) return;
     if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur a un sifflet');
     if (this.whistled >= this.whistleMax(p)) return this.deny(p, 'Plus de sifflet pour ce casse');
     const t = this.t;
@@ -883,7 +868,7 @@ export class HeistInstance {
 
   onEmp(id: string) {
     const p = this.players.get(id);
-    if (!p || !this.running() || p.st !== 0 || p.emp <= 0 || this.tutoBlock(id, 'emp')) return;
+    if (!p || !this.running() || p.st !== 0 || p.emp <= 0) return;
     p.emp--;
     p.stats.emps++;
     const t = this.t;
@@ -899,7 +884,7 @@ export class HeistInstance {
     if (fp) {
       // Branché à la console du local technique : couper une caméra.
       const cam = this.world.cams.find((c) => c.o.id === target);
-      if (!fp.plug || fp.st !== 0 || t < fp.cd || !cam || this.tutoBlock(id, 'power:camera')) return;
+      if (!fp.plug || fp.st !== 0 || t < fp.cd || !cam) return;
       if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(fp, 'Cette caméra est détruite');
       this.powers[target] = t + POWER_TIME.camera;
       fp.cd = t + CONSOLE_COOLDOWN;
@@ -913,7 +898,7 @@ export class HeistInstance {
     if (t < op.cd) return;
     const o = this.level.objects.find((x) => x.id === target);
     const layer = deviceLayer(o?.kind);
-    if (!o || !layer || !(this.layers[id] & layer) || this.tutoBlock(id, `power:${o.kind}`)) return;
+    if (!o || !layer || !(this.layers[id] & layer)) return;
     if (o.kind === 'camera' && this.features.console && this.crew)
       return this.deny(id, 'Réseau vidéo isolé : il faut se brancher à la console du local technique');
     if ((this.powers[o.id] ?? 0) >= FOREVER || this.dyn.ko[o.id]) return;
@@ -928,7 +913,7 @@ export class HeistInstance {
   onDestroy(id: string, target: string) {
     const p = this.players.get(id);
     const cam = this.world.cams.find((c) => c.o.id === target);
-    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || this.camKills <= 0 || this.tutoBlock(id, 'destroy')) return;
+    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || this.camKills <= 0) return;
     const t = this.t;
     if (t < p.cd) return;
     if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(p, 'Cette caméra est déjà détruite');
@@ -1248,8 +1233,6 @@ export class HeistInstance {
         this.finish(false);
       }
       this.scene?.tick(t);
-      // Entraînement : toutes les missions du rôle sont faites (en scène, c'est le diamant sorti qui termine).
-      if (this.tuto >= 0 && !this.scene && this.tutoDone.every(Boolean)) this.finish(true);
       // Entraînement : pas de chrono.
       if (t >= this.duration && this.tuto < 0) this.finish(false);
     }
@@ -1473,7 +1456,6 @@ export class HeistInstance {
       jam: this.jams,
       sealed: this.dyn.sealed,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
-      tm: this.tuto >= 0 && !this.scene ? this.tutoDone : undefined,
       sc: this.scene?.snap(),
     };
   }

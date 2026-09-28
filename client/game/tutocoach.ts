@@ -1,6 +1,5 @@
-// Entraînement : fiches d'explication à valider une à une (le casse est en pause pendant la lecture),
-// rappel de la mission en cours, et carnet pour relire toutes les fiches déjà vues.
-// Rôle joué en scène (complices joués par le serveur) : pas de fiche de mission, seulement l'objectif du moment.
+// Entraînement : chaque rôle se joue en scène (complices joués par le serveur) ; ici, l'objectif du moment,
+// les fiches à valider (accueil, bilan : le casse est en pause pendant la lecture), et le carnet pour relire les fiches.
 import type { SceneSnap } from '../../shared/protocol';
 import { POST_INFO } from '../../shared/roles';
 import { TUTO_STAGES, TUTO_WELCOME, WIKI_CARDS, type TutoCard, type TutoText } from '../../shared/tutorial';
@@ -17,14 +16,12 @@ interface Entry {
   group?: string;
   kicker: string;
   card: TutoCard;
-  /** mission tout juste accomplie, félicitée en tête de fiche */
-  done?: string;
   /** fiche complète (wiki) ; sinon, l'essentiel seulement (entraînement) */
   full?: boolean;
 }
 
 /** Ce que le joueur a déjà vu (survit au changement de vue van ↔ terrain, pas au rechargement de la page). */
-const seen = { stage: -1, heist: '', mission: -1 };
+const seen = { stage: -1, heist: '' };
 
 /** Texte des fiches : [E] devient une touche, **texte** est mis en gras. */
 export function rich(text: string): (string | HTMLElement)[] {
@@ -53,13 +50,13 @@ function introEntry(i: number): Entry {
   return { stage: i, kicker: `${stageKicker(i)} · Le rôle`, card: TUTO_STAGES[i].intro };
 }
 
-function missionEntry(i: number, m: number, done?: string): Entry {
+function missionEntry(i: number, m: number): Entry {
   const st = TUTO_STAGES[i];
   const ms = st.missions[m];
   const sections: NonNullable<TutoCard['sections']> = [{ title: '🎯 Comment faire', items: ms.steps }];
   if (ms.why.length) sections.push({ title: '💡 En vrai casse', items: ms.why });
   if (ms.risk.length) sections.push({ title: '⚠ Attention', items: ms.risk, risk: true });
-  return { stage: i, kicker: `${stageKicker(i)} · Mission ${m + 1}/${st.missions.length}`, card: { title: ms.text, body: [], sections }, done };
+  return { stage: i, kicker: `${stageKicker(i)} · Mission ${m + 1}/${st.missions.length}`, card: { title: ms.text, body: [], sections } };
 }
 
 function outroEntry(i: number): Entry {
@@ -73,7 +70,6 @@ function renderCard(e: Entry): HTMLElement {
     'div',
     { class: 'tc-card', style: { '--role': color } },
     h('div', { class: 'tc-head' }, h('div', { class: 'tc-emoji' }, emoji), h('div', null, h('div', { class: 'tc-kicker' }, e.kicker), h('h2', { class: 'tc-title' }, e.card.title))),
-    e.done ? h('div', { class: 'tc-done' }, '✓ Mission accomplie : ', h('strong', null, e.done)) : null,
     h(
       'div',
       { class: 'tc-body' },
@@ -94,29 +90,26 @@ export class TutoCoach {
   /** dernier bouton de la file : action et libellé (fin de rôle) */
   private final: { label: string; act: () => void } | null = null;
   private ended = false;
-  private forceShow: boolean;
   private offs: (() => void)[] = [];
 
   constructor(
     heistId: string,
     private stage: number,
     paused: boolean,
-    /** rappel de la mission en cours, dans le HUD */
+    /** objectif du moment, dans le HUD */
     private strip: HTMLElement,
   ) {
     strip.classList.add('coach');
     const intro: Entry[] = [];
     if (seen.heist !== heistId) {
-      // Nouveau rôle : l'accueil (au tout premier), la présentation du rôle ; sinon on recommence le même.
-      // En scène, le rôle se découvre en jouant : pas de fiche de présentation.
-      if (seen.stage !== stage) intro.push(...(stage === 0 ? welcomeEntries() : []), ...(TUTO_STAGES[stage].scene ? [] : [introEntry(stage)]));
+      // Tout premier rôle : l'accueil. Le rôle, lui, se découvre en jouant.
+      if (seen.stage !== stage && stage === 0) intro.push(...welcomeEntries());
       seen.heist = heistId;
       seen.stage = stage;
-      seen.mission = -1;
     }
-    // Rechargé pendant une pause : on rouvre la fiche en cours pour pouvoir reprendre.
-    this.forceShow = paused;
     if (intro.length) this.show(intro);
+    // Rechargé pendant une pause, sans fiche à rouvrir : le casse reprend.
+    else if (paused) this.pause(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'KeyH' || e.repeat || isTyping(e) || document.querySelector('.modal-back')) return;
       this.openJournal();
@@ -125,23 +118,9 @@ export class TutoCoach {
     this.offs.push(() => window.removeEventListener('keydown', onKey));
   }
 
-  /** Missions accomplies (snapshot) : la suivante s'ouvre en fiche, et le rappel suit. */
-  update(tm: boolean[]) {
-    const cur = tm.indexOf(false);
-    this.renderStrip(cur);
-    if (this.ended || (cur === seen.mission && !this.forceShow)) return;
-    const prev = seen.mission;
-    seen.mission = cur;
-    this.forceShow = false;
-    if (cur < 0) return;
-    const done = prev >= 0 && prev < cur ? TUTO_STAGES[this.stage].missions[prev].text : undefined;
-    if (done) sound.secure();
-    this.show([missionEntry(this.stage, cur, done)]);
-  }
-
-  /** Rôle en scène : l'objectif du moment, et le coup de pouce du complice s'il a fallu le donner. */
+  /** L'objectif du moment, et le coup de pouce du complice s'il a fallu le donner. */
   updateScene(sc: SceneSnap | undefined) {
-    const scene = TUTO_STAGES[this.stage].scene!;
+    const scene = TUTO_STAGES[this.stage].scene;
     const key = sc ? [sc.ch, sc.goal, sc.hint].join('|') : '';
     if (this.stripKey === key) return;
     // Objectif atteint : petit signal, sans interrompre la partie.
@@ -164,8 +143,7 @@ export class TutoCoach {
   /** Rôle maîtrisé : fiche de bilan, puis le rôle suivant (ou le bilan de la partie) sur « J'ai compris ». */
   finish() {
     this.ended = true;
-    seen.mission = -1;
-    this.renderStrip(-1);
+    this.strip.classList.add('hidden');
     const next = TUTO_STAGES[this.stage + 1];
     const label = next ? `Rôle suivant : ${POST_INFO[next.post].emoji} ${POST_INFO[next.post].name}` : 'Terminer l’entraînement';
     this.close();
@@ -180,31 +158,7 @@ export class TutoCoach {
     this.back = null;
   }
 
-  // ── Rappel de la mission en cours ─────────────────────────
   private stripKey = '';
-  private renderStrip(cur: number) {
-    const st = TUTO_STAGES[this.stage];
-    const key = String(cur);
-    if (this.stripKey === key) return;
-    this.stripKey = key;
-    clear(this.strip);
-    this.strip.classList.toggle('hidden', cur < 0);
-    if (cur < 0) return;
-    const m = st.missions[cur];
-    const info = POST_INFO[st.post];
-    this.strip.style.setProperty('--role', info.color);
-    this.strip.append(
-      h('div', { class: 'tuto-hint-kicker' }, `${info.emoji} Mission ${cur + 1}/${st.missions.length}`),
-      h('div', { class: 'tuto-hint-title' }, m.text),
-      h('div', { class: 'tuto-hint-how' }, ...rich(m.how)),
-      h(
-        'div',
-        { class: 'tuto-hint-actions' },
-        h('button', { class: 'btn small', onclick: () => (sound.click(), this.show([missionEntry(this.stage, cur)])) }, 'Revoir la fiche'),
-        h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet'),
-      ),
-    );
-  }
 
   // ── Fiches à valider ──────────────────────────────────────
   /** Ajoute des fiches à la file (la fenêtre s'ouvre si besoin) ; le casse est en pause tant qu'elle est ouverte. */
@@ -293,15 +247,9 @@ export class TutoCoach {
   // ── Carnet : toutes les fiches déjà vues ──────────────────
   private journal(): Entry[] {
     const out = welcomeEntries();
+    // La fiche de chaque rôle joué (en référence), et son bilan une fois la scène terminée.
     for (let i = 0; i <= this.stage; i++) {
       out.push(introEntry(i));
-      // En scène, pas de missions : la fiche du rôle sert de référence.
-      if (TUTO_STAGES[i].scene) {
-        if (i < this.stage || this.ended) out.push(outroEntry(i));
-        continue;
-      }
-      const upto = i < this.stage ? TUTO_STAGES[i].missions.length - 1 : this.ended ? TUTO_STAGES[i].missions.length - 1 : Math.max(0, seen.mission);
-      for (let m = 0; m <= upto; m++) out.push(missionEntry(i, m));
       if (i < this.stage || this.ended) out.push(outroEntry(i));
     }
     return out;

@@ -64,7 +64,7 @@ import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDO
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { GHOST_TIME, GUARD_TALENT, RUNNER_TALENT, SOFT_FEEL, SPRINT_MULT, SPRINT_TIME, TECH_TALENT, type Skill } from '../../shared/talents';
-import { spotCenter, TUTO_STAGES } from '../../shared/tutorial';
+import { TUTO_STAGES } from '../../shared/tutorial';
 import { TutoCoach } from './tutocoach';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
 import { sound } from '../audio/sound';
@@ -355,7 +355,7 @@ export class HeistView {
     window.addEventListener('keydown', onExit);
     this.offs.push(() => window.removeEventListener('keydown', onExit));
     // Entraînement en scène, au van : Espace « Stop ! » puis « Valide ! », flèches : un cran au cadran.
-    if (this.tuto?.scene) {
+    if (this.tuto) {
       const onCall = (e: KeyboardEvent) => {
         const dial = this.snap?.sc?.dial;
         if (!dial || !this.isOperator || this.sensorEl.classList.contains('hidden') || isTyping(e) || document.querySelector('.modal-back')) return;
@@ -409,7 +409,7 @@ export class HeistView {
    */
   private get peek(): boolean {
     const s = this.snap;
-    return !!this.tuto?.scene && this.isOperator && !!s && this.world.guards.some((g) => (s.pw[g.o.id] ?? 0) > s.t);
+    return !!this.tuto && this.isOperator && !!s && this.world.guards.some((g) => (s.pw[g.o.id] ?? 0) > s.t);
   }
 
   /** Habillage du van affiché ou non selon `tactical` (il bascule quand le van se gare). */
@@ -1015,7 +1015,7 @@ export class HeistView {
     // Changement de poste : sans Coureur, personne ne ramasse la clé du coffre ni les objets de valeur.
     if (this.info.swap && ![...this.info.players, ...(this.info.operators ?? [])].some((p) => p.post === 'runner'))
       obj.append(h('div', { class: 'obj-warn' }, '⚠ Personne n’est Coureur : lui seul ramasse la clé du coffre et vole les objets de valeur. Prenez le poste au van (Tab) !'));
-    // Entraînement : les missions du rôle remplacent les objectifs du casse.
+    // Entraînement : les chapitres de la scène remplacent les objectifs du casse.
     if (this.tuto) this.appendTuto(obj, s);
     else {
       const vaultOpen = !!s?.vo;
@@ -1097,11 +1097,10 @@ export class HeistView {
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
     const dialOn = !!dl && dl.n < DIAL_STEPS && !s?.vo && !this.ended && !s?.todo?.some((st) => st !== 'service');
     const showDial = dialOn && this.dialing;
-    // Entraînement d'un opérateur : pas de Coureur au cadran, donc pas de capteur à lire (sauf complice en scène).
+    // Entraînement : le capteur seulement quand le complice est installé au cadran.
     // Personne au van ne surveille les lasers alors qu'on peut changer de poste : on invite à passer Technicien.
     const needTech = !!this.info.swap && !this.sensorReaders().length;
-    // En scène : seulement quand le complice est installé au cadran.
-    const showSensor = dialOn && !this.dialing && this.isOperator && (this.readsSensor() || needTech) && (!this.tuto || (!!this.tuto.scene && !!s?.sc?.dial));
+    const showSensor = dialOn && !this.dialing && this.isOperator && (this.readsSensor() || needTech) && (!this.tuto || !!s?.sc?.dial);
     const selfSensor = showDial && this.readsSensor();
     // En scène : on guide le complice au cadran avec des boutons (et le clavier).
     const call = showSensor ? (s?.sc?.dial ?? '') : '';
@@ -1295,39 +1294,19 @@ export class HeistView {
     return true;
   }
 
-  /** Entraînement : les missions du rôle (la marche à suivre est dans le rappel, à gauche). */
+  /** Entraînement : les chapitres de la scène (l’objectif du moment est dans le rappel, à gauche). */
   private appendTuto(obj: HTMLElement, s: HeistSnap | null) {
     const tuto = this.tuto!;
     const info = POST_INFO[tuto.post];
-    if (tuto.scene) {
-      // En scène : les chapitres, sans détail (l'objectif du moment est dans la consigne).
-      const cur = s?.done === 1 ? tuto.scene.chapters.length : (s?.sc?.ch ?? 0);
-      obj.append(
-        h(
-          'div',
-          { class: 'my-mission', style: { borderColor: info.color } },
-          h('div', { class: 'kicker', style: { color: info.color } }, `Entraînement ${this.info.tuto! + 1}/${TUTO_STAGES.length} · ${info.emoji} ${tuto.scene.title}`),
-          ...tuto.scene.chapters.map((c, i) =>
-            h('div', { class: 'mm-item' + (i < cur ? ' done' : i === cur ? '' : ' later') }, h('div', { class: 'ck' }, i < cur ? icon('check') : null), h('div', { class: 'mm-text' }, c)),
-          ),
-        ),
-      );
-      return;
-    }
-    const done = s?.tm ?? [];
-    const cur = tuto.missions.findIndex((_, i) => !done[i]);
+    // Les chapitres de la scène, sans détail (l'objectif du moment est dans la consigne).
+    const cur = s?.done === 1 ? tuto.scene.chapters.length : (s?.sc?.ch ?? 0);
     obj.append(
       h(
         'div',
         { class: 'my-mission', style: { borderColor: info.color } },
-        h('div', { class: 'kicker', style: { color: info.color } }, `Entraînement ${this.info.tuto! + 1}/${TUTO_STAGES.length} · ${info.emoji} ${info.name}`),
-        ...tuto.missions.map((m, i) =>
-          h(
-            'div',
-            { class: 'mm-item' + (done[i] ? ' done' : i === cur ? '' : ' later') },
-            h('div', { class: 'ck' }, done[i] ? icon('check') : null),
-            h('div', { class: 'mm-text' }, m.text),
-          ),
+        h('div', { class: 'kicker', style: { color: info.color } }, `Entraînement ${this.info.tuto! + 1}/${TUTO_STAGES.length} · ${info.emoji} ${tuto.scene.title}`),
+        ...tuto.scene.chapters.map((c, i) =>
+          h('div', { class: 'mm-item' + (i < cur ? ' done' : i === cur ? '' : ' later') }, h('div', { class: 'ck' }, i < cur ? icon('check') : null), h('div', { class: 'mm-text' }, c)),
         ),
       ),
     );
@@ -1547,26 +1526,13 @@ export class HeistView {
         me.y = mine.y;
       }
     }
-    // Entraînement en scène : l'objectif du moment, et son endroit signalé sur le plan.
-    if (this.tuto?.scene) {
+    // Entraînement : l'objectif du moment, et son endroit signalé sur le plan.
+    if (this.tuto) {
       this.coach?.updateScene(s.sc);
       const now = Date.now();
       if (s.sc?.spot && now - this.spotPing > 2000) {
         this.spotPing = now;
         this.pings.push({ x: s.sc.spot[0], y: s.sc.spot[1], t0: now, color: '#ffcc4d' });
-        if (this.pings.length > 6) this.pings.shift();
-      }
-    }
-    // Entraînement : chaque mission accomplie ouvre la fiche de la suivante.
-    if (s.tm) {
-      this.coach?.update(s.tm);
-      // Mission à faire à un endroit précis : un repère le signale, en continu.
-      const spot = this.tuto?.missions[s.tm.indexOf(false)]?.spot;
-      const now = Date.now();
-      if (spot && now - this.spotPing > 2000) {
-        this.spotPing = now;
-        const [x, y] = spotCenter(spot);
-        this.pings.push({ x, y, t0: now, color: '#ffcc4d' });
         if (this.pings.length > 6) this.pings.shift();
       }
     }

@@ -8,7 +8,7 @@ import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALI
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, postLayers, RUNNER } from '../shared/roles';
-import { spotCenter, TUTO_STAGES } from '../shared/tutorial';
+import { TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
 import { resetProgressCache } from '../server/progress';
@@ -105,7 +105,6 @@ test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la cl
       for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
       assert.ok(cond(), 'condition jamais remplie');
     };
-    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
     // Le guet : Lulu attend dehors tant que le garde de l'entrée regarde la porte.
     until(() => ch() === 0);
     advance(10);
@@ -173,7 +172,6 @@ test('entraînement du Hacker en scène : console, alarme, caméra coupée puis 
       for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
       assert.ok(cond(), 'condition jamais remplie');
     };
-    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
     // Le local technique : pas de caméra depuis le van.
     until(() => ch() === 0);
     h.onPower('me', cam);
@@ -226,7 +224,6 @@ test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, 
       assert.ok(cond(), 'condition jamais remplie');
     };
     assert.ok(npc, 'Lulu est de la partie');
-    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
     // La porte : Lulu attend devant.
     until(() => ch() === 0);
     advance(10);

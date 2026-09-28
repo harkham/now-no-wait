@@ -1,9 +1,7 @@
-// Entraînement : un rôle après l'autre, chacun sur un tout petit plan, avec sa liste de missions.
-// Seul au van, on est opérateur (règles du poste comprises) ; le Coureur termine, avec sa vue du vrai casse.
+// Entraînement : un rôle après l'autre, chacun joué en scène sur un tout petit plan, avec Lulu (voir server/scene.ts).
+// Les fiches (accueil, présentation, savoir-faire, bilan) forment le wiki.
 import {
   ALARM_CUT,
-  BX0,
-  BY0,
   BARATIN_COOLDOWN,
   BARATIN_MAX,
   BARATIN_TIME,
@@ -31,38 +29,12 @@ import {
   WHISTLE_RANGE,
   WHISTLE_WAIT,
 } from './constants';
-import type { HeistEvent } from './protocol';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { fmtMoney } from './scoring';
 import { GHOST_TIME, LOCKPICK_TIME, SPRINT_MULT, SPRINT_TIME } from './talents';
 
 /** Nombre à virgule, à la française. */
 const fr = (n: number) => String(n).replace('.', ',');
-
-/** Action du joueur, telle que le serveur la reçoit (le déplacement est toujours permis). */
-export type TutoAction =
-  | 'switch'
-  | 'power:guard'
-  | 'power:camera'
-  | 'power:laser'
-  | 'power:gate'
-  | 'destroy'
-  | 'plug'
-  | 'console:alarm'
-  | 'baratin'
-  | 'takedown'
-  | 'neutralize'
-  | 'whistle'
-  | 'pick'
-  | 'drop'
-  | 'key'
-  | 'unlock'
-  | 'hack'
-  | 'vault'
-  | 'lever'
-  | 'service'
-  | 'cut'
-  | 'wedge';
 
 /** Détail réservé au wiki : l'entraînement ne montre que l'essentiel. */
 export interface WikiOnly {
@@ -81,50 +53,29 @@ export interface TutoCard {
   wiki?: boolean;
 }
 
+/** Savoir-faire d'un rôle : une fiche du wiki (l'entraînement, lui, se joue en scène). */
 export interface TutoMission {
   text: string;
-  /** rappel court, affiché tant que la mission n'est pas faite */
-  how: string;
-  /** fiche de la mission : marche à suivre détaillée */
+  /** marche à suivre détaillée */
   steps: TutoText[];
-  /** fiche de la mission : à quoi ça sert en vrai casse, quand s'en servir */
+  /** à quoi ça sert en vrai casse, quand s'en servir */
   why: TutoText[];
-  /** fiche de la mission : pièges, limites et risques */
+  /** pièges, limites et risques */
   risk: TutoText[];
-  /** événement du casse qui accomplit la mission */
-  done: (ev: HeistEvent) => boolean;
-  /** seules actions permises tant que la mission est en cours */
-  allow: TutoAction[];
-  /** endroit où faire la mission [x0, y0, x1, y1], en cases du plan (voir shared/presets.ts) : un repère le signale */
-  spot?: Spot;
 }
-
-type Spot = [number, number, number, number];
-
-/** Centre d'un endroit, en coordonnées du monde. */
-export function spotCenter([x0, y0, x1, y1]: Spot): [number, number] {
-  return [BX0 + (x0 + x1 + 1) / 2, BY0 + (y0 + y1 + 1) / 2];
-}
-
-const inSpot = ([x0, y0, x1, y1]: Spot, x: number, y: number) => x >= BX0 + x0 && x < BX0 + x1 + 1 && y >= BY0 + y0 && y < BY0 + y1 + 1;
-
-/** Recoin du plan du Guetteur où cacher le corps. */
-const NOOK: Spot = [24, 12, 26, 14];
 
 export interface TutoStage {
   post: Post;
   /** plan tout prêt (voir shared/presets.ts) */
   level: string;
-  /** présentation du rôle, avant la première mission */
+  /** présentation du rôle (wiki, carnet) */
   intro: TutoCard;
-  /** bilan du rôle, quand toutes les missions sont faites */
+  /** bilan du rôle, à la fin de sa scène */
   outro: TutoCard;
+  /** savoir-faire du rôle (wiki) */
   missions: TutoMission[];
-  /**
-   * scène jouée à la place des missions, avec des complices joués par le serveur (voir server/scene.ts) ;
-   * les missions restent alors les fiches du wiki
-   */
-  scene?: { title: string; chapters: string[] };
+  /** la scène jouée à l'entraînement, avec des complices joués par le serveur (voir server/scene.ts) */
+  scene: { title: string; chapters: string[] };
 }
 
 /** Accueil : fiches lues avant le premier rôle. */
@@ -272,15 +223,15 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Comment marche l’entraînement',
     body: [
-      'Chaque mission s’ouvre sur une **fiche comme celle-ci**. Le jeu est en pause tant qu’elle est ouverte : prenez le temps de la lire, puis validez avec « J’ai compris » (ou [Entrée]).',
-      'Seules les actions de la mission en cours sont permises : si le jeu répond « Pas maintenant », relisez la consigne.',
+      'Chaque rôle se joue comme une **scène**, avec **Lulu**, votre complice : elle vous parle en bulles et avance quand vous lui ouvrez la voie. Pas de fiche à lire en chemin : tout se découvre en jouant.',
+      'L’**objectif du moment** reste affiché à gauche de l’écran. Si vous tardez, Lulu vous donne un coup de pouce.',
     ],
     sections: [
       {
         title: 'Pour vous y retrouver',
         items: [
-          wiki('Le **rappel** de la mission en cours reste affiché à gauche de l’écran, avec le bouton « Revoir la fiche ».'),
-          'Le **carnet** ([H]) garde toutes les fiches déjà lues : relisez-les quand vous voulez, le jeu se met en pause.',
+          wiki('Les chapitres de la scène sont listés à droite de l’écran, et un repère signale sur le plan où aller.'),
+          'Le **carnet** ([H]) garde la fiche de chaque rôle joué : relisez-la quand vous voulez, le jeu se met en pause.',
           wiki('[Tab] affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
           'Raté ? Pas grave : le rôle recommence au début, quelques secondes plus tard.',
           'Ces fiches vont à l’essentiel : tout est détaillé dans le **Wiki**, depuis l’accueil ou le menu pause ([Échap]).',
@@ -291,7 +242,8 @@ export const TUTO_WELCOME: TutoCard[] = [
         wiki: true,
         items: [
           'Pas de chrono, et la police ne vient pas : prenez votre temps.',
-          'Vous jouez seul : là où l’équipe se partage le travail, vous faites tout, et le 🏃 Coureur voit lui-même les vibrations du coffre.',
+          'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
+          'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
           'Vos talents ne comptent pas, et l’entraînement **ne rapporte rien**.',
         ],
       },
@@ -466,28 +418,21 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       {
         text: 'Couper le laser depuis le van',
-        how: `Clic sur le laser rouge qui barre le hall : coupé ${POWER_TIME.laser} s.`,
         steps: ['Sur l’écran du van, repérez le **laser rouge** qui barre le hall.', `Cliquez dessus : il est coupé ${POWER_TIME.laser} s.`],
         why: [
           `${POWER_TIME.laser} s, c’est le temps de franchir un laser. Prévenez le 🏃 Coureur **avant** de cliquer, et comptez pour qu’il passe pile au bon moment.`,
           wiki('Annoncez aussi chaque laser au Coureur avant qu’il n’y arrive : il ne les voit pas.'),
         ],
         risk: [`Votre pouvoir se recharge ensuite ${POWER_COOLDOWN} s, **le même pour les lasers et les grilles** : pas question de couper un laser puis d’ouvrir une grille dans la foulée.`],
-        done: (e) => e.k === 'power' && e.kind === 'laser',
-        allow: ['power:laser'],
       },
       {
         text: 'Ouvrir la grille depuis le van',
-        how: `Pouvoir rechargé (${POWER_COOLDOWN} s) ? Clic sur la grille, en haut : ouverte ${POWER_TIME.gate} s.`,
         steps: [`Attendez que le pouvoir soit rechargé (${POWER_COOLDOWN} s, jauge en bas).`, `Cliquez sur la **grille**, en haut du hall : elle s’ouvre ${POWER_TIME.gate} s.`],
         why: [wiki('Pratique pour un passage rapide.'), 'Pour une grille qu’on franchira souvent, ou pendant la fuite, mieux vaut un levier, un terminal, ou la **caler** sur le terrain.'],
         risk: [wiki(`Au bout de ${POWER_TIME.gate} s, la grille se referme : que personne ne reste coincé du mauvais côté.`)],
-        done: (e) => e.k === 'power' && e.kind === 'gate',
-        allow: ['power:gate'],
       },
       {
         text: 'Descendre du van',
-        how: '[E] ou « Sortir du van », puis [Z][Q][S][D] ou les flèches.',
         steps: ['Appuyez sur [E] (ou « Sortir du van »), puis déplacez-vous avec [Z][Q][S][D] ou les flèches.'],
         why: ['Sur le terrain, vous faites ce que personne d’autre ne sait faire : crocheter la porte de service, couper un laser à la pince, caler une grille.'],
         risk: [
@@ -495,47 +440,33 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Sur le terrain, vous ne voyez les lasers **que de près** : avancez prudemment, un contact et vous êtes arrêté.'),
           wiki('Pendant ce temps, personne ne lit le capteur du coffre : soyez au van quand le 🏃 Coureur arrive au cadran.'),
         ],
-        done: (e) => e.k === 'switch' && e.field,
-        allow: ['switch'],
       },
       {
         text: 'Crocheter la porte de service',
-        how: `Devant la porte d’entrée, maintenez [E] ${SERVICE_PICK} s.`,
         steps: [`Placez-vous devant la **porte d’entrée**, fermée, et maintenez [E] ${SERVICE_PICK} s.`],
         why: ['En vrai casse, **personne n’entre** tant que la porte de service n’est pas crochetée, et vous seul savez le faire. Toute l’équipe vous attend : sortez le premier, puis remontez au van.'],
         risk: [wiki('Relâcher [E] ou vous éloigner interrompt le crochetage.')],
-        done: (e) => e.k === 'stage' && e.stage === 'service',
-        allow: ['service'],
       },
       {
         text: 'Couper le laser à la pince',
-        how: `Au bout du laser, contre le mur : maintenez [E] ${CUT_TIME} s. Ne le touchez pas !`,
         steps: [`Approchez-vous d’un de ses bouts, contre le mur, sans le toucher, et maintenez [E] ${CUT_TIME} s.`, 'Il est coupé **pour tout le casse**.'],
         why: [
           'Choisissez le laser que l’équipe devra franchir **le plus souvent**, ou celui qui barre la fuite.',
           wiki('Couper un laser à la pince remplit aussi votre **contrat** (100 000 € pour l’équipe).'),
         ],
         risk: ['**Une seule coupe par casse.**', wiki('**Ne touchez pas le laser** : un contact, et vous êtes arrêté.')],
-        done: (e) => e.k === 'cut',
-        allow: ['cut'],
       },
       {
         text: 'Tirer le levier',
-        how: 'Contre un mur, près de sa grille : [E].',
         steps: ['Rejoignez le **levier**, contre un mur, près de sa grille.', 'Appuyez sur [E] : la grille voisine s’ouvre, tant que le levier reste baissé.'],
         why: ['Les leviers sont des interrupteurs : n’importe qui peut les tirer, sans recharge.'],
         risk: [wiki('Un levier se remet aussi facilement qu’il se tire : si quelqu’un le relève, la grille se referme.'), wiki('Il se trouve rarement du bon côté de la grille : pensez au retour.')],
-        done: (e) => e.k === 'lever',
-        allow: ['lever'],
       },
       {
         text: 'Caler la grille ouverte',
-        how: `Grille ouverte : maintenez [E] ${WEDGE_TIME} s devant elle.`,
         steps: [`La grille ouverte, placez-vous devant elle et maintenez [E] ${WEDGE_TIME} s.`, 'Elle restera ouverte **pour tout le casse**, quoi qu’il arrive au levier.'],
         why: ['Pas de limite : calez chaque grille qui servira à **la fuite**. Pendant les 30 s avant l’arrivée de la police, chaque seconde compte.'],
         risk: [wiki('Il faut d’abord **ouvrir** la grille (levier, plaque, terminal ou votre pouvoir), puis la caler pendant qu’elle est ouverte.')],
-        done: (e) => e.k === 'wedge',
-        allow: ['lever', 'wedge'],
       },
     ],
   },
@@ -650,7 +581,6 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       {
         text: 'Retourner un garde depuis le van',
-        how: 'Clic sur l’écho rouge d’un garde, sur l’écran du scanner.',
         steps: [
           'Repérez sur l’écran les **échos rouges** : ce sont les gardes.',
           `Cliquez sur l’un d’eux : il se retourne et regarde derrière lui pendant ${POWER_TIME.guard} s.`,
@@ -665,12 +595,9 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki(`Raté, et c’est ${POWER_COOLDOWN} s sans pouvoir : gardez-le pour le passage qui en a vraiment besoin.`),
           wiki('Sans effet sur un garde à terre ou en train d’être baratiné.'),
         ],
-        done: (e) => e.k === 'power' && e.kind === 'guard',
-        allow: ['power:guard'],
       },
       {
         text: 'Descendre du van',
-        how: '[E] ou le bouton « Sortir du van », puis [Z][Q][S][D] ou les flèches.',
         steps: [
           'Appuyez sur [E] (ou cliquez sur « Sortir du van », en bas de l’écran).',
           'Déplacez-vous avec [Z][Q][S][D] ou les flèches.',
@@ -685,12 +612,9 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Votre déguisement s’use : chaque baratin coûte 20 %, et être vu dans une situation louche (porter un objet ou un corps, s’affairer, rôder près du coffre) le vide vite. À zéro : démasqué pour tout le casse, et l’alarme sonne.'),
           wiki('Les lasers vous arrêtent comme n’importe qui, et vu près du coffre, vous êtes arrêté sur-le-champ.'),
         ],
-        done: (e) => e.k === 'switch' && e.field,
-        allow: ['switch'],
       },
       {
         text: 'Baratiner un garde jusqu’au bout',
-        how: `Salle de gauche : face au garde, maintenez [E] ${BARATIN_TIME} s sans vous éloigner.`,
         steps: [
           'Entrez dans la **salle de gauche** : son garde regarde la porte, donc vous arrivez face à lui.',
           `Approchez-vous tout près et **maintenez [E]** : il s’arrête et vous fixe. Tenez ${BARATIN_TIME} s sans relâcher la touche ni vous éloigner.`,
@@ -706,12 +630,9 @@ export const TUTO_STAGES: TutoStage[] = [
           'Relâcher [E] ou vous éloigner interrompt le baratin, sans remboursement. Ensuite, le garde se méfie ' + `${BARATIN_COOLDOWN} s.`,
           wiki('Impossible sur un garde attiré par un coup de sifflet. Et vous ne pouvez pas ramasser la clé : c’est le 🏃 Coureur qui la prend.'),
         ],
-        done: (e) => e.k === 'pocket',
-        allow: ['baratin'],
       },
       {
         text: 'Assommer un garde',
-        how: 'Dans le dos du garde, [E].',
         steps: [
           'Approchez-vous d’un garde qui vous tourne le dos, sans passer dans son champ de vision.',
           'Arrivez **dans son dos**, tout près, et appuyez sur [E] : il tombe aussitôt.',
@@ -727,12 +648,9 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Ce corps ne se porte pas : il va se relever, éloignez-vous.'),
           wiki('Il faut être **dans son dos** : de face, [E] lance un baratin.'),
         ],
-        done: (e) => e.k === 'takedown' && !e.kill,
-        allow: ['takedown'],
       },
       {
         text: 'Neutraliser un garde',
-        how: `Dans le dos d’un garde, ou sur un garde assommé : maintenez [R] ${NEUTRALIZE_TIME} s.`,
         steps: [
           'Allez dans le dos d’un garde, ou sur un garde que vous venez d’assommer.',
           `Maintenez [R] ${NEUTRALIZE_TIME} s : il tombe et **ne se relèvera pas**. Un garde debout ne bouge plus pendant ce temps ; relâcher [R] le libère.`,
@@ -746,12 +664,9 @@ export const TUTO_STAGES: TutoStage[] = [
           '**Une seule neutralisation par casse** (deux avec le talent Coup double).',
           wiki('Le corps reste **pour tout le casse** : il faut le cacher, sinon un autre garde finira par le voir et le casse sera raté.'),
         ],
-        done: (e) => e.k === 'takedown' && e.kill,
-        allow: ['neutralize'],
       },
       {
         text: 'Cacher le corps',
-        how: '[E] sur le corps pour le porter, puis [G] dans le recoin signalé, en bas à droite du hall.',
         steps: [
           'Placez-vous sur le corps du garde neutralisé et appuyez sur [E] pour le porter.',
           'Portez-le jusqu’au **recoin** signalé sur le plan, en bas à droite du hall.',
@@ -766,21 +681,15 @@ export const TUTO_STAGES: TutoStage[] = [
           'Ne passez pas devant la **porte de la salle de gauche** : son garde la surveille et verrait le corps.',
           wiki(`Vous avancez lentement (${fr(SPEED_WITH_BODY)} cases/s au lieu de ${fr(PLAYER_SPEED)}), et porter un corps est louche : vu ainsi, votre crédibilité fond.`),
         ],
-        done: (e) => e.k === 'dropped' && e.item.startsWith('body:') && inSpot(NOOK, e.x, e.y),
-        allow: ['pick', 'drop'],
-        spot: NOOK,
       },
       {
         text: 'Remonter dans le van',
-        how: 'Sortez sur le trottoir, les mains vides, puis [E].',
         steps: ['Sortez du bâtiment par l’entrée, en bas.', 'Sur le trottoir, les mains vides, appuyez sur [E] : vous remontez au van.'],
         why: [
           'Remonter vite, c’est **rendre ses yeux à l’équipe**.',
           wiki('Votre crédibilité est conservée d’une sortie à l’autre, et votre pouvoir a continué de se recharger pendant que vous étiez dehors.'),
         ],
         risk: ['On ne remonte pas avec un objet ou un corps dans les mains : lâchez-le d’abord ([G]).', wiki('Démasqué, vous le restez pour tout le casse, même après être remonté.')],
-        done: (e) => e.k === 'switch' && !e.field,
-        allow: ['switch'],
       },
     ],
   },
@@ -890,7 +799,6 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       {
         text: 'Descendre du van',
-        how: '[E] ou « Sortir du van ». N’approchez pas de la caméra, au fond du hall à droite.',
         steps: [
           'Regardez d’abord l’écran : une **caméra** surveille le terminal, au fond du hall à droite. Remarquez son cône.',
           'Appuyez sur [E] (ou « Sortir du van ») puis déplacez-vous avec [Z][Q][S][D] ou les flèches.',
@@ -903,12 +811,9 @@ export const TUTO_STAGES: TutoStage[] = [
           '**Vous n’êtes pas déguisé** : gardes et caméras vous repèrent comme n’importe qui. N’entrez pas dans le cône de la caméra.',
           wiki('En vrai casse, faites-vous guider par le 👁 Guetteur (les gardes) et le 🔧 Technicien (les lasers).'),
         ],
-        done: (e) => e.k === 'switch' && e.field,
-        allow: ['switch'],
       },
       {
         text: 'Se brancher à la console',
-        how: 'Local technique, à gauche du hall : [E] devant la console.',
         steps: [
           'Entrez dans le **local technique**, à gauche du hall.',
           'Approchez-vous de la console et appuyez sur [E] : vous êtes branché. Le panneau de la console s’ouvre.',
@@ -922,24 +827,18 @@ export const TUTO_STAGES: TutoStage[] = [
           'Vous éloigner de la console vous **débranche**, et interrompt ce que vous faisiez.',
           wiki('Vous êtes immobile, loin du van : si une ronde passe par le local technique, vous serez repéré. Surveillez les gardes sur votre écran.'),
         ],
-        done: (e) => e.k === 'plug' && e.on,
-        allow: ['plug'],
       },
       {
         text: 'Couper l’alarme du coffre',
-        how: `Panneau de la console : « Couper l’alarme du coffre », puis restez branché ${ALARM_CUT} s.`,
         steps: ['Dans le panneau de la console, cliquez sur « Couper l’alarme du coffre ».', `Restez branché ${ALARM_CUT} s, jusqu’à la fin de la barre.`],
         why: [
           'En vrai casse, **le coffre reste verrouillé** tant que l’alarme n’est pas coupée : même avec la clé, le 🏃 Coureur ne peut rien faire.',
           wiki('C’est souvent **la première tâche de l’équipe** : faites-la dès que possible, pendant que les autres préparent le chemin.'),
         ],
         risk: [wiki('Vous débrancher avant la fin interrompt la coupure : il faut la relancer.'), wiki('Vous seul pouvez la couper : si vous êtes arrêté en route, toute l’équipe attend.')],
-        done: (e) => e.k === 'stage' && e.stage === 'alarm',
-        allow: ['plug', 'console:alarm'],
       },
       {
         text: 'Couper une caméra',
-        how: `Toujours branché : touche [1], puis clic sur la caméra. Éteinte ${POWER_TIME.camera} s.`,
         steps: [
           'Toujours branché, appuyez sur [1] (ou cliquez sur sa case, en bas) : le pouvoir « Couper » est choisi.',
           `Cliquez sur la caméra du terminal : elle s’éteint ${POWER_TIME.camera} s.`,
@@ -950,12 +849,9 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Une caméra coupée au bon moment vaut mieux qu’une caméra détruite trop tôt.'),
         ],
         risk: [`Après chaque coupure, la console se recharge ${CONSOLE_COOLDOWN} s, pour couper comme pour détruire.`, wiki(`${POWER_TIME.camera} s passent vite : le Coureur doit être prêt avant que vous cliquiez.`)],
-        done: (e) => (e.k === 'power' && e.kind === 'camera') || e.k === 'destroy',
-        allow: ['plug', 'power:camera'],
       },
       {
         text: 'Détruire une caméra',
-        how: `Attendez la recharge (${CONSOLE_COOLDOWN} s), touche [2], puis clic sur la caméra.`,
         steps: [
           wiki(`Attendez que la console soit rechargée (${CONSOLE_COOLDOWN} s après la coupure).`),
           'Appuyez sur [2] (ou cliquez sur sa case), puis cliquez sur la caméra du terminal.',
@@ -965,12 +861,9 @@ export const TUTO_STAGES: TutoStage[] = [
           'Gardez-la pour une caméra qui surveille un endroit où l’on doit **rester** : le coffre pendant le cadran, un terminal, ou un passage obligé qu’on franchira plusieurs fois.',
         ],
         risk: [`${CAM_DESTROY === 1 ? '**Une seule destruction par casse**' : `**${CAM_DESTROY} destructions par casse**`} : une fois utilisée, il ne reste que les coupures de ${POWER_TIME.camera} s.`],
-        done: (e) => e.k === 'destroy',
-        allow: ['plug', 'destroy'],
       },
       {
         text: 'Pirater un terminal',
-        how: 'Au fond du hall à droite : maintenez [E] devant le terminal.',
         steps: [
           'Débranchez-vous et rejoignez le **terminal**, au fond du hall à droite : sa caméra est détruite, la voie est libre.',
           'Maintenez [E] devant lui : piraté, il ouvre la **grille** de la salle du coffre.',
@@ -983,8 +876,6 @@ export const TUTO_STAGES: TutoStage[] = [
           `Seulement ${TERMINAL_ACTIVE} s : synchronisez-vous avec le 🏃 Coureur, il doit être prêt à passer au moment où vous piratez.`,
           wiki('Les terminaux sont souvent sous l’œil d’une caméra : coupez-la ou détruisez-la avant d’y aller.'),
         ],
-        done: (e) => e.k === 'hack',
-        allow: ['plug', 'hack'],
       },
     ],
   },
@@ -1106,7 +997,6 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       {
         text: 'Ramasser le badge',
-        how: '[E] sur le badge. Gardez vos distances avec les gardes.',
         steps: [
           wiki('Déplacez-vous avec [Z][Q][S][D] ou les flèches.'),
           'Restez loin du champ de vision des gardes en ronde.',
@@ -1117,42 +1007,30 @@ export const TUTO_STAGES: TutoStage[] = [
           'Un garde vous repère s’il vous voit **devant lui** : sa jauge de soupçon monte, d’autant plus vite que vous êtes proche. Pleine : arrêté.',
           'Dans son dos, il ne vous sent que si vous le frôlez. Le **toucher**, c’est l’arrestation immédiate.',
         ],
-        done: (e) => e.k === 'key',
-        allow: ['key'],
       },
       {
         text: 'Voler un objet de valeur',
-        how: '[E] devant l’objet de valeur.',
         steps: ['Placez-vous devant l’**objet de valeur** (un tableau, des lingots, un vase) et appuyez sur [E].'],
         why: ['En équipe, **vous seul** pouvez voler les objets de valeur : 150 000 € chacun, jusqu’à trois par bâtiment.'],
         risk: [
           `Vous ne portez **qu’un objet à la fois**, et il vous ralentit (${fr(SPEED_WITH_VALUABLE)} cases/s au lieu de ${fr(PLAYER_SPEED)}).`,
           wiki('Arrêté, vous lâchez l’objet sur place : il faudra revenir le chercher.'),
         ],
-        done: (e) => e.k === 'pick' && e.kind === 'valuable',
-        allow: ['pick'],
       },
       {
         text: 'Mettre le tableau au van',
-        how: 'Sortez du bâtiment avec le tableau : il est à l’abri dès que vous êtes dehors.',
         steps: ['Sortez par l’entrée du bâtiment.', 'Dès que vous posez le pied dehors, le tableau est **à l’abri** au van. Revenez ensuite à l’intérieur.'],
         why: ['Chaque objet demande un aller-retour : faites-les **avant d’ouvrir le coffre**, car la fuite est chronométrée.'],
         risk: [wiki('Un objet lâché dans le bâtiment ne compte pas : il doit sortir.')],
-        done: (e) => e.k === 'secure' && e.kind === 'valuable',
-        allow: ['pick'],
       },
       {
         text: 'Ouvrir la porte à badge',
-        how: '[E] devant la porte de la couleur du badge.',
         steps: ['Trouvez la **porte de la couleur** de votre badge.', 'Appuyez sur [E] devant elle : votre badge l’ouvre.'],
         why: [wiki('Une porte déverrouillée le reste pour tout le casse, pour toute l’équipe.')],
         risk: [wiki('Les gardes, eux, passent partout : une porte à badge ne vous protège pas d’une ronde.')],
-        done: (e) => e.k === 'unlock',
-        allow: ['unlock'],
       },
       {
         text: 'Attirer la sentinelle au sifflet',
-        how: 'Couloir du bas, vers la droite, sans dépasser le bout du mur : [C].',
         steps: [
           'Derrière la porte, un mur coupe la salle en **deux couloirs**. Au bout, à droite, une **sentinelle** garde la porte de la salle du coffre : impossible de passer sous son nez.',
           'Longez le **couloir du bas** vers la droite, caché par le mur. N’allez pas au-delà du bout du mur : elle vous verrait.',
@@ -1167,12 +1045,9 @@ export const TUTO_STAGES: TutoStage[] = [
           'En vrai casse, **un seul coup par casse** (deux avec le talent Double sifflet). Ici, il est illimité pour que vous puissiez réessayer.',
           wiki('Les gardes viennent vers vous : ne restez pas là où vous avez sifflé.'),
         ],
-        done: (e) => e.k === 'whistle' && e.guards.length > 0,
-        allow: ['whistle'],
       },
       {
         text: 'Se glisser jusqu’au coffre et l’ouvrir',
-        how: 'Remontez par la gauche, filez par le couloir du haut, puis au coffre : [E], ← → pour tourner, [Espace] au pic.',
         steps: [
           'La sentinelle arrive par le couloir du bas : **faites demi-tour tout de suite**, remontez par la gauche et filez par le couloir du haut, caché derrière le mur.',
           `Son poste est libre : entrez dans la salle du coffre. Elle ne fouille que ${WHISTLE_WAIT} s avant de revenir.`,
@@ -1188,21 +1063,15 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki(`Dès que le coffre s’ouvre, la police est appelée : ${ESCAPE_TIME} s pour sortir le diamant. Ici, pas de police : prenez votre temps.`),
           wiki('Au cadran, vous ne bougez plus : assurez-vous qu’aucune ronde ne passe par là.'),
         ],
-        done: (e) => e.k === 'vault',
-        allow: ['whistle', 'vault'],
       },
       {
         text: 'Prendre le diamant',
-        how: '[E] devant le coffre ouvert.',
         steps: ['Appuyez sur [E] devant le coffre ouvert : le diamant est à vous.'],
         why: [wiki('En vrai casse, n’importe quel coéquipier peut aussi le porter s’il est mieux placé.')],
         risk: [wiki(`Avec le diamant, vous allez un peu moins vite (${fr(SPEED_WITH_DIAMOND)} cases/s au lieu de ${fr(PLAYER_SPEED)}).`), wiki('Arrêté, vous le lâchez sur place : un coéquipier devra le reprendre.')],
-        done: (e) => e.k === 'pick' && e.kind === 'diamond',
-        allow: ['pick'],
       },
       {
         text: 'Ramener le diamant au van',
-        how: '[E] sur le diamant, puis sortez du bâtiment.',
         steps: [
           'Prenez le diamant ([E]) : il vous ralentit, comme tout ce que vous portez.',
           'Ressortez par un chemin sûr : dans le dos des gardes, et au feu vert de vos opérateurs pour les caméras et les lasers. Une sentinelle revenue à son poste ? Cherchez une autre sortie (une grille, un levier).',
@@ -1210,8 +1079,6 @@ export const TUTO_STAGES: TutoStage[] = [
         ],
         why: ['En vrai casse, préparez la fuite **avant** d’ouvrir le coffre : grilles calées, lasers coupés, chemin connu de tous.', wiki('Plus vous sortez vite, plus le butin est gros : 4 000 € par seconde d’avance.')],
         risk: [`Pas plus de ${ESCAPE_TIME} s avant la police : si elle arrive, le casse est raté.`, wiki('Que tout le monde soit **sorti** quand le diamant quitte le bâtiment : 50 000 € par complice abandonné.')],
-        done: (e) => e.k === 'secure' && e.kind === 'diamond',
-        allow: ['pick', 'lever'],
       },
     ],
   },

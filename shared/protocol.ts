@@ -235,8 +235,6 @@ export interface HeistSnap {
   sealed?: boolean;
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
-  /** entraînement : missions du rôle accomplies */
-  tm?: boolean[];
   /** entraînement en scène */
   sc?: SceneSnap;
 }
