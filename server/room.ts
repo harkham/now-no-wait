@@ -421,6 +421,9 @@ export class Room {
       case 'crack':
         this.heist?.onCrack(p.id);
         return;
+      case 'wire':
+        this.heist?.onWire(p.id, Number(m.i));
+        return;
       case 'console':
         this.heist?.onConsole(p.id, String(m.k ?? ''));
         return;

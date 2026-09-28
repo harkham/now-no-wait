@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALARM_CUT, ESCAPE_TIME, JAM_TIME, SCORE } from '../shared/constants';
-import { chainStages, crewContracts, PATROL_FIRST, PATROL_WARN, PIN_RISE, PIN_ZONE } from '../shared/crew';
+import { chainStages, crewContracts, PATROL_FIRST, PATROL_WARN, PIN_RISE, PIN_ZONE, wireToCut } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
 import { LAYER, postLayers, RUNNER, type Post } from '../shared/roles';
@@ -315,7 +315,7 @@ test('contrats : poches du Guetteur, lasers du Technicien ; payés au butin', ()
     const la = h.world.lasers[0].o.id;
     at('te', la);
     h.onAct('te', la);
-    advance(3);
+    h.onWire('te', wireToCut(h.box!.wires, h.wireRules));
     assert.ok(events.some((e) => e.k === 'contract' && e.post === 'tech'));
     // Assommer n'est pas faire les poches.
     knockOut('gu', h.world.guards[1].o.id);

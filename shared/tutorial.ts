@@ -7,7 +7,6 @@ import {
   BARATIN_TIME,
   CAM_DESTROY,
   CONSOLE_COOLDOWN,
-  CUT_TIME,
   DIAL_ALARM,
   EMP_CHARGES,
   EMP_DURATION,
@@ -28,7 +27,7 @@ import {
   WHISTLE_RANGE,
   WHISTLE_WAIT,
 } from './constants';
-import { LOCK_PINS, PATROL_WARN } from './crew';
+import { LOCK_PINS, PATROL_WARN, WIRE_ALARM } from './crew';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { fmtMoney } from './scoring';
 import { GHOST_TIME, LOCKPICK_TIME, SPRINT_MULT, SPRINT_TIME } from './talents';
@@ -369,7 +368,8 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Sur le terrain',
           wiki: true,
           items: [
-            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse.** Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
+            '**Pince** : [E] au bout d’un laser, contre le mur, ouvre le boîtier de l’émetteur. Décrivez les fils à l’équipe : elle a le **schéma** et vous dit lequel couper. Le laser est coupé pour tout le casse. **Une fois par casse.** Elle remplit aussi votre contrat (100 000 € pour l’équipe).',
+            wiki(`Un mauvais fil déclenche l’alarme ${WIRE_ALARM} s et recâble le boîtier (la pince n’est pas perdue). Le schéma change à chaque casse : impossible de le connaître par cœur.`),
             `**Cale** : [E] maintenu ${WEDGE_TIME} s devant une grille ouverte : elle reste ouverte pour tout le casse. Pas de limite, mais il faut d’abord l’ouvrir (levier, plaque, terminal ou votre pouvoir).`,
             `**Crochetage** (talent de niveau 3) : ouvrir une porte à badge sans badge, [E] maintenu ${LOCKPICK_TIME} s.`,
             '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Ne touchez jamais un laser.',
@@ -386,7 +386,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `Au van : **clic sur un laser** (coupé ${POWER_TIME.laser} s) ou **une grille** (ouverte ${POWER_TIME.gate} s), recharge ${POWER_COOLDOWN} s commune.`,
-            `Sur le terrain, [E] maintenu : porte de service (une goupille à la fois, relâchez au « Maintenant ! »), **pince** au bout d’un laser (${CUT_TIME} s), **cale** sur une grille ouverte (${WEDGE_TIME} s).`,
+            `Sur le terrain, [E] maintenu : porte de service (une goupille à la fois, relâchez au « Maintenant ! »), **pince** au bout d’un laser (puis le fil que l’équipe vous indique), **cale** sur une grille ouverte (${WEDGE_TIME} s).`,
             'Levier : [E]. Retour au van : [E] sur le trottoir.',
           ],
         },
@@ -406,6 +406,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             'À la porte, vous ne voyez pas les goupilles : **les autres vous disent quand relâcher**. Et à leur « Stop ! », lâchez tout, la ronde passe.',
             'Au cadran, le Coureur ne sent rien : **c’est votre voix qui ouvre le coffre**. Soyez au van à ce moment-là.',
+            'À la pince, vous voyez les fils mais pas le schéma : décrivez-les du haut vers le bas (couleur, rayé ou non), et coupez celui que l’équipe vous désigne.',
           ],
         },
         {
@@ -416,6 +417,7 @@ export const TUTO_STAGES: TutoStage[] = [
             'Toucher un laser : même vous, vous êtes arrêté.',
             'Toucher la serrure pendant que la ronde passe : toutes les goupilles retombent.',
             'Couper à la pince le premier laser venu : une seule coupe par casse.',
+            `Couper un fil au hasard : un mauvais fil déclenche l’alarme ${WIRE_ALARM} s.`,
             `Faire valider trop tôt : un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet toute la combinaison à zéro.`,
             'Couper un laser, puis vouloir ouvrir une grille dans la foulée : la recharge est commune.',
           ],
@@ -456,7 +458,7 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Couper le laser à la pince',
-        steps: [`Approchez-vous d’un de ses bouts, contre le mur, sans le toucher, et maintenez [E] ${CUT_TIME} s.`, 'Il est coupé **pour tout le casse**.'],
+        steps: ['Approchez-vous d’un de ses bouts, contre le mur, sans le toucher, et appuyez sur [E] : le boîtier de l’émetteur s’ouvre.', 'Décrivez les fils à l’équipe, qui a le schéma, et coupez celui qu’elle vous indique : le laser est coupé **pour tout le casse**.'],
         why: [
           'Choisissez le laser que l’équipe devra franchir **le plus souvent**, ou celui qui barre la fuite.',
           wiki('Couper un laser à la pince remplit aussi votre **contrat** (100 000 € pour l’équipe).'),
@@ -569,6 +571,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             'Vous êtes le seul à voir les gardes sur tout le plan : **les autres avancent avec vos yeux**. Prévenez avant de sortir.',
             'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
+            'Quand il ouvre le boîtier d’un laser à la pince, **vous seuls avez le schéma** : écoutez sa description des fils, et dites-lui lequel couper.',
             'Quand le 🏃 Coureur siffle, les gardes proches viennent voir : attendez-les sur leur chemin pour les assommer par derrière.',
             'Le 📡 Hacker branché voit aussi les gardes filmés par les caméras : quand il est à la console, vous pouvez sortir plus sereinement.',
           ],
@@ -790,6 +793,7 @@ export const TUTO_STAGES: TutoStage[] = [
             'Branché, vous voyez par les caméras : relayez le 👁 Guetteur quand il est sur le terrain. Mais une caméra coupée, c’est aussi un œil de moins pour vous.',
             'Prévenez avant de couper : « caméra du couloir coupée dans 3, 2, 1… ». Une coupure que personne n’utilise est perdue.',
             'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
+            'Quand il ouvre le boîtier d’un laser à la pince, **vous seuls avez le schéma** : écoutez sa description des fils, et dites-lui lequel couper.',
           ],
         },
         {
@@ -978,6 +982,7 @@ export const TUTO_STAGES: TutoStage[] = [
             'Caméras et lasers vous sont **invisibles** : n’avancez pas sans l’accord de vos opérateurs. Demandez : « la voie est libre ? ».',
             'Dites toujours où vous êtes et où vous allez : vos opérateurs vous suivent sur leur écran.',
             'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
+            'Quand il ouvre le boîtier d’un laser à la pince, **vous seuls avez le schéma** : écoutez sa description des fils, et dites-lui lequel couper.',
             'Gardez le sifflet pour une sentinelle qui vous barre la route, et prévenez le 👁 Guetteur : il peut attendre les gardes attirés.',
           ],
         },

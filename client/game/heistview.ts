@@ -54,6 +54,8 @@ import {
   GUARD_REPLIES,
   LOCK_PINS,
   NO_FEATURES,
+  WIRE_ALARM,
+  wireRuleText,
   PIN_RISE,
   PIN_ZONE,
   STAGE_OWNER,
@@ -200,6 +202,9 @@ export class HeistView {
   /** Serrure de la porte de service : les goupilles au stéthoscope pour l'équipe, leur seul nombre pour le Technicien. */
   private lockEl = h('div', { class: 'hud lock-panel panel hidden' });
   private lockKey = '';
+  /** Boîtier d'un laser ouvert à la pince : les fils pour le Technicien, le schéma pour les autres. */
+  private boxEl = h('div', { class: 'hud lock-panel box-panel hidden' });
+  private boxKey = '';
   /** réception du dernier instantané : la goupille continue de monter entre deux instantanés */
   private lockAt = 0;
   /** habillage du poste de commande (opérateur en équipe) */
@@ -818,7 +823,7 @@ export class HeistView {
     }
     this.syncVanMode();
     this.buildBoardBar();
-    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boardBar);
+    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boxEl, this.boardBar);
     const role = this.updateRoleChip();
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(
@@ -904,7 +909,7 @@ export class HeistView {
       }
       if (this.canWhistle()) keys.push(line([k('C')], 'Siffler : les gardes proches viennent voir (consommable)'));
       if (this.disguised) keys.push(line(['Face à un garde, ', k('E')], 'Le baratiner (coûte de la crédibilité)'));
-      if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Le couper à la pince, pour de bon (une fois par casse)'));
+      if (post === 'tech') keys.push(line(['Près d’un laser, ', k('E')], 'Ouvrir le boîtier (pince), puis couper le fil que l’équipe indique (1 à 5) : coupé pour de bon, une fois par casse'));
       if (this.features.console && (!this.crew || post === 'hacker')) keys.push(line(['À la console, ', k('E')], 'Se brancher : 1 couper une caméra, 2 la détruire, puis clic sur la caméra'));
       if (this.features.field && post) keys.push(line(['Sur le trottoir, ', k('E')], 'Remonter dans le van'));
       if (this.layers === ALL_LAYERS) keys.push(line([k('F')], 'Brouilleur : coupe caméras et lasers alentour'));
@@ -1095,7 +1100,7 @@ export class HeistView {
     this.updatePanels();
     // Panneaux de la console et du cadran : au-dessus de la barre des pouvoirs, quelle que soit sa hauteur.
     const above = `${this.el.clientHeight - this.abilityEl.offsetTop + 10}px`;
-    for (const el of [this.consoleEl, this.dialEl, this.lockEl]) if (!el.classList.contains('hidden') && (el !== this.lockEl || el.classList.contains('center'))) el.style.bottom = above;
+    for (const el of [this.consoleEl, this.dialEl, this.lockEl, this.boxEl]) if (!el.classList.contains('hidden') && (!el.classList.contains('lock-panel') || el.classList.contains('center'))) el.style.bottom = above;
   }
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
@@ -1103,6 +1108,7 @@ export class HeistView {
     const s = this.snap;
     this.updateConsole(s);
     this.updateLock(s);
+    this.updateBox(s);
     // Coffre à cadran : le cadran pour qui s'y est installé, le capteur pour qui le lit.
     const dl = s?.dial ?? null;
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
@@ -1222,6 +1228,62 @@ export class HeistView {
         );
       }
     }
+  }
+
+  /**
+   * Boîtier d'un laser : le Technicien qui l'a ouvert voit les fils et les coupe (clic ou 1 à 5) ; les autres ont le schéma
+   * du modèle et lui disent lequel. À l'entraînement, Lulu lit son schéma à la radio : il s'affiche sous les fils.
+   */
+  private updateBox(s: HeistSnap | null) {
+    const b = s?.box;
+    const mode = !b || this.ended || this.info.role === 'spectator' ? '' : b.by === store.me ? 'cut' : 'read';
+    const center = mode === 'read' && !!s?.van.includes(store.me);
+    const key = [mode, center, JSON.stringify(b?.wires ?? null)].join('|');
+    if (key === this.boxKey) return;
+    this.boxKey = key;
+    this.boxEl.classList.toggle('hidden', !mode);
+    this.boxEl.classList.toggle('center', center);
+    if (!center) this.boxEl.style.bottom = '';
+    clear(this.boxEl);
+    if (!b || !mode) return;
+    const rules = () => h('ol', { class: 'box-rules' }, ...b.rules.map((r) => h('li', null, wireRuleText(r))));
+    if (mode === 'cut')
+      this.boxEl.append(
+        h('div', { class: 'kicker' }, '✂️ Boîtier de l’émetteur'),
+        h(
+          'div',
+          { class: 'box-wires' },
+          ...b.wires.map((w, i) =>
+            h(
+              'button',
+              { class: 'box-wire', onclick: () => this.cutWire(i) },
+              h('kbd', null, String(i + 1)),
+              h('span', { class: `wire-line w-${w.c}${w.s ? ' striped' : ''}` }),
+              h('span', { class: 'wire-name' }, `${w.c}${w.s ? ', rayé' : ''}`),
+            ),
+          ),
+        ),
+        ...(this.tuto ? [h('div', { class: 'kicker' }, '📻 Lulu vous lit le schéma'), rules()] : []),
+        h(
+          'div',
+          { class: 'muted small' },
+          this.tuto
+            ? 'La première règle qui colle à vos fils désigne celui à couper : clic dessus (ou 1 à 5).'
+            : `Décrivez les fils à l’équipe, du haut vers le bas : elle seule a le schéma. Coupez celui qu’elle vous indique (clic ou 1 à 5). Mauvais fil : alarme ${WIRE_ALARM} s !`,
+        ),
+      );
+    else
+      this.boxEl.append(
+        h('div', { class: 'kicker' }, '📋 Schéma du boîtier de laser'),
+        h('div', { class: 'muted small' }, `${this.who(b.by)} a ouvert le boîtier et voit les fils : vous seuls avez le schéma.`),
+        rules(),
+        h('div', { class: 'muted small' }, 'Faites-vous décrire les fils du haut vers le bas : la première règle qui colle désigne le fil à couper.'),
+      );
+  }
+
+  private cutWire(i: number) {
+    net.send({ t: 'wire', i });
+    sound.click();
   }
 
   /** La goupille en cours, animée à chaque image (elle monte à vitesse fixe tant que le Technicien la soulève). */
@@ -1428,7 +1490,7 @@ export class HeistView {
       }
       if (this.crew && this.postOf(store.me) === 'tech' && this.world.lasers.length) {
         const n = s.pince ?? 0;
-        slots.push({ icon: '✂️', name: 'Pince', key: 'E', tip: `Près d’un bout de laser, maintenez E : coupé pour tout le casse. ${LASER_CUTS > 1 ? `${LASER_CUTS} fois` : 'Une fois'} par casse.`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
+        slots.push({ icon: '✂️', name: 'Pince', key: 'E', tip: `Près d’un bout de laser, E ouvre le boîtier : coupez le fil que l’équipe vous indique, et le laser est coupé pour tout le casse. ${LASER_CUTS > 1 ? `${LASER_CUTS} fois` : 'Une fois'} par casse.`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.plugged && s.esc && (s.jam ?? 0) > 0) slots.push({ icon: '📵', name: 'Brouiller la police', tip: 'Bouton de la console : la police arrive 10 s plus tard.', frac: 1, text: `×${s.jam}`, state: 'ready' });
       const skill = (i: 0 | 1, icon: string, name: string, key: string, dur: number, tip: string) => {
@@ -1874,6 +1936,12 @@ export class HeistView {
           this.feed('🚓 Une ronde arrive dans la rue : le Technicien doit tout lâcher !', 'bad');
         } else if (ev.ph === 0) this.feed('🚓 La ronde est passée', 'info');
         break;
+      case 'wire':
+        sound.error();
+        if (!this.tuto) sound.alarm();
+        this.feed(`✂️ ${this.who(ev.id)} ${isMe ? 'coupez' : 'coupe'} le mauvais fil${this.tuto ? '' : ' : alarme !'} Le boîtier est recâblé`, 'bad');
+        if (isMe) this.banner('MAUVAIS FIL !', this.tuto ? 'Le boîtier est recâblé' : 'Alarme ! Le boîtier est recâblé', '#ff4d5e', 1800);
+        break;
       case 'spotted':
         sound.caught();
         this.feed(`🚨 ${this.who(ev.id)} ${isMe ? 'êtes vu' : 'est vu'} la main sur la serrure : toutes les goupilles retombent`, 'bad');
@@ -2002,7 +2070,8 @@ export class HeistView {
       if (c.hold) this.hold = c.id;
     } else if (code === 'KeyG') {
       if (me.carry) net.send({ t: 'drop' });
-    } else if (this.plugged && (code === 'Digit1' || code === 'Digit2')) this.pickCamPower(code === 'Digit1' ? 'cut' : 'destroy');
+    } else if (this.snap?.box?.by === store.me && /^Digit[1-5]$/.test(code)) this.cutWire(Number(code.slice(5)) - 1);
+    else if (this.plugged && (code === 'Digit1' || code === 'Digit2')) this.pickCamPower(code === 'Digit1' ? 'cut' : 'destroy');
     else if (code === 'ShiftLeft' || code === 'ShiftRight') this.useSkill('sprint');
     else if (code === 'KeyR') {
       // Dans le dos d'un garde, R le neutralise ; ailleurs, c'est le Fantôme du Coureur.
@@ -2442,7 +2511,7 @@ export class HeistView {
           ])
             cands.push(
               (s.pince ?? 0) > 0
-                ? { id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Couper le laser à la pince (pour de bon)', hold: true }
+                ? { id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Ouvrir le boîtier du laser (pince)', hold: false }
                 : { id: la.o.id, x: ex, y: ey, r: INTERACT_RANGE, label: 'Plus de pince : un seul laser coupé pour de bon par casse', hold: false, deny: true },
             );
         }

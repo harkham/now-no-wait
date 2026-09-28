@@ -1,8 +1,8 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, NEUTRALIZE_TIME, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
-import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
+import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, DIAL_ALARM, FOREVER, NEUTRALIZE, NEUTRALIZE_TIME, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
+import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination, makeWireRules, makeWires, wireRuleText, wireToCut } from '../shared/crew';
 import { createBaseLevel, idx } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel } from '../shared/presets';
@@ -345,8 +345,9 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, un
     const te = enter('te');
     at('te', la);
     h.onAct('te', la);
-    assert.equal(te.act?.target, la);
-    advance(CUT_TIME + 0.2);
+    assert.equal(h.box?.laser, la, 'le boîtier de l’émetteur est ouvert');
+    h.onWire('te', wireToCut(h.box!.wires, h.wireRules));
+    assert.equal(h.box, null);
     assert.equal(h.powers[la], FOREVER);
     advance(30);
     assert.equal(h.world.laserState(h.world.lasers[0], h.t, h.dyn).on, false, 'toujours coupé');
@@ -355,8 +356,43 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, un
     const la2 = h.world.lasers[1].o.id;
     at('te', la2);
     h.onAct('te', la2);
-    assert.equal(te.act, null, 'plus de pince');
+    assert.equal(h.box, null, 'plus de pince');
   }));
+
+test('boîtier du laser : un mauvais fil déclenche l’alarme et recâble le boîtier ; s’éloigner le referme', () =>
+  withClock(() => {
+    const { h, at, advance, enter, events } = heist();
+    const la = h.world.lasers[0].o.id;
+    const te = enter('te');
+    at('te', la);
+    h.onAct('te', la);
+    const good = wireToCut(h.box!.wires, h.wireRules);
+    h.onWire('te', good === 0 ? 1 : 0);
+    assert.ok(events.some((e) => e.k === 'wire' && !e.ok));
+    assert.ok(h.dyn.alarms.some(([a, b]) => a <= h.t && h.t < b), 'alarme');
+    assert.notEqual(h.powers[la], FOREVER);
+    assert.equal(h.snapshot().pince, 1, 'la pince n’est pas perdue');
+    assert.ok(h.box, 'le boîtier reste ouvert, recâblé');
+    // Seul le Technicien qui l'a ouvert coupe.
+    h.onWire('run', wireToCut(h.box!.wires, h.wireRules));
+    assert.notEqual(h.powers[la], FOREVER);
+    te.x += 3;
+    advance(0.1);
+    assert.equal(h.box, null, 'le boîtier se referme');
+  }));
+
+test('schéma des boîtiers : le fil désigné existe toujours', () => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2000; i++) {
+    const rules = makeWireRules(rnd);
+    assert.equal(rules.length, 4);
+    for (const r of rules) assert.ok(wireRuleText(r).length > 10);
+    const w = makeWires(rnd);
+    const k = wireToCut(w, rules);
+    assert.ok(k >= 0 && k < w.length, `fil ${k} sur ${w.length}`);
+  }
+});
 
 test('assommer : le Guetteur seulement, par derrière ; le garde se relève au bout d’un moment', () =>
   withClock(() => {

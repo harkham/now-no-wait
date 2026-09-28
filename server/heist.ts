@@ -14,7 +14,6 @@ import {
   BARATIN_TIME,
   CAM_DESTROY,
   CONSOLE_COOLDOWN,
-  CUT_TIME,
   LASER_CUTS,
   EMP_CHARGES,
   BODY_SPOT_TIME,
@@ -54,6 +53,8 @@ import {
   keyGuardOf,
   LOCK_PINS,
   makeCombination,
+  makeWireRules,
+  makeWires,
   NO_FEATURES,
   PATROL_FIRST,
   PATROL_GAP,
@@ -63,9 +64,12 @@ import {
   pinRelease,
   pinZone,
   STAGE_OWNER,
+  WIRE_ALARM,
+  wireToCut,
   type ContractPost,
   type Features,
   type StageKey,
+  type Wire,
 } from '../shared/crew';
 import { cloneLevel } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
@@ -210,6 +214,9 @@ export class HeistInstance {
   camKills = CAM_DESTROY;
   /** lasers que le Technicien peut encore couper à la pince */
   laserCuts = LASER_CUTS;
+  /** schéma des boîtiers de laser (le même pour tout le casse) et boîtier ouvert par le Technicien */
+  wireRules = makeWireRules();
+  box: { laser: string; by: string; wires: Wire[] } | null = null;
   /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien */
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
@@ -626,6 +633,37 @@ export class HeistInstance {
     return '';
   }
 
+  // ── Boîtier du laser (pince) ────────────────────────────
+  /** Le boîtier se referme quand le Technicien s'en éloigne, remonte au van ou est arrêté. */
+  private boxStep() {
+    const b = this.box;
+    if (!b) return;
+    const p = this.players.get(b.by);
+    const pt = p && this.targetPoint(b.laser, p);
+    if (!p || !pt || p.st !== 0 || (this.powers[b.laser] ?? 0) >= FOREVER || Math.hypot(pt.x - p.x, pt.y - p.y) > pt.r + 0.6) this.box = null;
+  }
+
+  /** Le Technicien coupe un fil du boîtier : le bon coupe le laser pour tout le casse ; un mauvais déclenche l'alarme et recâble le boîtier. */
+  onWire(id: string, i: number) {
+    const b = this.box;
+    const p = this.players.get(id);
+    if (!b || b.by !== id || !p || !this.running() || !Number.isInteger(i) || i < 0 || i >= b.wires.length) return;
+    if (i === wireToCut(b.wires, this.wireRules)) {
+      this.box = null;
+      this.powers[b.laser] = FOREVER;
+      this.updatePowers(this.t);
+      this.laserCuts--;
+      this.techCuts++;
+      this.emit({ k: 'cut', id, laser: b.laser });
+      this.bumpContract('tech');
+      return;
+    }
+    b.wires = makeWires();
+    // En scène, pas d'alarme : le complice reprend le joueur.
+    if (!this.scene) this.addAlarm(this.t, WIRE_ALARM);
+    this.emit({ k: 'wire', id, ok: false });
+  }
+
   // ── Serrure de la porte de service ──────────────────────
   /** Qui soulève la goupille en ce moment (le Technicien, [E] maintenu à la porte). */
   private picker(): HP | undefined {
@@ -858,7 +896,8 @@ export class HeistInstance {
     if (laser) {
       if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
       if (this.laserCuts <= 0) return this.deny(p, 'Plus de pince : un seul laser coupé pour de bon par casse');
-      p.act = { target, p: 0 };
+      // La pince ouvre le boîtier de l'émetteur : reste à couper le bon fil, sur les indications de l'équipe.
+      if (this.box?.laser !== target) this.box = { laser: target, by: id, wires: makeWires() };
       return;
     }
     const gate = this.world.gates.find((g) => g.id === target);
@@ -1156,6 +1195,7 @@ export class HeistInstance {
       this.updateChannels(t);
       this.updatePowers(t);
       this.lockStep(t, dt);
+      this.boxStep();
       // Coffre : progression partagée.
       let drillers = 0;
       for (const p of this.players.values()) {
@@ -1207,24 +1247,18 @@ export class HeistInstance {
           }
           continue;
         }
-        const laser = this.world.lasers.find((l) => l.o.id === tg);
         const gate = this.world.gates.find((g) => g.id === tg);
-        if (laser || gate) {
-          if (gate && !this.world.gateOpen(gate, this.dyn)) {
+        if (gate) {
+          if (!this.world.gateOpen(gate, this.dyn)) {
             p.act = null;
             continue;
           }
-          p.act.p += dt / (laser ? CUT_TIME : WEDGE_TIME);
+          p.act.p += dt / WEDGE_TIME;
           if (p.act.p >= 1) {
             this.powers[tg] = FOREVER;
             p.act = null;
             this.updatePowers(t);
-            this.emit(laser ? { k: 'cut', id: p.info.id, laser: tg } : { k: 'wedge', id: p.info.id, gate: tg });
-            if (laser) {
-              this.laserCuts--;
-              this.techCuts++;
-              this.bumpContract('tech');
-            }
+            this.emit({ k: 'wedge', id: p.info.id, gate: tg });
           }
           continue;
         }
@@ -1538,6 +1572,7 @@ export class HeistInstance {
       todo: [...this.todo],
       jam: this.jams,
       sealed: this.dyn.sealed,
+      box: this.box ? { ...this.box, rules: this.wireRules } : undefined,
       lock: this.todo.has('service')
         ? { n: this.lock.n, h: Math.round(this.lock.h * 1000) / 1000, z: Math.round(this.lock.z * 1000) / 1000, on: !!this.picker(), pat: this.patrol.ph }
         : undefined,

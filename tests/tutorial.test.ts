@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, TERMINAL_HACK } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, NEUTRALIZE_TIME, TERMINAL_HACK } from '../shared/constants';
+import { wireToCut } from '../shared/crew';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, postLayers, RUNNER } from '../shared/roles';
@@ -245,7 +246,8 @@ test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, 
     assert.ok(npc.y > BY0 + 12, 'Lulu attend avant le laser');
     at(hall);
     h.onAct('me', hall);
-    advance(CUT_TIME + 0.3);
+    h.onWire('me', wireToCut(h.box!.wires, h.wireRules));
+    advance(0.3);
     // La grille : pas de levier, retour au van et clic.
     assert.equal(h.world.levers.length, 0, 'la grille ne s’ouvre que depuis le van');
     until(() => ch() === 2);

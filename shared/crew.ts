@@ -149,6 +149,92 @@ export const PATROL_GAP: [number, number] = [12, 20];
 export const PATROL_WARN = 3;
 export const PATROL_PASS = 3.5;
 
+// ── Boîtier du laser (pince du Technicien) ──────────────────
+// Le Technicien ouvre le boîtier de l'émetteur et voit les fils ; ses coéquipiers ont le schéma du modèle
+// (tiré à chaque casse) et lui disent lequel couper. Seul, on n'a jamais les deux moitiés.
+
+export type WireColor = 'rouge' | 'bleu' | 'jaune' | 'blanc' | 'noir';
+export const WIRE_COLORS: WireColor[] = ['rouge', 'bleu', 'jaune', 'blanc', 'noir'];
+/** Un fil du boîtier : sa couleur, rayé ou non (du haut vers le bas). */
+export interface Wire {
+  c: WireColor;
+  s: boolean;
+}
+type WireCond = { k: 'many' | 'none' | 'top' | 'bottom'; c: WireColor } | { k: 'striped' } | { k: 'count'; n: number };
+type WireCut = { k: 'nth'; n: number } | { k: 'lastOf'; c: WireColor } | { k: 'striped' } | { k: 'last' };
+/** Ligne du schéma : si la condition est remplie (null : « sinon »), le fil à couper. */
+export interface WireRule {
+  if: WireCond | null;
+  cut: WireCut;
+}
+
+/** Mauvais fil coupé : alarme (s), et le boîtier est à refaire. */
+export const WIRE_ALARM = 6;
+
+const pick = <T>(a: readonly T[], rnd: () => number): T => a[Math.floor(rnd() * a.length)];
+
+/** Boîtier : 4 ou 5 fils, dont quelques-uns rayés. */
+export function makeWires(rnd: () => number = Math.random): Wire[] {
+  return Array.from({ length: 4 + Math.floor(rnd() * 2) }, () => ({ c: pick(WIRE_COLORS, rnd), s: rnd() < 0.25 }));
+}
+
+/** Schéma du modèle : trois règles, lues dans l'ordre, puis « sinon ». Chaque fil désigné existe forcément. */
+export function makeWireRules(rnd: () => number = Math.random): WireRule[] {
+  const nth = (): WireCut => ({ k: 'nth', n: 1 + Math.floor(rnd() * 4) });
+  const rules: WireRule[] = [];
+  const kinds = ['many', 'none', 'top', 'bottom', 'striped', 'count'] as const;
+  const used = new Set<string>();
+  while (rules.length < 3) {
+    const k = pick(kinds, rnd);
+    const c = pick(WIRE_COLORS, rnd);
+    const cond: WireCond = k === 'striped' ? { k } : k === 'count' ? { k, n: 4 + Math.floor(rnd() * 2) } : { k, c };
+    const tag = JSON.stringify(cond);
+    if (used.has(tag)) continue;
+    used.add(tag);
+    // La couleur de la condition existe (plusieurs, en haut, en bas) : « le dernier fil de cette couleur » a un sens.
+    const own: WireCut | null = cond.k === 'many' || cond.k === 'top' || cond.k === 'bottom' ? { k: 'lastOf', c: cond.c } : cond.k === 'striped' ? { k: 'striped' } : null;
+    rules.push({ if: cond, cut: own && rnd() < 0.6 ? own : rnd() < 0.2 ? { k: 'last' } : nth() });
+  }
+  rules.push({ if: null, cut: rnd() < 0.25 ? { k: 'last' } : nth() });
+  return rules;
+}
+
+function wireCond(w: Wire[], c: WireCond): boolean {
+  if (c.k === 'striped') return w.some((x) => x.s);
+  if (c.k === 'count') return w.length === c.n;
+  const n = w.filter((x) => x.c === c.c).length;
+  if (c.k === 'many') return n > 1;
+  if (c.k === 'none') return n === 0;
+  return (c.k === 'top' ? w[0] : w[w.length - 1]).c === c.c;
+}
+
+/** Le bon fil (indice, du haut) : la première règle remplie. */
+export function wireToCut(w: Wire[], rules: WireRule[]): number {
+  const r = rules.find((x) => !x.if || wireCond(w, x.if))!;
+  const c = r.cut;
+  if (c.k === 'nth') return c.n - 1;
+  if (c.k === 'last') return w.length - 1;
+  if (c.k === 'striped') return w.findIndex((x) => x.s);
+  return w.map((x) => x.c).lastIndexOf(c.c);
+}
+
+const ORD = ['premier', 'deuxième', 'troisième', 'quatrième', 'cinquième'];
+
+/** Une ligne du schéma, en français. */
+export function wireRuleText(r: WireRule): string {
+  const c = r.cut;
+  const cut = c.k === 'nth' ? `coupez le ${ORD[c.n - 1]} fil` : c.k === 'last' ? 'coupez le dernier fil' : c.k === 'striped' ? 'coupez le premier fil rayé' : `coupez le dernier fil ${c.c}`;
+  const f = r.if;
+  if (!f) return `Sinon, ${cut}.`;
+  const cond =
+    f.k === 'striped'
+      ? 'Si un fil est rayé'
+      : f.k === 'count'
+        ? `S’il y a ${f.n} fils`
+        : { many: `S’il y a plusieurs fils ${f.c}s`, none: `S’il n’y a aucun fil ${f.c}`, top: `Si le fil du haut est ${f.c}`, bottom: `Si le fil du bas est ${f.c}` }[f.k];
+  return `${cond}, ${cut}.`;
+}
+
 // ── Assommer ────────────────────────────────────────────────
 
 /** Le point (x, y) est-il dans le dos du garde (hors de son champ de vision) ? */

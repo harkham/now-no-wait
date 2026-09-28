@@ -1,5 +1,5 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
-import type { ContractPost, Features, StageKey } from './crew';
+import type { ContractPost, Features, StageKey, Wire, WireRule } from './crew';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill } from './talents';
@@ -238,6 +238,8 @@ export interface HeistSnap {
    * de la goupille en cours (0 à 1), Technicien en train de la soulever, ronde (0 : aucune, 1 : en approche, 2 : elle passe)
    */
   lock?: { n: number; h: number; z: number; on: boolean; pat: 0 | 1 | 2 };
+  /** boîtier d'un laser ouvert par le Technicien (pince) : ses fils, et le schéma que lisent ses coéquipiers */
+  box?: { laser: string; by: string; wires: Wire[]; rules: WireRule[] };
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement en scène */
@@ -279,6 +281,8 @@ export type HeistEvent =
   | { k: 'patrol'; ph: 0 | 1 | 2 }
   /** le Technicien a été vu à la serrure par la ronde : toutes les goupilles retombent */
   | { k: 'spotted'; id: string }
+  /** mauvais fil coupé dans le boîtier d'un laser : alarme, et le boîtier est recâblé */
+  | { k: 'wire'; id: string; ok: boolean }
   | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
@@ -389,6 +393,8 @@ export type C2S =
   | { t: 'switch' }
   | { t: 'dial'; v: number }
   | { t: 'crack' }
+  /** couper un fil du boîtier ouvert (indice, du haut) */
+  | { t: 'wire'; i: number }
   | { t: 'destroy'; target: string }
   | { t: 'console'; k: ConsoleJob | 'jam' }
   | { t: 'act'; target: string | null }

@@ -107,6 +107,7 @@ export class Scene {
       if (ev.r === 'low' && !this.h.patrol.ph) this.line(NPC, 'Trop tôt, elle retombe. Remonte-la, j’te dis quand.');
       if (ev.r === 'high') this.line(NPC, 'Non, attends ! Trop tard… elle a sauté, et celle d’avant avec.');
     }
+    if (ev.k === 'wire' && ev.id === this.me) this.line(NPC, 'Pas celui-là ! Le boîtier s’est recâblé : regarde bien tes nouveaux fils, et reprends le schéma du début.');
     if (ev.k === 'spotted' && ev.id === this.me) this.line(NPC, 'Il t’a vu la main sur la serrure ! Tout est retombé… Quand je dis stop, tu lâches.');
   }
 
@@ -328,11 +329,18 @@ function* techScene(s: Scene): Script {
     s.setGoal(
       1,
       'Couper le laser du hall',
-      'À la pince : au bout du laser, contre le mur, maintenez [E]. Ou au van : clic dessus.',
-      'Le laser part du mur, à gauche ou à droite. Colle-toi au mur, E maintenu… et touche pas le rayon !',
+      'À la pince : au bout du laser, contre le mur, [E] ouvre le boîtier ; coupez le fil que désigne le schéma de Lulu. Ou au van : clic dessus.',
+      'Le laser part du mur, à gauche ou à droite. Colle-toi au mur, E pour ouvrir le boîtier… et touche pas le rayon !',
       end(hall),
     );
     s.line(NPC, 'Wow, stop. Mon petit doigt me dit qu’il y a un laser, là. Je vois rien, moi.');
+    // Boîtier ouvert : Lulu lit son schéma à la radio (il s'affiche dans le panneau du joueur).
+    let opened = false;
+    s.watch(() => {
+      const open = h.box?.by === s.me;
+      if (open && !opened) s.line(NPC, 'Ouvert ? Je te lis mon schéma à la radio. Prends les règles dans l’ordre : la première qui colle à tes fils te dit lequel couper.');
+      opened = open;
+    });
     yield* s.until(() => off(hall));
     s.line(NPC, powered(hall) ? 'Il s’éteint ! J’y vais !' : 'Coupé pour de bon ? T’es un artiste.');
   }
