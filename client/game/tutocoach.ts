@@ -8,6 +8,7 @@ import { quitGame } from '../main';
 import { net } from '../net';
 import { clear, h, modal } from '../ui/dom';
 import { isTyping } from './input';
+import { playOpening } from './opening';
 
 interface Entry {
   /** rôle (indice dans TUTO_STAGES), -1 pour l'accueil et les fiches du wiki */
@@ -110,15 +111,20 @@ export class TutoCoach {
       radio.lines = [];
       radio.chapter = -1;
     }
-    const intro: Entry[] = [];
+    let opening = false;
     if (seen.heist !== heistId) {
-      // Tout premier rôle : l'accueil. Le rôle, lui, se découvre en jouant.
-      if (seen.stage !== stage && stage === 0) intro.push(...welcomeEntries());
+      // Tout premier rôle : l'ouverture (les fiches d'accueil restent au wiki et au carnet). Le rôle, lui, se découvre en jouant.
+      opening = seen.stage !== stage && stage === 0;
       seen.heist = heistId;
       seen.stage = stage;
     }
-    if (intro.length) this.show(intro);
-    // Rechargé pendant une pause, sans fiche à rouvrir : le casse reprend.
+    const view = strip.closest<HTMLElement>('.heist-view');
+    if (opening && view) {
+      const st = TUTO_STAGES[stage];
+      this.pause(true);
+      playOpening(view, `${POST_INFO[st.post].emoji} ${st.scene.title}`, () => this.pause(false));
+    }
+    // Rechargé pendant une pause, sans rien à rouvrir : le casse reprend.
     else if (paused) this.pause(false);
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'KeyH' || e.repeat || isTyping(e) || document.querySelector('.modal-back')) return;

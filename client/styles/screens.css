@@ -3702,3 +3702,122 @@ input[type='range'] {
   color: #fff;
   font: 700 13px 'Space Grotesk Variable', sans-serif;
 }
+
+/* Entraînement : l'ouverture (écran noir, bandes de cinéma, Lulu en sous-titres, titre du premier soir) */
+.heist-view.in-opening > :not(.h-canvas) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  cursor: pointer;
+  transition: opacity 0.45s ease;
+}
+
+.opening.out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.op-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12vh;
+  background: #000;
+}
+
+.op-band.top {
+  top: 0;
+}
+
+.op-band.bottom {
+  bottom: 0;
+}
+
+.op-black {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  transition: opacity 0.9s ease;
+}
+
+.op-black.out {
+  opacity: 0;
+}
+
+.op-typed {
+  min-height: 3em;
+  color: #d8dde9;
+  font: 500 22px var(--font-mono);
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.op-sub {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12vh + 22px);
+  transform: translateX(-50%);
+  max-width: min(760px, 90vw);
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1.45;
+  text-align: center;
+  animation: pop-in 0.25s ease;
+}
+
+.op-sub strong {
+  color: #ff7ab6;
+}
+
+.op-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: radial-gradient(ellipse 42% 32% at center, rgba(0, 0, 0, 0.72), transparent);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.8);
+  animation: pop-in 0.4s ease;
+}
+
+.op-kicker {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.op-title {
+  font-family: var(--font-display);
+  font-size: clamp(64px, 11vw, 140px);
+  line-height: 0.9;
+  color: #fff;
+}
+
+.op-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: #5cf0c8;
+}
+
+.op-skip {
+  position: absolute;
+  right: 22px;
+  bottom: calc(12vh + 18px);
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.7);
+}

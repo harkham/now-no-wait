@@ -405,9 +405,11 @@ export class HeistView {
 
   /**
    * Entraînement en scène : un garde retourné depuis le van, l'écran montre l'intérieur le temps de l'effet,
-   * pour voir ce que fait le pouvoir (le garde qui se retourne, le complice qui passe).
+   * pour voir ce que fait le pouvoir (le garde qui se retourne, le complice qui passe) ; et pendant l'ouverture.
    */
   private get peek(): boolean {
+    // L'ouverture de l'entraînement : la rue, le van qui arrive.
+    if (this.el.classList.contains('in-opening')) return true;
     const s = this.snap;
     return !!this.tuto && this.isOperator && !!s && this.world.guards.some((g) => (s.pw[g.o.id] ?? 0) > s.t);
   }

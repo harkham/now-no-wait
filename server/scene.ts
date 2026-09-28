@@ -265,7 +265,6 @@ function* techScene(s: Scene): Script {
   const end = (l: typeof hall): Pt => [l.x1 + 0.6, l.y1];
 
   // La porte de service
-  yield* s.say('Salut ! Moi c’est Lulu. Je monte une équipe pour un gros coup, et chaque soir, j’essaie quelqu’un à un poste.');
   yield* s.say('Ce soir, t’es mon Technicien. Moi je cours, je vole… mais les lasers, je les vois pas.');
   s.setGoal(0, 'Ouvrir la porte de service', 'Descendez du van [E], puis maintenez [E] devant la porte.', 'Psst : E pour sortir du van. Je vais pas l’ouvrir avec les dents, cette porte.');
   yield* s.say('Au programme : un coffre, un diamant, et toi. La porte est verrouillée… c’est ton rayon.');
