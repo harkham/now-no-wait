@@ -1,13 +1,14 @@
 // Casse en chaîne : étapes tenues chacune par un poste, fuite et contrats d'opérateurs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALARM_CUT, ESCAPE_TIME, JAM_TIME, SCORE, SERVICE_PICK } from '../shared/constants';
-import { chainStages, crewContracts } from '../shared/crew';
+import { ALARM_CUT, ESCAPE_TIME, JAM_TIME, SCORE } from '../shared/constants';
+import { chainStages, crewContracts, PATROL_FIRST, PATROL_WARN, PIN_RISE, PIN_ZONE } from '../shared/crew';
 import { levelFeatures, presetLevel } from '../shared/presets';
 import type { HeistEvent, HeistPlayerInfo, S2C } from '../shared/protocol';
 import { LAYER, postLayers, RUNNER, type Post } from '../shared/roles';
 import { ARREST_FEE, EXPERT_BONUS, scoreHeist } from '../shared/scoring';
 import { HeistInstance } from '../server/heist';
+import { pickService } from './lockpick';
 
 let now = 1_700_000_000_000;
 const realNow = Date.now;
@@ -109,12 +110,89 @@ test('porte de service : fermée au départ ; seul le Technicien la crochète', 
     assert.ok(events.some((ev) => ev.k === 'deny' && ev.id === 'run'));
     enter('te');
     at('te', '@service');
-    h.onAct('te', '@service');
-    advance(SERVICE_PICK + 0.2);
+    pickService(h, 'te', advance);
     assert.equal(h.dyn.sealed, false);
     assert.ok(!h.world.solidAt(e.x, e.y, h.dyn));
     assert.ok(events.some((ev) => ev.k === 'stage' && ev.stage === 'service' && ev.id === 'te'));
     assert.equal(h.snapshot().sealed, false);
+  }));
+
+test('serrure : relâcher dans la zone cale la goupille ; trop tôt elle retombe ; trop tard elle saute avec celle d’avant', () =>
+  withClock(() => {
+    const { h, advance, at, enter, events } = heist();
+    enter('te');
+    at('te', '@service');
+    /** Soulever la goupille jusqu'à la hauteur `y` (0 à 1), puis relâcher. */
+    const lift = (y: number) => {
+      h.onAct('te', '@service');
+      while (h.players.get('te')!.act && h.lock.h < y) advance(0.05);
+      h.onAct('te', null);
+    };
+    lift(h.lock.z + PIN_ZONE / 2);
+    h.patrol.next = Infinity; // pas de ronde dans ce test
+    assert.equal(h.lock.n, 1, 'calée');
+    assert.equal(h.snapshot().lock!.n, 1);
+    lift(h.lock.z / 2);
+    assert.equal(h.lock.n, 1, 'trop tôt : la goupille retombe, rien de perdu');
+    lift(h.lock.z + PIN_ZONE / 2);
+    assert.equal(h.lock.n, 2);
+    lift(h.lock.z + PIN_ZONE + 0.02);
+    assert.equal(h.lock.n, 1, 'trop tard : celle d’avant retombe aussi');
+    // Maintenue jusqu'en haut : elle saute toute seule, sans attendre qu'on relâche.
+    h.onAct('te', '@service');
+    advance(PIN_RISE + 0.2);
+    assert.equal(h.players.get('te')!.act, null);
+    assert.equal(h.lock.n, 0);
+    assert.deepEqual(
+      events.filter((e) => e.k === 'pin').map((e) => (e.k === 'pin' ? e.r : '')),
+      ['set', 'low', 'set', 'high', 'high'],
+    );
+    assert.equal(h.dyn.sealed, true);
+  }));
+
+test('serrure : une nouvelle zone à chaque essai raté (on ne la trouve pas seul à tâtons)', () =>
+  withClock(() => {
+    const { h, advance, at, enter } = heist();
+    enter('te');
+    at('te', '@service');
+    const zones = new Set<number>();
+    for (let i = 0; i < 6; i++) {
+      zones.add(h.lock.z);
+      h.onAct('te', '@service');
+      advance(0.1);
+      h.onAct('te', null);
+    }
+    assert.ok(zones.size > 1);
+    assert.equal(h.lock.n, 0);
+  }));
+
+test('ronde : annoncée aux coéquipiers, puis le Technicien vu à la serrure perd toutes ses goupilles', () =>
+  withClock(() => {
+    const { h, advance, at, enter, events } = heist();
+    enter('te');
+    at('te', '@service');
+    advance(PATROL_FIRST + 5);
+    assert.ok(!events.some((e) => e.k === 'patrol'), 'pas de ronde avant le premier crochetage');
+    for (let i = 0; i < 2; i++) {
+      h.onAct('te', '@service');
+      while (h.lock.h < h.lock.z + PIN_ZONE / 2) advance(0.05);
+      h.onAct('te', null);
+    }
+    assert.equal(h.lock.n, 2);
+    while (h.snapshot().lock!.pat !== 1) advance(0.1);
+    advance(PATROL_WARN - 0.5);
+    h.onAct('te', '@service');
+    while (h.snapshot().lock!.pat !== 2) advance(0.05);
+    advance(0.1);
+    assert.ok(events.some((e) => e.k === 'spotted' && e.id === 'te'));
+    assert.equal(h.lock.n, 0, 'tout est à refaire');
+    assert.equal(h.players.get('te')!.act, null);
+    // Lâcher la serrure pendant le passage : rien ne se passe.
+    while (h.snapshot().lock!.pat) advance(0.1);
+    assert.ok(events.some((e) => e.k === 'patrol' && e.ph === 0));
+    pickService(h, 'te', advance);
+    assert.equal(h.dyn.sealed, false);
+    assert.equal(h.snapshot().lock, undefined, 'porte ouverte : plus de serrure ni de ronde');
   }));
 
 test('porte de service sans Technicien : la chaîne s’adapte, l’entrée est ouverte', () =>
@@ -299,8 +377,7 @@ test('changement de poste (moins de 4) : tous les postes ont leur étape, on pre
     h.onSwitch('run');
     assert.equal(h.players.get('run')!.info.post, 'tech');
     at('run', '@service');
-    h.onAct('run', '@service');
-    advance(SERVICE_PICK + 0.2);
+    pickService(h, 'run', advance);
     assert.equal(h.dyn.sealed, false);
     // Plus de Coureur : l'opérateur, au van, peut le devenir.
     h.onPost('gu', 'runner', 0);

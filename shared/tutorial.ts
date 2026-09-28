@@ -18,7 +18,6 @@ import {
   PLAYER_SPEED,
   RESPAWN_TIME,
   SCORE,
-  SERVICE_PICK,
   SPEED_WITH_BODY,
   SPEED_WITH_DIAMOND,
   SPEED_WITH_VALUABLE,
@@ -29,6 +28,7 @@ import {
   WHISTLE_RANGE,
   WHISTLE_WAIT,
 } from './constants';
+import { LOCK_PINS, PATROL_WARN } from './crew';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { fmtMoney } from './scoring';
 import { GHOST_TIME, LOCKPICK_TIME, SPRINT_MULT, SPRINT_TIME } from './talents';
@@ -116,7 +116,7 @@ export const TUTO_WELCOME: TutoCard[] = [
       {
         title: 'Dans l’ordre',
         items: [
-          '**1. Entrer** : le 🔧 Technicien crochète la porte de service. Avant, personne n’entre dans le bâtiment.',
+          `**1. Entrer** : le 🔧 Technicien crochète la porte de service, ${LOCK_PINS} goupilles. Il ne sent rien : **les autres écoutent la serrure** au stéthoscope et lui crient « Maintenant ! ». Avant, personne n’entre dans le bâtiment.`,
           '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse.',
           '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
           '**4. Le coffre** : le 🏃 Coureur tourne le cadran, le 🔧 Technicien lit les vibrations au van et lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
@@ -129,6 +129,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           'Ouvrez le coffre **en dernier** : une fois la police appelée, plus le temps de voler les objets de valeur.',
           'Un mauvais nombre au cadran déclenche l’alarme et remet la combinaison à zéro : on ne valide qu’au pic.',
+          'Pendant le crochetage, une **ronde** passe dans la rue : seuls les coéquipiers du 🔧 Technicien la voient venir. S’il touche la serrure pendant qu’elle passe, toutes les goupilles retombent.',
         ],
       },
     ],
@@ -332,7 +333,9 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Votre tâche : la porte de service',
           items: [
             'En équipe, l’entrée du bâtiment est **fermée par une porte de service** : tant qu’elle n’est pas crochetée, **personne n’entre**, ni le 🏃 Coureur ni les autres opérateurs.',
-            wiki(`Vous seul savez la crocheter : descendez du van, placez-vous devant la porte d’entrée et maintenez [E] ${SERVICE_PICK} s.`),
+            `Vous seul savez la crocheter, mais **vous ne sentez rien** : maintenez [E] devant la porte pour soulever une goupille, et relâchez au « Maintenant ! » de l’équipe. ${LOCK_PINS} goupilles à caler.`,
+            wiki('Relâchée trop tôt, la goupille retombe. Trop tard, elle saute, et celle d’avant aussi. Chaque essai raté change le bon moment : seul, impossible de le trouver.'),
+            wiki(`Une **ronde** passe dans la rue de temps en temps : vos coéquipiers la voient venir ${PATROL_WARN} s avant. À leur « Stop ! », lâchez tout : vu la main sur la serrure, toutes les goupilles retombent.`),
             wiki('Toute l’équipe vous attend : c’est **la toute première tâche du casse**. Sortez le premier, puis remontez vite au van.'),
           ],
         },
@@ -383,7 +386,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `Au van : **clic sur un laser** (coupé ${POWER_TIME.laser} s) ou **une grille** (ouverte ${POWER_TIME.gate} s), recharge ${POWER_COOLDOWN} s commune.`,
-            `Sur le terrain, [E] maintenu : porte de service (${SERVICE_PICK} s), **pince** au bout d’un laser (${CUT_TIME} s), **cale** sur une grille ouverte (${WEDGE_TIME} s).`,
+            `Sur le terrain, [E] maintenu : porte de service (une goupille à la fois, relâchez au « Maintenant ! »), **pince** au bout d’un laser (${CUT_TIME} s), **cale** sur une grille ouverte (${WEDGE_TIME} s).`,
             'Levier : [E]. Retour au van : [E] sur le trottoir.',
           ],
         },
@@ -401,7 +404,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Travailler avec l’équipe',
           wiki: true,
           items: [
-            'Toute l’équipe vous attend au départ : dites quand la porte de service est ouverte.',
+            'À la porte, vous ne voyez pas les goupilles : **les autres vous disent quand relâcher**. Et à leur « Stop ! », lâchez tout, la ronde passe.',
             'Au cadran, le Coureur ne sent rien : **c’est votre voix qui ouvre le coffre**. Soyez au van à ce moment-là.',
           ],
         },
@@ -411,6 +414,7 @@ export const TUTO_STAGES: TutoStage[] = [
           risk: true,
           items: [
             'Toucher un laser : même vous, vous êtes arrêté.',
+            'Toucher la serrure pendant que la ronde passe : toutes les goupilles retombent.',
             'Couper à la pince le premier laser venu : une seule coupe par casse.',
             `Faire valider trop tôt : un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet toute la combinaison à zéro.`,
             'Couper un laser, puis vouloir ouvrir une grille dans la foulée : la recharge est commune.',
@@ -446,9 +450,9 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Crocheter la porte de service',
-        steps: [`Placez-vous devant la **porte d’entrée**, fermée, et maintenez [E] ${SERVICE_PICK} s.`],
+        steps: ['Placez-vous devant la **porte d’entrée**, fermée, et maintenez [E] : une goupille monte.', 'Relâchez au « Maintenant ! » de l’équipe, qui écoute la serrure.'],
         why: ['En vrai casse, **personne n’entre** tant que la porte de service n’est pas crochetée, et vous seul savez le faire. Toute l’équipe vous attend : sortez le premier, puis remontez au van.'],
-        risk: [wiki('Relâcher [E] ou vous éloigner interrompt le crochetage.')],
+        risk: [wiki('Trop tôt, la goupille retombe ; trop tard, celle d’avant aussi. Et pendant que la ronde passe, ne touchez à rien.')],
       },
       {
         text: 'Couper le laser à la pince',
@@ -564,6 +568,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             'Vous êtes le seul à voir les gardes sur tout le plan : **les autres avancent avec vos yeux**. Prévenez avant de sortir.',
+            'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
             'Quand le 🏃 Coureur siffle, les gardes proches viennent voir : attendez-les sur leur chemin pour les assommer par derrière.',
             'Le 📡 Hacker branché voit aussi les gardes filmés par les caméras : quand il est à la console, vous pouvez sortir plus sereinement.',
           ],
@@ -784,6 +789,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             'Branché, vous voyez par les caméras : relayez le 👁 Guetteur quand il est sur le terrain. Mais une caméra coupée, c’est aussi un œil de moins pour vous.',
             'Prévenez avant de couper : « caméra du couloir coupée dans 3, 2, 1… ». Une coupure que personne n’utilise est perdue.',
+            'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
           ],
         },
         {
@@ -971,6 +977,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             'Caméras et lasers vous sont **invisibles** : n’avancez pas sans l’accord de vos opérateurs. Demandez : « la voie est libre ? ».',
             'Dites toujours où vous êtes et où vous allez : vos opérateurs vous suivent sur leur écran.',
+            'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
             'Gardez le sifflet pour une sentinelle qui vous barre la route, et prévenez le 👁 Guetteur : il peut attendre les gardes attirés.',
           ],
         },

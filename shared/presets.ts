@@ -579,10 +579,10 @@ PRESET_SPECS.initiation = {
   keyColor: [0],
   hints: [
     // Dehors, devant le van
-    [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien vient la crocheter. Vous ne voyez ni caméras ni lasers : écoutez l’équipe avant chaque pas.', 'runner'],
+    [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien la crochète à l’aveugle. Vous voyez les goupilles (panneau en bas) : criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » si une ronde arrive. Ensuite, ni caméras ni lasers pour vous : écoutez l’équipe avant chaque pas.', 'runner'],
     [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes à chaque passage du faisceau (points jaunes). Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour guider le Coureur.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
-    [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte pour la crocheter.', 'tech'],
+    [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte. Vous ne sentez rien : relâchez au « Maintenant ! » de l’équipe, et lâchez tout à leur « Stop ! ».', 'tech'],
     // Hall d'entrée
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
     [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, c’est l’arrestation : guidez bien le Coureur.', 'guard'],

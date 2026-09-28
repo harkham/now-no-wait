@@ -36,7 +36,6 @@ import {
   JAM_TIME,
   JAMS,
   RESPAWN_TIME,
-  SERVICE_PICK,
   TERMINAL_ACTIVE,
   TERMINAL_HACK,
   VAULT_TIME,
@@ -53,8 +52,16 @@ import {
   DIAL_SIZE,
   DIAL_STEPS,
   keyGuardOf,
+  LOCK_PINS,
   makeCombination,
   NO_FEATURES,
+  PATROL_FIRST,
+  PATROL_GAP,
+  PATROL_PASS,
+  PATROL_WARN,
+  PIN_RISE,
+  pinRelease,
+  pinZone,
   STAGE_OWNER,
   type ContractPost,
   type Features,
@@ -195,6 +202,10 @@ export class HeistInstance {
   stages: StageKey[] = [];
   keyGuard = '';
   jams = 0;
+  /** serrure de la porte de service : goupilles calées, hauteur et bas de la zone de la goupille en cours */
+  lock = { n: 0, h: 0, z: pinZone() };
+  /** ronde dans la rue : phase (1 : en approche, 2 : elle passe), prochain passage, fin de la phase, Technicien déjà vu à ce passage */
+  patrol = { ph: 0 as 0 | 1 | 2, next: 0, until: 0, seen: false };
   /** caméras que le Hacker peut encore détruire depuis la console */
   camKills = CAM_DESTROY;
   /** lasers que le Technicien peut encore couper à la pince */
@@ -615,6 +626,67 @@ export class HeistInstance {
     return '';
   }
 
+  // ── Serrure de la porte de service ──────────────────────
+  /** Qui soulève la goupille en ce moment (le Technicien, [E] maintenu à la porte). */
+  private picker(): HP | undefined {
+    return [...this.players.values()].find((p) => p.act?.target === '@service' && p.st === 0);
+  }
+
+  /** La goupille monte tant qu'on la soulève (trop haut : elle saute) ; la ronde passe dans la rue. */
+  private lockStep(t: number, dt: number) {
+    if (!this.todo.has('service')) return;
+    const p = this.picker();
+    if (!p) this.lock.h = 0;
+    else {
+      this.lock.h += dt / PIN_RISE;
+      if (this.lock.h >= 1) {
+        this.releasePin(p);
+        p.act = null;
+      }
+    }
+    const pt = this.patrol;
+    if (!pt.next) return;
+    if (!pt.ph && t >= pt.next) {
+      pt.ph = 1;
+      pt.until = t + PATROL_WARN;
+      this.emit({ k: 'patrol', ph: 1 });
+    } else if (pt.ph === 1 && t >= pt.until) {
+      pt.ph = 2;
+      pt.until = t + PATROL_PASS;
+      pt.seen = false;
+      this.emit({ k: 'patrol', ph: 2 });
+    } else if (pt.ph === 2) {
+      // Vu la main sur la serrure : tout est à refaire.
+      const q = this.picker();
+      if (q && !pt.seen) {
+        pt.seen = true;
+        q.act = null;
+        this.lock = { n: 0, h: 0, z: pinZone() };
+        this.emit({ k: 'spotted', id: q.info.id });
+      }
+      if (t >= pt.until) {
+        pt.ph = 0;
+        pt.next = t + PATROL_GAP[0] + Math.random() * (PATROL_GAP[1] - PATROL_GAP[0]);
+        this.emit({ k: 'patrol', ph: 0 });
+      }
+    }
+  }
+
+  /** Goupille relâchée : calée, ou ratée (une nouvelle zone est tirée, pour qu'on ne la trouve pas seul à tâtons). */
+  private releasePin(p: HP) {
+    if (!this.todo.has('service')) return;
+    const r = pinRelease(this.lock.h, this.lock.z);
+    if (r === 'set') this.lock.n++;
+    else if (r === 'high') this.lock.n = Math.max(0, this.lock.n - 1);
+    this.lock.h = 0;
+    this.lock.z = pinZone();
+    this.emit({ k: 'pin', id: p.info.id, r, n: this.lock.n });
+    if (this.lock.n >= LOCK_PINS) {
+      p.act = null;
+      this.clearStage('service', p.info.id);
+    } else if (p.act) p.act.p = this.lock.n / LOCK_PINS;
+  }
+
   private clearStage(st: StageKey, by: string) {
     if (!this.todo.delete(st)) return;
     if (st === 'service') this.dyn.sealed = false;
@@ -667,6 +739,7 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p) return;
     if (!target) {
+      if (p.act?.target === '@service' && this.running()) this.releasePin(p);
       p.act = null;
       return;
     }
@@ -798,7 +871,10 @@ export class HeistInstance {
     if (target === '@service') {
       if (!this.todo.has('service')) return;
       if (p.info.post !== STAGE_OWNER.service) return this.deny(p, 'Seul le Technicien peut crocheter la porte de service');
-      p.act = { target, p: 0 };
+      // Une goupille à la fois : elle monte tant que [E] est maintenu, et se juge quand on relâche.
+      p.act = { target, p: this.lock.n / LOCK_PINS };
+      this.lock.h = 0;
+      if (!this.patrol.next) this.patrol.next = t + PATROL_FIRST;
       return;
     }
     if (target === 'vault') {
@@ -1079,6 +1155,7 @@ export class HeistInstance {
     if (this.running()) {
       this.updateChannels(t);
       this.updatePowers(t);
+      this.lockStep(t, dt);
       // Coffre : progression partagée.
       let drillers = 0;
       for (const p of this.players.values()) {
@@ -1102,15 +1179,7 @@ export class HeistInstance {
         }
         const tg = p.act.target;
         if (tg === '@service') {
-          if (!this.todo.has('service')) {
-            p.act = null;
-            continue;
-          }
-          p.act.p += dt / SERVICE_PICK;
-          if (p.act.p >= 1) {
-            p.act = null;
-            this.clearStage('service', p.info.id);
-          }
+          if (!this.todo.has('service')) p.act = null;
           continue;
         }
         if (tg.startsWith('kill:')) {
@@ -1469,6 +1538,9 @@ export class HeistInstance {
       todo: [...this.todo],
       jam: this.jams,
       sealed: this.dyn.sealed,
+      lock: this.todo.has('service')
+        ? { n: this.lock.n, h: Math.round(this.lock.h * 1000) / 1000, z: Math.round(this.lock.z * 1000) / 1000, on: !!this.picker(), pat: this.patrol.ph }
+        : undefined,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
       sc: this.scene?.snap(),
     };

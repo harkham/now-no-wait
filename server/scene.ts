@@ -2,7 +2,7 @@
 // et avancent quand il leur ouvre la voie. Pas de fiche à valider ni de mission imposée : chaque étape
 // attend un état du casse (porte ouverte, laser éteint…), quel que soit le moyen pris pour y arriver.
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, FOREVER, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
-import { DIAL_SIZE, DIAL_STEPS, dialSignal } from '../shared/crew';
+import { DIAL_SIZE, DIAL_STEPS, dialSignal, LOCK_PINS } from '../shared/crew';
 import { distToSegment } from '../shared/geometry';
 import { LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
@@ -99,6 +99,15 @@ export class Scene {
 
   onEvent(ev: HeistEvent) {
     if (ev.k === 'arrest' && ev.id === this.me) this.line(NPC, this.checkpoint ? 'Aïe. Ça arrive aux meilleurs. Je te remets juste avant, on reprend.' : 'Aïe. Ça arrive aux meilleurs. Retour au trottoir, on reprend.');
+    // Au stéthoscope : ce que Lulu entend quand le joueur relâche une goupille.
+    if (ev.k === 'pin' && ev.id === this.me) {
+      const left = LOCK_PINS - ev.n;
+      if (ev.r === 'set' && left > 0) this.line(NPC, left === 1 ? 'Clic ! Plus qu’une.' : `Clic ! Encore ${left}.`);
+      // Lâchée à cause de la ronde : c'est ce qu'on lui a demandé, pas de reproche.
+      if (ev.r === 'low' && !this.h.patrol.ph) this.line(NPC, 'Trop tôt, elle retombe. Remonte-la, j’te dis quand.');
+      if (ev.r === 'high') this.line(NPC, 'Non, attends ! Trop tard… elle a sauté, et celle d’avant avec.');
+    }
+    if (ev.k === 'spotted' && ev.id === this.me) this.line(NPC, 'Il t’a vu la main sur la serrure ! Tout est retombé… Quand je dis stop, tu lâches.');
   }
 
   /** Un garde a vu un corps : à l'entraînement, pas d'échec, le corps est retourné là où il était tombé. */
@@ -186,6 +195,37 @@ export class Scene {
     yield cond;
   }
 
+  /**
+   * Au stéthoscope, à la porte de service : le complice regarde la goupille monter et dit au joueur quand relâcher ;
+   * il voit venir la ronde et lui dit de tout lâcher.
+   */
+  listenLock() {
+    const h = this.h;
+    let call: '' | 'soon' | 'now' = '';
+    let patrol = 0;
+    this.watch(() => {
+      if (!h.todo.has('service')) return;
+      const ph = h.patrol.ph;
+      if (ph !== patrol) {
+        patrol = ph;
+        if (ph === 1) this.line(NPC, 'Stop ! Une voiture de ronde. Lâche tout, fais comme si de rien n’était.');
+        if (ph === 0) this.line(NPC, 'Elle est passée. Vas-y, reprends.');
+      }
+      if (h.players.get(this.me)?.act?.target !== '@service') {
+        call = '';
+        return;
+      }
+      if (ph) return;
+      if (h.lock.h >= h.lock.z && call !== 'now') {
+        call = 'now';
+        this.line(NPC, 'MAINTENANT !');
+      } else if (h.lock.h >= h.lock.z - 0.15 && !call) {
+        call = 'soon';
+        this.line(NPC, 'Doucement… doucement…');
+      }
+    });
+  }
+
   /** Au cadran : tourner jusqu'à ce que le joueur, au van, ait fait trouver les trois nombres. */
   *crack(): Script {
     const h = this.h;
@@ -266,11 +306,17 @@ function* techScene(s: Scene): Script {
 
   // La porte de service
   yield* s.say('Ce soir, t’es mon Technicien. Moi je cours, je vole… mais les lasers, je les vois pas.');
-  s.setGoal(0, 'Ouvrir la porte de service', 'Descendez du van [E], puis maintenez [E] devant la porte.', 'Psst : E pour sortir du van. Je vais pas l’ouvrir avec les dents, cette porte.');
+  s.setGoal(
+    0,
+    'Ouvrir la porte de service',
+    'Descendez du van [E]. Devant la porte, maintenez [E] : une goupille monte. Relâchez au « Maintenant ! » de Lulu.',
+    'Tu sens rien, c’est normal : maintiens E, et lâche quand je crie « maintenant ». Et si je dis stop, tu lâches tout.',
+  );
+  s.listenLock();
   yield* s.say('Au programme : un coffre, un diamant, et toi. La porte est verrouillée… c’est ton rayon.');
   yield* s.until(() => !s.inVan || !h.todo.has('service'));
   if (h.todo.has('service')) {
-    s.line(NPC, 'Enfin l’air frais ! La serrure, là, devant moi.');
+    s.line(NPC, 'Enfin l’air frais ! La serrure, là. Toi tu soulèves les goupilles, moi j’écoute : tu lâches quand je crie « maintenant ».');
     yield* s.until(() => !h.todo.has('service'));
   }
   yield* s.say('Joli. Après toi… Non, après moi.');

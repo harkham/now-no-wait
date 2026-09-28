@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, TERMINAL_HACK } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, postLayers, RUNNER } from '../shared/roles';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
+import { pickService } from './lockpick';
 import { SCENE_RESPAWN } from '../server/scene';
 import { resetProgressCache } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
@@ -237,8 +238,7 @@ test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, 
     assert.ok(npc.y > BY0 + 15, 'Lulu attend dehors');
     h.onSwitch('me');
     at('@service');
-    h.onAct('me', '@service');
-    advance(SERVICE_PICK + 0.3);
+    pickService(h, 'me', advance);
     // Le laser du hall : Lulu s'arrête devant ; coupé à la pince, elle passe.
     until(() => ch() === 1);
     until(() => !npc.m);

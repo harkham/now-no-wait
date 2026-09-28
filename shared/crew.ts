@@ -120,6 +120,35 @@ export function dialSignal(value: number, target: number): number {
   return Math.max(0, 1 - d / 14) ** 2 * 0.75;
 }
 
+// ── Serrure de la porte de service ──────────────────────────
+// Le Technicien soulève les goupilles une à une ([E] maintenu) sans rien sentir : ses coéquipiers, au
+// stéthoscope, voient la goupille monter et lui disent quand relâcher. Seul, on ne peut pas y arriver.
+
+/** Goupilles à caler, temps pour qu'une goupille monte de bas en haut (s), hauteur de la zone de calage (0 à 1). */
+export const LOCK_PINS = 4;
+export const PIN_RISE = 4;
+export const PIN_ZONE = 0.18;
+
+/** Bas de la zone de calage d'une goupille, tiré à chaque essai (on ne la retrouve pas par tâtonnement). */
+export function pinZone(rnd: () => number = Math.random): number {
+  return 0.3 + rnd() * (0.92 - PIN_ZONE - 0.3);
+}
+
+/** Goupille relâchée à la hauteur `h` : calée, trop tôt (elle retombe) ou trop tard (elle saute, et celle d'avant aussi). */
+export function pinRelease(h: number, zone: number): 'set' | 'low' | 'high' {
+  return h < zone ? 'low' : h <= zone + PIN_ZONE ? 'set' : 'high';
+}
+
+/**
+ * Ronde dans la rue, tant que la porte est fermée : premier passage après le début du crochetage, puis
+ * régulièrement (s). Seuls les coéquipiers la voient venir (`PATROL_WARN`) ; pendant qu'elle passe
+ * (`PATROL_PASS`), un Technicien qui touche la serrure est vu et toutes les goupilles retombent.
+ */
+export const PATROL_FIRST = 7;
+export const PATROL_GAP: [number, number] = [12, 20];
+export const PATROL_WARN = 3;
+export const PATROL_PASS = 3.5;
+
 // ── Assommer ────────────────────────────────────────────────
 
 /** Le point (x, y) est-il dans le dos du garde (hors de son champ de vision) ? */

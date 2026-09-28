@@ -108,8 +108,7 @@ export const NEUTRALIZE_TIME = 5;
 export const WHISTLE = 1;
 export const WHISTLE_RANGE = 9;
 export const WHISTLE_WAIT = 4;
-/** Casse en chaîne : crocheter la porte de service, couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). */
-export const SERVICE_PICK = 4;
+/** Casse en chaîne : couper l'alarme du coffre (s ; seul le responsable de l'étape peut la faire). La porte de service : voir la serrure (shared/crew.ts). */
 export const ALARM_CUT = 5;
 /** Fuite : brouiller l'appel à la police depuis la console (s gagnées, nombre par casse). */
 export const JAM_TIME = 10;

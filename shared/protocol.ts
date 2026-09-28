@@ -233,6 +233,11 @@ export interface HeistSnap {
   jam?: number;
   /** porte de service verrouillée */
   sealed?: boolean;
+  /**
+   * serrure de la porte de service, tant qu'elle est fermée : goupilles calées, hauteur et bas de la zone de calage
+   * de la goupille en cours (0 à 1), Technicien en train de la soulever, ronde (0 : aucune, 1 : en approche, 2 : elle passe)
+   */
+  lock?: { n: number; h: number; z: number; on: boolean; pat: 0 | 1 | 2 };
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement en scène */
@@ -268,6 +273,12 @@ export type HeistEvent =
   | { k: 'wake'; guard: string }
   | { k: 'body'; guard: string; body: string }
   | { k: 'stage'; id: string; stage: StageKey }
+  /** goupille relâchée : calée, trop tôt (retombée) ou trop tard (sautée, avec celle d'avant) ; `n` : goupilles calées */
+  | { k: 'pin'; id: string; r: 'set' | 'low' | 'high'; n: number }
+  /** ronde dans la rue : en approche (1), elle passe (2), partie (0) */
+  | { k: 'patrol'; ph: 0 | 1 | 2 }
+  /** le Technicien a été vu à la serrure par la ronde : toutes les goupilles retombent */
+  | { k: 'spotted'; id: string }
   | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }

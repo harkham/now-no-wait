@@ -3055,6 +3055,91 @@ input[type='range'] {
   transition: width 0.2s linear;
 }
 
+/* Serrure de la porte de service : le Technicien ne voit que les goupilles calées, l'équipe les voit monter */
+.lock-panel {
+  left: 14px;
+  bottom: 110px;
+  width: 320px;
+  padding: 12px 16px;
+  text-align: center;
+  pointer-events: auto;
+  border: 2px solid rgba(92, 240, 200, 0.5);
+}
+
+.lock-panel.center {
+  left: 50%;
+  bottom: 104px;
+  transform: translateX(-50%);
+}
+
+.lock-panel .small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.lock-pins {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 8px 0 10px;
+}
+
+.lock-pin {
+  position: relative;
+  width: 26px;
+  height: 110px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.lock-pin.set {
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+}
+
+.lock-pin.cur {
+  border-color: rgba(92, 240, 200, 0.6);
+}
+
+.lock-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(61, 220, 151, 0.28);
+  border-top: 2px solid var(--green);
+  border-bottom: 2px solid var(--green);
+}
+
+.lock-fill {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--gold);
+}
+
+.lock-pin.in {
+  box-shadow: 0 0 14px var(--green);
+}
+
+.lock-pin.in .lock-fill {
+  background: var(--green);
+}
+
+.lock-patrol {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 77, 94, 0.18);
+  color: #ff8a95;
+  font-weight: 700;
+  font-size: 13px;
+  animation: blink 0.8s steps(2) infinite;
+}
+
 /* Salon : détail des rôles, le sien mis en avant */
 .mini-step .role-k {
   color: var(--muted);

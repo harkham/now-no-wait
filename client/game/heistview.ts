@@ -52,7 +52,10 @@ import {
   DISGUISES,
   disguiseOf,
   GUARD_REPLIES,
+  LOCK_PINS,
   NO_FEATURES,
+  PIN_RISE,
+  PIN_ZONE,
   STAGE_OWNER,
   STAGE_TEXT,
   type ContractPost,
@@ -194,6 +197,11 @@ export class HeistView {
   private sigHist: { at: number; sig: number }[] = [];
   /** branché à la console : travaux (alarme du coffre, fichiers) et brouillage de la police */
   private consoleEl = h('div', { class: 'hud console-panel panel hidden' });
+  /** Serrure de la porte de service : les goupilles au stéthoscope pour l'équipe, leur seul nombre pour le Technicien. */
+  private lockEl = h('div', { class: 'hud lock-panel panel hidden' });
+  private lockKey = '';
+  /** réception du dernier instantané : la goupille continue de monter entre deux instantanés */
+  private lockAt = 0;
   /** habillage du poste de commande (opérateur en équipe) */
   private cockpit: HTMLElement | null = null;
   private vanBtn = h(
@@ -810,7 +818,7 @@ export class HeistView {
     }
     this.syncVanMode();
     this.buildBoardBar();
-    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.boardBar);
+    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boardBar);
     const role = this.updateRoleChip();
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(
@@ -850,7 +858,7 @@ export class HeistView {
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
-      if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète.');
+      if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète à l’aveugle ; les autres voient les goupilles et la ronde, et lui disent quand relâcher.');
       if (st.includes('alarm')) lines.push('📡 Coffre sous alarme : le Hacker la coupe à la console (et brouille la police pendant la fuite).');
       if (st.includes('key')) lines.push('👁 Clé du coffre sur un garde 🔑, mais lequel ? Le Guetteur déguisé fait les poches… ou l’assomme : la clé tombe par terre.');
       lines.push(`🚐 Tout le monde dehors avant le départ du van : ${fmtMoney(ARREST_FEE)} par complice abandonné.`);
@@ -1087,13 +1095,14 @@ export class HeistView {
     this.updatePanels();
     // Panneaux de la console et du cadran : au-dessus de la barre des pouvoirs, quelle que soit sa hauteur.
     const above = `${this.el.clientHeight - this.abilityEl.offsetTop + 10}px`;
-    for (const el of [this.consoleEl, this.dialEl]) if (!el.classList.contains('hidden')) el.style.bottom = above;
+    for (const el of [this.consoleEl, this.dialEl, this.lockEl]) if (!el.classList.contains('hidden') && (el !== this.lockEl || el.classList.contains('center'))) el.style.bottom = above;
   }
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
   private updatePanels() {
     const s = this.snap;
     this.updateConsole(s);
+    this.updateLock(s);
     // Coffre à cadran : le cadran pour qui s'y est installé, le capteur pour qui le lit.
     const dl = s?.dial ?? null;
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
@@ -1158,6 +1167,74 @@ export class HeistView {
         );
       }
     }
+  }
+
+  /**
+   * Serrure de la porte de service. Le Technicien crochète à l'aveugle : il ne voit que les goupilles déjà calées.
+   * Les autres, au stéthoscope, voient la goupille monter vers sa zone et la ronde arriver : à eux de lui dire.
+   */
+  private updateLock(s: HeistSnap | null) {
+    const l = s?.lock;
+    const tech = this.myPost() === 'tech';
+    const atDoor = this.target?.id === '@service' || this.mine?.act?.target === '@service';
+    const mode = !l || this.ended || this.info.role === 'spectator' ? '' : tech ? (atDoor ? 'pick' : '') : 'listen';
+    // Au van, au centre au-dessus des pouvoirs ; sur le terrain, à gauche (l'invite de la porte est au centre, en bas).
+    const center = mode === 'listen' && !!s?.van.includes(store.me);
+    const key = [mode, l?.n, l?.pat, l?.on, center].join('|');
+    if (key !== this.lockKey) {
+      this.lockKey = key;
+      this.lockEl.classList.toggle('hidden', !mode);
+      this.lockEl.classList.toggle('center', center);
+      if (!center) this.lockEl.style.bottom = '';
+      clear(this.lockEl);
+      const guide = this.tuto ? 'de Lulu' : 'de l’équipe';
+      if (mode === 'pick')
+        this.lockEl.append(
+          h('div', { class: 'kicker' }, '🔧 Serrure de la porte de service'),
+          h('div', { class: 'dial-dots' }, ...Array.from({ length: LOCK_PINS }, (_, i) => h('span', { class: i < l!.n ? 'on' : '' }))),
+          h(
+            'div',
+            { class: 'muted small' },
+            l!.on ? `Vous ne sentez rien : relâchez [E] au « Maintenant ! » ${guide}.` : `Maintenez [E] pour soulever une goupille, et relâchez au « Maintenant ! » ${guide}.`,
+          ),
+        );
+      else if (mode === 'listen') {
+        const techId = [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.post === 'tech')?.id;
+        const tname = techId ? this.who(techId) : 'Le Technicien';
+        this.lockEl.append(
+          h('div', { class: 'kicker' }, '🩺 Stéthoscope : la serrure de la porte'),
+          h(
+            'div',
+            { class: 'lock-pins' },
+            ...Array.from({ length: LOCK_PINS }, (_, i) =>
+              h('div', { class: 'lock-pin' + (i < l!.n ? ' set' : i === l!.n ? ' cur' : '') }, ...(i === l!.n ? [h('span', { class: 'lock-zone' }), h('span', { class: 'lock-fill' })] : [])),
+            ),
+          ),
+          ...(l!.pat === 1 ? [h('div', { class: 'lock-patrol' }, '🚓 Une ronde arrive dans la rue : « Stop ! », qu’il lâche tout !')] : []),
+          ...(l!.pat === 2 ? [h('div', { class: 'lock-patrol' }, l!.on ? '🚨 Elle passe… et il touche la serrure !' : '🚓 La ronde passe : qu’il ne touche à rien.')] : []),
+          h(
+            'div',
+            { class: 'muted small' },
+            l!.on
+              ? `${tname} soulève la goupille sans rien sentir : criez « Maintenant ! » quand elle est dans la zone verte.`
+              : `${tname} crochète la porte à l’aveugle : vous seuls voyez les goupilles. Guidez-le à la voix.`,
+          ),
+        );
+      }
+    }
+  }
+
+  /** La goupille en cours, animée à chaque image (elle monte à vitesse fixe tant que le Technicien la soulève). */
+  private drawLock() {
+    const l = this.snap?.lock;
+    const zone = this.lockEl.querySelector('.lock-zone') as HTMLElement | null;
+    const fill = this.lockEl.querySelector('.lock-fill') as HTMLElement | null;
+    if (!zone || !fill || !l) return;
+    const y = l.on ? Math.min(1, l.h + (performance.now() - this.lockAt) / 1000 / PIN_RISE) : 0;
+    zone.style.bottom = `${l.z * 100}%`;
+    zone.style.height = `${PIN_ZONE * 100}%`;
+    fill.style.height = `${y * 100}%`;
+    fill.parentElement!.classList.toggle('in', l.on && y >= l.z && y <= l.z + PIN_ZONE);
   }
 
   private consoleKey = '';
@@ -1265,7 +1342,7 @@ export class HeistView {
     const items: [boolean, string, string][] = [];
     // Étapes du casse confiées à ce poste
     const how: Record<string, string> = {
-      service: inside ? 'Maintenez E devant la porte d’entrée.' : 'Sortez du van (E), puis maintenez E devant la porte.',
+      service: `${inside ? '' : 'Sortez du van (E). '}Devant la porte, maintenez E : relâchez au « Maintenant ! » de l’équipe, qui voit les goupilles.`,
       alarm: inside ? 'Branchez-vous à la console (E), puis « Couper l’alarme du coffre ».' : 'Entrez, rejoignez la console du local technique et branchez-vous (E).',
       key: inside ? 'Un garde l’a, mais lequel ? Baratinez-les jusqu’au bout (poches) ou assommez-les : la clé tombe par terre, et seul le Coureur peut la ramasser.' : 'Entrez déguisé : un des gardes a la clé, à vous de trouver lequel.',
     };
@@ -1464,6 +1541,7 @@ export class HeistView {
   // ── Réseau ──────────────────────────────────────────────
   private onSnap(s: HeistSnap) {
     this.snap = s;
+    this.lockAt = performance.now();
     this.dyn.ch = s.ch;
     this.dyn.emps = s.emps;
     this.dyn.alarms = s.alarms;
@@ -1779,6 +1857,28 @@ export class HeistView {
         else if (!rest.length) this.banner('COFFRE ACCESSIBLE', 'Au cadran !', '#3ddc97', 1800);
         break;
       }
+      case 'pin': {
+        const n = `${ev.n}/${LOCK_PINS}`;
+        if (ev.r === 'set') sound.key();
+        else if (ev.r === 'low') sound.tick();
+        else sound.error();
+        const txt = { set: `goupille calée (${n})`, low: `goupille relâchée trop tôt : elle retombe (${n})`, high: `goupille relâchée trop tard : elle saute, avec celle d’avant (${n})` }[ev.r];
+        this.feed(`🔧 ${this.who(ev.id)} : ${txt}`, ev.r === 'set' ? 'good' : ev.r === 'high' ? 'bad' : 'info');
+        break;
+      }
+      case 'patrol':
+        // Seuls les coéquipiers du Technicien voient la rue : lui n'en sait rien.
+        if (this.myPost() === 'tech') break;
+        if (ev.ph === 1) {
+          sound.alarm();
+          this.feed('🚓 Une ronde arrive dans la rue : le Technicien doit tout lâcher !', 'bad');
+        } else if (ev.ph === 0) this.feed('🚓 La ronde est passée', 'info');
+        break;
+      case 'spotted':
+        sound.caught();
+        this.feed(`🚨 ${this.who(ev.id)} ${isMe ? 'êtes vu' : 'est vu'} la main sur la serrure : toutes les goupilles retombent`, 'bad');
+        if (isMe) this.banner('VU !', 'Toutes les goupilles sont retombées', '#ff4d5e', 1800);
+        break;
       case 'pocket':
         sound.key();
         this.feed(`👛 ${this.who(ev.id)} ${isMe ? 'faites' : 'fait'} les poches d’un garde${ev.key ? ' : la clé du coffre ! Posée au sol pour le Coureur 🔑' : (this.snap?.todo ?? []).includes('key') ? ' : pas de clé sur lui…' : ''}`, 'good');
@@ -2052,6 +2152,7 @@ export class HeistView {
     this.render(dt, t);
     this.placePrompt();
     this.drawDial();
+    this.drawLock();
   }
 
   /** Coffre percé : compte à rebours avant la police, bips sur les dix dernières secondes. */
