@@ -268,7 +268,7 @@ test('entraînement : lancé seul depuis l’accueil, d’abord au van en Techni
   b.send({ t: 'start' });
   h = last.heist!;
   assert.equal(h.levelName, 'Entraînement · Coureur');
-  assert.equal(h.operators.size, 0);
+  assert.deepEqual([...h.operators.keys()], ['npc:lulu'], 'seule Lulu, complice jouée par le serveur, est au van');
   assert.equal(h.layers[b.p.id], RUNNER, 'le Coureur a sa vue du vrai casse');
   assert.deepEqual(h.items.map((i) => i.k), ['diamond', 'valuable'], 'le diamant et un objet de valeur');
 });

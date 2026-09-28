@@ -2543,9 +2543,11 @@ export class HeistView {
     // Entraînement en scène : ce que disent les complices.
     const now = performance.now();
     for (const [id, say] of this.says) {
+      // Complice au van : sa voix passe par la radio, au-dessus du joueur.
       const a = actors.find((x) => x.id === id);
+      const radio = !a ? actors.find((x) => x.id === store.me) : undefined;
       if (now > say.until) this.says.delete(id);
-      else if (a) out.push({ x: a.x, y: a.y - 0.75, text: say.text, color: this.accent(id) });
+      else if (a ?? radio) out.push({ x: (a ?? radio)!.x, y: (a ?? radio)!.y - 0.75, text: radio ? `📻 ${say.text}` : say.text, color: this.accent(id) });
     }
     // Casse en chaîne : la porte de service verrouillée, le garde qui a la clé du coffre.
     // (le joueur qui peut la crocheter a déjà la consigne sous les yeux)

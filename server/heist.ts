@@ -263,6 +263,12 @@ export class HeistInstance {
     this.layers = { ...o.layers };
     this.hints = o.hints;
     for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
+    // Entraînement en scène : les complices joués par le serveur, au van ou dans le bâtiment (avant le calcul de l'équipe).
+    const sceneStage = o.tuto !== undefined && TUTO_STAGES[o.tuto]?.scene ? TUTO_STAGES[o.tuto] : null;
+    for (const { van, ...c } of sceneStage ? sceneCast(sceneStage.post) : []) {
+      if (van) this.operators.set(c.id, { info: c, cd: 0, stats: newStats() });
+      else this.addPlayer(c);
+    }
     for (const p of o.players) this.addPlayer(p);
     this.crew = this.operators.size > 0;
     this.swap = !!o.swap && this.crew;
@@ -272,11 +278,7 @@ export class HeistInstance {
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
       this.tutoDone = TUTO_STAGES[o.tuto].missions.map(() => false);
-      const st = TUTO_STAGES[o.tuto];
-      if (st.scene) {
-        for (const c of sceneCast(st.post)) this.addPlayer(c);
-        this.scene = new Scene(this, st.post);
-      }
+      if (sceneStage) this.scene = new Scene(this, sceneStage.post);
     }
     // Changement de poste, entraînement : chacun ne voit que la couche de son poste, dès le départ.
     if (this.swap || this.tuto >= 0) this.relayer();
@@ -411,6 +413,8 @@ export class HeistInstance {
       ],
       !this.swap && this.tuto < 0,
     );
+    // Complice au van (entraînement en scène) : il voit toute la sécurité, pour guider le joueur.
+    for (const id of this.operators.keys()) if (id.startsWith('npc:')) this.layers[id] = ALL_LAYERS;
   }
 
   audience(): string[] {
@@ -580,6 +584,8 @@ export class HeistInstance {
   /** Validation du nombre affiché : bon, un cran de plus (le dernier ouvre le coffre) ; mauvais, alarme et tout est à refaire. */
   onCrack(id: string) {
     if (!this.atDial(id) || this.tutoBlock(id, 'vault')) return;
+    // En scène, pas d'alarme sur un mauvais nombre : le complice reprend le joueur.
+    if (this.scene && this.dialV !== this.combo![this.cracked]) return this.scene.miss(id);
     if (this.dialV === this.combo![this.cracked]) {
       this.cracked++;
       const done = this.cracked >= DIAL_STEPS;

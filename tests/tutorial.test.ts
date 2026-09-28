@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { postLayers, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, postLayers, RUNNER } from '../shared/roles';
 import { spotCenter, TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
@@ -284,90 +284,9 @@ test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, 
     assert.ok(events.some((e) => e.k === 'say'));
   }));
 
-test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, sentinelle attirée au sifflet, cadran, diamant, levier, retour au van', () =>
+test('entraînement du Coureur en scène : Lulu au van coupe la caméra et le laser invisibles, sifflet, cadran guidé', () =>
   withClock(() => {
-    const n = TUTO_STAGES.length - 1;
-    const level = presetLevel(TUTO_STAGES[n].level);
-    const h = new HeistInstance({
-      id: 'h',
-      mode: 'real',
-      level,
-      levelName: 'entrainement',
-      startAt: now,
-      duration: 900,
-      players: [{ id: 'me', name: 'me', look: 0, color: 0, post: 'runner' }],
-      layers: { me: RUNNER },
-      features: levelFeatures(`preset:${TUTO_STAGES[n].level}`, level),
-      tuto: n,
-      version: 0,
-      send: () => {},
-      onEnd: () => {},
-    });
-    const advance = (s: number) => {
-      for (let i = 0; i < s * 20; i++) {
-        now += 50;
-        h.tick();
-      }
-    };
-    const p = h.players.get('me')!;
-    const act = (target: string) => {
-      const pt = h.targetPoint(target, p)!;
-      p.x = pt.x;
-      p.y = pt.y;
-      h.onAct('me', target);
-    };
-    advance(0.1);
-    assert.equal(h.layers.me, RUNNER, 'ni caméras ni lasers');
-    assert.equal(h.world.cams.length + h.world.lasers.length, 0, 'aucun piège invisible');
-    const out = () => {
-      [p.x, p.y] = h.world.entry.spawns[0];
-      h.onPos('me', p.x, p.y, 0, 0, 0);
-    };
-    act(h.world.keycards[0].id);
-    act(h.items.find((i) => i.k === 'valuable')!.id);
-    out();
-    assert.ok(h.items.find((i) => i.k === 'valuable')!.sec, 'tableau au van');
-    assert.equal(h.done, 0);
-    act(h.world.lockdoors[0].id);
-    assert.ok(h.dyn.unlocked[h.world.lockdoors[0].id], 'porte à badge ouverte');
-    // La sentinelle garde la porte du coffre ; derrière la porte à badge, deux couloirs séparés par un mur.
-    const g = h.world.guards[0];
-    const post = h.world.guardPose(g, h.t, h.dyn);
-    const seen = (x: number, y: number) => guardSeeRate(h.world.guardPose(g, h.t, h.dyn), x, y, h.world.block) > 0;
-    const cell = (x: number, y: number): [number, number] => [BX0 + x + 0.5, BY0 + y + 0.5];
-    // Juste derrière la porte à badge : trop loin, personne n'entend (le sifflet ne s'épuise pas à l'entraînement).
-    [p.x, p.y] = cell(9, 10);
-    h.onWhistle('me');
-    assert.equal(h.tutoDone.filter(Boolean).length, 4, 'personne n’a entendu');
-    // Au bout du couloir du bas, hors de sa vue : elle entend et descend voir.
-    [p.x, p.y] = cell(16, 10);
-    assert.equal(seen(p.x, p.y), false, 'la sentinelle ne voit pas le couloir du bas');
-    h.onWhistle('me');
-    assert.ok(h.dyn.lures[g.o.id]?.length, 'la sentinelle vient voir');
-    // Pendant qu'elle descend et fouille, le couloir du haut reste caché par le mur, et son poste se libère.
-    advance(4);
-    for (let x = 10; x <= 21; x++) assert.equal(seen(...cell(x, 7)), false, `couloir du haut caché (${x})`);
-    const away = h.world.guardPose(g, h.t, h.dyn);
-    assert.ok(Math.hypot(away.x - post.x, away.y - post.y) > 3, 'poste libre');
-    act('vault');
-    for (const v of h.combo!) {
-      h.onDial('me', v);
-      h.onCrack('me');
-    }
-    assert.ok(h.dyn.vaultOpen, 'coffre ouvert');
-    act('diamond');
-    // La sentinelle est revenue : on sort par la grille de gauche, au levier.
-    act(h.world.levers[0].o.id);
-    assert.equal(h.done, 0);
-    out();
-    advance(0.2);
-    assert.deepEqual(h.snapshot().tm, TUTO_STAGES[n].missions.map(() => true));
-    assert.equal(h.done, 1, 'diamant au van : rôle réussi');
-  }));
-
-test('entraînement : seules les actions de la mission en cours sont permises (en scène, tout l’est)', () =>
-  withClock(() => {
-    const n = TUTO_STAGES.findIndex((st) => !st.scene);
+    const n = TUTO_STAGES.findIndex((st) => st.post === 'runner');
     const level = presetLevel(TUTO_STAGES[n].level);
     const events: HeistEvent[] = [];
     const h = new HeistInstance({
@@ -387,17 +306,96 @@ test('entraînement : seules les actions de la mission en cours sont permises (e
       },
       onEnd: () => {},
     });
-    now += 100;
-    h.tick();
-    // Mission 1 (le badge) : pas encore de sifflet.
+    const advance = (s: number) => {
+      for (let i = 0; i < s * 20; i++) {
+        now += 50;
+        h.tick();
+      }
+    };
+    const until = (cond: () => boolean, max = 60) => {
+      for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
+      assert.ok(cond(), 'condition jamais remplie');
+    };
+    const p = h.players.get('me')!;
+    const act = (target: string) => {
+      const pt = h.targetPoint(target, p)!;
+      p.x = pt.x;
+      p.y = pt.y;
+      h.onAct('me', target);
+    };
+    const cell = (x: number, y: number): [number, number] => [BX0 + x + 0.5, BY0 + y + 0.5];
+    const out = () => {
+      [p.x, p.y] = h.world.entry.spawns[0];
+      h.onPos('me', p.x, p.y, 0, 0, 0);
+    };
+    const ch = () => h.snapshot().sc?.ch;
+    advance(0.1);
+    assert.ok(h.operators.has('npc:lulu'), 'Lulu est au van');
+    assert.equal(h.layers.me, RUNNER, 'ni caméras ni lasers pour le Coureur');
+    assert.equal(h.layers['npc:lulu'], ALL_LAYERS, 'Lulu voit toute la sécurité');
+    const cam = h.world.cams[0].o.id;
+    const laser = h.world.lasers[0].o.id;
+    // Le tableau : à la porte de la salle, Lulu coupe la caméra.
+    until(() => ch() === 0);
+    [p.x, p.y] = cell(4, 12);
+    until(() => (h.powers[cam] ?? 0) > h.t);
+    act(h.items.find((i) => i.k === 'valuable')!.id);
+    out();
+    assert.ok(h.items.find((i) => i.k === 'valuable')!.sec, 'tableau au van');
+    // La sentinelle : sifflée depuis le couloir du bas, hors de sa vue.
+    until(() => ch() === 2);
+    const g = h.world.guards[0];
+    const post = h.world.guardPose(g, h.t, h.dyn);
+    const seen = (x: number, y: number) => guardSeeRate(h.world.guardPose(g, h.t, h.dyn), x, y, h.world.block) > 0;
+    [p.x, p.y] = cell(15, 9);
+    assert.equal(seen(p.x, p.y), false, 'la sentinelle ne voit pas le couloir du bas');
     h.onWhistle('me');
-    assert.equal(events.filter((e) => e.k === 'deny').length, 1, 'refus signalé au joueur');
-    assert.equal(h.whistled, 0);
-    // En scène (Technicien) : aucune mission imposée, la grille s'ouvre dès le départ.
+    assert.ok(h.dyn.lures[g.o.id]?.length, 'la sentinelle vient voir');
+    advance(4);
+    for (let x = 10; x <= 21; x++) assert.equal(seen(...cell(x, 7)), false, `couloir du haut caché (${x})`);
+    const away = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(away.x - post.x, away.y - post.y) > 3, 'poste libre');
+    // Le couloir du haut : Lulu coupe le laser devant le Coureur.
+    until(() => ch() === 3);
+    [p.x, p.y] = cell(13, 7);
+    until(() => (h.powers[laser] ?? 0) > h.t);
+    assert.ok(events.some((e) => e.k === 'say' && e.text.startsWith('Stop')), 'Lulu a dit stop');
+    [p.x, p.y] = cell(21, 4);
+    // Le cadran : un mauvais nombre, pas d'alarme ; Lulu guide.
+    until(() => ch() === 4);
+    act('vault');
+    h.onDial('me', (h.combo![0] + 50) % 100);
+    h.onCrack('me');
+    assert.equal(h.cracked, 0);
+    assert.equal(h.dyn.alarms.length, 0, 'pas d’alarme en scène');
+    for (const v of h.combo!) {
+      h.onDial('me', v);
+      advance(0.1);
+      h.onCrack('me');
+    }
+    assert.ok(h.dyn.vaultOpen, 'coffre ouvert');
+    assert.ok(events.some((e) => e.k === 'say' && e.text.includes('Valide')), 'Lulu a dit « valide »');
+    act('diamond');
+    // La fuite : la sentinelle est revenue ; on sort par la grille de gauche, au levier, loin d'elle.
+    advance(15);
+    const back = h.world.guardPose(g, h.t, h.dyn);
+    assert.ok(Math.hypot(back.x - post.x, back.y - post.y) < 0.5, 'la sentinelle est revenue à son poste');
+    act(h.world.levers[0].o.id);
+    advance(0.1);
+    const gate = h.world.gates[0];
+    assert.ok(h.world.gateOpen(gate, h.dyn), 'grille de gauche ouverte');
+    for (const [x, y] of [cell(10, 5), cell(10, 7), cell(10, 9)]) assert.equal(seen(x, y), false, 'la sentinelle ne voit pas la sortie');
+    out();
+    advance(0.2);
+    assert.equal(h.done, 1, 'diamant au van : rôle réussi');
+  }));
+
+test('entraînement en scène : aucune mission imposée, tout est permis', () =>
+  withClock(() => {
     const tech = stage(TECH);
     const gate = tech.h.world.gates[0].id;
     tech.h.onPower('me', gate);
-    assert.ok(tech.h.powers[gate], 'grille ouverte');
+    assert.ok(tech.h.powers[gate], 'grille ouverte dès le départ');
     assert.equal(tech.events.filter((e) => e.k === 'deny').length, 0);
   }));
 
@@ -449,8 +447,8 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     tick(8);
     h = room.heist!;
     assert.equal(p.post, 'runner');
-    assert.ok(h.players.has(p.id) && h.operators.size === 0);
-    assert.equal(h.layers[p.id], RUNNER, 'seul, le Coureur a sa vue du vrai casse : ni caméras ni lasers');
+    assert.ok(h.players.has(p.id) && [...h.operators.keys()].every((id) => id.startsWith('npc:')), 'le Coureur entre, Lulu est au van');
+    assert.equal(h.layers[p.id], RUNNER, 'le Coureur a sa vue du vrai casse : ni caméras ni lasers');
     h.finish(true);
     tick(8);
     assert.equal(room.heist, h, 'entraînement terminé : on attend « J’ai compris »');

@@ -991,6 +991,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'runner',
     level: 'entrainement',
+    scene: { title: 'À l’aveugle', chapters: ['Le tableau', 'Au van', 'La sentinelle', 'Le couloir du haut', 'Le cadran', 'La fuite'] },
     intro: {
       title: 'Vous êtes le Coureur',
       body: [
@@ -1013,7 +1014,7 @@ export const TUTO_STAGES: TutoStage[] = [
             wiki(`Dans le bâtiment : les gardes à portée de vue (environ ${VISION_NEAR} cases), tout autour de vous, tant qu’aucun mur ne les cache. Le reste du plan reste dans l’ombre.`),
             wiki('**Jamais les caméras ni les lasers** : ils sont là quand même. Ne franchissez pas une zone sans l’accord du 📡 Hacker et du 🔧 Technicien.'),
             wiki('Au van (en vrai casse, tout le monde part du van) : les échos des gardes, comme le 👁 Guetteur. Vous sortez quand l’équipe est prête.'),
-            'Ici, sur ce plan d’entraînement, il n’y a ni caméra ni laser : seulement des gardes.',
+            'À l’entraînement, Lulu est au van : elle voit la caméra et le laser pour vous, et les coupe. Quand elle dit « stop », arrêtez-vous.',
           ],
         },
         {
@@ -1105,11 +1106,11 @@ export const TUTO_STAGES: TutoStage[] = [
     missions: [
       {
         text: 'Ramasser le badge',
-        how: 'Salle de gauche : [E] sur le badge. Gardez vos distances avec le garde du hall.',
+        how: '[E] sur le badge. Gardez vos distances avec les gardes.',
         steps: [
           wiki('Déplacez-vous avec [Z][Q][S][D] ou les flèches.'),
-          'Un garde fait sa ronde **à droite du hall** : restez loin de son champ de vision.',
-          'Entrez dans la **salle de gauche** et appuyez sur [E] sur le badge rouge.',
+          'Restez loin du champ de vision des gardes en ronde.',
+          'Placez-vous sur le badge et appuyez sur [E].',
         ],
         why: [wiki('Les badges ouvrent les portes **de leur couleur**, pour toute l’équipe.'), wiki('En vrai casse, c’est aussi vous qui ramassez la clé du coffre, une fois que le 👁 Guetteur l’a fait tomber.')],
         risk: [
@@ -1121,8 +1122,8 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Voler un objet de valeur',
-        how: 'Le tableau, dans la salle du badge : [E] devant lui.',
-        steps: ['Toujours dans la salle du badge, placez-vous devant le **tableau** et appuyez sur [E].'],
+        how: '[E] devant l’objet de valeur.',
+        steps: ['Placez-vous devant l’**objet de valeur** (un tableau, des lingots, un vase) et appuyez sur [E].'],
         why: ['En équipe, **vous seul** pouvez voler les objets de valeur : 150 000 € chacun, jusqu’à trois par bâtiment.'],
         risk: [
           `Vous ne portez **qu’un objet à la fois**, et il vous ralentit (${fr(SPEED_WITH_VALUABLE)} cases/s au lieu de ${fr(PLAYER_SPEED)}).`,
@@ -1134,7 +1135,7 @@ export const TUTO_STAGES: TutoStage[] = [
       {
         text: 'Mettre le tableau au van',
         how: 'Sortez du bâtiment avec le tableau : il est à l’abri dès que vous êtes dehors.',
-        steps: ['Sortez par l’entrée, en bas du hall.', 'Dès que vous posez le pied dehors, le tableau est **à l’abri** au van. Revenez ensuite à l’intérieur.'],
+        steps: ['Sortez par l’entrée du bâtiment.', 'Dès que vous posez le pied dehors, le tableau est **à l’abri** au van. Revenez ensuite à l’intérieur.'],
         why: ['Chaque objet demande un aller-retour : faites-les **avant d’ouvrir le coffre**, car la fuite est chronométrée.'],
         risk: [wiki('Un objet lâché dans le bâtiment ne compte pas : il doit sortir.')],
         done: (e) => e.k === 'secure' && e.kind === 'valuable',
@@ -1142,8 +1143,8 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Ouvrir la porte à badge',
-        how: 'Dans le hall, juste à droite de la salle du badge : [E] devant la porte rouge.',
-        steps: ['Dans le hall, juste à droite de la salle du badge, trouvez la **porte rouge**.', 'Appuyez sur [E] devant elle : votre badge l’ouvre.'],
+        how: '[E] devant la porte de la couleur du badge.',
+        steps: ['Trouvez la **porte de la couleur** de votre badge.', 'Appuyez sur [E] devant elle : votre badge l’ouvre.'],
         why: [wiki('Une porte déverrouillée le reste pour tout le casse, pour toute l’équipe.')],
         risk: [wiki('Les gardes, eux, passent partout : une porte à badge ne vous protège pas d’une ronde.')],
         done: (e) => e.k === 'unlock',
@@ -1201,11 +1202,11 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Ramener le diamant au van',
-        how: 'Sortez par la grille de gauche : levier juste à côté ([E]), puis la salle du badge, puis dehors.',
+        how: '[E] sur le diamant, puis sortez du bâtiment.',
         steps: [
-          'La sentinelle est revenue devant la porte : sortez par la **grille de gauche** de la salle du coffre.',
-          'Tirez le **levier** juste à côté avec [E] : la grille s’ouvre.',
-          'Filez par la salle du badge jusqu’à la sortie : dès que vous êtes dehors, le diamant est à l’abri.',
+          'Prenez le diamant ([E]) : il vous ralentit, comme tout ce que vous portez.',
+          'Ressortez par un chemin sûr : dans le dos des gardes, et au feu vert de vos opérateurs pour les caméras et les lasers. Une sentinelle revenue à son poste ? Cherchez une autre sortie (une grille, un levier).',
+          'Dès que vous êtes dehors, le diamant est à l’abri.',
         ],
         why: ['En vrai casse, préparez la fuite **avant** d’ouvrir le coffre : grilles calées, lasers coupés, chemin connu de tous.', wiki('Plus vous sortez vite, plus le butin est gros : 4 000 € par seconde d’avance.')],
         risk: [`Pas plus de ${ESCAPE_TIME} s avant la police : si elle arrive, le casse est raté.`, wiki('Que tout le monde soit **sorti** quand le diamant quitte le bâtiment : 50 000 € par complice abandonné.')],

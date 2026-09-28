@@ -332,11 +332,12 @@ PRESET_SPECS.labo = {
 
 // ── Campagne : bâtiments supplémentaires, du plus simple au plus gardé ──
 /**
- * Coureur (dernier rôle de l'entraînement, voir shared/tutorial.ts) : il voit comme en vrai casse, seulement
- * les gardes devant lui. Ni caméra ni laser : sans opérateur au van, personne pour le guider. Un tableau à
- * voler dans la salle du badge, à mettre au van avant le coffre (on ne porte qu'un objet à la fois).
- * Derrière la porte à badge, un mur coupe la salle en deux couloirs ; une sentinelle garde la porte du coffre :
- * on la siffle depuis le couloir du bas, on passe par celui du haut. On ressort par la grille de gauche (levier).
+ * Coureur (dernier rôle de l'entraînement, voir shared/tutorial.ts et server/scene.ts) : il voit comme en vrai
+ * casse, seulement les gardes devant lui ; Lulu, au van, voit et coupe pour lui la caméra et le laser.
+ * Un tableau à voler dans la salle de gauche, sous une caméra, à mettre au van avant le coffre. Au-delà de la porte
+ * de droite, un mur coupe la salle en deux couloirs ; une sentinelle garde la porte du coffre : on la siffle depuis
+ * le couloir du bas, on passe par celui du haut, barré par un laser. On ressort par la grille de gauche de la salle
+ * du coffre (son levier est à l'intérieur), loin de la sentinelle revenue à son poste.
  */
 PRESET_SPECS.entrainement = {
   name: 'Entraînement · Coureur',
@@ -346,16 +347,16 @@ PRESET_SPECS.entrainement = {
     '#..........................#',
     '#...........VV.............#',
     '#...........VV.............#',
-    '#..K.......................#',
-    '#####X###############D######',
-    '#.......#............G.....#',
-    '#...k...#..................#',
+    '#.......K..................#',
+    '#####C####X##########D######',
+    '#.......#......L.....G.....#',
+    '#.......#..................#',
     '#.......#...########.......#',
     '#....1..#..................#',
     '#.e.....#..................#',
-    '####D####R##################',
+    '####D####D##################',
     '#..........................#',
-    '#.p...................G..p.#',
+    '#.p......................p.#',
     '#..........................#',
     '#############E##############',
   ],
@@ -365,14 +366,15 @@ PRESET_SPECS.entrainement = {
     [9, 6, 26, 10, 4],
     [1, 12, 26, 14, 3],
   ],
+  // La caméra regarde le tableau (vers le sud), sans balayer.
+  cameras: [{ dir: 2, sweep: 0, speed: 0 }],
+  lasers: [{ vertical: true, mode: 0 }],
   guards: [
     // La sentinelle, devant la porte de la salle du coffre, face aux couloirs.
     { route: [], dir: 2, speed: 0 },
-    // Il fait sa ronde de haut en bas, à l'écart du chemin : on le voit seulement en le regardant.
-    { route: [[22, 14], [22, 12]], loop: true, speed: 0, wait: 2 },
   ],
+  // Sortie de secours : la grille de gauche de la salle du coffre, ouverte de l'intérieur par son levier.
   channel: { X: [0], K: [0] },
-  keyColor: [0],
 };
 
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──

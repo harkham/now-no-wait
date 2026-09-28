@@ -2,7 +2,8 @@
 // et avancent quand il leur ouvre la voie. Pas de fiche à valider ni de mission imposée : chaque étape
 // attend un état du casse (porte ouverte, laser éteint…), quel que soit le moyen pris pour y arriver.
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, FOREVER, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
-import { DIAL_SIZE, DIAL_STEPS } from '../shared/crew';
+import { DIAL_SIZE, DIAL_STEPS, dialSignal } from '../shared/crew';
+import { distToSegment } from '../shared/geometry';
 import { POWER_TIME } from '../shared/roles';
 import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
 import type { HeistInstance } from './heist';
@@ -38,6 +39,8 @@ export class Scene {
   private dial: 'sweep' | 'hold' | null = null;
   private dialAcc = 0;
   private lastT = 0;
+  /** surveillances du complice (au van : couper un piège quand le joueur s'en approche), à chaque tick */
+  private watchers: (() => void)[] = [];
   done = false;
 
   constructor(
@@ -62,6 +65,7 @@ export class Scene {
     this.lastT = t;
     this.walkStep(dt);
     this.sweepStep(dt);
+    if (!this.done) for (const w of this.watchers) w();
     const g = this.goal;
     if (g?.hint && !g.said && t - g.since >= HINT_DELAY) {
       g.said = true;
@@ -107,7 +111,17 @@ export class Scene {
     }
   }
 
+  /** Mauvais nombre au cadran (le joueur tourne lui-même) : pas d'alarme, le complice le reprend. */
+  miss(id: string) {
+    if (id === this.me) this.line(NPC, 'Pas là ! Écoute-moi : je te dis quand valider.');
+  }
+
   // ── Outils des scripts ────────────────────────────────────
+  /** Surveillance permanente du complice (jusqu'à la fin de la scène). */
+  watch(fn: () => void) {
+    this.watchers.push(fn);
+  }
+
   /** Réplique : bulle au-dessus du complice et ligne dans le fil. */
   line(id: string, text: string) {
     this.h.emit({ k: 'say', id, text });
@@ -201,11 +215,15 @@ export class Scene {
 export const NPC = 'npc:lulu';
 
 /** Scènes, par clé de rôle (TUTO_STAGES[…].post). */
-const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene, hacker: hackerScene };
+const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene, hacker: hackerScene, runner: runnerScene };
 
-/** Complices ajoutés au casse au lancement de la scène : Lulu, la Coureuse, de rôle en rôle. */
-export function sceneCast(key: string) {
-  return SCRIPTS[key] ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' as const }] : [];
+/**
+ * Complices ajoutés au casse au lancement de la scène : Lulu, la Coureuse, de rôle en rôle ; quand le joueur
+ * est le Coureur, elle passe au van (`van`), sans poste : elle voit toute la sécurité.
+ */
+export function sceneCast(key: string): { id: string; name: string; look: number; color: number; post?: 'runner'; van?: boolean }[] {
+  if (!SCRIPTS[key]) return [];
+  return key === 'runner' ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, van: true }] : [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' }];
 }
 
 // ── Technicien : « Le passe-muraille » ─────────────────────
@@ -537,4 +555,142 @@ function* hackerScene(s: Scene): Script {
   s.line(NPC, 'Le Hacker… t’es un génie.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.run([22.5, 6.5], [16, 10], [13.5, 14.5], [13.5, 16.5]);
+}
+
+// ── Coureur : « À l'aveugle » ───────────────────────────────
+// Plan entrainement : salle de gauche (porte (4, 11)), le tableau (5, 9) sous une caméra (5, 5) qui regarde vers
+// le sud ; au-delà de la porte (9, 11), deux couloirs séparés par un mur ; laser vertical (15, 6-7) dans le couloir
+// du haut ; sentinelle (21, 6) devant la porte de la salle du coffre (21, 5). Lulu est au van : le joueur ne voit
+// ni la caméra ni le laser, elle les coupe quand il s'en approche. Sortie par la grille (10, 5), levier (8, 4) à l'intérieur.
+function* runnerScene(s: Scene): Script {
+  const h = s.h;
+  const w = h.world;
+  const cam = w.cams[0];
+  const laser = w.lasers[0];
+  const sentinel = w.guards[0].o.id;
+  const painting = h.items.find((i) => i.k === 'valuable')!;
+  const me = () => h.players.get(s.me);
+  const ready = () => (h.operators.get(NPC)?.cd ?? 0) <= h.t;
+
+  /** Lulu surveille un piège : « stop » quand le joueur arrive dessus, puis elle le coupe et donne le feu vert. */
+  const guard = (id: string, isOn: () => boolean, near: (x: number, y: number) => boolean, stop: string) => {
+    let warnAt = -1;
+    let waitSaid = false;
+    s.watch(() => {
+      const p = me();
+      if (!p || p.st !== 0 || !isOn() || !near(p.x, p.y)) {
+        warnAt = -1;
+        waitSaid = false;
+        return;
+      }
+      if (warnAt < 0) {
+        warnAt = h.t;
+        s.line(NPC, stop);
+        return;
+      }
+      if (h.t - warnAt < 1) return;
+      if (!ready()) {
+        if (!waitSaid) s.line(NPC, 'Attends… mon pouvoir se recharge. Toujours pas bouger !');
+        waitSaid = true;
+        return;
+      }
+      h.onPower(NPC, id);
+      s.line(NPC, 'Coupé ! Go, go, go !');
+      warnAt = -1;
+    });
+  };
+  // La caméra du tableau : quand le joueur arrive à la porte de la salle, depuis le hall.
+  const door = P(4.5, 11.5);
+  guard(
+    cam.o.id,
+    () => w.camState(cam, h.t, h.dyn).on,
+    (x, y) => y >= BY0 + 11 && Math.hypot(x - door[0], y - door[1]) < 2.2,
+    'Stop ! Une caméra filme le tableau, juste derrière cette porte. Bouge pas, je la coupe…',
+  );
+  // Le laser du couloir du haut (seulement dans ce couloir : pas à travers les murs).
+  guard(
+    laser.o.id,
+    () => w.laserState(laser, h.t, h.dyn).on,
+    (x, y) => y >= BY0 + 6 && y < BY0 + 8 && distToSegment(x, y, laser.x1, laser.y1, laser.x2, laser.y2) < 3.5,
+    'Stop ! Laser juste devant toi. Tu le vois pas, moi si. Bouge pas…',
+  );
+
+  // Le tableau
+  yield* s.say('Salut toi ! Ce soir on inverse : c’est toi qui cours, moi je suis au van. Je vois tout ce que tu vois pas.');
+  s.setGoal(
+    0,
+    'Voler le tableau',
+    'Salle de gauche : attendez le feu vert de Lulu à la porte, puis [E] devant le tableau.',
+    'La salle de gauche, en bas. Arrête-toi à la porte : je coupe la caméra, et tu prends le tableau.',
+    [painting.x, painting.y],
+  );
+  yield* s.say('Caméras, lasers : pour toi, ils n’existent pas. Pour moi, si. Alors quand je dis stop, tu stoppes.');
+  yield* s.until(() => me()?.carry === painting.id || painting.sec);
+  // Au van
+  if (!painting.sec) {
+    s.setGoal(1, 'Mettre le tableau au van', 'Sortez du bâtiment avec le tableau : il est à l’abri dès que vous êtes dehors.', 'Dehors, par l’entrée du bas. Dès que t’es sur le trottoir, il est à nous.');
+    s.line(NPC, 'Joli coup. Maintenant, dehors : le tableau n’est à nous qu’une fois sur le trottoir.');
+    yield* s.until(() => painting.sec);
+  }
+  yield* s.say('Cent cinquante mille. On continue ? Le vrai morceau, c’est le coffre.');
+
+  // La sentinelle : le sifflet l'attire, le joueur passe par le couloir du haut.
+  const lured = () => (h.dyn.lures[sentinel] ?? []).some((l) => l[1] > h.t);
+  s.setGoal(
+    2,
+    'Attirer la sentinelle au sifflet',
+    'Porte de droite du hall, puis le couloir du bas vers la droite, caché par le mur : [C] pour siffler.',
+    'Une sentinelle garde la salle du coffre. Couloir du bas, cache-toi derrière le mur, et siffle : C.',
+    P(15.5, 9.5),
+  );
+  s.line(NPC, 'Une sentinelle garde la porte du coffre. Va dans le couloir du bas, caché par le mur, et siffle : elle viendra voir.');
+  yield* s.until(lured);
+  s.line(NPC, 'Elle arrive ! File par le couloir du haut, maintenant !');
+
+  // Le laser : Lulu le coupe (voir la surveillance), le joueur file jusqu'à la salle du coffre.
+  s.setGoal(3, 'Passer par le couloir du haut', 'Remontez par la gauche, puis le couloir du haut jusqu’à la porte du coffre. Au « stop » de Lulu, arrêtez-vous.', 'Elle est revenue ? Resiffle, et file plus vite par le haut.', P(21.5, 5.5));
+  yield* s.until(() => (me()?.y ?? 99) < BY0 + 5);
+  yield* s.say('T’es dans la salle du coffre. Personne ne t’a vu. La classe.');
+
+  // Le cadran : le joueur tourne, Lulu lit les vibrations au van.
+  s.setGoal(4, 'Ouvrir le coffre au cadran', '[E] au coffre, ← → pour tourner, [Espace] pour valider quand Lulu le dit.', 'Tourne doucement et écoute-moi : plus je dis chaud, plus t’es près. Au « valide », Espace.', [w.vault.x + 1, w.vault.y + 1]);
+  s.line(NPC, 'Le cadran. Toi tu tournes, moi je lis les vibrations. Je te dis quand valider.');
+  const WORDS = ['Froid…', 'Tiède…', 'Chaud !', 'Brûlant !', 'STOP ! Valide !'];
+  let last = -1;
+  let lastV = h.dialV;
+  let saidAt = 0;
+  let cracked = h.cracked;
+  s.watch(() => {
+    if (!h.combo || h.cracked >= DIAL_STEPS) return;
+    if (h.cracked !== cracked) {
+      cracked = h.cracked;
+      last = -1;
+      s.line(NPC, 'Clic ! Un de plus. Continue, pareil.');
+      saidAt = h.t;
+      return;
+    }
+    if (h.dialV === lastV) return;
+    lastV = h.dialV;
+    const sig = dialSignal(h.dialV, h.combo[h.cracked]);
+    const lvl = sig >= 1 ? 4 : sig >= 0.6 ? 3 : sig >= 0.3 ? 2 : sig >= 0.05 ? 1 : 0;
+    // Au pic, tout de suite ; sinon, pas plus d'une réplique par seconde.
+    if (lvl === last || (lvl < 4 && h.t - saidAt < 1)) return;
+    s.line(NPC, lvl < last && last >= 2 ? 'Tu t’éloignes ! Reviens en arrière.' : WORDS[lvl]);
+    last = lvl;
+    saidAt = h.t;
+  });
+  yield* s.until(() => h.dyn.vaultOpen);
+  yield* s.say('Ouvert ! Prends le caillou, et on se casse.');
+
+  // La fuite : la sentinelle est revenue devant la porte ; on sort par la grille de gauche, ouverte de l'intérieur.
+  const lever = w.levers[0];
+  s.setGoal(
+    5,
+    'Ramener le diamant au van',
+    '[E] sur le diamant. La sentinelle garde la porte : tirez le levier ([E]) à gauche dans la salle, sortez par la grille, puis redescendez par la gauche jusqu’au trottoir.',
+    'Pas par la porte, elle t’attend ! Le levier, à gauche dans la salle du coffre : E, et la grille s’ouvre.',
+    [lever.ix, lever.iy],
+  );
+  s.line(NPC, 'La sentinelle est revenue devant la porte. Sors par la grille de gauche : le levier est juste à côté, dans la salle.');
+  yield* s.until(() => h.done !== 0);
 }
