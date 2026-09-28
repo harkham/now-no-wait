@@ -6,7 +6,7 @@ import { TUTO_STAGES, TUTO_WELCOME, WIKI_CARDS, type TutoCard, type TutoText } f
 import { sound } from '../audio/sound';
 import { quitGame } from '../main';
 import { net } from '../net';
-import { clear, h } from '../ui/dom';
+import { clear, h, modal } from '../ui/dom';
 import { isTyping } from './input';
 
 interface Entry {
@@ -23,6 +23,9 @@ interface Entry {
 /** Ce que le joueur a déjà vu (survit au changement de vue van ↔ terrain, pas au rechargement de la page). */
 const seen = { stage: -1, heist: '' };
 
+/** Journal radio du rôle en cours (survit lui aussi au changement de vue van ↔ terrain). */
+const radio = { heist: '', lines: [] as { who: string; text: string }[], chapter: -1 };
+
 /** Texte des fiches : [E] devient une touche, **texte** est mis en gras. */
 export function rich(text: string): (string | HTMLElement)[] {
   return text
@@ -32,8 +35,10 @@ export function rich(text: string): (string | HTMLElement)[] {
 }
 
 function stageKicker(i: number): string {
-  const info = POST_INFO[TUTO_STAGES[i].post];
-  return `Entraînement ${i + 1}/${TUTO_STAGES.length} · ${info.emoji} ${info.name}`;
+  const st = TUTO_STAGES[i];
+  const info = POST_INFO[st.post];
+  // Rôle à plusieurs postes : le nom de sa scène plutôt que celui du poste de départ.
+  return `Entraînement ${i + 1}/${TUTO_STAGES.length} · ${info.emoji} ${st.swap ? st.scene.title : info.name}`;
 }
 
 function welcomeEntries(full = false): Entry[] {
@@ -100,6 +105,11 @@ export class TutoCoach {
     private strip: HTMLElement,
   ) {
     strip.classList.add('coach');
+    if (radio.heist !== heistId) {
+      radio.heist = heistId;
+      radio.lines = [];
+      radio.chapter = -1;
+    }
     const intro: Entry[] = [];
     if (seen.heist !== heistId) {
       // Tout premier rôle : l'accueil. Le rôle, lui, se découvre en jouant.
@@ -136,8 +146,38 @@ export class TutoCoach {
       h('div', { class: 'tuto-hint-title' }, sc.goal),
       h('div', { class: 'tuto-hint-how' }, ...rich(sc.how)),
       ...(sc.hint ? [h('div', { class: 'tuto-hint-tip' }, '💬 ', sc.hint)] : []),
-      h('div', { class: 'tuto-hint-actions' }, h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet')),
+      h(
+        'div',
+        { class: 'tuto-hint-actions' },
+        h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet'),
+        h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openRadio()) }, '📻 Radio'),
+      ),
     );
+  }
+
+  /** Nouveau chapitre de la scène ? (une seule annonce par chapitre, même après un changement de vue) */
+  newChapter(ch: number): boolean {
+    if (ch === radio.chapter) return false;
+    radio.chapter = ch;
+    return true;
+  }
+
+  /** Réplique du complice, gardée dans le journal radio. */
+  addLine(who: string, text: string) {
+    radio.lines.push({ who, text });
+  }
+
+  /** Journal radio : relire tout ce que le complice a dit (le casse est en pause pendant la lecture). */
+  openRadio() {
+    if (this.back || document.querySelector('.modal-back')) return;
+    this.pause(true);
+    const list = h(
+      'div',
+      { class: 'radio-log' },
+      ...(radio.lines.length ? radio.lines.map((l) => h('p', null, h('strong', null, `${l.who} : `), `« ${l.text} »`)) : [h('p', { class: 'muted' }, 'Rien pour l’instant.')]),
+    );
+    modal(h('div', { class: 'col' }, h('h2', null, '📻 Journal radio'), list), { width: '520px', onClose: () => this.pause(false) });
+    list.scrollTop = list.scrollHeight;
   }
 
   /** Rôle maîtrisé : fiche de bilan, puis le rôle suivant (ou le bilan de la partie) sur « J'ai compris ». */

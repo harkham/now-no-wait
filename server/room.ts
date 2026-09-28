@@ -298,7 +298,7 @@ export class Room {
         return;
       case 'post': {
         // En plein casse : changement de poste au van (moins de 4 joueurs).
-        if (this.phase === 'heist' && POSTS.includes(m.post)) return this.heist?.onPost(p.id, m.post, p.progress.talents[m.post]);
+        if (this.phase === 'heist' && POSTS.includes(m.post)) return this.heist?.onPost(p.id, m.post, this.tutorial ? 0 : p.progress.talents[m.post]);
         if (this.kind !== 'game' || this.phase !== 'lobby' || !POSTS.includes(m.post)) return;
         // Un seul Coureur : prendre sa place échange les postes.
         const runner = [...this.players.values()].find((q) => q.post === 'runner');
@@ -607,7 +607,8 @@ export class Room {
       hints: this.levelKey.startsWith('preset:') ? presetHints(this.levelKey.slice(7)) : undefined,
       features,
       tuto: this.tutorial ? this.tutoStage : undefined,
-      swap: !this.tutorial && all.length < 4,
+      // Entraînement : on change de poste seulement au rôle prévu pour ça.
+      swap: this.tutorial ? !!TUTO_STAGES[this.tutoStage].swap : all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       board: !this.tutorial && this.settings.board === 1,
       send: (ids, msg) => this.sendMany(ids, msg),

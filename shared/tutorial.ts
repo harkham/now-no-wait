@@ -76,6 +76,8 @@ export interface TutoStage {
   missions: TutoMission[];
   /** la scène jouée à l'entraînement, avec des complices joués par le serveur (voir server/scene.ts) */
   scene: { title: string; chapters: string[] };
+  /** seul au van, on change de poste en cours de casse ([Tab]), comme dans une partie à moins de quatre */
+  swap?: boolean;
 }
 
 /** Accueil : fiches lues avant le premier rôle. */
@@ -84,7 +86,7 @@ export const TUTO_WELCOME: TutoCard[] = [
     title: 'Bienvenue dans l’équipe !',
     body: [
       `${GAME_NAME} est un casse **en équipe et à la voix** : personne ne voit tout. Chacun ne voit qu’une partie de la sécurité et doit la décrire aux autres. Le but : ouvrir le coffre, prendre le **diamant** et le ramener au van sans se faire arrêter.`,
-      'Cet entraînement se joue **seul et sans chrono**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur.',
+      'Cet entraînement se joue **seul et sans chrono**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
     ],
     sections: [
       {
@@ -223,7 +225,7 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Comment marche l’entraînement',
     body: [
-      'Chaque rôle se joue comme une **scène**, avec **Lulu**, votre complice : elle vous parle en bulles et avance quand vous lui ouvrez la voie. Pas de fiche à lire en chemin : tout se découvre en jouant.',
+      '**Lulu** monte une équipe pour un gros coup : chaque soir, elle vous essaie à un poste. Chaque rôle se joue comme une **scène** : elle vous parle en bulles et avance quand vous lui ouvrez la voie. Pas de fiche à lire en chemin : tout se découvre en jouant.',
       'L’**objectif du moment** reste affiché à gauche de l’écran. Si vous tardez, Lulu vous donne un coup de pouce.',
     ],
     sections: [
@@ -233,7 +235,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           wiki('Les chapitres de la scène sont listés à droite de l’écran, et un repère signale sur le plan où aller.'),
           'Le **carnet** ([H]) garde la fiche de chaque rôle joué : relisez-la quand vous voulez, le jeu se met en pause.',
           wiki('[Tab] affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
-          'Raté ? Pas grave : le rôle recommence au début, quelques secondes plus tard.',
+          'Arrêté ? Pas grave : vous repartez quelques secondes plus tard, un peu avant l’endroit où vous avez été pris.',
           'Ces fiches vont à l’essentiel : tout est détaillé dans le **Wiki**, depuis l’accueil ou le menu pause ([Échap]).',
         ],
       },
@@ -244,6 +246,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Pas de chrono, et la police ne vient pas : prenez votre temps.',
           'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
           'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
+          'Un corps découvert ne fait pas rater : l’alarme sonne, et le corps retourne là où le garde est tombé.',
           'Vos talents ne comptent pas, et l’entraînement **ne rapporte rien**.',
         ],
       },
@@ -473,7 +476,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'guard',
     level: 'tuto_guetteur',
-    scene: { title: 'L’Œil', chapters: ['Le guet', 'La clé', 'La sentinelle', 'Le corps', 'Le retour', 'La sortie'] },
+    scene: { title: 'L’Œil', chapters: ['Le guet', 'La clé', 'La sentinelle', 'Le corps', 'La sortie'] },
     intro: {
       title: 'Vous êtes le Guetteur',
       body: [
@@ -941,11 +944,8 @@ export const TUTO_STAGES: TutoStage[] = [
       ],
     },
     outro: {
-      title: 'Entraînement terminé !',
-      body: [
-        'Vous avez tenu les quatre postes : place au vrai casse, **en équipe et à la voix**. Tout ce que vous avez vu, et bien plus, est dans le **Wiki**, depuis l’accueil ou le menu pause.',
-        wiki('L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.'),
-      ],
+      title: 'Coureur : le bilan',
+      body: ['Vous savez courir à l’aveugle : écouter, attendre le feu vert, filer. Il reste une leçon, la plus utile pour jouer à deux ou trois.'],
       sections: [
         {
           title: 'Vos commandes de Coureur',
@@ -982,14 +982,6 @@ export const TUTO_STAGES: TutoStage[] = [
             'Foncer sans demander : une caméra ou un laser que vous ne voyez pas, et c’est l’arrestation.',
             'Ouvrir le coffre trop tôt : la police arrive, et les objets de valeur restent dans le bâtiment.',
             'Valider au cadran sans l’accord du Technicien : alarme, et combinaison à refaire.',
-          ],
-        },
-        {
-          title: 'Et maintenant ?',
-          items: [
-            'Créez une partie depuis l’accueil et envoyez le lien à vos amis : un vrai casse se joue **de 2 à 4 joueurs**.',
-            'Pour débuter en équipe, choisissez le **Casse d’initiation** dans la liste des bâtiments : un grand tutoriel à quatre, hors campagne.',
-            wiki('Ensuite, la campagne : chaque casse réussi débloque le suivant.'),
           ],
         },
       ],
@@ -1079,6 +1071,63 @@ export const TUTO_STAGES: TutoStage[] = [
         ],
         why: ['En vrai casse, préparez la fuite **avant** d’ouvrir le coffre : grilles calées, lasers coupés, chemin connu de tous.', wiki('Plus vous sortez vite, plus le butin est gros : 4 000 € par seconde d’avance.')],
         risk: [`Pas plus de ${ESCAPE_TIME} s avant la police : si elle arrive, le casse est raté.`, wiki('Que tout le monde soit **sorti** quand le diamant quitte le bâtiment : 50 000 € par complice abandonné.')],
+      },
+    ],
+  },
+  {
+    post: 'tech',
+    level: 'tuto_duo',
+    swap: true,
+    scene: { title: 'Le chef d’orchestre', chapters: ['La caméra', 'Le laser', 'Le cadran', 'La sortie'] },
+    intro: {
+      title: 'Plusieurs postes à la fois',
+      body: [
+        'Un vrai casse se joue **de 2 à 4 joueurs**. À moins de quatre, il manque des postes : chacun **en change au van** pendant le casse, pour prendre celui qu’il faut au bon moment.',
+        'Chaque poste ne voit que sa couche : en 🔧 Technicien, pas de caméra ; en 📡 Hacker, pas de laser. On change, on agit, on rechange.',
+      ],
+      sections: [
+        {
+          title: 'Changer de poste',
+          items: [
+            'Au van, [Tab] passe au poste libre suivant ; ou cliquez sur son jeton, en bas à gauche.',
+            wiki('Un poste tenu par un autre joueur est grisé : on ne peut pas le prendre. Sur le terrain, on remonte d’abord au van.'),
+            `**La recharge est commune** à tous vos postes : ${POWER_COOLDOWN} s entre deux pouvoirs, quel que soit le poste.`,
+          ],
+        },
+      ],
+    },
+    outro: {
+      title: 'Entraînement terminé !',
+      body: [
+        'Vous avez tenu les quatre postes, puis tous à la fois : place au vrai casse, **en équipe et à la voix**. Tout ce que vous avez vu, et bien plus, est dans le **Wiki**, depuis l’accueil ou le menu pause.',
+        wiki('L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.'),
+      ],
+      sections: [
+        {
+          title: 'Et maintenant ?',
+          items: [
+            'Créez une partie depuis l’accueil et envoyez le lien à vos amis : un vrai casse se joue **de 2 à 4 joueurs**.',
+            'Pour débuter en équipe, choisissez le **Casse d’initiation** dans la liste des bâtiments : un grand tutoriel à quatre, hors campagne.',
+            wiki('Ensuite, la campagne : chaque casse réussi débloque le suivant.'),
+          ],
+        },
+      ],
+    },
+    missions: [
+      {
+        text: 'Changer de poste au van',
+        steps: [
+          'Au van, appuyez sur [Tab] : vous passez au poste libre suivant. Ou cliquez sur le jeton du poste, en bas à gauche.',
+          'Votre écran change aussitôt : vous voyez la couche du nouveau poste, et vous avez son pouvoir.',
+        ],
+        why: [
+          'À deux ou trois, c’est **la** compétence clé : le Hacker coupe une caméra, puis passe Technicien pour le laser suivant.',
+          wiki('Au cadran, quelqu’un doit être Technicien au van pour lire les vibrations : prévoyez-le avant que le Coureur n’y arrive.'),
+        ],
+        risk: [
+          `La recharge est **commune à tous vos postes** : ${POWER_COOLDOWN} s entre deux pouvoirs. Changer de poste ne la remet pas à zéro.`,
+          wiki('Personne n’est Coureur ? Lui seul ramasse la clé du coffre et vole les objets de valeur : prenez le poste au van.'),
+        ],
       },
     ],
   },

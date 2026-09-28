@@ -4,7 +4,7 @@
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, FOREVER, NEUTRALIZE_TIME, PLAYER_SPEED, STUN_TIME } from '../shared/constants';
 import { DIAL_SIZE, DIAL_STEPS, dialSignal } from '../shared/crew';
 import { distToSegment } from '../shared/geometry';
-import { POWER_TIME } from '../shared/roles';
+import { LAYER, POWER_COOLDOWN, POWER_TIME } from '../shared/roles';
 import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
 import type { HeistInstance } from './heist';
 
@@ -17,13 +17,15 @@ type Pt = [number, number];
 const P = (x: number, y: number): Pt => [BX0 + x, BY0 + y];
 
 /** Coup de pouce du complice quand le joueur tarde sur un objectif (s). */
-const HINT_DELAY = 25;
+const HINT_DELAY = 20;
 /** Allure des complices : un peu moins vite qu'un joueur, pour qu'on les suive des yeux. */
-const NPC_SPEED = PLAYER_SPEED * 0.8;
+const NPC_SPEED = PLAYER_SPEED * 0.9;
 /** Au sprint (passer pendant qu'un garde a le dos tourné). */
 const NPC_SPRINT = PLAYER_SPEED * 1.4;
 /** Au cadran, le complice tourne de tant de crans par seconde. */
 const SWEEP = 5;
+/** Arrêté pendant une scène : on repart au bout de ce délai (s), du point de reprise du chapitre. */
+export const SCENE_RESPAWN = 3;
 
 interface Goal extends SceneSnap {
   since: number;
@@ -39,6 +41,8 @@ export class Scene {
   private dial: 'sweep' | 'hold' | null = null;
   private dialAcc = 0;
   private lastT = 0;
+  /** point de reprise du joueur arrêté (coordonnées du monde) ; sinon, le trottoir */
+  checkpoint: Pt | null = null;
   /** surveillances du complice (au van : couper un piège quand le joueur s'en approche), à chaque tick */
   private watchers: (() => void)[] = [];
   done = false;
@@ -58,6 +62,11 @@ export class Scene {
 
   get inVan(): boolean {
     return this.h.operators.has(this.me);
+  }
+
+  /** Le joueur lit le capteur du coffre : au van, à un poste qui voit les lasers (Technicien). */
+  get reads(): boolean {
+    return this.inVan && !!((this.h.layers[this.me] ?? 0) & LAYER.LASERS);
   }
 
   tick(t: number) {
@@ -89,12 +98,22 @@ export class Scene {
   }
 
   onEvent(ev: HeistEvent) {
-    if (ev.k === 'arrest' && ev.id === this.me) this.line(NPC, 'Aïe. Ça arrive aux meilleurs. Retour au van, je t’attends.');
+    if (ev.k === 'arrest' && ev.id === this.me) this.line(NPC, this.checkpoint ? 'Aïe. Ça arrive aux meilleurs. Je te remets juste avant, on reprend.' : 'Aïe. Ça arrive aux meilleurs. Retour au trottoir, on reprend.');
+  }
+
+  /** Un garde a vu un corps : à l'entraînement, pas d'échec, le corps est retourné là où il était tombé. */
+  bodySeen() {
+    this.line(NPC, 'Alerte ! Il a vu le corps… Je fais diversion. Le corps est retourné où il était : recommence, loin des regards.');
+  }
+
+  /** Point de reprise du joueur arrêté, en cases du plan. */
+  setCheckpoint(x: number, y: number) {
+    this.checkpoint = P(x, y);
   }
 
   /** Le joueur parle au complice installé au cadran. */
   call(id: string, k: SceneCall) {
-    if (id !== this.me || !this.dial || !this.inVan) return;
+    if (id !== this.me || !this.dial || !this.reads) return;
     const h = this.h;
     if (k === 'stop') {
       if (this.dial === 'sweep') this.line(NPC, 'Je bouge plus.');
@@ -171,13 +190,13 @@ export class Scene {
   *crack(): Script {
     const h = this.h;
     while (h.cracked < DIAL_STEPS) {
-      if (!this.inVan) {
+      if (!this.reads) {
         this.dial = null;
-        yield () => this.inVan;
+        yield () => this.reads;
         continue;
       }
       this.dial ??= 'sweep';
-      yield () => h.cracked >= DIAL_STEPS || !this.inVan;
+      yield () => h.cracked >= DIAL_STEPS || !this.reads;
     }
     this.dial = null;
   }
@@ -202,7 +221,7 @@ export class Scene {
   }
 
   private sweepStep(dt: number) {
-    if (this.dial !== 'sweep' || !this.inVan) return;
+    if (this.dial !== 'sweep' || !this.reads) return;
     this.dialAcc += dt * SWEEP;
     while (this.dialAcc >= 1) {
       this.dialAcc--;
@@ -214,8 +233,14 @@ export class Scene {
 /** Identifiant du complice (un seul par scène pour l'instant). */
 export const NPC = 'npc:lulu';
 
-/** Scènes, par clé de rôle (TUTO_STAGES[…].post). */
-const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: guardScene, hacker: hackerScene, runner: runnerScene };
+/** Scènes, par plan d'entraînement (TUTO_STAGES[…].level). */
+const SCRIPTS: Record<string, (s: Scene) => Script> = {
+  tuto_technicien: techScene,
+  tuto_guetteur: guardScene,
+  tuto_hacker: hackerScene,
+  entrainement: runnerScene,
+  tuto_duo: duoScene,
+};
 
 /**
  * Complices ajoutés au casse au lancement de la scène : Lulu, la Coureuse, de rôle en rôle ; quand le joueur
@@ -223,7 +248,7 @@ const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene, guard: 
  */
 export function sceneCast(key: string): { id: string; name: string; look: number; color: number; post?: 'runner'; van?: boolean }[] {
   if (!SCRIPTS[key]) return [];
-  return key === 'runner' ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, van: true }] : [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' }];
+  return key === 'entrainement' ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, van: true }] : [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' }];
 }
 
 // ── Technicien : « Le passe-muraille » ─────────────────────
@@ -240,9 +265,10 @@ function* techScene(s: Scene): Script {
   const end = (l: typeof hall): Pt => [l.x1 + 0.6, l.y1];
 
   // La porte de service
-  yield* s.say('Salut le Tech ! Moi c’est Lulu. Je cours, je vole… mais les lasers, je les vois pas.');
+  yield* s.say('Salut ! Moi c’est Lulu. Je monte une équipe pour un gros coup, et chaque soir, j’essaie quelqu’un à un poste.');
+  yield* s.say('Ce soir, t’es mon Technicien. Moi je cours, je vole… mais les lasers, je les vois pas.');
   s.setGoal(0, 'Ouvrir la porte de service', 'Descendez du van [E], puis maintenez [E] devant la porte.', 'Psst : E pour sortir du van. Je vais pas l’ouvrir avec les dents, cette porte.');
-  yield* s.say('Ce soir : un coffre, un diamant, et toi. La porte est verrouillée… c’est ton rayon.');
+  yield* s.say('Au programme : un coffre, un diamant, et toi. La porte est verrouillée… c’est ton rayon.');
   yield* s.until(() => !s.inVan || !h.todo.has('service'));
   if (h.todo.has('service')) {
     s.line(NPC, 'Enfin l’air frais ! La serrure, là, devant moi.');
@@ -251,6 +277,7 @@ function* techScene(s: Scene): Script {
   yield* s.say('Joli. Après toi… Non, après moi.');
 
   // Le laser du hall
+  s.setCheckpoint(13.5, 13.5);
   yield* s.walk([13.5, 14.5], [13.5, 12.8]);
   if (!off(hall)) {
     s.setGoal(
@@ -336,7 +363,7 @@ function* techScene(s: Scene): Script {
   }
   s.setGoal(5, 'Faire sortir Lulu', 'La voie est libre : elle file au van.');
   yield* s.walk([13.5, 14.5]);
-  s.line(NPC, 'Le Tech… t’es embauché.');
+  s.line(NPC, 'Le Tech… t’es embauché. Demain soir, je t’essaie à un autre poste.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.walk([13.5, 16.5]);
 }
@@ -363,7 +390,7 @@ function* guardScene(s: Scene): Script {
   };
 
   // Le guet : le garde de l'entrée regarde la porte, Lulu passe quand il a le dos tourné.
-  yield* s.say('Salut l’Œil ! C’est encore Lulu. Toi, tu vois les gardes ; moi, je les évite… avec ton aide.');
+  yield* s.say('Deuxième soir ! Ce coup-ci, t’es l’Œil : toi, tu vois les gardes ; moi, je les évite… avec ton aide.');
   s.setGoal(
     0,
     'Faire tourner le garde de l’entrée',
@@ -378,6 +405,7 @@ function* guardScene(s: Scene): Script {
   yield* s.say('Personne ne m’a vue. Merci, l’Œil.');
 
   // La clé : le garde de la salle de gauche l'a dans sa poche.
+  s.setCheckpoint(6.5, 9);
   s.setGoal(
     1,
     'Faire les poches du garde de gauche',
@@ -412,6 +440,7 @@ function* guardScene(s: Scene): Script {
   }
 
   // La sentinelle : assommée, puis neutralisée avant qu'elle ne se relève.
+  s.setCheckpoint(19, 9);
   yield* s.walk([20, 8.5]);
   yield* s.say('Le coffre est dans la salle de droite… avec un garde planté devant, qui lui tourne autour.');
   let first = true;
@@ -461,11 +490,11 @@ function* guardScene(s: Scene): Script {
   yield* s.walk([23.5, 6.5], [20, 9], [16, 10]);
   yield* s.until(() => s.inVan);
 
-  // La sortie : le garde de l'entrée, encore.
-  s.setGoal(5, 'Faire tourner le garde de l’entrée', 'Au van : clic sur son écho, et Lulu file avec le diamant.', 'Comme tout à l’heure : clic sur le garde de l’entrée, et je file.', at(door));
+  // La sortie : le garde de l'entrée, encore (même chapitre que le retour au van).
+  s.setGoal(4, 'Faire tourner le garde de l’entrée', 'Au van : clic sur son écho, et Lulu file avec le diamant.', 'Comme tout à l’heure : clic sur le garde de l’entrée, et je file.', at(door));
   s.line(NPC, 'Dernier obstacle : le garde de l’entrée. Tu me refais le coup ?');
   yield* s.until(() => turned(door));
-  s.line(NPC, 'L’Œil… t’es un chef.');
+  s.line(NPC, 'L’Œil… t’es un chef. Demain soir : les caméras.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.run([13.5, 13.8], [13.5, 16.5]);
 }
@@ -485,7 +514,7 @@ function* hackerScene(s: Scene): Script {
   const con = w.consoles[0];
 
   // Le local technique : au van, le réseau vidéo est isolé.
-  yield* s.say('Salut le Hacker ! Lulu, pour vous servir. Ce soir, les caméras, c’est toi.');
+  yield* s.say('Troisième soir. Lulu, pour vous servir : ce soir, les caméras, c’est toi.');
   s.setGoal(
     0,
     'Se brancher à la console',
@@ -495,6 +524,7 @@ function* hackerScene(s: Scene): Script {
   );
   s.line(NPC, 'Mauvaise nouvelle : ici, le réseau vidéo est isolé. Depuis le van, tu ne coupes rien. Faut aller te brancher au local technique.');
   yield* s.until(plugged);
+  s.setCheckpoint(4.5, 9.5);
   yield* s.say('Branché ! Maintenant tu vois tout ce que voient les caméras.');
 
   // L'alarme du coffre : c'est le travail du Hacker, à la console.
@@ -552,7 +582,7 @@ function* hackerScene(s: Scene): Script {
     s.line(NPC, 'La grille s’est refermée ! Tu me refais le coup du terminal ?');
     yield* s.until(open);
   } else s.setGoal(5, 'Faire sortir Lulu', 'La voie est libre : elle file au van.');
-  s.line(NPC, 'Le Hacker… t’es un génie.');
+  s.line(NPC, 'Le Hacker… t’es un génie. Demain soir, on inverse les rôles.');
   // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
   yield* s.run([22.5, 6.5], [16, 10], [13.5, 14.5], [13.5, 16.5]);
 }
@@ -616,7 +646,8 @@ function* runnerScene(s: Scene): Script {
   );
 
   // Le tableau
-  yield* s.say('Salut toi ! Ce soir on inverse : c’est toi qui cours, moi je suis au van. Je vois tout ce que tu vois pas.');
+  s.setCheckpoint(6.5, 13.5);
+  yield* s.say('Quatrième soir : on inverse. C’est toi qui cours, moi je suis au van. Je vois tout ce que tu vois pas.');
   s.setGoal(
     0,
     'Voler le tableau',
@@ -636,6 +667,7 @@ function* runnerScene(s: Scene): Script {
 
   // La sentinelle : le sifflet l'attire, le joueur passe par le couloir du haut.
   const lured = () => (h.dyn.lures[sentinel] ?? []).some((l) => l[1] > h.t);
+  s.setCheckpoint(10.5, 9.5);
   s.setGoal(
     2,
     'Attirer la sentinelle au sifflet',
@@ -650,6 +682,7 @@ function* runnerScene(s: Scene): Script {
   // Le laser : Lulu le coupe (voir la surveillance), le joueur file jusqu'à la salle du coffre.
   s.setGoal(3, 'Passer par le couloir du haut', 'Remontez par la gauche, puis le couloir du haut jusqu’à la porte du coffre. Au « stop » de Lulu, arrêtez-vous.', 'Elle est revenue ? Resiffle, et file plus vite par le haut.', P(21.5, 5.5));
   yield* s.until(() => (me()?.y ?? 99) < BY0 + 5);
+  s.setCheckpoint(9.5, 3.5);
   yield* s.say('T’es dans la salle du coffre. Personne ne t’a vu. La classe.');
 
   // Le cadran : le joueur tourne, Lulu lit les vibrations au van.
@@ -693,4 +726,75 @@ function* runnerScene(s: Scene): Script {
   );
   s.line(NPC, 'La sentinelle est revenue devant la porte. Sors par la grille de gauche : le levier est juste à côté, dans la salle.');
   yield* s.until(() => h.done !== 0);
+}
+
+// ── Dernier rôle : « Le chef d'orchestre » ─────────────────
+// Plan tuto_duo : seul au van (on change de poste avec Tab), Lulu sur le terrain. Caméra au-dessus de la porte
+// (13, 7) qui regarde l'entrée (13, 15) ; salle du coffre par la porte (8, 7), laser rangée 5 devant le coffre.
+function* duoScene(s: Scene): Script {
+  const h = s.h;
+  const w = h.world;
+  const cam = w.cams[0];
+  const laser = w.lasers[0];
+  const post = () => h.operators.get(s.me)?.info.post;
+  const camOff = () => !w.camState(cam, h.t, h.dyn).on;
+  const off = () => !w.laserState(laser, h.t, h.dyn).on;
+  const laserSpot: Pt = [BX0 + 8.5, laser.y1];
+  const patience = `Ta recharge est la même pour tous tes postes : ${POWER_COOLDOWN} s entre deux pouvoirs. Patience, et clic dès qu’elle est prête.`;
+
+  // La caméra : en Technicien, on ne la voit même pas ; il faut passer Hacker.
+  yield* s.say('Dernier soir. On n’est que deux : toi au van, moi dedans. Alors tu vas tenir tous les postes.');
+  s.setGoal(
+    0,
+    'Passer Hacker et couper la caméra',
+    'Au van, [Tab] jusqu’au Hacker (ou son jeton 📡, en bas à gauche), puis clic sur la caméra, au-dessus de la porte.',
+    'Tab jusqu’au Hacker, ou clique sur son jeton, en bas à gauche. Ensuite, clic sur la caméra.',
+    [cam.ox, cam.oy],
+  );
+  s.line(NPC, 'Une caméra filme l’entrée. En Technicien, tu la vois même pas : passe Hacker, avec Tab.');
+  yield* s.until(() => post() === 'hacker' || camOff());
+  if (!camOff()) {
+    s.line(NPC, 'Te voilà Hacker. Tu la vois, maintenant ? Coupe-la, et je file.');
+    yield* s.until(camOff);
+  }
+  s.line(NPC, 'Go !');
+  yield* s.run([13.5, 14], [13.5, 10.5], [8.5, 8.6], [8.5, 6.4]);
+
+  // Le laser : repasser Technicien (et attendre la recharge, commune à tous les postes).
+  if (!off()) {
+    s.setGoal(1, 'Repasser Technicien et couper le laser', 'Au van, [Tab] jusqu’au Technicien, puis clic sur le laser, devant le coffre.', patience, laserSpot);
+    s.line(NPC, 'Un laser devant le coffre. Là, c’est le Technicien qu’il me faut : Tab, et clic dessus.');
+    yield* s.until(off);
+    s.line(NPC, 'Coupé ! J’y vais.');
+  }
+  yield* s.run([8.5, 4.5], [13, 4.5]);
+
+  // Le cadran : seul le Technicien lit les vibrations.
+  s.setGoal(
+    2,
+    'Guider Lulu au cadran',
+    'Restez Technicien : lui seul lit les vibrations. [Espace] « Stop ! », [←] [→] un cran, [Espace] « Valide ! »',
+    'Si le capteur a disparu, c’est que t’es plus Technicien : Tab. Au plafond de la courbe, stop.',
+  );
+  yield* s.say('Le cadran. Reste Technicien : c’est le seul qui voit les vibrations.');
+  yield* s.crack();
+  h.onAct(NPC, 'diamond');
+  yield* s.say('Ouvert ! Le caillou est à nous. Plus qu’à sortir.');
+
+  // La sortie : le laser (Technicien), puis la caméra (Hacker).
+  yield* s.walk([8.5, 4.4]);
+  if (!off()) {
+    s.setGoal(3, 'Couper le laser pour Lulu', 'En Technicien : clic sur le laser, dès que votre pouvoir est prêt.', patience, laserSpot);
+    s.line(NPC, 'Le laser, encore. Technicien, clic.');
+    yield* s.until(off);
+  }
+  yield* s.walk([8.5, 6.4], [8.5, 8.6]);
+  if (!camOff()) {
+    s.setGoal(3, 'Couper la caméra pour Lulu', 'Repassez Hacker ([Tab]), puis clic sur la caméra, dès que votre pouvoir est prêt.', patience, [cam.ox, cam.oy]);
+    s.line(NPC, 'Et la caméra. Repasse Hacker, et coupe-la quand tu peux.');
+    yield* s.until(camOff);
+  }
+  s.line(NPC, 'Le chef d’orchestre… Bienvenue dans l’équipe. Le gros coup, on le fera avec tes amis.');
+  // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
+  yield* s.run([13.5, 10.5], [13.5, 14], [13.5, 16.5]);
 }

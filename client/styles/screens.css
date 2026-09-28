@@ -2734,6 +2734,24 @@ input[type='range'] {
   color: #8dffd6;
 }
 
+/* Entraînement : journal radio, les répliques du complice depuis le début du rôle */
+.radio-log {
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.radio-log p {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
 /* Entraînement en scène : ce que l'on dit au complice installé au cadran */
 .scene-calls {
   display: flex;

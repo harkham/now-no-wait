@@ -68,7 +68,7 @@ import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TE
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
-import { Scene, sceneCast } from './scene';
+import { Scene, SCENE_RESPAWN, sceneCast } from './scene';
 
 interface HP {
   info: HeistPlayerInfo;
@@ -105,6 +105,8 @@ interface Item {
   y: number;
   c: string | null;
   sec: boolean;
+  /** corps : là où le garde est tombé */
+  home?: [number, number];
 }
 
 export interface HeistOpts {
@@ -264,7 +266,7 @@ export class HeistInstance {
     for (const op of o.operators ?? []) this.operators.set(op.id, { info: op, cd: 0, stats: newStats() });
     // Entraînement en scène : les complices joués par le serveur, au van ou dans le bâtiment (avant le calcul de l'équipe).
     const sceneStage = o.tuto !== undefined && TUTO_STAGES[o.tuto]?.scene ? TUTO_STAGES[o.tuto] : null;
-    for (const { van, ...c } of sceneStage ? sceneCast(sceneStage.post) : []) {
+    for (const { van, ...c } of sceneStage ? sceneCast(sceneStage.level) : []) {
       if (van) this.operators.set(c.id, { info: c, cd: 0, stats: newStats() });
       else this.addPlayer(c);
     }
@@ -276,7 +278,7 @@ export class HeistInstance {
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
-      if (sceneStage) this.scene = new Scene(this, sceneStage.post);
+      if (sceneStage) this.scene = new Scene(this, sceneStage.level);
     }
     // Changement de poste, entraînement : chacun ne voit que la couche de son poste, dès le départ.
     if (this.swap || this.tuto >= 0) this.relayer();
@@ -953,7 +955,8 @@ export class HeistInstance {
     const id = p.info.id;
     p.st = 1;
     p.arrestedAt = t;
-    p.rt = t + RESPAWN_TIME;
+    // Entraînement : on repart vite, d'un point de reprise proche (voir la scène).
+    p.rt = t + (this.scene ? SCENE_RESPAWN : RESPAWN_TIME);
     p.act = null;
     p.job = null;
     p.m = 0;
@@ -1216,10 +1219,10 @@ export class HeistInstance {
       this.endGrips(t);
       this.spotBodies(t, dt);
       for (const [gid, until] of Object.entries(this.stuns)) if (t >= until) this.wake(gid);
-      // Retour au van des arrêtés.
+      // Retour au van des arrêtés (à l'entraînement, au point de reprise du chapitre s'il y en a un).
       for (const p of this.players.values()) {
         if (p.st === 1 && t >= p.rt) {
-          const [x, y] = this.world.entry.spawns[this.spawnIdx++ % this.world.entry.spawns.length];
+          const [x, y] = this.scene?.checkpoint ?? this.world.entry.spawns[this.spawnIdx++ % this.world.entry.spawns.length];
           p.st = 0;
           p.s = 0;
           p.x = x;
@@ -1288,7 +1291,7 @@ export class HeistInstance {
       stops.push([t, t + STUN_TIME, x, y]);
       this.stuns[gid] = t + STUN_TIME;
     }
-    if (!down) this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false });
+    if (!down) this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false, home: [x, y] });
     this.emit({ k: 'takedown', id: by, guard: gid, key, kill });
   }
 
@@ -1345,6 +1348,17 @@ export class HeistInstance {
       }
       this.bodySeen[g.id] = (this.bodySeen[g.id] ?? 0) + dt;
       if (this.bodySeen[g.id] >= BODY_SPOT_TIME) {
+        // Entraînement : pas d'échec ; alerte, et le corps retourne là où le garde est tombé.
+        if (this.scene) {
+          const holder = sees.c ? this.players.get(sees.c) : null;
+          if (holder) holder.carry = null;
+          sees.c = null;
+          [sees.x, sees.y] = sees.home ?? [sees.x, sees.y];
+          this.bodySeen = {};
+          this.addAlarm(t, 6);
+          this.scene.bodySeen();
+          return;
+        }
         this.bodyFound = true;
         this.addAlarm(t, 30);
         this.emit({ k: 'body', guard: g.id, body: sees.id });

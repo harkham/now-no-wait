@@ -7,10 +7,11 @@ import { test } from 'node:test';
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { ALL_LAYERS, postLayers, RUNNER } from '../shared/roles';
+import { ALL_LAYERS, LAYER, postLayers, RUNNER } from '../shared/roles';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
+import { SCENE_RESPAWN } from '../server/scene';
 import { resetProgressCache } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
 
@@ -84,10 +85,15 @@ function stage(n: number) {
   return { h, advance, at, facing, outside, events };
 }
 
-test('entraînement : quatre rôles, dans l’ordre, chacun sur un plan existant avec ses missions', () => {
+test('entraînement : les quatre rôles dans l’ordre, puis tous à la fois ; chacun sur un plan existant, avec ses fiches', () => {
   assert.deepEqual(
     TUTO_STAGES.map((st) => st.post),
-    ['tech', 'guard', 'hacker', 'runner'],
+    ['tech', 'guard', 'hacker', 'runner', 'tech'],
+  );
+  assert.deepEqual(
+    TUTO_STAGES.map((st) => !!st.swap),
+    [false, false, false, false, true],
+    'on change de poste seulement au dernier rôle',
   );
   for (const st of TUTO_STAGES) {
     assert.ok(PRESET_SPECS[st.level], st.level);
@@ -151,7 +157,7 @@ test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la cl
     outside();
     h.onSwitch('me');
     assert.ok(h.operators.has('me'));
-    until(() => ch() === 5);
+    until(() => h.snapshot().sc!.goal.includes('garde de l’entrée'));
     assert.equal(npc.carry, 'diamond');
     // La sortie : le garde de l'entrée, encore, une fois le pouvoir rechargé.
     until(() => (h.snapshot().cd.me ?? 0) <= h.t);
@@ -387,6 +393,109 @@ test('entraînement du Coureur en scène : Lulu au van coupe la caméra et le la
     assert.equal(h.done, 1, 'diamant au van : rôle réussi');
   }));
 
+test('dernier rôle en scène : seul au van, Hacker pour la caméra, Technicien pour le laser et le cadran', () =>
+  withClock(() => {
+    const DUO = TUTO_STAGES.length - 1;
+    const st = TUTO_STAGES[DUO];
+    const level = presetLevel(st.level);
+    const h = new HeistInstance({
+      id: 'h',
+      mode: 'real',
+      level,
+      levelName: st.level,
+      startAt: now,
+      duration: 900,
+      players: [],
+      operators: [{ id: 'me', name: 'me', look: 0, color: 0, post: 'tech' }],
+      layers: postLayers([{ id: 'me', post: 'tech' }]),
+      features: levelFeatures(`preset:${st.level}`, level),
+      tuto: DUO,
+      swap: true,
+      version: 0,
+      send: () => {},
+      onEnd: () => {},
+    });
+    const advance = (s: number) => {
+      for (let i = 0; i < s * 20; i++) {
+        now += 50;
+        h.tick();
+      }
+    };
+    const until = (cond: () => boolean, max = 60) => {
+      for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
+      assert.ok(cond(), 'condition jamais remplie');
+    };
+    const ch = () => h.snapshot().sc?.ch;
+    const cam = h.world.cams[0].o.id;
+    const laser = h.world.lasers[0].o.id;
+    const ready = () => (h.operators.get('me')!.cd ?? 0) <= h.t;
+    advance(0.1);
+    assert.equal(h.layers.me, LAYER.LASERS, 'en Technicien : les lasers seulement');
+    // La caméra : il faut passer Hacker.
+    until(() => ch() === 0);
+    h.onPower('me', cam);
+    assert.equal(h.powers[cam], undefined, 'en Technicien, pas de pouvoir sur la caméra');
+    h.onPost('me', 'hacker', 0);
+    assert.equal(h.layers.me, LAYER.CAMERAS);
+    h.onPower('me', cam);
+    assert.ok(h.powers[cam], 'caméra coupée en Hacker');
+    // Le laser : repasser Technicien, après la recharge commune.
+    until(() => ch() === 1);
+    h.onPost('me', 'tech', 0);
+    until(ready);
+    h.onPower('me', laser);
+    // Le cadran : Technicien au van, on guide Lulu.
+    until(() => h.snapshot().sc?.dial === 'sweep');
+    while (h.cracked < 3) {
+      until(() => h.snapshot().sc?.dial === 'sweep');
+      h.onCall('me', 'stop');
+      const target = h.combo![h.cracked];
+      while (h.dialV !== target) h.onCall('me', h.dialV > target ? 'left' : 'right');
+      h.onCall('me', 'ok');
+    }
+    assert.ok(h.dyn.vaultOpen);
+    // La sortie : le laser (Technicien), puis la caméra (Hacker).
+    until(() => ch() === 3);
+    until(() => ready() && h.snapshot().sc!.goal.includes('laser'));
+    h.onPower('me', laser);
+    until(() => h.snapshot().sc!.goal.includes('caméra'));
+    h.onPost('me', 'hacker', 0);
+    until(ready);
+    h.onPower('me', cam);
+    until(() => h.done !== 0);
+    assert.equal(h.done, 1);
+  }));
+
+test('entraînement en scène : un corps vu ne fait pas rater, il retourne où il est tombé ; arrêté, on repart vite du point de reprise', () =>
+  withClock(() => {
+    const { h, advance, facing } = stage(GUARD);
+    const [, sentinel, door] = h.world.guards.map((g) => g.o.id);
+    h.onSwitch('me');
+    facing(sentinel, -0.9);
+    h.onAct('me', sentinel);
+    const body = h.items.find((i) => i.id === 'body:' + sentinel)!;
+    const home = [body.x, body.y];
+    // Le corps, porté sous les yeux du garde de l'entrée.
+    const p = h.players.get('me')!;
+    [p.x, p.y] = [body.x, body.y];
+    h.onAct('me', body.id);
+    facing(door, 2);
+    advance(1);
+    assert.equal(h.done, 0, 'pas d’échec à l’entraînement');
+    assert.equal(h.bodyFound, false);
+    assert.equal(p.carry, null, 'le corps est lâché');
+    assert.deepEqual([body.x, body.y], home, 'il est retourné là où le garde est tombé');
+    // Arrêté : on repart vite, du point de reprise du chapitre.
+    const cp = h.scene!.checkpoint;
+    p.dg = -1;
+    advance(1);
+    h.onCaught('me', door);
+    assert.equal(p.st, 1);
+    advance(SCENE_RESPAWN + 0.2);
+    assert.equal(p.st, 0, 'reparti');
+    if (cp) assert.deepEqual([p.x, p.y], cp, 'au point de reprise');
+  }));
+
 test('entraînement en scène : aucune mission imposée, tout est permis', () =>
   withClock(() => {
     const tech = stage(TECH);
@@ -438,14 +547,21 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     tick(8);
     assert.notEqual(room.heist, h);
     assert.equal(room.heist!.tuto, 1, 'raté : on recommence le Guetteur');
-    // Dernier rôle : le Coureur entre seul, et sa réussite mène aux résultats.
-    room.tutoStage = TUTO_STAGES.length - 1;
+    // Le Coureur entre, Lulu est au van ; ensuite, le dernier rôle.
+    room.tutoStage = TUTO_STAGES.findIndex((st) => st.post === 'runner');
     room.heist!.finish(false);
     tick(8);
     h = room.heist!;
     assert.equal(p.post, 'runner');
     assert.ok(h.players.has(p.id) && [...h.operators.keys()].every((id) => id.startsWith('npc:')), 'le Coureur entre, Lulu est au van');
     assert.equal(h.layers[p.id], RUNNER, 'le Coureur a sa vue du vrai casse : ni caméras ni lasers');
+    h.finish(true);
+    tick(8);
+    room.handle(p, { t: 'next' });
+    h = room.heist!;
+    assert.equal(h.tuto, TUTO_STAGES.length - 1, 'le dernier rôle : tous les postes à la fois');
+    assert.ok(h.swap && h.operators.has(p.id), 'seul au van, on change de poste');
+    // Sa réussite mène aux résultats.
     h.finish(true);
     tick(8);
     assert.equal(room.heist, h, 'entraînement terminé : on attend « J’ai compris »');

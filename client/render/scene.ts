@@ -99,7 +99,8 @@ export interface SceneState {
   labels?: boolean;
   bubbles?: Bubble[];
   /** invite d'action (en pixels d'écran) : les bulles montent au-dessus */
-  prompt?: { x0: number; y0: number; x1: number; y1: number };
+  /** zones de l'interface (invite d'action, panneaux) que les bulles évitent, en pixels d'écran */
+  avoid?: { x0: number; y0: number; x1: number; y1: number }[];
   /** consoles du local technique occupées */
   plugged?: Set<string>;
   /** gardes assommés (les autres corps sont neutralisés) ; absent : tous assommés */
@@ -936,10 +937,12 @@ export class Scene {
     }
     // Bulles de dialogue
     ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
-    // Une bulle qui en chevaucherait une autre (Leurre et garde côte à côte), ou l'invite d'action, remonte au-dessus.
+    // Une bulle qui en chevaucherait une autre (Leurre et garde côte à côte), l'invite d'action ou un panneau
+    // de l'interface se décale du plus court chemin (au-dessus, sur le côté ou en dessous), sans sortir de l'écran.
     // Une réplique longue (complice de l'entraînement) passe sur plusieurs lignes.
-    const boxes: { x: number; y0: number; y1: number; w: number }[] = [];
-    const pr = st.prompt;
+    type Box = { x0: number; y0: number; x1: number; y1: number };
+    const boxes: Box[] = [];
+    const avoid = st.avoid ?? [];
     const sorted = (st.bubbles ?? [])
       .map((b) => {
         const lines = wrapText(ctx, b.text, 240);
@@ -947,28 +950,40 @@ export class Scene {
       })
       .sort((p, q) => q.sp.y - p.sp.y);
     for (const { b, lines, sp, w, hh } of sorted) {
-      let y = sp.y;
-      while (
-        boxes.some((q) => Math.abs(q.x - sp.x) < (q.w + w) / 2 + 4 && y - 2 - hh < q.y1 + 4 && y + 2 > q.y0 - 4) ||
-        (pr && sp.x + w / 2 > pr.x0 - 4 && sp.x - w / 2 < pr.x1 + 4 && y - 2 - hh < pr.y1 + 4 && y + 5 > pr.y0 - 4)
-      )
-        y -= 28;
+      // (bx, y) : milieu du bas de la bulle ; la bulle occupe [bx ± w/2] × [y - 2 - hh, y + 5].
+      let bx = sp.x,
+        y = sp.y;
+      const hit = () => [...boxes, ...avoid].find((q) => bx + w / 2 > q.x0 - 4 && bx - w / 2 < q.x1 + 4 && y - 2 - hh < q.y1 + 4 && y + 5 > q.y0 - 4);
+      const fits = (x: number, yy: number) => x - w / 2 >= 4 && x + w / 2 <= stage.w - 4 && yy - 2 - hh >= 4 && yy + 5 <= stage.h - 4;
+      for (let k = 0, q = hit(); q && k < 12; k++, q = hit()) {
+        const moves: [number, number][] = [
+          [bx, q.y0 - 9],
+          [q.x0 - w / 2 - 8, y],
+          [q.x1 + w / 2 + 8, y],
+          [bx, q.y1 + hh + 10],
+        ];
+        const ok = moves.filter(([x, yy]) => fits(x, yy));
+        if (!ok.length) break;
+        [bx, y] = ok.reduce((m, c) => (Math.hypot(c[0] - bx, c[1] - y) < Math.hypot(m[0] - bx, m[1] - y) ? c : m));
+      }
       const top = y - 2 - hh;
-      boxes.push({ x: sp.x, y0: top, y1: y + 5, w });
+      boxes.push({ x0: bx - w / 2, y0: top, x1: bx + w / 2, y1: y + 5 });
+      // La pointe vise celui qui parle, dans les limites de la bulle.
+      const tx = Math.max(bx - w / 2 + 12, Math.min(bx + w / 2 - 12, sp.x));
       ctx.fillStyle = 'rgba(250, 248, 240, 0.95)';
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, top, w, hh, 10);
-      ctx.moveTo(sp.x - 6, y - 3);
-      ctx.lineTo(sp.x, y + 5);
-      ctx.lineTo(sp.x + 6, y - 3);
+      ctx.roundRect(bx - w / 2, top, w, hh, 10);
+      ctx.moveTo(tx - 6, y - 3);
+      ctx.lineTo(tx, y + 5);
+      ctx.lineTo(tx + 6, y - 3);
       ctx.fill();
       ctx.strokeStyle = b.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, top, w, hh, 10);
+      ctx.roundRect(bx - w / 2, top, w, hh, 10);
       ctx.stroke();
       ctx.fillStyle = '#15171c';
-      lines.forEach((l, i) => ctx.fillText(l, sp.x, top + 12.5 + 15 * i, w - 12));
+      lines.forEach((l, i) => ctx.fillText(l, bx, top + 12.5 + 15 * i, w - 12));
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
   }

@@ -377,6 +377,22 @@ class Sound {
   sonar() {
     this.tone(1480, 0.45, { type: 'sine', gain: 0.03, to: 1240 });
   }
+  /** Voix d'un complice (entraînement) : une suite de petites syllabes, selon la réplique ; à la radio, grésillée. */
+  voice(text: string, radio = false) {
+    const c = this.ctx;
+    if (!c) return;
+    const t0 = c.currentTime;
+    const letters = text.replace(/[^a-zà-ÿ]/gi, '');
+    const n = Math.min(14, Math.max(3, Math.round(letters.length / 4)));
+    const start = radio ? t0 + 0.08 : t0;
+    if (radio) this.noise(0.09, { type: 'bandpass', freq: 2200, q: 1.2, gain: 0.05, when: t0 });
+    for (let i = 0; i < n; i++) {
+      const code = letters.charCodeAt((i * 4) % Math.max(1, letters.length)) || 97;
+      const f = 440 + (code % 7) * 38;
+      this.tone(f, 0.06, { type: radio ? 'square' : 'triangle', gain: radio ? 0.025 : 0.05, when: start + i * 0.07, to: f * 0.92, lp: radio ? 1600 : undefined });
+    }
+    if (radio) this.noise(0.07, { type: 'bandpass', freq: 1800, q: 1.2, gain: 0.04, when: start + n * 0.07 });
+  }
   beep(high = false) {
     this.tone(high ? 988 : 659, high ? 0.5 : 0.18, { type: 'square', gain: 0.06, lp: 2500 });
   }

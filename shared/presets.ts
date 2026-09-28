@@ -377,6 +377,41 @@ PRESET_SPECS.entrainement = {
   channel: { X: [0], K: [0] },
 };
 
+/**
+ * Dernier rôle de l'entraînement (« Le chef d'orchestre ») : seul au van avec Lulu sur le terrain, on change de
+ * poste pour tenir chaque piège. Une caméra au mur du hall regarde l'entrée ; la porte de la salle du coffre (8, 7),
+ * un laser devant le coffre.
+ */
+PRESET_SPECS.tuto_duo = {
+  name: 'Entraînement · Chef d’orchestre',
+  time: 900,
+  rows: [
+    '############################',
+    '#..........................#',
+    '#...........VV.............#',
+    '#...........VV.............#',
+    '#..........................#',
+    '#L.........................#',
+    '#..........................#',
+    '########D####C##############',
+    '#..........................#',
+    '#.p......................p.#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#..........................#',
+    '#############E##############',
+  ],
+  paint: [
+    [1, 1, 26, 6, 1],
+    [1, 8, 26, 14, 3],
+  ],
+  // La caméra regarde vers l'entrée, sans balayer.
+  cameras: [{ dir: 2, sweep: 0, speed: 0 }],
+  lasers: [{ mode: 0 }],
+};
+
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
 /**
  * Guetteur : un garde qui regarde l'entrée, celui qui a la clé du coffre face à la porte de la salle de gauche,
@@ -1158,6 +1193,8 @@ PRESET_SPECS.forteresse = {
 
 /** Plan d'entraînement du Coureur : dernier rôle de l'entraînement (lancé depuis l'accueil, joué seul, hors campagne). */
 export const TUTORIAL = 'entrainement';
+/** Dernier rôle de l'entraînement : seul au van, on change de poste (voir server/scene.ts). */
+export const DUO = 'tuto_duo';
 
 /** Grand tuto à quatre : proposé en fin de liste, hors campagne. */
 export const INITIATION = 'initiation';
@@ -1185,7 +1222,7 @@ export const REQUIREMENTS: Record<string, Requirement> = {
 export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
-  if (k === TUTORIAL) return { ...NO_FEATURES, dial: true };
+  if (k === TUTORIAL || k === DUO) return { ...NO_FEATURES, dial: true };
   if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || TUTO_STAGES.some((s) => s.level === k))
     return { dial: true, field: true, console, chain: true };
   return { ...NO_FEATURES };

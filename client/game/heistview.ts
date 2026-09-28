@@ -1532,6 +1532,12 @@ export class HeistView {
     // Entraînement : l'objectif du moment, et son endroit signalé sur le plan.
     if (this.tuto) {
       this.coach?.updateScene(s.sc);
+      // Nouveau chapitre : son titre en grand, un instant.
+      if (s.sc && this.coach?.newChapter(s.sc.ch)) {
+        const sc = this.tuto.scene;
+        const info = POST_INFO[this.tuto.post];
+        this.banner(sc.chapters[s.sc.ch], `${info.emoji} ${sc.title} · Chapitre ${s.sc.ch + 1}/${sc.chapters.length}`, info.color, 1900);
+      }
       const now = Date.now();
       if (s.sc?.spot && now - this.spotPing > 2000) {
         this.spotPing = now;
@@ -1576,7 +1582,13 @@ export class HeistView {
           me.susp = 1;
           this.releaseHold();
           const alone = (this.snap?.p.length ?? this.info.players.length) <= 1;
-          const sub = this.info.expert ? 'Le casse est raté.' : alone ? 'Retour au van dans quelques secondes…' : 'Un coéquipier peut vous libérer… sinon retour au van.';
+          const sub = this.info.expert
+            ? 'Le casse est raté.'
+            : this.tuto
+              ? 'Pas grave : on reprend dans un instant, un peu avant.'
+              : alone
+                ? 'Retour au van dans quelques secondes…'
+                : 'Un coéquipier peut vous libérer… sinon retour au van.';
           if (blind) this.banner('ARRÊTÉ !', `Par ${cause} que vous ne pouviez pas voir… personne ne vous a prévenu ?`, '#ff4d5e', 3200);
           else this.banner('ARRÊTÉ !', sub, '#ff4d5e');
         }
@@ -1784,7 +1796,9 @@ export class HeistView {
         // Réplique d'un complice : bulle au-dessus de lui, le temps de la lire, et ligne dans le fil.
         this.says.set(ev.id, { text: ev.text, until: performance.now() + Math.min(6500, 2500 + ev.text.length * 45) });
         this.feed(`💬 ${this.who(ev.id)} : « ${ev.text} »`, 'other');
-        sound.beep();
+        this.coach?.addLine(this.who(ev.id), ev.text);
+        // Sa voix : grésillée à la radio quand le complice n'est pas sur le plan (au van).
+        sound.voice(ev.text, !this.snap?.p.some((q) => q.id === ev.id));
         break;
       case 'deny':
         if (isMe) {
@@ -2466,7 +2480,7 @@ export class HeistView {
       armed: this.armedTargets(),
       now: Date.now(),
       bubbles,
-      prompt: bubbles.length ? this.promptRect() : undefined,
+      avoid: bubbles.length ? this.avoidRects() : undefined,
       plugged: new Set((s?.p ?? []).map((p) => p.pl).filter(Boolean)),
       tactical,
       // Le toit ne s'efface qu'une fois entré dans le bâtiment.
@@ -2474,13 +2488,15 @@ export class HeistView {
     });
   }
 
-  /** L'invite d'action flottante, en pixels d'écran (ancrée par le bas, centrée). */
-  private promptRect() {
-    const p = this.hud.prompt;
-    if (p.classList.contains('hidden')) return undefined;
-    const x = parseFloat(p.style.left),
-      y = parseFloat(p.style.top);
-    return { x0: x - p.offsetWidth / 2, y0: y - p.offsetHeight, x1: x + p.offsetWidth / 2, y1: y };
+  /** Ce que les bulles évitent : l'invite d'action et les panneaux visibles, en pixels d'écran. */
+  private avoidRects() {
+    const base = this.stage.canvas.getBoundingClientRect();
+    const els = [this.hud.prompt, this.hud.timerBox, this.hud.team, this.hint, this.hud.obj, this.hud.feed, this.abilityEl, this.consoleEl, this.dialEl, this.sensorEl, this.vanBtn, this.postBar, this.hud.keybar];
+    return els
+      .filter((el) => el.offsetParent !== null && !el.classList.contains('hidden'))
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ x0: r.left - base.left, y0: r.top - base.top, x1: r.right - base.left, y1: r.bottom - base.top }));
   }
 
   /** Cibles du pouvoir armé, cerclées sur le plan (console : les caméras, en rouge pour la destruction). */
