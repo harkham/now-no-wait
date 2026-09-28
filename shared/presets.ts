@@ -448,7 +448,7 @@ PRESET_SPECS.tuto_hacker = {
   channel: { X: [0], T: [0] },
 };
 
-/** Technicien : un laser qui barre le hall, une grille et son levier devant la salle du coffre. */
+/** Technicien : un laser qui barre le hall, une grille sans levier (elle s'ouvre depuis le van) devant la salle du coffre, un second laser devant le coffre. */
 PRESET_SPECS.tuto_technicien = {
   name: 'Entraînement · Technicien',
   time: 900,
@@ -458,8 +458,9 @@ PRESET_SPECS.tuto_technicien = {
     '#...........VV.............#',
     '#...........VV.............#',
     '#..........................#',
-    '######KX####################',
+    '#L.........................#',
     '#..........................#',
+    '#######X####################',
     '#..........................#',
     '#.p......................p.#',
     '#..........................#',
@@ -467,15 +468,14 @@ PRESET_SPECS.tuto_technicien = {
     '#..........................#',
     '#..........................#',
     '#..........................#',
-    '#..........................#',
     '#############E##############',
   ],
   paint: [
-    [1, 1, 26, 4, 1],
-    [1, 6, 26, 14, 3],
+    [1, 1, 26, 6, 1],
+    [1, 8, 26, 14, 3],
   ],
-  lasers: [{ mode: 0 }],
-  channel: { X: [0], K: [0] },
+  lasers: [{ mode: 0 }, { mode: 0 }],
+  channel: { X: [0] },
 };
 
 /**

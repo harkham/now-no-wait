@@ -1,0 +1,304 @@
+// Entraînement en scène : des complices joués par le serveur (PNJ) attendent le joueur, lui parlent
+// et avancent quand il leur ouvre la voie. Pas de fiche à valider ni de mission imposée : chaque étape
+// attend un état du casse (porte ouverte, laser éteint…), quel que soit le moyen pris pour y arriver.
+import { BX0, BY0, PLAYER_SPEED } from '../shared/constants';
+import { DIAL_SIZE, DIAL_STEPS } from '../shared/crew';
+import { POWER_TIME } from '../shared/roles';
+import type { HeistEvent, SceneCall, SceneSnap } from '../shared/protocol';
+import type { HeistInstance } from './heist';
+
+/** Condition attendue par le script, vérifiée à chaque tick. */
+type Wait = () => boolean;
+type Script = Generator<Wait, void, void>;
+type Pt = [number, number];
+
+/** Point du plan, en cases (comme dans shared/presets.ts), vers les coordonnées du monde. */
+const P = (x: number, y: number): Pt => [BX0 + x, BY0 + y];
+
+/** Coup de pouce du complice quand le joueur tarde sur un objectif (s). */
+const HINT_DELAY = 25;
+/** Allure des complices : un peu moins vite qu'un joueur, pour qu'on les suive des yeux. */
+const NPC_SPEED = PLAYER_SPEED * 0.8;
+/** Au cadran, le complice tourne de tant de crans par seconde. */
+const SWEEP = 5;
+
+interface Goal extends SceneSnap {
+  since: number;
+  said: boolean;
+}
+
+export class Scene {
+  private run: Script;
+  private wait: Wait | null = null;
+  private route: Pt[] = [];
+  private goal: Goal | null = null;
+  private dial: 'sweep' | 'hold' | null = null;
+  private dialAcc = 0;
+  private lastT = 0;
+  done = false;
+
+  constructor(
+    readonly h: HeistInstance,
+    key: string,
+  ) {
+    const script = SCRIPTS[key];
+    this.run = script(this);
+  }
+
+  /** Le joueur (seul humain de l'entraînement). */
+  get me(): string {
+    return [...this.h.operators.keys(), ...this.h.players.keys()].find((id) => !id.startsWith('npc:')) ?? '';
+  }
+
+  get inVan(): boolean {
+    return this.h.operators.has(this.me);
+  }
+
+  tick(t: number) {
+    const dt = Math.max(0, Math.min(0.2, t - this.lastT));
+    this.lastT = t;
+    this.walkStep(dt);
+    this.sweepStep(dt);
+    const g = this.goal;
+    if (g?.hint && !g.said && t - g.since >= HINT_DELAY) {
+      g.said = true;
+      this.line(NPC, g.hint);
+    }
+    while (!this.done && (!this.wait || this.wait())) {
+      const r = this.run.next();
+      if (r.done) {
+        this.done = true;
+        this.goal = null;
+        return;
+      }
+      this.wait = r.value;
+    }
+  }
+
+  snap(): SceneSnap | undefined {
+    const g = this.goal;
+    if (!g) return undefined;
+    return { ch: g.ch, goal: g.goal, how: g.how, hint: g.said ? g.hint : undefined, dial: this.dial ?? undefined, spot: g.spot };
+  }
+
+  onEvent(ev: HeistEvent) {
+    if (ev.k === 'arrest' && ev.id === this.me) this.line(NPC, 'Aïe. Ça arrive aux meilleurs. Retour au van, je t’attends.');
+  }
+
+  /** Le joueur parle au complice installé au cadran. */
+  call(id: string, k: SceneCall) {
+    if (id !== this.me || !this.dial || !this.inVan) return;
+    const h = this.h;
+    if (k === 'stop') {
+      if (this.dial === 'sweep') this.line(NPC, 'Je bouge plus.');
+      this.dial = 'hold';
+    } else if (k === 'left' || k === 'right') {
+      if (this.dial !== 'hold') return;
+      h.onDial(NPC, h.dialV + (k === 'left' ? -1 : 1));
+    } else if (k === 'ok') {
+      if (h.combo && h.dialV === h.combo[h.cracked]) {
+        h.onCrack(NPC);
+        if (h.cracked < DIAL_STEPS) this.line(NPC, h.cracked === 1 ? 'Clic ! Un.' : 'Clic ! Deux. T’as l’oreille, toi.');
+      } else this.line(NPC, 'Ça sonne creux… Je reprends, dis-moi stop.');
+      this.dial = h.cracked < DIAL_STEPS ? 'sweep' : null;
+    }
+  }
+
+  // ── Outils des scripts ────────────────────────────────────
+  /** Réplique : bulle au-dessus du complice et ligne dans le fil. */
+  line(id: string, text: string) {
+    this.h.emit({ k: 'say', id, text });
+  }
+
+  /** Dire une réplique et laisser le temps de la lire (avant une action du joueur, préférer `line` : le complice réagit tout de suite). */
+  *say(text: string): Script {
+    this.line(NPC, text);
+    const until = this.h.t + Math.min(5, 1.6 + text.length * 0.04);
+    yield () => this.h.t >= until;
+  }
+
+  /** Marcher jusqu'au dernier point, en passant par les autres. */
+  *walk(...pts: Pt[]): Script {
+    this.route = pts.map(([x, y]) => P(x, y));
+    yield () => !this.route.length;
+  }
+
+  /** Nouvel objectif affiché au joueur ; le coup de pouce vient s'il tarde. */
+  setGoal(ch: number, goal: string, how: string, hint?: string, spot?: Pt) {
+    this.goal = { ch, goal, how, hint, spot, since: this.h.t, said: false };
+  }
+
+  /** Attendre une condition (l'objectif du moment reste affiché). */
+  *until(cond: Wait): Script {
+    yield cond;
+  }
+
+  /** Au cadran : tourner jusqu'à ce que le joueur, au van, ait fait trouver les trois nombres. */
+  *crack(): Script {
+    const h = this.h;
+    while (h.cracked < DIAL_STEPS) {
+      if (!this.inVan) {
+        this.dial = null;
+        yield () => this.inVan;
+        continue;
+      }
+      this.dial ??= 'sweep';
+      yield () => h.cracked >= DIAL_STEPS || !this.inVan;
+    }
+    this.dial = null;
+  }
+
+  private walkStep(dt: number) {
+    const p = this.h.players.get(NPC);
+    if (!p) return;
+    const next = this.route[0];
+    if (!next) {
+      if (p.m) this.h.onPos(NPC, p.x, p.y, p.a, 0, 0);
+      return;
+    }
+    const dx = next[0] - p.x,
+      dy = next[1] - p.y;
+    const d = Math.hypot(dx, dy);
+    const step = NPC_SPEED * dt;
+    const a = d > 0.001 ? Math.atan2(dy, dx) : p.a;
+    if (d <= step) {
+      this.route.shift();
+      this.h.onPos(NPC, next[0], next[1], a, this.route.length ? 1 : 0, 0);
+    } else this.h.onPos(NPC, p.x + (dx / d) * step, p.y + (dy / d) * step, a, 1, 0);
+  }
+
+  private sweepStep(dt: number) {
+    if (this.dial !== 'sweep' || !this.inVan) return;
+    this.dialAcc += dt * SWEEP;
+    while (this.dialAcc >= 1) {
+      this.dialAcc--;
+      this.h.onDial(NPC, (this.h.dialV + 1) % DIAL_SIZE);
+    }
+  }
+}
+
+/** Identifiant du complice (un seul par scène pour l'instant). */
+export const NPC = 'npc:lulu';
+
+/** Scènes, par clé de rôle (TUTO_STAGES[…].post). */
+const SCRIPTS: Record<string, (s: Scene) => Script> = { tech: techScene };
+
+/** Complices ajoutés au casse au lancement de la scène. */
+export function sceneCast(key: string) {
+  return key === 'tech' ? [{ id: NPC, name: 'Lulu', look: 2, color: 5, post: 'runner' as const }] : [];
+}
+
+// ── Technicien : « Le passe-muraille » ─────────────────────
+// Plan tuto_technicien : entrée (13, 15), laser du hall rangée 11, grille (7, 7) sans levier (elle s'ouvre
+// depuis le van), laser du coffre rangée 5, coffre (12-13, 2-3).
+function* techScene(s: Scene): Script {
+  const h = s.h;
+  const w = h.world;
+  const hall = w.lasers.find((l) => l.y1 > BY0 + 8)!;
+  const front = w.lasers.find((l) => l.y1 < BY0 + 8)!;
+  const gate = w.gates[0];
+  const off = (l: typeof hall) => !w.laserState(l, h.t, h.dyn).on;
+  const powered = (l: typeof hall) => (h.powers[l.o.id] ?? 0) > h.t;
+  const end = (l: typeof hall): Pt => [l.x1 + 0.6, l.y1];
+
+  // La porte de service
+  yield* s.say('Salut le Tech ! Moi c’est Lulu. Je cours, je vole… mais les lasers, je les vois pas.');
+  s.setGoal(0, 'Ouvrir la porte de service', 'Descendez du van [E], puis maintenez [E] devant la porte.', 'Psst : E pour sortir du van. Je vais pas l’ouvrir avec les dents, cette porte.');
+  yield* s.say('Ce soir : un coffre, un diamant, et toi. La porte est verrouillée… c’est ton rayon.');
+  yield* s.until(() => !s.inVan || !h.todo.has('service'));
+  if (h.todo.has('service')) {
+    s.line(NPC, 'Enfin l’air frais ! La serrure, là, devant moi.');
+    yield* s.until(() => !h.todo.has('service'));
+  }
+  yield* s.say('Joli. Après toi… Non, après moi.');
+
+  // Le laser du hall
+  yield* s.walk([13.5, 14.5], [13.5, 12.8]);
+  if (!off(hall)) {
+    s.setGoal(
+      1,
+      'Couper le laser du hall',
+      'À la pince : au bout du laser, contre le mur, maintenez [E]. Ou au van : clic dessus.',
+      'Le laser part du mur, à gauche ou à droite. Colle-toi au mur, E maintenu… et touche pas le rayon !',
+      end(hall),
+    );
+    s.line(NPC, 'Wow, stop. Mon petit doigt me dit qu’il y a un laser, là. Je vois rien, moi.');
+    yield* s.until(() => off(hall));
+    s.line(NPC, powered(hall) ? 'Il s’éteint ! J’y vais !' : 'Coupé pour de bon ? T’es un artiste.');
+  }
+
+  // La grille : pas de levier, elle s'ouvre avec le pouvoir du van.
+  yield* s.walk([7.5, 9.2]);
+  if (!w.gateOpen(gate, h.dyn)) {
+    s.setGoal(
+      2,
+      'Ouvrir la grille depuis le van',
+      `Remontez au van ([E] sur le trottoir), puis clic sur la grille : ouverte ${POWER_TIME.gate} s, le temps que Lulu passe.`,
+      'Le van, c’est sur le trottoir : E pour remonter. Après, un clic sur la grille et je me faufile.',
+    );
+    s.line(NPC, s.inVan ? 'Une grille. Fermée, évidemment. Un petit clic de ta part ?' : 'Une grille. Fermée, évidemment. Ça, ça s’ouvre d’un clic depuis le van, non ?');
+    yield* s.until(() => w.gateOpen(gate, h.dyn));
+    s.line(NPC, 'Sésame !');
+  }
+  yield* s.walk([7.5, 6.4]);
+
+  // Le laser du coffre
+  if (!off(front)) {
+    const pince = h.laserCuts > 0;
+    s.setGoal(
+      3,
+      'Couper le laser du coffre',
+      pince ? 'Au van : clic sur le laser, dès que votre pouvoir est rechargé. Ou la pince, sur le terrain.' : 'Plus de pince : au van, clic sur le laser dès que votre pouvoir est rechargé.',
+      'Ton pouvoir se recharge : regarde la jauge en bas. Dès qu’il est prêt, un clic sur le laser et je fonce.',
+    );
+    s.line(NPC, pince ? 'Encore un laser ! Ils les collectionnent, ici.' : 'Encore un laser ! Et ta pince, c’est une coupe par casse. Un clic dessus quand ton pouvoir est prêt.');
+    yield* s.until(() => off(front));
+    s.line(NPC, 'Go, go, go !');
+  }
+  yield* s.walk([7.5, 4.5], [13, 4.5]);
+
+  // Le cadran
+  yield* s.say('Le cadran. Moi je tourne, toi tu écoutes : je sens rien, t’es mes oreilles.');
+  s.setGoal(4, 'Remonter au van', 'Seul le van lit les vibrations du coffre : [E] sur le trottoir.');
+  yield* s.until(() => s.inVan);
+  s.setGoal(
+    4,
+    'Guider Lulu au cadran',
+    'La courbe monte près du bon nombre. [Espace] : « Stop ! », [←] [→] : un cran, [Espace] : « Valide ! »',
+    'Attends que la courbe touche le plafond, « C’est ici ! ». Là, tu me dis stop. Et un cran de trop, tu me le dis aussi.',
+  );
+  yield* s.say('Je tourne… Dis-moi stop quand ça vibre fort.');
+  yield* s.crack();
+  yield* s.say('Ouvert ! Le Tech, je t’adore.');
+
+  // La sortie : chaque obstacle a sa consigne (le pouvoir se recharge entre deux).
+  h.onAct(NPC, 'diamond');
+  const ready = 'dès que votre pouvoir est rechargé (jauge en bas).';
+  const wait = 'Pas de panique, je t’attends. Un clic dès que ton pouvoir est prêt.';
+  s.setGoal(5, 'Faire sortir Lulu', 'Elle revient vers le van : ouvrez-lui la voie depuis le van.');
+  yield* s.say('Le caillou est à nous. On rentre !');
+  yield* s.walk([7.5, 4.5]);
+  if (!off(front)) {
+    s.setGoal(5, 'Couper le laser du coffre pour Lulu', `Au van : clic sur le laser, ${ready}`, wait);
+    s.line(NPC, 'Le laser, encore, s’il te plaît !');
+    yield* s.until(() => off(front));
+  }
+  yield* s.walk([7.5, 6.4]);
+  if (!w.gateOpen(gate, h.dyn)) {
+    s.setGoal(5, 'Rouvrir la grille pour Lulu', `Au van : clic sur la grille, ${ready}`, wait);
+    s.line(NPC, 'La grille s’est refermée ! Tu me la rouvres ?');
+    yield* s.until(() => w.gateOpen(gate, h.dyn));
+  }
+  yield* s.walk([7.5, 9.2]);
+  if (!off(hall)) {
+    yield* s.walk([13.5, 10.2]);
+    s.setGoal(5, 'Couper le laser du hall pour Lulu', `Au van : clic sur le laser, ${ready}`, wait);
+    s.line(NPC, 'Et celui du hall, tant qu’on y est ?');
+    yield* s.until(() => off(hall));
+  }
+  s.setGoal(5, 'Faire sortir Lulu', 'La voie est libre : elle file au van.');
+  yield* s.walk([13.5, 14.5]);
+  s.line(NPC, 'Le Tech… t’es embauché.');
+  // Sur le trottoir, le diamant est à l'abri : le casse est réussi.
+  yield* s.walk([13.5, 16.5]);
+}

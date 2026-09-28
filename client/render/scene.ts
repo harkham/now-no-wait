@@ -923,22 +923,27 @@ export class Scene {
     // Bulles de dialogue
     ctx.font = '700 12px "Space Grotesk Variable", sans-serif';
     // Une bulle qui en chevaucherait une autre (Leurre et garde côte à côte), ou l'invite d'action, remonte au-dessus.
-    const boxes: { x: number; y: number; w: number }[] = [];
+    // Une réplique longue (complice de l'entraînement) passe sur plusieurs lignes.
+    const boxes: { x: number; y0: number; y1: number; w: number }[] = [];
     const pr = st.prompt;
     const sorted = (st.bubbles ?? [])
-      .map((b) => ({ b, sp: stage.toScreen(b.x, b.y - 1.55), w: Math.min(240, ctx.measureText(b.text).width + 18) }))
+      .map((b) => {
+        const lines = wrapText(ctx, b.text, 240);
+        return { b, lines, sp: stage.toScreen(b.x, b.y - 1.55), w: Math.min(258, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18), hh: 9 + 15 * lines.length };
+      })
       .sort((p, q) => q.sp.y - p.sp.y);
-    for (const { b, sp, w } of sorted) {
+    for (const { b, lines, sp, w, hh } of sorted) {
       let y = sp.y;
       while (
-        boxes.some((q) => Math.abs(q.x - sp.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < 28) ||
-        (pr && sp.x + w / 2 > pr.x0 - 4 && sp.x - w / 2 < pr.x1 + 4 && y - 26 < pr.y1 + 4 && y + 5 > pr.y0 - 4)
+        boxes.some((q) => Math.abs(q.x - sp.x) < (q.w + w) / 2 + 4 && y - 2 - hh < q.y1 + 4 && y + 2 > q.y0 - 4) ||
+        (pr && sp.x + w / 2 > pr.x0 - 4 && sp.x - w / 2 < pr.x1 + 4 && y - 2 - hh < pr.y1 + 4 && y + 5 > pr.y0 - 4)
       )
         y -= 28;
-      boxes.push({ x: sp.x, y, w });
+      const top = y - 2 - hh;
+      boxes.push({ x: sp.x, y0: top, y1: y + 5, w });
       ctx.fillStyle = 'rgba(250, 248, 240, 0.95)';
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, y - 26, w, 24, 10);
+      ctx.roundRect(sp.x - w / 2, top, w, hh, 10);
       ctx.moveTo(sp.x - 6, y - 3);
       ctx.lineTo(sp.x, y + 5);
       ctx.lineTo(sp.x + 6, y - 3);
@@ -946,10 +951,10 @@ export class Scene {
       ctx.strokeStyle = b.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(sp.x - w / 2, y - 26, w, 24, 10);
+      ctx.roundRect(sp.x - w / 2, top, w, hh, 10);
       ctx.stroke();
       ctx.fillStyle = '#15171c';
-      ctx.fillText(b.text, sp.x, y - 13.5, w - 12);
+      lines.forEach((l, i) => ctx.fillText(l, sp.x, top + 12.5 + 15 * i, w - 12));
     }
     this.fx.drawTexts(ctx, (x, y) => stage.toScreen(x, y));
   }
@@ -1239,4 +1244,19 @@ function drawAlert(ctx: CanvasRenderingContext2D, x: number, y: number, lvl: num
   ctx.textBaseline = 'middle';
   ctx.fillText(lvl > 0.8 ? '!' : '?', 0, 1);
   ctx.restore();
+}
+
+/** Coupe un texte en lignes d'au plus `max` pixels (police courante du contexte). */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const lines: string[] = [];
+  let cur = '';
+  for (const word of text.split(' ')) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && ctx.measureText(next).width > max) {
+      lines.push(cur);
+      cur = word;
+    } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  return lines;
 }

@@ -56,7 +56,7 @@ import {
   type StageKey,
 } from '../../shared/crew';
 import { distToSegment, lerpAngle } from '../../shared/geometry';
-import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap, Stroke } from '../../shared/protocol';
+import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PSnap, SceneCall, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
@@ -134,6 +134,8 @@ export class HeistView {
   private pings: { x: number; y: number; t0: number; color: string }[] = [];
   /** entraînement : dernier repère posé sur l'endroit de la mission en cours */
   private spotPing = 0;
+  /** entraînement en scène : répliques en cours des complices (fin d'affichage, en ms) */
+  private says = new Map<string, { text: string; until: number }>();
   /** tableau : tracés de l'équipe, tracé en cours, outil choisi */
   private board: Stroke[] = [];
   private drawing: Stroke | null = null;
@@ -191,7 +193,13 @@ export class HeistView {
   private consoleEl = h('div', { class: 'hud console-panel panel hidden' });
   /** habillage du poste de commande (opérateur en équipe) */
   private cockpit: HTMLElement | null = null;
-  private vanBtn = h('button', { class: 'btn primary small van-btn hidden', onclick: () => this.switchPlace() }, '🚪 Sortir du van', h('kbd', null, 'E'));
+  private vanBtn = h(
+    'button',
+    { class: 'van-btn hidden', onclick: () => this.switchPlace() },
+    h('span', { class: 'vb-ico' }, icon('door')),
+    h('span', { class: 'vb-txt' }, h('span', { class: 'vb-title' }, 'Sortir du van'), h('span', { class: 'vb-sub' }, 'Entrer dans le bâtiment')),
+    h('kbd', null, 'E'),
+  );
   /** moins de 4 joueurs : changer de poste au van */
   private postBar = h('div', { class: 'post-bar panel hidden' });
   private postKey = '';
@@ -343,6 +351,19 @@ export class HeistView {
     };
     window.addEventListener('keydown', onExit);
     this.offs.push(() => window.removeEventListener('keydown', onExit));
+    // Entraînement en scène, au van : Espace « Stop ! » puis « Valide ! », flèches : un cran au cadran.
+    if (this.tuto?.scene) {
+      const onCall = (e: KeyboardEvent) => {
+        const dial = this.snap?.sc?.dial;
+        if (!dial || !this.isOperator || this.sensorEl.classList.contains('hidden') || isTyping(e) || document.querySelector('.modal-back')) return;
+        if (e.code === 'Space' && !e.repeat) this.sceneCall(dial === 'sweep' ? 'stop' : 'ok');
+        else if (dial === 'hold' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) this.sceneCall(e.code === 'ArrowLeft' ? 'left' : 'right');
+        else return;
+        e.preventDefault();
+      };
+      window.addEventListener('keydown', onCall);
+      this.offs.push(() => window.removeEventListener('keydown', onCall));
+    }
     this.raf = requestAnimationFrame(() => this.frame());
     (window as unknown as { __heist: HeistView }).__heist = this;
   }
@@ -1061,12 +1082,15 @@ export class HeistView {
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
     const dialOn = !!dl && dl.n < DIAL_STEPS && !s?.vo && !this.ended && !s?.todo?.some((st) => st !== 'service');
     const showDial = dialOn && this.dialing;
-    // Entraînement d'un opérateur : pas de Coureur au cadran, donc pas de capteur à lire.
+    // Entraînement d'un opérateur : pas de Coureur au cadran, donc pas de capteur à lire (sauf complice en scène).
     // Personne au van ne surveille les lasers alors qu'on peut changer de poste : on invite à passer Technicien.
     const needTech = !!this.info.swap && !this.sensorReaders().length;
-    const showSensor = dialOn && !this.dialing && this.isOperator && (this.readsSensor() || needTech) && !this.tuto;
+    // En scène : seulement quand le complice est installé au cadran.
+    const showSensor = dialOn && !this.dialing && this.isOperator && (this.readsSensor() || needTech) && (!this.tuto || (!!this.tuto.scene && !!s?.sc?.dial));
     const selfSensor = showDial && this.readsSensor();
-    const key = [showDial, showSensor, selfSensor, needTech, dl?.n].join('|');
+    // En scène : on guide le complice au cadran avec des boutons (et le clavier).
+    const call = showSensor ? (s?.sc?.dial ?? '') : '';
+    const key = [showDial, showSensor, selfSensor, needTech, dl?.n, call].join('|');
     if (key !== this.panelKey) {
       this.panelKey = key;
       this.dialEl.classList.toggle('hidden', !showDial);
@@ -1103,11 +1127,15 @@ export class HeistView {
         );
       } else if (showSensor) {
         clear(this.sensorEl);
+        const btn = (k: SceneCall, label: string, kbd: string, primary = false) =>
+          h('button', { class: 'btn small' + (primary ? ' primary' : ''), onclick: () => this.sceneCall(k) }, label, h('kbd', null, kbd));
         this.sensorEl.append(
           h('div', { class: 'kicker' }, '🔐 Capteur de vibrations du coffre'),
           dots(),
           h('canvas', { class: 'sensor', width: 560, height: 150 }),
           h('div', { class: 'muted small' }, `${this.runnerName()} tourne le cadran sans rien sentir : le pic, c’est le bon nombre. Guidez-le… « STOP ! »`),
+          ...(call === 'sweep' ? [h('div', { class: 'scene-calls' }, btn('stop', '✋ « Stop ! »', 'Espace', true))] : []),
+          ...(call === 'hold' ? [h('div', { class: 'scene-calls' }, btn('left', '◀', '←'), btn('ok', '✅ « Valide ! »', 'Espace', true), btn('right', '▶', '→'))] : []),
         );
       }
     }
@@ -1193,6 +1221,12 @@ export class HeistView {
     }
   }
 
+  /** Entraînement en scène : parler au complice installé au cadran. */
+  private sceneCall(k: SceneCall) {
+    net.send({ t: 'call', k });
+    sound.click();
+  }
+
   /** Tourner le cadran d'un cran. */
   private stepDial(dir: number) {
     this.dialV = (this.dialV + dir + DIAL_SIZE) % DIAL_SIZE;
@@ -1250,6 +1284,21 @@ export class HeistView {
   private appendTuto(obj: HTMLElement, s: HeistSnap | null) {
     const tuto = this.tuto!;
     const info = POST_INFO[tuto.post];
+    if (tuto.scene) {
+      // En scène : les chapitres, sans détail (l'objectif du moment est dans la consigne).
+      const cur = s?.done === 1 ? tuto.scene.chapters.length : (s?.sc?.ch ?? 0);
+      obj.append(
+        h(
+          'div',
+          { class: 'my-mission', style: { borderColor: info.color } },
+          h('div', { class: 'kicker', style: { color: info.color } }, `Entraînement ${this.info.tuto! + 1}/${TUTO_STAGES.length} · ${info.emoji} ${tuto.scene.title}`),
+          ...tuto.scene.chapters.map((c, i) =>
+            h('div', { class: 'mm-item' + (i < cur ? ' done' : i === cur ? '' : ' later') }, h('div', { class: 'ck' }, i < cur ? icon('check') : null), h('div', { class: 'mm-text' }, c)),
+          ),
+        ),
+      );
+      return;
+    }
     const done = s?.tm ?? [];
     const cur = tuto.missions.findIndex((_, i) => !done[i]);
     obj.append(
@@ -1481,6 +1530,16 @@ export class HeistView {
       if (mine.st === 0 && !me.pendingCaught && Math.hypot(mine.x - me.x, mine.y - me.y) > 3.5) {
         me.x = mine.x;
         me.y = mine.y;
+      }
+    }
+    // Entraînement en scène : l'objectif du moment, et son endroit signalé sur le plan.
+    if (this.tuto?.scene) {
+      this.coach?.updateScene(s.sc);
+      const now = Date.now();
+      if (s.sc?.spot && now - this.spotPing > 2000) {
+        this.spotPing = now;
+        this.pings.push({ x: s.sc.spot[0], y: s.sc.spot[1], t0: now, color: '#ffcc4d' });
+        if (this.pings.length > 6) this.pings.shift();
       }
     }
     // Entraînement : chaque mission accomplie ouvre la fiche de la suivante.
@@ -1736,6 +1795,12 @@ export class HeistView {
         break;
       case 'wake':
         this.feed('💫 Un garde assommé se relève et reprend sa ronde', 'info');
+        break;
+      case 'say':
+        // Réplique d'un complice : bulle au-dessus de lui, le temps de la lire, et ligne dans le fil.
+        this.says.set(ev.id, { text: ev.text, until: performance.now() + Math.min(6500, 2500 + ev.text.length * 45) });
+        this.feed(`💬 ${this.who(ev.id)} : « ${ev.text} »`, 'other');
+        sound.beep();
         break;
       case 'deny':
         if (isMe) {
@@ -2450,6 +2515,13 @@ export class HeistView {
         const gp = this.world.guardPose(g, t, this.dyn);
         out.push({ x: gp.x, y: gp.y + 0.2, text: GUARD_REPLIES[(phase + g.o.x) % GUARD_REPLIES.length], color: '#5c7cff' });
       }
+    }
+    // Entraînement en scène : ce que disent les complices.
+    const now = performance.now();
+    for (const [id, say] of this.says) {
+      const a = actors.find((x) => x.id === id);
+      if (now > say.until) this.says.delete(id);
+      else if (a) out.push({ x: a.x, y: a.y - 0.75, text: say.text, color: this.accent(id) });
     }
     // Casse en chaîne : la porte de service verrouillée, le garde qui a la clé du coffre.
     // (le joueur qui peut la crocheter a déjà la consigne sous les yeux)

@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, SERVICE_PICK, TERMINAL_HACK, WEDGE_TIME } from '../shared/constants';
+import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, SERVICE_PICK, TERMINAL_HACK } from '../shared/constants';
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { postLayers, POWER_COOLDOWN, RUNNER } from '../shared/roles';
+import { postLayers, RUNNER } from '../shared/roles';
 import { spotCenter, TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
@@ -164,32 +164,75 @@ test('entraînement du Hacker : entrer, se brancher, couper l’alarme, couper e
     assert.equal(h.done, 1);
   }));
 
-test('entraînement du Technicien : laser et grille depuis le van, porte de service, pince, levier, grille calée', () =>
+test('entraînement du Technicien en scène : Lulu attend la porte, les lasers, la grille, puis le cadran guidé depuis le van', () =>
   withClock(() => {
-    const { h, advance, at } = stage(TECH);
-    const laser = h.world.lasers[0].o.id;
-    const gate = h.world.gates[0].id;
-    assert.equal(h.dyn.sealed, true, 'porte de service verrouillée');
-    h.onPower('me', laser);
-    advance(POWER_COOLDOWN + 0.1);
-    h.onPower('me', gate);
+    const { h, advance, at, outside, events } = stage(TECH);
+    const npc = h.players.get('npc:lulu')!;
+    const hall = h.world.lasers.find((l) => l.y1 > BY0 + 8)!.o.id;
+    const front = h.world.lasers.find((l) => l.y1 < BY0 + 8)!.o.id;
+    const ch = () => h.snapshot().sc?.ch;
+    /** Avancer jusqu'à la condition (au plus `max` secondes). */
+    const until = (cond: () => boolean, max = 60) => {
+      for (let i = 0; i < max * 10 && !cond(); i++) advance(0.1);
+      assert.ok(cond(), 'condition jamais remplie');
+    };
+    assert.ok(npc, 'Lulu est de la partie');
+    assert.equal(h.snapshot().tm, undefined, 'pas de missions en scène');
+    // La porte : Lulu attend devant.
+    until(() => ch() === 0);
+    advance(10);
+    assert.equal(h.dyn.sealed, true);
+    assert.ok(npc.y > BY0 + 15, 'Lulu attend dehors');
     h.onSwitch('me');
     at('@service');
     h.onAct('me', '@service');
     advance(SERVICE_PICK + 0.3);
-    assert.equal(h.dyn.sealed, false);
-    at(laser);
-    h.onAct('me', laser);
+    // Le laser du hall : Lulu s'arrête devant ; coupé à la pince, elle passe.
+    until(() => ch() === 1);
+    until(() => !npc.m);
+    assert.ok(npc.y > BY0 + 12, 'Lulu attend avant le laser');
+    at(hall);
+    h.onAct('me', hall);
     advance(CUT_TIME + 0.3);
-    const lever = h.world.levers[0].o.id;
-    at(lever);
-    h.onAct('me', lever);
-    advance(0.1);
-    at(gate);
-    h.onAct('me', gate);
-    advance(WEDGE_TIME + 0.3);
-    assert.deepEqual(h.snapshot().tm, TUTO_STAGES[TECH].missions.map(() => true));
+    // La grille : pas de levier, retour au van et clic.
+    assert.equal(h.world.levers.length, 0, 'la grille ne s’ouvre que depuis le van');
+    until(() => ch() === 2);
+    until(() => !npc.m);
+    outside();
+    h.onSwitch('me');
+    assert.ok(h.operators.has('me'));
+    h.onPower('me', h.world.gates[0].id);
+    // Le laser du coffre : plus de pince, clic depuis le van une fois le pouvoir rechargé.
+    until(() => ch() === 3);
+    until(() => !npc.m && (h.snapshot().cd.me ?? 0) <= h.t);
+    h.onPower('me', front);
+    // Le cadran : stop, un cran à la fois, valide ; un mauvais nombre ne déclenche rien.
+    until(() => h.snapshot().sc?.dial === 'sweep');
+    // (sur un mauvais nombre : le hasard peut placer le cadran pile sur le bon)
+    if (h.dialV === h.combo![0]) h.onCall('me', 'stop'), h.onCall('me', 'right');
+    h.onCall('me', 'ok');
+    assert.equal(h.cracked, 0);
+    assert.ok(!events.some((e) => e.k === 'crack' && !e.ok), 'pas d’alarme en scène');
+    while (h.cracked < 3) {
+      until(() => h.snapshot().sc?.dial === 'sweep');
+      h.onCall('me', 'stop');
+      const target = h.combo![h.cracked];
+      while (h.dialV !== target) h.onCall('me', h.dialV > target ? 'left' : 'right');
+      h.onCall('me', 'ok');
+    }
+    assert.ok(h.dyn.vaultOpen);
+    assert.equal(h.escapeUntil, 0, 'pas de police en scène');
+    // La sortie : Lulu porte le diamant et attend qu'on recoupe le laser du coffre.
+    until(() => ch() === 5);
+    assert.equal(npc.carry, 'diamond');
+    until(() => Math.abs(npc.x - (BX0 + 7.5)) < 0.01 && !npc.m && (h.snapshot().cd.me ?? 0) <= h.t);
+    h.onPower('me', front);
+    // Puis la grille, refermée derrière elle : un clic de plus, une fois le pouvoir rechargé.
+    until(() => Math.abs(npc.y - (BY0 + 6.4)) < 0.01 && !npc.m && (h.snapshot().cd.me ?? 0) <= h.t);
+    h.onPower('me', h.world.gates[0].id);
+    until(() => h.done !== 0);
     assert.equal(h.done, 1);
+    assert.ok(events.some((e) => e.k === 'say'));
   }));
 
 test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, sentinelle attirée au sifflet, cadran, diamant, levier, retour au van', () =>
@@ -273,25 +316,25 @@ test('entraînement du Coureur : badge, objet de valeur au van, porte à badge, 
     assert.equal(h.done, 1, 'diamant au van : rôle réussi');
   }));
 
-test('entraînement : seules les actions de la mission en cours sont permises', () =>
+test('entraînement : seules les actions de la mission en cours sont permises (en scène, tout l’est)', () =>
   withClock(() => {
-    const { h, advance, events } = stage(TECH);
-    const laser = h.world.lasers[0].o.id;
-    const gate = h.world.gates[0].id;
-    // Mission 1 : couper le laser depuis le van. Ni la grille, ni la sortie du van.
-    h.onPower('me', gate);
-    assert.equal(h.powers[gate], undefined, 'grille refusée');
+    const { h, events } = stage(GUARD);
+    const guard = h.world.guards[0].o.id;
+    // Mission 1 : retourner un garde depuis le van. Pas encore de sortie du van.
     h.onSwitch('me');
     assert.ok(h.operators.has('me'), 'toujours au van');
-    assert.equal(events.filter((e) => e.k === 'deny').length, 2, 'refus signalés au joueur');
-    h.onPower('me', laser);
-    assert.ok(h.powers[laser], 'laser coupé');
-    advance(POWER_COOLDOWN + 0.1);
-    // Mission 2 : la grille. Le laser n'est plus permis.
-    h.onPower('me', laser);
-    assert.equal(events.filter((e) => e.k === 'power').length, 1);
-    h.onPower('me', gate);
-    assert.ok(h.powers[gate], 'grille ouverte');
+    assert.equal(events.filter((e) => e.k === 'deny').length, 1, 'refus signalé au joueur');
+    h.onPower('me', guard);
+    assert.ok(h.powers[guard], 'garde retourné');
+    // Mission 2 : descendre du van, désormais permis.
+    h.onSwitch('me');
+    assert.ok(h.players.has('me'), 'descendu du van');
+    // En scène (Technicien) : aucune mission imposée, la grille s'ouvre dès le départ.
+    const tech = stage(TECH);
+    const gate = tech.h.world.gates[0].id;
+    tech.h.onPower('me', gate);
+    assert.ok(tech.h.powers[gate], 'grille ouverte');
+    assert.equal(tech.events.filter((e) => e.k === 'deny').length, 0);
   }));
 
 class FakeWS {
@@ -318,12 +361,12 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     };
     let h = room.heist!;
     assert.equal(p.post, 'tech', 'le Technicien d’abord : c’est lui qui ouvre la porte');
-    assert.ok(h.operators.has(p.id) && h.players.size === 0, 'seul au van');
+    assert.ok(h.operators.has(p.id) && [...h.players.keys()].every((id) => id.startsWith('npc:')), 'seul au van (avec ses complices joués par le serveur)');
     assert.equal(h.info('operator').tuto, 0);
     assert.equal(h.info('operator').board, undefined, 'pas de tableau à l’entraînement');
     assert.equal(h.operators.get(p.id)!.info.lvl, 0, 'règles de base : pas de talents (Crochetage…)');
     tick(12);
-    h.tutoDone.fill(true);
+    h.finish(true);
     tick(20);
     assert.equal(room.heist, h, 'rôle maîtrisé : on attend « J’ai compris »');
     room.handle(p, { t: 'next' });

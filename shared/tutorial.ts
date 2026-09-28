@@ -119,6 +119,11 @@ export interface TutoStage {
   /** bilan du rôle, quand toutes les missions sont faites */
   outro: TutoCard;
   missions: TutoMission[];
+  /**
+   * scène jouée à la place des missions, avec des complices joués par le serveur (voir server/scene.ts) ;
+   * les missions restent alors les fiches du wiki
+   */
+  scene?: { title: string; chapters: string[] };
 }
 
 /** Accueil : fiches lues avant le premier rôle. */
@@ -359,6 +364,7 @@ export const TUTO_STAGES: TutoStage[] = [
   {
     post: 'tech',
     level: 'tuto_technicien',
+    scene: { title: 'Le passe-muraille', chapters: ['La porte', 'Le laser du hall', 'La grille', 'Le laser du coffre', 'Le cadran', 'La sortie'] },
     intro: {
       title: 'Vous êtes le Technicien',
       body: [
@@ -514,8 +520,8 @@ export const TUTO_STAGES: TutoStage[] = [
       },
       {
         text: 'Tirer le levier',
-        how: 'En haut à gauche du hall, contre le mur : [E].',
-        steps: ['Rejoignez le **levier**, en haut à gauche du hall, contre le mur.', 'Appuyez sur [E] : la grille voisine s’ouvre, tant que le levier reste baissé.'],
+        how: 'Contre un mur, près de sa grille : [E].',
+        steps: ['Rejoignez le **levier**, contre un mur, près de sa grille.', 'Appuyez sur [E] : la grille voisine s’ouvre, tant que le levier reste baissé.'],
         why: ['Les leviers sont des interrupteurs : n’importe qui peut les tirer, sans recharge.'],
         risk: [wiki('Un levier se remet aussi facilement qu’il se tire : si quelqu’un le relève, la grille se referme.'), wiki('Il se trouve rarement du bon côté de la grille : pensez au retour.')],
         done: (e) => e.k === 'lever',

@@ -443,6 +443,9 @@ export class Room {
       case 'tpause':
         if (this.tutorial) this.heist?.setPause(m.on === true);
         return;
+      case 'call':
+        if (this.tutorial) this.heist?.onCall(p.id, m.k);
+        return;
       case 'restart':
         // Menu pause : l'hôte recommence la mission en cours (même manche, rien n'est compté).
         if (p.id !== this.hostId || this.phase !== 'heist' || !this.heist) return;

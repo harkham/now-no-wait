@@ -62,11 +62,12 @@ import {
 import { cloneLevel } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
-import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, Stroke } from '../shared/protocol';
+import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, SceneCall, Stroke } from '../shared/protocol';
 import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TECH_TALENT, type Skill } from '../shared/talents';
 import { TUTO_STAGES, type TutoAction } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
+import { Scene, sceneCast } from './scene';
 
 interface HP {
   info: HeistPlayerInfo;
@@ -217,6 +218,8 @@ export class HeistInstance {
   /** entraînement : rôle joué (-1 hors entraînement) et missions accomplies */
   tuto = -1;
   tutoDone: boolean[] = [];
+  /** entraînement en scène : complices joués par le serveur, à la place des missions */
+  scene: Scene | null = null;
   /** entraînement : en pause depuis cette heure (ms), 0 sinon ; le temps du casse est figé */
   private pausedAt = 0;
   /** crédibilité du Leurre conservée quand il remonte dans le van */
@@ -266,6 +269,11 @@ export class HeistInstance {
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
       this.tutoDone = TUTO_STAGES[o.tuto].missions.map(() => false);
+      const st = TUTO_STAGES[o.tuto];
+      if (st.scene) {
+        for (const c of sceneCast(st.post)) this.addPlayer(c);
+        this.scene = new Scene(this, st.post);
+      }
     }
     // Changement de poste, entraînement : chacun ne voit que la couche de son poste, dès le départ.
     if (this.swap || this.tuto >= 0) this.relayer();
@@ -406,12 +414,13 @@ export class HeistInstance {
     return [...this.players.keys(), ...this.operators.keys(), ...this.spectators];
   }
 
-  private emit(ev: HeistEvent) {
+  emit(ev: HeistEvent) {
     const t = Math.max(0, this.t);
     this.replayEvents.push([Math.round(t * 100) / 100, ev]);
     this.send(this.audience(), { t: 'hev', h: this.id, ev });
     // Entraînement : l'événement accomplit peut-être une mission (le casse se termine au tick suivant).
-    if (this.tuto >= 0 && !this.done) TUTO_STAGES[this.tuto].missions.forEach((m, i) => (this.tutoDone[i] ||= m.done(ev)));
+    if (this.tuto >= 0 && !this.done && !this.scene) TUTO_STAGES[this.tuto].missions.forEach((m, i) => (this.tutoDone[i] ||= m.done(ev)));
+    this.scene?.onEvent(ev);
   }
 
   private deny(p: HP | string, msg: string) {
@@ -419,9 +428,9 @@ export class HeistInstance {
     this.send([id], { t: 'hev', h: this.id, ev: { k: 'deny', id, msg } });
   }
 
-  /** Entraînement : seules les actions de la mission en cours sont permises (refus signalé au joueur). */
+  /** Entraînement : seules les actions de la mission en cours sont permises (refus signalé au joueur). En scène, tout est permis. */
   private tutoBlock(id: string, a: string): boolean {
-    if (this.tuto < 0) return false;
+    if (this.tuto < 0 || this.scene) return false;
     const m = TUTO_STAGES[this.tuto].missions[this.tutoDone.indexOf(false)];
     if (!m || m.allow.includes(a as TutoAction)) return false;
     this.deny(id, `Pas maintenant : votre mission est « ${m.text} »`);
@@ -514,6 +523,11 @@ export class HeistInstance {
     this.broadcastInfo();
   }
 
+  /** Entraînement en scène : le joueur parle au complice installé au cadran. */
+  onCall(id: string, k: SceneCall) {
+    if (this.running() && (k === 'stop' || k === 'left' || k === 'right' || k === 'ok')) this.scene?.call(id, k);
+  }
+
   // ── Changer de poste ──────────────────────────────────────
   /** Moins de 4 joueurs : au van seulement, on prend un poste qu'aucun autre joueur ne tient. */
   onPost(id: string, post: Post, lvl: number) {
@@ -581,8 +595,8 @@ export class HeistInstance {
     this.dyn.vaultOpen = true;
     this.vaultOpened = true;
     this.vaultProgress = 1;
-    // Alarme jusqu'à l'arrivée de la police : les gardes sont en alerte.
-    this.escapeUntil = t + ESCAPE_TIME;
+    // Alarme jusqu'à l'arrivée de la police : les gardes sont en alerte. En scène, pas de police : on sort sans chrono.
+    if (!this.scene) this.escapeUntil = t + ESCAPE_TIME;
     this.addAlarm(t, ESCAPE_TIME);
     for (const p of this.players.values()) if (p.act?.target === 'vault') p.act = null;
     this.emit({ k: 'vault', by });
@@ -1199,8 +1213,9 @@ export class HeistInstance {
         this.police = true;
         this.finish(false);
       }
-      // Entraînement : toutes les missions du rôle sont faites.
-      if (this.tuto >= 0 && this.tutoDone.every(Boolean)) this.finish(true);
+      this.scene?.tick(t);
+      // Entraînement : toutes les missions du rôle sont faites (en scène, c'est le diamant sorti qui termine).
+      if (this.tuto >= 0 && !this.scene && this.tutoDone.every(Boolean)) this.finish(true);
       // Entraînement : pas de chrono.
       if (t >= this.duration && this.tuto < 0) this.finish(false);
     }
@@ -1414,7 +1429,8 @@ export class HeistInstance {
       jam: this.jams,
       sealed: this.dyn.sealed,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
-      tm: this.tuto >= 0 ? this.tutoDone : undefined,
+      tm: this.tuto >= 0 && !this.scene ? this.tutoDone : undefined,
+      sc: this.scene?.snap(),
     };
   }
 

@@ -237,6 +237,8 @@ export interface HeistSnap {
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement : missions du rôle accomplies */
   tm?: boolean[];
+  /** entraînement en scène */
+  sc?: SceneSnap;
 }
 
 export type HeistEvent =
@@ -272,7 +274,26 @@ export type HeistEvent =
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
   | { k: 'end'; success: boolean }
-  | { k: 'deny'; id: string; msg: string };
+  | { k: 'deny'; id: string; msg: string }
+  /** entraînement en scène : réplique d'un complice joué par le serveur */
+  | { k: 'say'; id: string; text: string };
+
+/** Entraînement en scène : ce que le joueur dit au complice installé au cadran. */
+export type SceneCall = 'stop' | 'left' | 'right' | 'ok';
+
+/** Entraînement en scène : chapitre en cours, objectif du moment et coup de pouce. */
+export interface SceneSnap {
+  /** chapitre (indice dans `scene.chapters` du rôle) */
+  ch: number;
+  goal: string;
+  how: string;
+  /** coup de pouce, donné quand le joueur tarde */
+  hint?: string;
+  /** complice au cadran : il tourne, ou il attend un cran ou « Valide ! » */
+  dial?: 'sweep' | 'hold';
+  /** endroit à signaler sur le plan, en coordonnées du monde */
+  spot?: [number, number];
+}
 
 export interface PlayerStats {
   arrests: number;
@@ -374,6 +395,7 @@ export type C2S =
   | { t: 'finish' }
   | { t: 'restart' }
   | { t: 'tpause'; on: boolean }
+  | { t: 'call'; k: SceneCall }
   | { t: 'lobby' }
   | { t: 'leave' };
 

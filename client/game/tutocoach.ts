@@ -1,5 +1,7 @@
 // Entraînement : fiches d'explication à valider une à une (le casse est en pause pendant la lecture),
 // rappel de la mission en cours, et carnet pour relire toutes les fiches déjà vues.
+// Rôle joué en scène (complices joués par le serveur) : pas de fiche de mission, seulement l'objectif du moment.
+import type { SceneSnap } from '../../shared/protocol';
 import { POST_INFO } from '../../shared/roles';
 import { TUTO_STAGES, TUTO_WELCOME, WIKI_CARDS, type TutoCard, type TutoText } from '../../shared/tutorial';
 import { sound } from '../audio/sound';
@@ -106,7 +108,8 @@ export class TutoCoach {
     const intro: Entry[] = [];
     if (seen.heist !== heistId) {
       // Nouveau rôle : l'accueil (au tout premier), la présentation du rôle ; sinon on recommence le même.
-      if (seen.stage !== stage) intro.push(...(stage === 0 ? welcomeEntries() : []), introEntry(stage));
+      // En scène, le rôle se découvre en jouant : pas de fiche de présentation.
+      if (seen.stage !== stage) intro.push(...(stage === 0 ? welcomeEntries() : []), ...(TUTO_STAGES[stage].scene ? [] : [introEntry(stage)]));
       seen.heist = heistId;
       seen.stage = stage;
       seen.mission = -1;
@@ -134,6 +137,28 @@ export class TutoCoach {
     const done = prev >= 0 && prev < cur ? TUTO_STAGES[this.stage].missions[prev].text : undefined;
     if (done) sound.secure();
     this.show([missionEntry(this.stage, cur, done)]);
+  }
+
+  /** Rôle en scène : l'objectif du moment, et le coup de pouce du complice s'il a fallu le donner. */
+  updateScene(sc: SceneSnap | undefined) {
+    const scene = TUTO_STAGES[this.stage].scene!;
+    const key = sc ? [sc.ch, sc.goal, sc.hint].join('|') : '';
+    if (this.stripKey === key) return;
+    // Objectif atteint : petit signal, sans interrompre la partie.
+    if (this.stripKey && sc && !sc.hint) sound.good();
+    this.stripKey = key;
+    clear(this.strip);
+    this.strip.classList.toggle('hidden', !sc);
+    if (!sc) return;
+    const info = POST_INFO[TUTO_STAGES[this.stage].post];
+    this.strip.style.setProperty('--role', info.color);
+    this.strip.append(
+      h('div', { class: 'tuto-hint-kicker' }, `${info.emoji} ${scene.title} · ${sc.ch + 1}/${scene.chapters.length}`),
+      h('div', { class: 'tuto-hint-title' }, sc.goal),
+      h('div', { class: 'tuto-hint-how' }, ...rich(sc.how)),
+      ...(sc.hint ? [h('div', { class: 'tuto-hint-tip' }, '💬 ', sc.hint)] : []),
+      h('div', { class: 'tuto-hint-actions' }, h('button', { class: 'btn small ghost', onclick: () => (sound.click(), this.openJournal()) }, 'Carnet ', h('kbd', null, 'H'))),
+    );
   }
 
   /** Rôle maîtrisé : fiche de bilan, puis le rôle suivant (ou le bilan de la partie) sur « J'ai compris ». */
@@ -270,6 +295,11 @@ export class TutoCoach {
     const out = welcomeEntries();
     for (let i = 0; i <= this.stage; i++) {
       out.push(introEntry(i));
+      // En scène, pas de missions : la fiche du rôle sert de référence.
+      if (TUTO_STAGES[i].scene) {
+        if (i < this.stage || this.ended) out.push(outroEntry(i));
+        continue;
+      }
       const upto = i < this.stage ? TUTO_STAGES[i].missions.length - 1 : this.ended ? TUTO_STAGES[i].missions.length - 1 : Math.max(0, seen.mission);
       for (let m = 0; m <= upto; m++) out.push(missionEntry(i, m));
       if (i < this.stage || this.ended) out.push(outroEntry(i));

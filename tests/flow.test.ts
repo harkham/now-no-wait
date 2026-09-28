@@ -258,7 +258,7 @@ test('entraînement : lancé seul depuis l’accueil, d’abord au van en Techni
   a.send({ t: 'start' });
   let h = room.heist!;
   assert.equal(h.levelName, 'Entraînement · Technicien');
-  assert.ok(h.operators.has(a.p.id) && h.players.size === 0, 'seul au van');
+  assert.ok(h.operators.has(a.p.id) && [...h.players.keys()].every((id) => id.startsWith('npc:')), 'seul au van (avec ses complices joués par le serveur)');
   assert.equal(room.join('s-Bob', 'Bob', 0, new FakeWS() as never), 'L’entraînement se joue seul');
   assert.equal(room.players.size, 1);
   // Dernier rôle : le Coureur, sur son petit plan.

@@ -2359,6 +2359,16 @@ input[type='range'] {
   vertical-align: 1px;
 }
 
+/* Entraînement en scène : coup de pouce du complice, quand le joueur tarde */
+.tuto-hint-tip {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--role) 12%, rgba(0, 0, 0, 0.4));
+  color: #fff;
+  font-style: italic;
+}
+
 .tuto-hint-actions {
   display: flex;
   gap: 6px;
@@ -2655,15 +2665,96 @@ input[type='range'] {
   margin-top: 4px;
 }
 
+/* Sortir du van : une commande du poste de commande, dans le vert des moniteurs */
 .hud-bottom .van-btn {
   pointer-events: auto;
 }
 
+.van-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 7px;
+  border: 1px solid rgba(90, 255, 200, 0.45);
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.12) 2px 3px),
+    rgba(4, 16, 16, 0.92);
+  box-shadow:
+    0 0 0 3px #0b0f14,
+    0 0 0 4px #2a333d,
+    0 0 18px rgba(80, 255, 190, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.van-btn:hover {
+  transform: translateY(-1px);
+  border-color: #5cf0c8;
+  box-shadow:
+    0 0 0 3px #0b0f14,
+    0 0 0 4px #2a333d,
+    0 0 26px rgba(80, 255, 190, 0.3),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.van-btn .vb-ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(80, 255, 190, 0.12);
+  border: 1px solid rgba(90, 255, 200, 0.35);
+  color: #8dffd6;
+}
+
+.van-btn .vb-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.van-btn .vb-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.van-btn .vb-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8dffd6;
+  text-shadow: 0 0 10px rgba(80, 255, 190, 0.35);
+}
+
+.van-btn .vb-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .van-btn kbd {
-  margin-left: 6px;
-  background: rgba(0, 0, 0, 0.55);
-  border-color: rgba(0, 0, 0, 0.6);
-  color: #ffcc4d;
+  margin-left: 4px;
+  background: rgba(80, 255, 190, 0.1);
+  border-color: rgba(90, 255, 200, 0.45);
+  color: #8dffd6;
+}
+
+/* Entraînement en scène : ce que l'on dit au complice installé au cadran */
+.scene-calls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* Moins de 4 joueurs : les postes, en jetons ronds (occupé : mini-avatar du joueur qui le tient). */
