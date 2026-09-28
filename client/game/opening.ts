@@ -1,7 +1,7 @@
 // Entraînement : l'ouverture, jouée une fois au tout début. D'abord un flashback en bande dessinée : le casse
 // raté de Lulu, toute seule (lasers, caméra, garde, tampon « RATÉ »), et sa leçon. Puis le présent : la rue de
 // nuit en bandes de cinéma, Lulu qui se présente (voix et sous-titres), et le titre du premier soir.
-// Le casse attend pendant ce temps ; un clic ou une touche passe l'ouverture.
+// Le casse attend pendant ce temps ; l'ouverture ne se passe pas.
 import { sound } from '../audio/sound';
 import { avatar } from '../ui/common';
 import { h } from '../ui/dom';
@@ -63,8 +63,7 @@ export function playOpening(view: HTMLElement, title: string, done: () => void):
   const flash = h('div', { class: 'op-flash' });
   const sub = h('div', { class: 'op-sub hidden' });
   const card = h('div', { class: 'op-card hidden' }, h('div', { class: 'op-kicker' }, 'Entraînement'), h('div', { class: 'op-title' }, 'Soir 1'), h('div', { class: 'op-name' }, title));
-  const skip = h('button', { class: 'btn small ghost op-skip' }, 'Passer');
-  const root = h('div', { class: 'opening' }, h('div', { class: 'op-band top' }), h('div', { class: 'op-band bottom' }), sub, card, black, comic, flash, skip);
+  const root = h('div', { class: 'opening' }, h('div', { class: 'op-band top' }), h('div', { class: 'op-band bottom' }), sub, card, black, comic, flash);
   view.classList.add('in-opening');
   document.body.append(root);
 
@@ -81,14 +80,10 @@ export function playOpening(view: HTMLElement, title: string, done: () => void):
     window.setTimeout(() => root.remove(), 500);
     done();
   };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.code !== 'Space' && e.code !== 'Enter' && e.code !== 'NumpadEnter' && e.code !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    finish();
-  };
+  // Les touches du jeu (Échap, Espace…) ne passent pas jusqu'au casse pendant l'ouverture.
+  const onKey = (e: KeyboardEvent) => e.stopPropagation();
   window.addEventListener('keydown', onKey, true);
-  root.addEventListener('pointerdown', (e) => (e.preventDefault(), finish()));
+  root.addEventListener('pointerdown', (e) => e.preventDefault());
 
   const shake = () => {
     root.classList.remove('shake');

@@ -7,6 +7,7 @@ import { sound } from '../audio/sound';
 import { quitGame } from '../main';
 import { net } from '../net';
 import { clear, h, modal } from '../ui/dom';
+import { showIntro } from '../ui/intro';
 import { isTyping } from './input';
 import { playOpening } from './opening';
 
@@ -23,6 +24,12 @@ interface Entry {
 
 /** Ce que le joueur a déjà vu (survit au changement de vue van ↔ terrain, pas au rechargement de la page). */
 const seen = { stage: -1, heist: '' };
+
+/** Entraînement lancé depuis l'accueil : l'ouverture se rejoue, même si le premier rôle a déjà été vu. */
+export function resetTutoOpening(): void {
+  seen.stage = -1;
+  seen.heist = '';
+}
 
 /** Journal radio du rôle en cours (survit lui aussi au changement de vue van ↔ terrain). */
 const radio = { heist: '', lines: [] as { who: string; text: string }[], chapter: -1 };
@@ -122,7 +129,10 @@ export class TutoCoach {
     if (opening && view) {
       const st = TUTO_STAGES[stage];
       this.pause(true);
-      playOpening(view, `${POST_INFO[st.post].emoji} ${st.scene.title}`, () => this.pause(false));
+      // L'écran-titre d'abord (sauf navigateurs pilotés : il attend une touche), puis la BD.
+      void (navigator.webdriver ? Promise.resolve() : showIntro()).then(() =>
+        playOpening(view, `${POST_INFO[st.post].emoji} ${st.scene.title}`, () => this.pause(false)),
+      );
     }
     // Rechargé pendant une pause, sans rien à rouvrir : le casse reprend.
     else if (paused) this.pause(false);

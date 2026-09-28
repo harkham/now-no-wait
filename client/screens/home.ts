@@ -7,6 +7,7 @@ import { fmtMoney } from '../../shared/scoring';
 import { TUTO_STAGES } from '../../shared/tutorial';
 import { emptyDyn, type GuardObj } from '../../shared/types';
 import { sound } from '../audio/sound';
+import { resetTutoOpening } from '../game/tutocoach';
 import { joinRoom, type Screen } from '../main';
 import { Scene, type Actor } from '../render/scene';
 import { Stage } from '../render/stage';
@@ -127,6 +128,7 @@ export class HomeScreen implements Screen {
     const tutorial = () => {
       if (!ensureName()) return;
       sound.click();
+      resetTutoOpening();
       joinRoom({ create: true, tutorial: true });
     };
     const join = () => {
@@ -235,7 +237,8 @@ export class HomeScreen implements Screen {
     renderLocks = () => {
       const open = store.dev;
       createBtn.classList.toggle('soon', !open);
-      createBtn.replaceChildren(...(open ? [icon('plus'), hasInvite ? 'Créer ma propre partie' : 'Créer une partie'] : [icon('lock'), 'Bientôt disponible']));
+      const label = hasInvite ? 'Créer ma propre partie' : 'Créer une partie';
+      createBtn.replaceChildren(...(open ? [icon('plus'), label] : [icon('lock'), label, h('span', { class: 'soon-tag' }, 'Bientôt disponible')]));
       talentsTile.classList.toggle('soon', !open);
       talentsTile.querySelector('.mode-sub')!.textContent = open ? 'Dépenser le butin pour vos postes' : 'Bientôt disponible';
     };

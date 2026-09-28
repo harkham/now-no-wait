@@ -48,7 +48,7 @@ export function showIntro(): Promise<void> {
 
     const ctx = canvas.getContext('2d')!;
     const plan = planSegments();
-    let t0 = performance.now() - (reduced ? T_PROMPT : 0);
+    const t0 = performance.now() - (reduced ? T_PROMPT : 0);
     let raf = 0;
     let leaving = false;
     let flashed = false;
@@ -115,12 +115,10 @@ export function showIntro(): Promise<void> {
     const go = (e: Event) => {
       if (leaving) return;
       e.preventDefault();
-      const t = performance.now() - t0;
-      // Premier geste pendant l'animation : on passe directement à l'écran-titre.
-      if (t < T_PROMPT) {
-        t0 = performance.now() - T_PROMPT;
-        return;
-      }
+      // Par-dessus l'entraînement : les touches ne vont pas jusqu'au casse.
+      e.stopPropagation();
+      // L'animation ne se passe pas : on attend l'invitation à continuer.
+      if (performance.now() - t0 < T_PROMPT) return;
       leaving = true;
       sound.unlock();
       sound.intro();
