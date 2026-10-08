@@ -1241,5 +1241,5 @@ export function presetHints(key: string): [number, number, number, number, strin
 export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
-  return buildPreset(spec);
+  return { ...buildPreset(spec), theme: key };
 }

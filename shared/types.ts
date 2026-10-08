@@ -70,6 +70,8 @@ export interface Level {
   paint: number[];
   objects: LObj[];
   nextId: number;
+  /** bâtiment de la campagne (clé du plan tout prêt) : son enseigne, sa façade et son toit vus de la rue */
+  theme?: string;
 }
 
 /** Propriétés éditables par type, avec leurs valeurs autorisées. */

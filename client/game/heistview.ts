@@ -16,6 +16,8 @@ import {
   CRED_DECAY,
   EMP_CHARGES,
   FOREVER,
+  GRID_H,
+  GRID_W,
   LASER_CUTS,
   ESCAPE_TIME,
   GUARD_FEEL,
@@ -79,6 +81,11 @@ import { store } from '../store';
 import { avatar, icon } from '../ui/common';
 import { clear, h, modal, toast } from '../ui/dom';
 import { isTyping, Keys } from './input';
+
+/** Arrivée du van : la caméra reste sur la porte (s après le départ du van), puis recule (s) ; largeur du cadre (cases). */
+const INTRO_HOLD = 1.1;
+const INTRO_OUT = 1.15;
+const INTRO_W = 14;
 
 interface Local {
   x: number;
@@ -177,6 +184,8 @@ export class HeistView {
   private escapeSec = -1;
   /** Arrivée du van pendant le compte à rebours (seulement si l'on est là avant) : son joué, top départ donné */
   private arrival = false;
+  /** arrivée du van : la caméra cadre d'abord la porte (voir updateIntroCam) */
+  private intro = false;
   private arrivalHeard = false;
   private went = false;
   /** Leurre : crédibilité locale (elle ne fait que baisser) */
@@ -258,6 +267,10 @@ export class HeistView {
     this.went = this.t >= 0;
     if (this.t < -0.5) {
       this.arrival = true;
+      // La caméra cadre d'abord la porte : les calques sont rendus à cette échelle.
+      this.intro = true;
+      this.stage.view = this.introView(1);
+      this.fitPads();
       this.scene.startArrival(Date.now() + (-VAN_ARRIVAL - this.t) * 1000);
     }
     this.fitPads();
@@ -2109,6 +2122,7 @@ export class HeistView {
     const dt = Math.min(0.05, raw / 1000);
     this.last = now;
     this.adaptQuality(raw);
+    this.updateIntroCam();
     this.syncVanMode();
     const t = this.t;
     if (this.me && !this.info.pz) this.updateLocal(dt, t);
@@ -2174,6 +2188,27 @@ export class HeistView {
   }
 
   /** Qualité adaptative : si l'affichage rame, on réduit la définition du rendu. */
+  /** Arrivée du van : la caméra cadre la façade et la porte, puis recule jusqu'au plan entier avant que le van se gare. */
+  private updateIntroCam() {
+    if (!this.intro) return;
+    const tau = this.scene.arrivalTime(Date.now());
+    const k = tau === null ? 0 : tau < INTRO_HOLD ? 1 : Math.max(0, 1 - (tau - INTRO_HOLD) / INTRO_OUT);
+    this.stage.view = this.introView(k * k * (3 - 2 * k));
+    this.stage.fit();
+    if (k <= 0) this.intro = false;
+  }
+
+  /** Cadre de la caméra : la porte et la rue devant elle (`k` = 1), le plan entier (`k` = 0). */
+  private introView(k: number) {
+    const e = this.world.entry;
+    const w = INTRO_W,
+      h = (INTRO_W * GRID_H) / GRID_W;
+    const cx = e.x + 0.5 + (e.ox - e.x) * 1.6,
+      cy = e.y + 0.5 + (e.oy - e.y) * 1.6;
+    const lerp = (a: number, b: number) => a + (b - a) * k;
+    return { x: lerp(0, cx - w / 2), y: lerp(0, cy - h / 2), w: lerp(GRID_W, w), h: lerp(GRID_H, h) };
+  }
+
   private adaptQuality(frameMs: number) {
     if (frameMs > 200 || document.hidden) return;
     this.perf.acc += frameMs;

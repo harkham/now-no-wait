@@ -1,11 +1,11 @@
 // Calques statiques pré-rendus : scène éclairée, brouillard (plan sombre), plan d'architecte (éditeur).
 import { BX0, BX1, BY0, BY1, GRID_H, GRID_W, PAINTS, TILE } from '../../shared/constants';
 import { hash2, rng } from '../../shared/geometry';
-import { doorHorizontal, entryInfo, idx, isInterior, tileAt, type EntryInfo } from '../../shared/level';
+import { doorHorizontal, idx, isInterior, tileAt } from '../../shared/level';
 import type { Level } from '../../shared/types';
 import type { World } from '../../shared/world';
-import { BP } from './bpicons';
-import { drawDecor, drawFloorCell, drawVan, rrect } from './sprites';
+import { drawCrosswalks } from './exterior';
+import { circle, drawDecor, drawFloorCell, drawVan, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
 import { C } from './theme';
 
@@ -29,7 +29,7 @@ function glassHoriz(l: Level, x: number, y: number) {
   return lr || !ud;
 }
 
-function drawOutside(ctx: Ctx, level: Level) {
+function drawOutside(ctx: Ctx, level: Level, u: number) {
   // Asphalte
   ctx.fillStyle = C.asphalt;
   ctx.fillRect(0, 0, GRID_W, GRID_H);
@@ -62,6 +62,56 @@ function drawOutside(ctx: Ctx, level: Level) {
   ctx.setLineDash([0.5, 0.5]);
   ctx.strokeRect(BX0 - 1.5, BY0 - 1.5, BX1 - BX0 + 4, BY1 - BY0 + 4);
   ctx.setLineDash([]);
+  // Passages piétons (ils continuent dans le quartier), plaques d'égout, avaloirs, flaques
+  drawCrosswalks(ctx);
+  for (const [mx, my] of [
+    [6.3, GRID_H - 0.55],
+    [GRID_W - 7.3, 0.55],
+    [0.5, 9.2],
+    [GRID_W - 0.5, 12.8],
+  ]) {
+    ctx.fillStyle = '#121418';
+    circle(ctx, mx, my, 0.3);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 128, 140, 0.45)';
+    ctx.lineWidth = 0.03;
+    ctx.stroke();
+    ctx.beginPath();
+    for (let k = -2; k <= 2; k++) {
+      ctx.moveTo(mx - 0.22, my + k * 0.09);
+      ctx.lineTo(mx + 0.22, my + k * 0.09);
+    }
+    ctx.stroke();
+  }
+  for (const [dx, dy, horiz] of [
+    [9, GRID_H - 1 + 0.03, true],
+    [22, GRID_H - 1 + 0.03, true],
+    [11, 0.81, true],
+    [24, 0.81, true],
+    [0.81, 6, false],
+    [GRID_W - 1 + 0.03, 14, false],
+  ] as const) {
+    const [w, h] = horiz ? [0.55, 0.16] : [0.16, 0.55];
+    ctx.fillStyle = '#101216';
+    ctx.fillRect(dx, dy, w, h);
+    ctx.fillStyle = 'rgba(120, 128, 140, 0.35)';
+    for (let k = 0.06; k < (horiz ? w : h) - 0.04; k += 0.09) {
+      if (horiz) ctx.fillRect(dx + k, dy + 0.03, 0.025, h - 0.06);
+      else ctx.fillRect(dx + 0.03, dy + k, w - 0.06, 0.025);
+    }
+  }
+  for (const [px, py, rx, ry] of [
+    [8.4, GRID_H - 0.4, 0.75, 0.22],
+    [GRID_W - 4.5, 0.45, 0.6, 0.2],
+    [0.45, 14.5, 0.2, 0.7],
+  ]) {
+    ctx.fillStyle = 'rgba(40, 60, 90, 0.35)';
+    ellipse(ctx, px, py, rx, ry);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 210, 150, 0.16)';
+    ellipse(ctx, px - rx * 0.3, py - ry * 0.2, rx * 0.35, ry * 0.35);
+    ctx.fill();
+  }
   // Lampadaires : halos chauds
   const lamps: [number, number][] = [
     [BX0 - 0.6, BY0 - 0.6],
@@ -78,14 +128,23 @@ function drawOutside(ctx: Ctx, level: Level) {
     g.addColorStop(1, 'rgba(255, 196, 110, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(lx - 2.4, ly - 2.4, 4.8, 4.8);
+    // Mât sur le trottoir, crosse tendue vers la chaussée
+    const [hx, hy] = [lx < BX0 ? -0.35 : lx > BX1 ? 0.35 : 0, ly < BY0 ? -0.35 : ly > BY1 ? 0.35 : 0];
+    ctx.strokeStyle = '#2a2d34';
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + hx, ly + hy);
+    ctx.stroke();
     ctx.fillStyle = '#1a1c21';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 0.1, 0, Math.PI * 2);
+    circle(ctx, lx, ly, 0.11);
     ctx.fill();
-    ctx.fillStyle = '#ffd59a';
-    ctx.beginPath();
-    ctx.arc(lx, ly, 0.05, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe2b0';
+    ctx.shadowColor = '#ffc46e';
+    ctx.shadowBlur = 0.25 * u;
+    circle(ctx, lx + hx, ly + hy, 0.07);
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
   void level;
 }
@@ -95,7 +154,7 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
-  drawOutside(ctx, level);
+  drawOutside(ctx, level, s);
   // Sols
   for (let y = BY0; y <= BY1; y++)
     for (let x = BX0; x <= BX1; x++) {
@@ -186,14 +245,18 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
   for (const o of world.valuables) drawPedestal(ctx, o.x + 0.5, o.y + 0.5);
   // Décor
   for (const o of level.objects) if (o.kind === 'decor') drawDecor(ctx, o.type, o.x, o.y, o.rot, Number(o.id.slice(1)) || 1);
-  // Paillasson d'entrée + van
+  // Paillasson devant la porte d'entrée, puis le van
   const e = world.entry;
-  ctx.fillStyle = '#5a1f25';
-  rrect(ctx, e.ox + 0.1, e.oy + 0.1, 0.8, 0.8, 0.08);
+  ctx.save();
+  ctx.translate(e.x + 0.5 + (e.ox - e.x) * 0.5, e.y + 0.5 + (e.oy - e.y) * 0.5);
+  ctx.rotate(Math.atan2(e.oy - e.y, e.ox - e.x) - Math.PI / 2);
+  ctx.fillStyle = '#2e2522';
+  rrect(ctx, -0.32, 0.08, 0.64, 0.34, 0.05);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 210, 150, 0.35)';
-  ctx.lineWidth = 0.03;
+  ctx.strokeStyle = 'rgba(255, 210, 150, 0.16)';
+  ctx.lineWidth = 0.02;
   ctx.stroke();
+  ctx.restore();
   if (van) drawVan(ctx, e.van.x, e.van.y, e.van.angle, vanColor, false);
   return cv;
 }
@@ -218,188 +281,6 @@ export function drawPedestal(ctx: Ctx, x: number, y: number) {
 
 /** Plan sombre : ce que les cambrioleurs savent du bâtiment sans le voir. */
 /** Toit du bâtiment : il cache l'intérieur tant qu'on n'y est pas entré (arrivée du van, trottoir). */
-export function renderRoof(level: Level, s: number): HTMLCanvasElement {
-  const cv = makeCanvas(GRID_W * s, GRID_H * s);
-  const ctx = cv.getContext('2d')!;
-  ctx.scale(s, s);
-  const on = (x: number, y: number) => x >= BX0 && x <= BX1 && y >= BY0 && y <= BY1 && tileAt(level, x, y) !== TILE.OUT;
-  const cells = (w: number) => {
-    ctx.beginPath();
-    for (let y = BY0; y <= BY1; y++) for (let x = BX0; x <= BX1; x++) if (on(x, y)) ctx.rect(x, y, w, w);
-  };
-  // Dalle de bitume, ombre portée sur la rue
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.7)';
-  ctx.shadowBlur = 0.5 * s;
-  ctx.shadowOffsetX = 0.15 * s;
-  ctx.shadowOffsetY = 0.25 * s;
-  ctx.fillStyle = '#2b2f38';
-  cells(1.002);
-  ctx.fill();
-  ctx.restore();
-  // Gravillons
-  const r = rng(17);
-  for (let y = BY0; y <= BY1; y++)
-    for (let x = BX0; x <= BX1; x++) {
-      if (!on(x, y)) continue;
-      for (let i = 0; i < 14; i++) {
-        ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
-        ctx.fillRect(x + r(), y + r(), 0.05, 0.05);
-      }
-    }
-  // Acrotère : rebord le long du contour, arête éclairée côté extérieur
-  const P = 0.2;
-  for (let y = BY0; y <= BY1; y++)
-    for (let x = BX0; x <= BX1; x++) {
-      if (!on(x, y)) continue;
-      const sides: [number, number, number, number, number, number][] = [
-        [0, -1, x, y, 1, P],
-        [0, 1, x, y + 1 - P, 1, P],
-        [-1, 0, x, y, P, 1],
-        [1, 0, x + 1 - P, y, P, 1],
-      ];
-      for (const [dx, dy, rx, ry, rw, rh] of sides) {
-        if (on(x + dx, y + dy)) continue;
-        ctx.fillStyle = '#4a5162';
-        ctx.fillRect(rx, ry, rw, rh);
-        ctx.fillStyle = dy < 0 || dx < 0 ? C.wallEdge : C.wallDark;
-        ctx.fillRect(dx > 0 ? rx + rw - 0.04 : rx, dy > 0 ? ry + rh - 0.04 : ry, dx ? 0.04 : rw, dy ? 0.04 : rh);
-      }
-    }
-  // Équipements : groupes de clim, verrières, aérations (sur des emplacements entièrement couverts)
-  const free = (x: number, y: number, w: number, h: number) => {
-    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (!on(x + i, y + j)) return false;
-    return true;
-  };
-  const used: [number, number, number, number][] = [];
-  const place = (w: number, h: number, draw: (x: number, y: number) => void) => {
-    for (let k = 0; k < 40; k++) {
-      const x = BX0 + 1 + Math.floor(r() * (BX1 - BX0 - w)),
-        y = BY0 + 1 + Math.floor(r() * (BY1 - BY0 - h));
-      if (!free(x, y, w, h) || used.some(([ux, uy, uw, uh]) => x < ux + uw + 1 && ux < x + w + 1 && y < uy + uh + 1 && uy < y + h + 1)) continue;
-      used.push([x, y, w, h]);
-      draw(x, y);
-      return;
-    }
-  };
-  const shadow = () => {
-    ctx.shadowColor = 'rgba(0,0,0,0.6)';
-    ctx.shadowBlur = 0.2 * s;
-    ctx.shadowOffsetX = 0.08 * s;
-    ctx.shadowOffsetY = 0.14 * s;
-  };
-  for (let n = 0; n < 2; n++)
-    place(2, 1, (x, y) => {
-      ctx.save();
-      shadow();
-      ctx.fillStyle = '#6b7383';
-      rrect(ctx, x + 0.1, y + 0.1, 1.8, 0.8, 0.06);
-      ctx.fill();
-      ctx.restore();
-      for (const cx of [x + 0.55, x + 1.45]) {
-        ctx.fillStyle = '#22262e';
-        ctx.beginPath();
-        ctx.arc(cx, y + 0.5, 0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#8a93a5';
-        ctx.lineWidth = 0.04;
-        ctx.beginPath();
-        for (let i = 0; i < 3; i++) {
-          const a = (i * Math.PI * 2) / 3;
-          ctx.moveTo(cx, y + 0.5);
-          ctx.lineTo(cx + Math.cos(a) * 0.26, y + 0.5 + Math.sin(a) * 0.26);
-        }
-        ctx.stroke();
-      }
-    });
-  for (let n = 0; n < 2; n++)
-    place(2, 2, (x, y) => {
-      ctx.save();
-      shadow();
-      ctx.fillStyle = '#3a404d';
-      ctx.fillRect(x + 0.15, y + 0.15, 1.7, 1.7);
-      ctx.restore();
-      ctx.fillStyle = 'rgba(110, 160, 210, 0.35)';
-      ctx.fillRect(x + 0.3, y + 0.3, 1.4, 1.4);
-      ctx.strokeStyle = '#3a404d';
-      ctx.lineWidth = 0.06;
-      ctx.beginPath();
-      ctx.moveTo(x + 1, y + 0.3);
-      ctx.lineTo(x + 1, y + 1.7);
-      ctx.moveTo(x + 0.3, y + 1);
-      ctx.lineTo(x + 1.7, y + 1);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(210, 235, 255, 0.35)';
-      ctx.lineWidth = 0.03;
-      ctx.beginPath();
-      ctx.moveTo(x + 0.4, y + 0.85);
-      ctx.lineTo(x + 0.85, y + 0.4);
-      ctx.stroke();
-    });
-  for (let n = 0; n < 4; n++)
-    place(1, 1, (x, y) => {
-      ctx.save();
-      shadow();
-      ctx.fillStyle = '#5d6576';
-      ctx.beginPath();
-      ctx.arc(x + 0.5, y + 0.5, 0.22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#1b1e25';
-      ctx.beginPath();
-      ctx.arc(x + 0.5, y + 0.5, 0.12, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  drawRoofEntry(ctx, entryInfo(level), s);
-  return cv;
-}
-
-/** Porte d'entrée vue du dehors : le rebord du toit s'interrompt, un auvent déborde sur le trottoir, une applique l'éclaire. */
-function drawRoofEntry(ctx: Ctx, e: EntryInfo, s: number) {
-  const nx = e.ox - e.x,
-    ny = e.oy - e.y;
-  ctx.save();
-  // Repère local : la façade suit l'axe x, le trottoir est du côté des y positifs.
-  ctx.translate(e.x + 0.5 + nx * 0.5, e.y + 0.5 + ny * 0.5);
-  ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
-  const g = ctx.createRadialGradient(0, 0.4, 0, 0, 0.4, 1.2);
-  g.addColorStop(0, 'rgba(255, 214, 150, 0.3)');
-  g.addColorStop(1, 'rgba(255, 214, 150, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(-1.3, 0, 2.6, 1.6);
-  ctx.fillStyle = '#15181f';
-  ctx.fillRect(-0.42, -0.24, 0.84, 0.24);
-  // Auvent en tôle nervurée, liseré vert (la couleur de l'entrée sur les plans)
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = 0.2 * s;
-  ctx.shadowOffsetX = 0.08 * s;
-  ctx.shadowOffsetY = 0.14 * s;
-  ctx.fillStyle = '#5b6273';
-  ctx.fillRect(-0.64, -0.06, 1.28, 0.48);
-  ctx.restore();
-  ctx.strokeStyle = '#464c5a';
-  ctx.lineWidth = 0.03;
-  ctx.beginPath();
-  for (let i = -3; i <= 3; i++) {
-    ctx.moveTo(i * 0.18, -0.04);
-    ctx.lineTo(i * 0.18, 0.34);
-  }
-  ctx.stroke();
-  ctx.fillStyle = BP.entry;
-  ctx.fillRect(-0.64, 0.35, 1.28, 0.07);
-  // Applique
-  ctx.save();
-  ctx.shadowColor = '#ffd27a';
-  ctx.shadowBlur = 0.35 * s;
-  ctx.fillStyle = '#ffe6b0';
-  ctx.beginPath();
-  ctx.arc(0, 0.47, 0.06, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-  ctx.restore();
-}
-
 export function renderFog(level: Level, s: number, dpr: number): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;

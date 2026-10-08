@@ -1,13 +1,14 @@
 // Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
 // cambrioleurs, effets et post-traitement.
-import { CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
+import { BX0, BX1, BY0, BY1, CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
 import { DISGUISES } from '../../shared/crew';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
-import { BP, drawBpDevice } from './bpicons';
+import { drawBpDevice } from './bpicons';
+import { drawEntranceLive, renderCity, renderExterior, renderStreetDim, type Entrance } from './exterior';
 import { FX } from './fx';
 import {
   circle,
@@ -32,7 +33,7 @@ import {
   ellipse,
 } from './sprites';
 import { makeCanvas, type Stage } from './stage';
-import { renderFog, renderLitStatic, renderRoof } from './textures';
+import { renderFog, renderLitStatic } from './textures';
 import { hexA } from './theme';
 
 export interface Actor {
@@ -116,7 +117,9 @@ const TAU = Math.PI * 2;
 export const SWEEP_PERIOD = 2.6;
 const SWEEP_TRAIL = 1.1;
 /** Arrivée du van : durée du trajet jusqu'à l'arrêt (s). */
-const ARRIVAL_DRIVE = 2.2;
+export const ARRIVAL_DRIVE = 2.2;
+/** Le toit s'ouvre depuis la porte quand on entre, et s'y referme quand on sort (s). */
+const ROOF_FADE = 0.6;
 const chColor = (ch: number) => CHANNELS[ch]?.color ?? '#ffffff';
 const keyColor = (c: number) => KEY_COLORS[c]?.color ?? '#ffffff';
 let grainCanvas: HTMLCanvasElement | null = null;
@@ -147,6 +150,18 @@ export class Scene {
   private litStatic!: HTMLCanvasElement;
   private fog!: HTMLCanvasElement;
   private roof!: HTMLCanvasElement;
+  /** la rue du plan hors de vue, dans la pénombre */
+  private streetDim!: HTMLCanvasElement;
+  /** porte d'entrée, enseigne et feux du toit, animés en direct */
+  private entrance!: Entrance;
+  /** quartier autour du plan (rectangle en cases) */
+  private city!: { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } };
+  /** résolution des calques de l'extérieur (ils ne dépendent pas du van) */
+  private extScale = 0;
+  /** toit en train de s'ouvrir ou de se refermer (calque de travail à la taille de l'écran) */
+  private roofCv!: HTMLCanvasElement;
+  /** toit : 1 posé, 0 ouvert (-1 : pas encore affiché) */
+  private roofK = -1;
   private lit!: HTMLCanvasElement;
   private mask!: HTMLCanvasElement;
   private segs: number[] = [];
@@ -176,7 +191,15 @@ export class Scene {
     const s = this.stage.texScale;
     this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0);
     this.fog = renderFog(this.level, s, this.stage.dpr);
-    this.roof = renderRoof(this.level, s);
+    if (s !== this.extScale) {
+      this.extScale = s;
+      const ext = renderExterior(this.level, s);
+      this.roof = ext.roof;
+      this.entrance = ext.entrance;
+      this.city = renderCity(this.level, s);
+    }
+    this.streetDim = renderStreetDim(this.level, this.litStatic, s);
+    this.roofCv = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
   }
@@ -197,6 +220,11 @@ export class Scene {
   /** Le van n'est pas encore garé (arrivée en cours ou à venir). */
   get arriving(): boolean {
     return this.arrivalAt >= 0;
+  }
+
+  /** Temps écoulé depuis le départ du van vers la porte (s, négatif avant), ou null une fois garé. */
+  arrivalTime(now: number): number | null {
+    return this.arrivalAt >= 0 ? (now - this.arrivalAt) / 1000 : null;
   }
 
   /** Tableau : traits à main levée, flèches et textes de l'équipe (en pixels d'écran). */
@@ -385,9 +413,18 @@ export class Scene {
     stage.clear('#04070d');
     const polys = st.fullVision ? [] : st.viewers.map((v, i) => this.viewerPoly(i, v.x, v.y));
 
+    // 0. Le quartier autour du plan (pas sur l'écran du scanner)
+    if (!st.tactical) {
+      const c = this.city;
+      stage.world(ctx);
+      ctx.drawImage(c.cv, c.rect.x, c.rect.y, c.rect.w, c.rect.h);
+    }
+
     // 1. Plan sombre + mémoire des dispositifs aperçus
     if (!st.fullVision) {
       stage.drawLayer(this.fog);
+      // La rue hors de vue reste dans la pénombre du quartier (pas sur l'écran du scanner)
+      if (!st.tactical) stage.drawLayer(this.streetDim);
       this.updateDiscovered(st, guards.map((g) => g.p));
       stage.world(ctx);
       ctx.globalAlpha = 0.55;
@@ -477,10 +514,16 @@ export class Scene {
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
 
-    // Toit : il recouvre le bâtiment et tout ce qui s'y passe ; on y repère la porte d'entrée
-    if (st.roof) {
-      stage.drawLayer(this.roof);
-      if (!st.tactical) this.drawEntrance(ctx, st);
+    // Toit : il recouvre le bâtiment et tout ce qui s'y passe ; il s'ouvre depuis la porte quand on entre et s'y
+    // referme quand on sort. Dehors, l'enseigne, les feux et les chevrons vers la porte.
+    const roofT = st.roof ? 1 : 0;
+    // (l'écran du scanner remplace la vue d'un coup : pas de fondu par-dessus)
+    if (this.roofK < 0 || st.tactical) this.roofK = roofT;
+    else this.roofK = roofT > this.roofK ? Math.min(1, this.roofK + st.dt / ROOF_FADE) : Math.max(0, this.roofK - st.dt / ROOF_FADE);
+    if (this.roofK > 0) {
+      this.drawRoof(ctx);
+      stage.world(ctx);
+      if (!st.tactical) drawEntranceLive(ctx, this.entrance, st.now / 1000, Math.min(1, this.roofK * 1.6), stage.scale * stage.dpr);
     }
 
     // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
@@ -496,32 +539,42 @@ export class Scene {
     stage.oy -= shy;
   }
 
-  /** Dehors, sous le toit qui cache tout : des chevrons défilent vers la porte d'entrée. */
-  private drawEntrance(ctx: CanvasRenderingContext2D, st: SceneState) {
-    const e = this.world.entry;
-    const nx = e.ox - e.x,
-      ny = e.oy - e.y;
-    const t = st.now / 1000;
-    this.stage.world(ctx);
-    ctx.save();
-    ctx.translate(e.x + 0.5, e.y + 0.5);
-    ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    for (let i = 0; i < 3; i++) {
-      const d = 1.35 - i * 0.24;
-      const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (t * 0.9 - i * 0.22)), 3);
-      for (const [w, c] of [[0.13, `rgba(5, 8, 16, ${0.6 * a})`], [0.065, hexA(BP.entry, a)]] as const) {
-        ctx.lineWidth = w;
-        ctx.strokeStyle = c;
-        ctx.beginPath();
-        ctx.moveTo(-0.22, d + 0.12);
-        ctx.lineTo(0, d);
-        ctx.lineTo(0.22, d + 0.12);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
+  /** Rayon du trou du toit autour de la porte (cases) : 0 toit posé, tout le bâtiment toit ouvert. */
+  private holeR(): number {
+    const k = 1 - this.roofK;
+    const e = this.entrance.e;
+    const far = Math.max(...[BX0, BX1 + 1].flatMap((x) => [BY0, BY1 + 1].map((y) => Math.hypot(x - e.x - 0.5, y - e.y - 0.5)))) + 1.5;
+    return far * k * k * (3 - 2 * k);
+  }
+
+  private drawRoof(ctx: CanvasRenderingContext2D) {
+    const { stage } = this;
+    if (this.roofK >= 1) return stage.drawLayer(this.roof);
+    const rc = this.roofCv.getContext('2d')!;
+    rc.setTransform(1, 0, 0, 1, 0, 0);
+    rc.globalCompositeOperation = 'source-over';
+    rc.clearRect(0, 0, this.roofCv.width, this.roofCv.height);
+    stage.drawLayer(this.roof, rc);
+    stage.world(rc);
+    const e = this.entrance.e;
+    const R = this.holeR();
+    const g = rc.createRadialGradient(e.x + 0.5, e.y + 0.5, Math.max(0, R - 1.4), e.x + 0.5, e.y + 0.5, R + 0.001);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    rc.globalCompositeOperation = 'destination-out';
+    rc.fillStyle = g;
+    rc.fillRect(0, 0, GRID_W, GRID_H);
+    rc.globalCompositeOperation = 'source-over';
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.roofCv, 0, 0);
+  }
+
+  /** Ce point de l'intérieur est-il encore sous le toit ? (il s'ouvre depuis la porte) */
+  private underRoof(x: number, y: number): boolean {
+    if (this.roofK <= 0) return false;
+    if (this.roofK >= 1) return true;
+    const e = this.entrance.e;
+    return Math.hypot(x - e.x - 0.5, y - e.y - 0.5) > this.holeR() - 0.7;
   }
 
   private updateDiscovered(st: SceneState, guardPos: { x: number; y: number }[]) {
@@ -835,7 +888,7 @@ export class Scene {
     // Sous le toit : on ne voit pas ceux qui sont à l'intérieur.
     const aboard = (a: Actor) => {
       const out = this.world.isOutside(a.x, a.y);
-      return out ? this.getawayAt >= 0 || this.arrivalAt >= 0 : !!st.roof;
+      return out ? this.getawayAt >= 0 || this.arrivalAt >= 0 : !a.local && this.underRoof(a.x, a.y);
     };
     for (const a of st.actors) {
       // Écran du van : les coéquipiers ne sont que des échos (drawTactical).
