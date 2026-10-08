@@ -69,7 +69,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau, la lampe torche (dans le bâtiment, on ne voit bien que devant soi) et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
-3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
+3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -115,9 +115,11 @@ Toutes les dégaines sont disponibles dès le départ.
 
 **XP et talents** : chaque mission rapporte de l'XP au poste que l'on a tenu (100 XP pour un casse réussi, plus 15 par rang du bâtiment dans la campagne ; 30 XP pour un casse raté ; 50 XP de plus par contrat rempli ; +50 % en Expert), partagée au prorata du temps passé à chaque poste. Paliers de 100, 300, 600, 1 000 et 1 500 XP : chaque niveau débloque un talent de l'arbre du poste, et certains bâtiments exigent un spécialiste d'un niveau minimum. L'entraînement ne rapporte ni butin ni XP.
 
+**Marché noir** (accueil, salon, résultats) : l'argent ne débloque pas les talents, il se dépense. Du **matériel** pour le casse suivant (fumigène, leurre sonore, passe-partout, faux badge, brouilleur portable, repérages, pot-de-vin, bon avocat), à usage unique : chacun en emporte un de chaque, ce qui n'a pas servi revient dans le sac. Des **peintures du van**, sans effet sur le jeu : l'hôte choisit celle du van de l'équipe.
+
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
-**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
+**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, le marché noir est gratuit et la mise des gros coups n'est pas exigée pour partir, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
 
 ### L'Atelier
 
@@ -201,7 +203,11 @@ shared/     règles communes au client et au serveur
   patrol.ts      rondes des gardes (A*, lissage, chronologie déterministe)
   geometry.ts    polygones de visibilité, ligne de vue
   presets.ts     plans prêts à jouer et ordre de la campagne
-  progress.ts    règles de progression (bâtiments débloqués)
+  progress.ts    règles de progression (butin, XP, sac, peintures)
+  talents.ts     registre des talents (un par niveau et par poste)
+  gear.ts        registre du matériel du marché noir
+  cosmetics.ts   registre des peintures du van
+  evenings.ts    registre des soirées
 server/     Node + ws : salles, phases, arbitrage des casses
 client/     TypeScript + Canvas 2D, sans framework
   render/        scène éclairée, plan d'architecte, sprites procéduraux

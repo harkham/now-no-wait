@@ -11,6 +11,8 @@ import { POSTS, type Post } from '../shared/roles';
 import { devLevelUp } from '../shared/talents';
 import { deleteProgress, getProgress, setProgress } from './progress';
 import { getStats } from './stats';
+import { buyGear, GEAR_IDS, type GearId } from '../shared/gear';
+import { buyPaint, PAINT_IDS, type PaintId } from '../shared/cosmetics';
 import { cleanName, Room, type SPlayer } from './room';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -99,6 +101,36 @@ const server = http.createServer((req, res) => {
       const profile = typeof msg.profile === 'string' ? msg.profile.slice(0, 64) : '';
       const post = msg.post as Post;
       const out = !profile || !POSTS.includes(post) ? 'Requête invalide' : msg.dev !== true ? 'L’XP se gagne en mission' : devLevelUp(getProgress(profile), post);
+      res.writeHead(typeof out === 'string' ? 400 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      if (typeof out === 'string') return res.end(JSON.stringify({ error: out }));
+      setProgress(profile, out);
+      for (const r of rooms.values()) r.refreshProgress(profile, out);
+      res.end(JSON.stringify(out));
+    });
+    return;
+  }
+  // Marché noir et peintures du van : { profile, kind: 'gear' | 'paint', id, dev } → progression à jour, ou { error }.
+  if (pathname === '/api/buy' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => {
+      body += c;
+      if (body.length > 1024) req.destroy();
+    });
+    req.on('end', () => {
+      let msg: { profile?: unknown; kind?: unknown; id?: unknown; dev?: unknown } = {};
+      try {
+        msg = JSON.parse(body);
+      } catch {}
+      const profile = typeof msg.profile === 'string' ? msg.profile.slice(0, 64) : '';
+      const id = String(msg.id ?? '');
+      const free = msg.dev === true;
+      const out = !profile
+        ? 'Requête invalide'
+        : msg.kind === 'gear' && GEAR_IDS.includes(id as GearId)
+          ? buyGear(getProgress(profile), id as GearId, free)
+          : msg.kind === 'paint' && PAINT_IDS.includes(id as PaintId)
+            ? buyPaint(getProgress(profile), id as PaintId, free)
+            : 'Requête invalide';
       res.writeHead(typeof out === 'string' ? 400 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       if (typeof out === 'string') return res.end(JSON.stringify({ error: out }));
       setProgress(profile, out);

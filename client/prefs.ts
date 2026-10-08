@@ -2,7 +2,7 @@
 // touches du casse. Les touches sont des positions physiques (event.code) ; leur nom à l'écran suit la disposition
 // du clavier du joueur quand le navigateur la donne (AZERTY : Z Q S D).
 
-export type Action = 'up' | 'down' | 'left' | 'right' | 'interact' | 'drop' | 'sprint' | 'ghost' | 'whistle' | 'emp' | 'plan' | 'count';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'interact' | 'drop' | 'sprint' | 'ghost' | 'whistle' | 'emp' | 'smoke' | 'decoy' | 'plan' | 'count';
 
 /** Les actions réglables, dans l'ordre des options ; `letter` : touche par défaut d'après la lettre (selon le clavier). */
 export const ACTIONS: { id: Action; label: string; def: string; letter?: string }[] = [
@@ -16,6 +16,8 @@ export const ACTIONS: { id: Action; label: string; def: string; letter?: string 
   { id: 'ghost', label: 'Fantôme · neutraliser', def: 'KeyR', letter: 'r' },
   { id: 'whistle', label: 'Sifflet', def: 'KeyC', letter: 'c' },
   { id: 'emp', label: 'Brouilleur', def: 'KeyF', letter: 'f' },
+  { id: 'smoke', label: 'Fumigène', def: 'KeyV', letter: 'v' },
+  { id: 'decoy', label: 'Leurre sonore', def: 'KeyB', letter: 'b' },
   { id: 'plan', label: 'Plan du bâtiment', def: 'KeyM', letter: 'm' },
   { id: 'count', label: 'Compte à rebours', def: 'KeyT', letter: 't' },
 ];

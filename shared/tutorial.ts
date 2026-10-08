@@ -32,7 +32,9 @@ import {
 } from './constants';
 import { LOCK_PINS, PATROL_WARN } from './crew';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
-import { fmtMoney, fmtNum } from './scoring';
+import { ARREST_FEE, fmtMoney, fmtNum, STAKE_BONUS, STAKES } from './scoring';
+import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
+import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
 
@@ -227,7 +229,10 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Le butin',
     wiki: true,
-    body: ['Chaque casse rapporte à toute l’équipe : chacun empoche tout le butin de la manche.'],
+    body: [
+      'Chaque casse rapporte à toute l’équipe : chacun empoche tout le butin de la manche.',
+      'L’argent ne débloque pas les talents (c’est l’XP) : il se dépense au **marché noir**, en matériel et en peintures du van, et sert de **mise** pour les gros coups.',
+    ],
     sections: [
       {
         title: 'Ce qui rapporte',
@@ -241,7 +246,45 @@ export const TUTO_WELCOME: TutoCard[] = [
       {
         title: '⚠ Ce qui coûte',
         risk: true,
-        items: ['Chaque arrestation : **−50 000 €**.', 'Chaque complice encore dans le bâtiment quand le diamant sort : **−50 000 €**.'],
+        items: [
+          `Chaque arrestation : **−${fmtMoney(ARREST_FEE)}** (sauf la première de qui a pris un ${GEAR.lawyer.icon} ${GEAR.lawyer.name}).`,
+          `Chaque complice encore dans le bâtiment quand le diamant sort : **−${fmtMoney(ARREST_FEE)}**.`,
+        ],
+      },
+      {
+        title: '💰 Les gros coups',
+        items: [
+          `Les ${Object.keys(STAKES).length} derniers bâtiments de la campagne demandent une **mise** à chaque cambrioleur : ${Object.values(STAKES).map((v) => `**${fmtMoney(v)}**`).join(', ')}. Elle s’affiche dans la liste des bâtiments du salon ; il faut l’avoir pour partir.`,
+          `Casse réussi : le butin est majoré de **${STAKE_BONUS * 100} %**, puis la mise est déduite. Casse raté : la mise est perdue (votre argent ne descend pas sous zéro).`,
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Le marché noir',
+    wiki: true,
+    body: [
+      'Depuis l’accueil, le salon ou l’écran des résultats, dépensez votre butin. Le matériel va dans votre **sac** et part avec vous au casse suivant : **un exemplaire de chaque objet** par casse. Ce qui n’a pas servi revient dans le sac.',
+    ],
+    sections: [
+      { title: 'Le matériel', items: GEAR_IDS.map((id) => `${GEAR[id].icon} **${GEAR[id].name}** (${fmtMoney(GEAR[id].price)}) : ${GEAR[id].desc}`) },
+      {
+        title: 'Les peintures du van',
+        items: [
+          'Sans effet sur le jeu. L’hôte choisit la peinture du van de l’équipe parmi les siennes.',
+          PAINT_IDS.filter((id) => PAINTS_VAN[id].price > 0)
+            .map((id) => `${PAINTS_VAN[id].name} (${fmtMoney(PAINTS_VAN[id].price)})`)
+            .join(' · '),
+        ],
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: [
+          `Au plus **${BAG_MAX}** exemplaires d’un même objet dans le sac.`,
+          'Ce qui agit dès le départ (Passe-partout, Repérages, Pot-de-vin) sert à toute l’équipe : si deux joueurs l’ont pris, un seul est utilisé.',
+          'Pas de matériel à l’entraînement.',
+        ],
       },
     ],
   },

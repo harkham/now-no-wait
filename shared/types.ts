@@ -125,8 +125,12 @@ export interface Dyn {
   sleep: Record<string, number>;
   /** relève de la garde (soirée) : les rondes accélèrent pendant ces fenêtres [début, fin] (comme une alarme, sans la sirène) */
   rush: [number, number][];
+  /** fumigènes (marché noir) : qui est dedans n'est vu ni des gardes ni des caméras */
+  smokes: { x: number; y: number; r: number; t0: number; t1: number }[];
+  /** pot-de-vin (marché noir) : garde → heure où il regarde de nouveau */
+  bribed: Record<string, number>;
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false, sleep: {}, rush: [] };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false, sleep: {}, rush: [], smokes: [], bribed: {} };
 }

@@ -4,6 +4,8 @@ import path from 'node:path';
 import { emptyProgress, type Progress } from '../shared/progress';
 import { POSTS, type Post } from '../shared/roles';
 import { MAX_TALENT, TALENT_XP } from '../shared/talents';
+import { BAG_MAX, GEAR_IDS } from '../shared/gear';
+import { PAINT_IDS } from '../shared/cosmetics';
 
 function file(): string {
   return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'progress.json');
@@ -31,6 +33,14 @@ function all(): Record<string, Progress> {
         if (Number.isInteger(xp)) out.xp[post] = Math.max(0, xp!);
         else if (Number.isInteger(lvl) && lvl > 0) out.xp[post] = TALENT_XP[Math.min(MAX_TALENT, lvl) - 1];
       }
+      // Sac de matériel et peintures du van
+      const bag = (v as { bag?: Record<string, unknown> }).bag ?? {};
+      for (const id of GEAR_IDS) {
+        const n = bag[id];
+        if (Number.isInteger(n) && (n as number) > 0) out.bag[id] = Math.min(BAG_MAX, n as number);
+      }
+      const paints = (v as { paints?: unknown[] }).paints;
+      if (Array.isArray(paints)) out.paints = PAINT_IDS.filter((id) => paints.includes(id));
       cache[k] = out;
     }
   } catch (e) {
@@ -41,12 +51,12 @@ function all(): Record<string, Progress> {
 
 export function getProgress(profile: string): Progress {
   const p = all()[profile] ?? emptyProgress();
-  return { ...p, xp: { ...p.xp } };
+  return { ...p, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints] };
 }
 
 export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp } };
+  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints] };
   write(data);
 }
 

@@ -16,6 +16,8 @@ import { clear, h, modal, seg, toast } from '../ui/dom';
 import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { showStats } from '../ui/stats';
+import { savedPaint, showShop } from '../ui/shop';
+import { fmtMoney } from '../../shared/scoring';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
@@ -48,7 +50,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? reqChips(c.req) : 'Hors campagne · tuto à 4'),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : 'Hors campagne · tuto à 4'),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(
@@ -138,6 +140,9 @@ export class LobbyScreen implements Screen {
       const saved = localStorage.getItem('ct.crew');
       if (saved && store.isHost && !store.room?.crew) net.send({ t: 'crew', name: saved });
     } catch {}
+    // La peinture du van que l'hôte a choisie au marché noir
+    const paint = savedPaint();
+    if (paint && store.isHost && store.room?.van !== paint) net.send({ t: 'van', id: paint });
     this.crew = h('div', { class: 'team-col panel t0' });
     this.levels = h('div', { class: 'team-col panel t1' });
     this.center = h('div', { class: 'lobby-center panel' });
@@ -160,6 +165,7 @@ export class LobbyScreen implements Screen {
           'div',
           { class: 'row' },
           h('button', { class: 'btn small ghost', 'data-tip': 'Arbre de talents', onclick: () => (sound.click(), showTalents()) }, icon('sparkle')),
+          h('button', { class: 'btn small ghost', 'data-tip': 'Marché noir : matériel et peintures du van', onclick: () => (sound.click(), showShop()) }, icon('coins')),
           soundButton(),
           h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie (Échap)', onclick: () => quitGame() }, icon('exit')),
         ),

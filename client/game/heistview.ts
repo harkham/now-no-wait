@@ -74,6 +74,7 @@ import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { crewHas, hasTalent, TALENTS, type Skill, type TalentId } from '../../shared/talents';
 import { EVENINGS } from '../../shared/evenings';
+import { GEAR, type GearId } from '../../shared/gear';
 import { TUTO_STAGES } from '../../shared/tutorial';
 import { TutoCoach } from './tutocoach';
 import { cameraSeeRate, guardSeeRate, laserTouches, type World } from '../../shared/world';
@@ -286,10 +287,11 @@ export class HeistView {
     this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
     // Effets allégés : pas d'écran haute densité pour la scène.
     if (prefs.lowFx) this.stage.maxDpr = 1;
-    this.scene = new Scene(this.stage, info.level, VAN_COLOR);
+    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR);
     this.world = this.scene.world;
-    // Le coffre, cible du casse, figure toujours sur le plan.
+    // Le coffre, cible du casse, figure toujours sur le plan ; avec les Repérages (marché noir), caméras et lasers aussi.
     this.scene.discovered.add(this.world.vault.id);
+    if ([...info.players, ...(info.operators ?? [])].some((p) => p.gear?.includes('intel'))) for (const o of info.level.objects) if (o.kind === 'camera' || o.kind === 'laser') this.scene.discovered.add(o.id);
     if (info.role !== 'spectator') this.layers = info.layers?.[store.me] ?? ALL_LAYERS;
     this.scene.layers = this.layers;
     this.stage.onResize = () => {
@@ -1271,7 +1273,7 @@ export class HeistView {
       if (mode === 'pick')
         this.lockEl.append(
           h('div', { class: 'kicker' }, '🔧 Serrure de la porte de service'),
-          h('div', { class: 'dial-dots' }, ...Array.from({ length: LOCK_PINS }, (_, i) => h('span', { class: i < l!.n ? 'on' : '' }))),
+          h('div', { class: 'dial-dots' }, ...Array.from({ length: l!.need ?? LOCK_PINS }, (_, i) => h('span', { class: i < l!.n ? 'on' : '' }))),
           h(
             'div',
             { class: 'muted small' },
@@ -1286,7 +1288,7 @@ export class HeistView {
           h(
             'div',
             { class: 'lock-pins' },
-            ...Array.from({ length: LOCK_PINS }, (_, i) =>
+            ...Array.from({ length: l!.need ?? LOCK_PINS }, (_, i) =>
               h('div', { class: 'lock-pin' + (i < l!.n ? ' set' : i === l!.n ? ' cur' : '') }, ...(i === l!.n ? [h('span', { class: 'lock-zone' }), h('span', { class: 'lock-fill' })] : [])),
             ),
           ),
@@ -1544,6 +1546,13 @@ export class HeistView {
         const n = this.neutralizeMax() - (s.nz ?? 0);
         slots.push({ icon: '🪢', name: 'Neutraliser', key: prefs.label('ghost'), tip: `Dans le dos d’un garde (ou sur un garde assommé), maintenez ${prefs.label('ghost')} ${NEUTRALIZE_TIME} s : il ne se relèvera pas. Cachez son corps !`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
+      // Marché noir : le matériel qui reste (celui qui agit dès le départ a déjà servi, sauf l'avocat)
+      const kit = this.myKit();
+      const keyOf: Partial<Record<GearId, string>> = { smoke: prefs.label('smoke'), decoy: prefs.label('decoy'), emp: prefs.label('emp'), badge: prefs.label('interact') };
+      for (const g of kit) {
+        if (g === 'emp' && this.layers === ALL_LAYERS && this.me.emp > 0) continue;
+        slots.push({ icon: GEAR[g].icon, name: GEAR[g].name, key: keyOf[g], tip: plain(GEAR[g].desc), frac: 1, text: GEAR[g].use === 'start' ? 'Actif' : '×1', state: GEAR[g].use === 'start' ? 'on' : 'ready' });
+      }
       if (this.layers === ALL_LAYERS) slots.push({ icon: '⚡', name: 'Brouilleur', key: prefs.label('emp'), tip: 'Coupe caméras et lasers alentour quelques secondes.', frac: this.me.emp > 0 ? 1 : 0, text: `×${this.me.emp}`, state: this.me.emp > 0 ? 'ready' : 'used' });
     }
     for (const sl of slots)
@@ -1650,6 +1659,8 @@ export class HeistView {
     this.dyn.ko = Object.fromEntries((s.ko ?? []).map((id) => [id, true as const]));
     this.dyn.sleep = s.zz ?? {};
     this.dyn.rush = s.rush ?? [];
+    this.dyn.smokes = s.smk ?? [];
+    this.dyn.bribed = s.brb ?? {};
     // Relève de la garde : annoncée quand elle commence.
     const rush = this.dyn.rush[0];
     if (rush && !this.rushSaid && s.t >= rush[0]) {
@@ -1962,7 +1973,7 @@ export class HeistView {
         break;
       }
       case 'pin': {
-        const n = `${ev.n}/${LOCK_PINS}`;
+        const n = `${ev.n}/${this.snap?.lock?.need ?? LOCK_PINS}`;
         if (ev.r === 'set') sound.key();
         else if (ev.r === 'low') sound.tick();
         else sound.error();
@@ -2003,6 +2014,22 @@ export class HeistView {
         sound.emp();
         this.feed(`⚡ ${this.who(ev.id)} ${isMe ? 'court-circuitez' : 'court-circuite'} ${ev.ch >= 0 ? `le circuit ${['▲', '●', '■'][ev.ch]}` : 'les dispositifs alentour'} : tout est coupé ${TALENTS.short.v.time} s !`, 'good');
         break;
+      case 'gear':
+        if (ev.g === 'smoke') {
+          sound.whoosh();
+          this.feed(`${GEAR.smoke.icon} ${this.who(ev.id)} ${isMe ? 'lancez' : 'lance'} un fumigène`, 'info');
+        } else if (ev.g === 'decoy') {
+          sound.click();
+          this.feed(`${GEAR.decoy.icon} ${this.who(ev.id)} ${isMe ? 'posez' : 'pose'} un leurre sonore : il sonne dans ${GEAR.decoy.v.delay} s`, 'info');
+        } else if (ev.g === 'badge') this.feed(`${GEAR.badge.icon} ${this.who(ev.id)} ${isMe ? 'ouvrez' : 'ouvre'} une porte avec un faux badge`, 'good');
+        break;
+      case 'decoy': {
+        sound.whistle();
+        this.scene.fx.ring(ev.x, ev.y, '#ffb547', WHISTLE_RANGE, 1.2);
+        const n = ev.guards.length;
+        this.feed(`${GEAR.decoy.icon} Le leurre sonne : ${n ? `${n} garde${n > 1 ? 's viennent' : ' vient'} voir` : 'personne n’a entendu'}`, n ? 'good' : 'other');
+        break;
+      }
       case 'sleep':
         sound.whoosh();
         this.feed(`💤 ${this.who(ev.id)} ${isMe ? 'endormez' : 'endort'} un garde : il ne voit plus rien pendant ${TALENTS.sleep.v.time} s`, 'good');
@@ -2144,9 +2171,18 @@ export class HeistView {
       }
       net.send({ t: 'whistle' });
     }
-    else if (prefs.is(code, 'emp')) {
+    else if (prefs.is(code, 'smoke') || prefs.is(code, 'decoy')) {
+      // Marché noir : fumigène, leurre sonore
+      const g = prefs.is(code, 'smoke') ? 'smoke' : 'decoy';
       if (me.st !== 0 || this.t < 0 || this.ended) return;
-      if (me.emp > 0) net.send({ t: 'emp' });
+      if (this.myKit().includes(g)) net.send({ t: 'gear', id: g });
+      else {
+        toast(`Pas de ${GEAR[g].name.toLowerCase()} : il s’achète au marché noir`, 'warn');
+        sound.error();
+      }
+    } else if (prefs.is(code, 'emp')) {
+      if (me.st !== 0 || this.t < 0 || this.ended) return;
+      if (me.emp > 0 || this.myKit().includes('emp')) net.send({ t: 'emp' });
       else {
         toast(this.layers === ALL_LAYERS ? 'Brouilleur déjà utilisé' : 'Pas de brouilleur : vos opérateurs ont leurs pouvoirs', 'warn');
         sound.error();
@@ -2163,6 +2199,11 @@ export class HeistView {
       return;
     }
     net.send({ t: 'skill', skill });
+  }
+
+  /** Matériel du marché noir qui me reste pour ce casse. */
+  private myKit(): GearId[] {
+    return this.snap?.kit?.[store.me] ?? [];
   }
 
   /** Le joueur local tel que le casse le connaît (poste, niveau à ce poste), sur le terrain ou au van. */
@@ -2268,6 +2309,13 @@ export class HeistView {
       if (this.isRobberInfo()) {
         sound.beep(true);
         this.banner('GO !', '', '#ffcc4d', 900);
+      }
+      // Marché noir : ce qui agit dès le départ, et qui l'a apporté.
+      for (const g of ['passkey', 'intel', 'bribe'] as const) {
+        const by = [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.gear?.includes(g));
+        if (!by) continue;
+        const what = { passkey: 'la porte de service a une goupille de moins', intel: 'caméras et lasers notés sur le plan', bribe: `un garde regarde ailleurs ${GEAR.bribe.v.time} s` }[g];
+        this.feed(`${GEAR[g].icon} ${GEAR[g].name} (${this.who(by.id)}) : ${what}`, 'good');
       }
       // La soirée du casse, annoncée au départ.
       if (this.info.evening) {
@@ -2525,6 +2573,8 @@ export class HeistView {
       const restricted = Math.hypot(v.x + 1 - me.x, v.y + 1 - me.y) < RESTRICTED_RANGE;
       const shady = disg && (!!me.carry || (!!this.hold && !w.guards.some((g) => g.o.id === this.hold)) || restricted);
       let seenShady = false;
+      // Fumigène (marché noir) : ni les gardes ni les caméras ne voient qui est dedans.
+      const smoked = this.dyn.smokes.some((sm) => t >= sm.t0 && t < sm.t1 && Math.hypot(sm.x - me.x, sm.y - me.y) < sm.r);
       for (const g of w.guards) {
         if (this.dyn.ko[g.o.id] || (this.dyn.sleep[g.o.id] ?? 0) > t) continue;
         const p = w.guardPose(g, t, this.dyn);
@@ -2532,7 +2582,7 @@ export class HeistView {
           this.caught(g.o.id);
           return;
         }
-        if (ghost) continue;
+        if (ghost || smoked || (this.dyn.bribed[g.o.id] ?? 0) > t) continue;
         const r = guardSeeRate(p, me.x, me.y, block, feel);
         if (r > 0) {
           if (disg) {
@@ -2556,7 +2606,7 @@ export class HeistView {
       }
       for (const c of w.cams) {
         const s = w.camState(c, t, this.dyn);
-        if (!s.on || ghost) continue;
+        if (!s.on || ghost || smoked) continue;
         const r = cameraSeeRate(c, s.a, me.x, me.y, block);
         if (r > 0 && disg) {
           if (restricted) {
@@ -2726,15 +2776,16 @@ export class HeistView {
     for (const d of w.lockdoors) {
       if (this.dyn.unlocked[d.id]) continue;
       const has = s.keys.includes(d.color);
-      const pick = !has && this.talent('lockpick');
+      const fake = !has && this.myKit().includes('badge');
+      const pick = !has && !fake && this.talent('lockpick');
       cands.push({
         id: d.id,
         x: d.x + 0.5,
         y: d.y + 0.5,
         r: INTERACT_RANGE + 0.3,
-        label: has ? 'Déverrouiller la porte' : pick ? 'Crocheter la porte' : `Il faut le badge ${KEY_COLORS[d.color].name}`,
+        label: has ? 'Déverrouiller la porte' : fake ? `${GEAR.badge.icon} Ouvrir avec le faux badge` : pick ? 'Crocheter la porte' : `Il faut le badge ${KEY_COLORS[d.color].name}`,
         hold: pick,
-        deny: !has && !pick,
+        deny: !has && !fake && !pick,
       });
     }
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
@@ -2865,6 +2916,7 @@ export class HeistView {
           : undefined,
       foresight: tactical && this.talent('foresight') ? TALENTS.foresight.v.time : undefined,
       rain: this.info.evening === 'rain',
+      decoys: s?.dco,
       // Panne de courant : le bâtiment reste dans le noir jusqu'au groupe électrogène.
       dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time,
     });

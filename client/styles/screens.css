@@ -152,7 +152,7 @@
 
 .home-modes {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -1856,6 +1856,11 @@
   line-height: 1;
   letter-spacing: 0.02em;
   color: var(--gold);
+}
+
+/* Mise perdue : la manche coûte */
+.r-total.neg {
+  color: #ff8a95;
 }
 
 .r-lines {
@@ -4642,4 +4647,76 @@ input[type='range'] {
   height: 10px;
   border-radius: 50%;
   margin-right: 6px;
+}
+
+/* ── Marché noir : matériel et peintures du van ── */
+.shop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.shop-item {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-item.owned {
+  border-color: rgba(61, 220, 151, 0.5);
+}
+
+.shop-item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.shop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-head .mono {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+.shop-icon {
+  font-size: 22px;
+}
+
+.paint-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.paint {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.paint.on {
+  border-color: var(--gold);
+}
+
+.paint-chip {
+  width: 100%;
+  height: 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }

@@ -1,6 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
 import type { EveningId } from './evenings';
+import type { GearId } from './gear';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill, TalentId } from './talents';
@@ -66,6 +67,8 @@ export interface CatalogEntry {
   n?: number;
   /** spécialistes exigés */
   req?: Requirement;
+  /** gros coup : mise de chaque cambrioleur */
+  stake?: number;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
   /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
@@ -89,6 +92,8 @@ export interface RoomState {
   score: number;
   /** nom de l'équipe, choisi par l'hôte (vide : « L'équipe ») */
   crew: string;
+  /** peinture du van de l'équipe (shared/cosmetics.ts) */
+  van: string;
   plan: PlanPub;
   catalog: CatalogEntry[];
   history: RoundResult[];
@@ -102,6 +107,8 @@ export interface HeistPlayerInfo {
   post?: Post;
   /** niveau du joueur à son poste (talents actifs) */
   lvl?: number;
+  /** matériel du marché noir qu'il emporte (un de chaque) */
+  gear?: GearId[];
 }
 
 export interface HeistInfo {
@@ -144,6 +151,8 @@ export interface HeistInfo {
   torch?: boolean;
   /** soirée de ce casse (pluie, panne de courant, garde zélé) */
   evening?: EveningId;
+  /** couleur du van de l'équipe */
+  van?: string;
 }
 
 /** Tableau : un tracé sur le plan (coordonnées en cases, à plat : x0, y0, x1, y1…). */
@@ -250,6 +259,11 @@ export interface HeistSnap {
   zz?: Record<string, number>;
   /** relève de la garde : fenêtres où les rondes accélèrent */
   rush?: [number, number][];
+  /** fumigènes, gardes soudoyés, matériel qui reste à chacun, leurres posés (marché noir) */
+  smk?: Dyn['smokes'];
+  brb?: Record<string, number>;
+  kit?: Record<string, GearId[]>;
+  dco?: { x: number; y: number; at: number }[];
   /** talents à usage unique déjà utilisés dans ce casse */
   once?: TalentId[];
   /** porte de service verrouillée */
@@ -258,7 +272,7 @@ export interface HeistSnap {
    * serrure de la porte de service, tant qu'elle est fermée : goupilles calées, hauteur et bas de la zone de calage
    * de la goupille en cours (0 à 1), Technicien en train de la soulever, ronde (0 : aucune, 1 : en approche, 2 : elle passe)
    */
-  lock?: { n: number; h: number; z: number; on: boolean; pat: 0 | 1 | 2 };
+  lock?: { n: number; h: number; z: number; on: boolean; pat: 0 | 1 | 2; need: number };
   /** contrats des opérateurs : [fait, objectif] */
   ct?: Partial<Record<ContractPost, [number, number]>>;
   /** entraînement en scène */
@@ -306,6 +320,9 @@ export type HeistEvent =
   | { k: 'blackout'; id: string; until: number }
   | { k: 'short'; id: string; ch: number; until: number }
   | { k: 'sleep'; id: string; guard: string; until: number }
+  /** matériel du marché noir : utilisé (là où est le joueur), le leurre qui sonne, l'effet du départ */
+  | { k: 'gear'; id: string; g: GearId; x: number; y: number }
+  | { k: 'decoy'; id: string; x: number; y: number; guards: string[] }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string }
   /** entraînement en scène : réplique d'un complice joué par le serveur */
@@ -370,6 +387,8 @@ export interface HeistResult {
   contracts?: ContractPost[];
   /** complices encore dans le bâtiment quand le van démarre */
   left?: number;
+  /** arrestations prises en charge par le Bon avocat (sans frais) */
+  lawyered?: number;
   arrests: number;
   stats: Record<string, PlayerStats>;
   replay: Replay;
@@ -408,6 +427,8 @@ export type C2S =
   | { t: 'name'; name: string }
   /** l'hôte nomme l'équipe */
   | { t: 'crew'; name: string }
+  /** l'hôte choisit la peinture du van (parmi les siennes) */
+  | { t: 'van'; id: string }
   | { t: 'look'; look: number }
   | { t: 'color'; color: number }
   | { t: 'post'; post: Post }
@@ -431,6 +452,8 @@ export type C2S =
   /** talents à usage unique, depuis le van : court-circuit (un dispositif et tout son circuit), somnifère (un garde) */
   | { t: 'short'; target: string }
   | { t: 'sleep'; target: string }
+  /** matériel du marché noir à déclencher (fumigène, leurre sonore) */
+  | { t: 'gear'; id: GearId }
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }

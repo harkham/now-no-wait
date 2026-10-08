@@ -27,6 +27,7 @@ import {
   WEDGE_TIME,
   ESCAPE_TIME,
   EMP_DURATION,
+  GUARD_TOUCH,
   FREE_TIME,
   GRID_H,
   GRID_W,
@@ -73,6 +74,7 @@ import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COO
 import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, SceneCall, Stroke } from '../shared/protocol';
 import { hasTalent, TALENTS, type Skill, type TalentId } from '../shared/talents';
 import { EVENINGS, type EveningId } from '../shared/evenings';
+import { GEAR, type GearId } from '../shared/gear';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
@@ -145,6 +147,8 @@ export interface HeistOpts {
   torch?: boolean;
   /** soirée de ce casse (shared/evenings.ts) */
   evening?: EveningId;
+  /** couleur du van de l'équipe */
+  van?: string;
   /** soirée « Relève de la garde » : elle arrive à cet instant du casse (s) */
   rushAt?: number;
   send: (ids: string[], msg: S2C) => void;
@@ -213,6 +217,13 @@ export class HeistInstance {
   lock = { n: 0, h: 0, z: pinZone() };
   /** ronde dans la rue : phase (1 : en approche, 2 : elle passe), prochain passage, fin de la phase, Technicien déjà vu à ce passage */
   patrol = { ph: 0 as 0 | 1 | 2, next: 0, until: 0, seen: false };
+  /** marché noir : le matériel que chacun a encore, ce qu'il a utilisé, les leurres posés, les arrestations sans frais */
+  private kit = new Map<string, Set<GearId>>();
+  private gearSpent = new Map<string, GearId[]>();
+  private decoys: { x: number; y: number; at: number; by: string }[] = [];
+  private lawyered = 0;
+  /** goupilles de la porte de service (une de moins avec le Passe-partout) */
+  lockPins = LOCK_PINS;
   /** caméras détruites depuis la console, lasers coupés pour de bon à la pince */
   camKilled = 0;
   laserCut = 0;
@@ -236,6 +247,7 @@ export class HeistInstance {
   private boardOn: boolean;
   private torch: boolean;
   private evening?: EveningId;
+  private van?: string;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
   private strokeN = 0;
@@ -298,6 +310,7 @@ export class HeistInstance {
     this.boardOn = !!o.board;
     this.torch = !!o.torch;
     this.evening = o.evening;
+    this.van = o.van;
     // Panne de courant : les caméras sont coupées le temps que le groupe électrogène démarre.
     if (o.evening === 'blackout') for (const c of this.world.cams) this.powers[c.o.id] = EVENINGS.blackout.v.time;
     if (o.rushAt !== undefined) this.dyn.rush = [[o.rushAt, o.rushAt + EVENINGS.shift.v.time]];
@@ -320,6 +333,54 @@ export class HeistInstance {
       if (this.todo.has('key')) this.keyGuard = keyGuardOf(this.world.guards.map((g) => g.o));
       this.dyn.sealed = this.todo.has('service');
     }
+    // Marché noir : ce que chacun emporte, et ce qui agit dès le départ (pour toute l'équipe : un seul exemplaire sert).
+    for (const info of [...o.players, ...(o.operators ?? [])]) if (info.gear?.length) this.kit.set(info.id, new Set(info.gear));
+    if (this.todo.has('service') && this.spendAny('passkey')) this.lockPins = Math.max(1, LOCK_PINS - GEAR.passkey.v.pins);
+    this.spendAny('intel');
+    const bribed = this.world.guards.filter((g) => g.o.id !== this.keyGuard);
+    if (bribed.length && this.spendAny('bribe')) this.dyn.bribed[bribed[Math.floor(Math.random() * bribed.length)].o.id] = GEAR.bribe.v.time;
+  }
+
+  /** Matériel emporté par ce joueur, encore disponible. */
+  private hasGear(id: string, g: GearId): boolean {
+    return !!this.kit.get(id)?.has(g);
+  }
+
+  /** Ce joueur utilise cet objet : il quitte son sac à la fin du casse. */
+  private spend(id: string, g: GearId) {
+    this.kit.get(id)?.delete(g);
+    (this.gearSpent.get(id) ?? this.gearSpent.set(id, []).get(id)!).push(g);
+  }
+
+  /** Objet qui sert à toute l'équipe : celui du premier qui l'a emporté ; faux s'il n'y en a pas. */
+  private spendAny(g: GearId): boolean {
+    for (const [id, k] of this.kit)
+      if (k.has(g)) {
+        this.spend(id, g);
+        return true;
+      }
+    return false;
+  }
+
+  /** Matériel que ce joueur a utilisé pendant le casse. */
+  gearUsed(id: string): GearId[] {
+    return this.gearSpent.get(id) ?? [];
+  }
+
+  /** Ce point est-il dans un fumigène ? */
+  private inSmoke(x: number, y: number, t = this.t): boolean {
+    return this.dyn.smokes.some((s) => t >= s.t0 && t < s.t1 && Math.hypot(s.x - x, s.y - y) < s.r);
+  }
+
+  /** Fumigène ou leurre sonore, déclenché par un joueur dans le bâtiment ou sur le trottoir. */
+  onGear(id: string, g: GearId) {
+    const p = this.players.get(id);
+    if (!p || !this.running() || p.st !== 0 || (g !== 'smoke' && g !== 'decoy') || !this.hasGear(id, g)) return;
+    const t = this.t;
+    this.spend(id, g);
+    if (g === 'smoke') this.dyn.smokes.push({ x: p.x, y: p.y, r: GEAR.smoke.v.radius, t0: t, t1: t + GEAR.smoke.v.time });
+    else this.decoys.push({ x: p.x, y: p.y, at: t + GEAR.decoy.v.delay, by: id });
+    this.emit({ k: 'gear', id, g, x: p.x, y: p.y });
   }
 
   get t(): number {
@@ -423,6 +484,7 @@ export class HeistInstance {
       board: this.boardOn ? this.board : undefined,
       torch: this.torch || undefined,
       evening: this.evening,
+      van: this.van,
     };
   }
 
@@ -698,10 +760,10 @@ export class HeistInstance {
     this.lock.h = 0;
     this.lock.z = pinZone();
     this.emit({ k: 'pin', id: p.info.id, r, n: this.lock.n });
-    if (this.lock.n >= LOCK_PINS) {
+    if (this.lock.n >= this.lockPins) {
       p.act = null;
       this.clearStage('service', p.info.id);
-    } else if (p.act) p.act.p = this.lock.n / LOCK_PINS;
+    } else if (p.act) p.act.p = this.lock.n / this.lockPins;
   }
 
   private clearStage(st: StageKey, by: string) {
@@ -816,8 +878,13 @@ export class HeistInstance {
     if (door) {
       if (this.dyn.unlocked[door.id]) return;
       if (!this.keys.has(door.color)) {
-        // Crochetage (Technicien) : sans badge, la porte s'ouvre lentement.
-        if (this.talent(p, 'lockpick')) p.act = { target, p: 0 };
+        // Faux badge (marché noir) : la porte s'ouvre tout de suite. Sinon, Crochetage (Technicien) : lentement.
+        if (this.hasGear(id, 'badge')) {
+          this.spend(id, 'badge');
+          this.dyn.unlocked[door.id] = true;
+          this.emit({ k: 'unlock', id, door: door.id });
+          this.emit({ k: 'gear', id, g: 'badge', x: p.x, y: p.y });
+        } else if (this.talent(p, 'lockpick')) p.act = { target, p: 0 };
         else this.deny(p, 'Il vous faut le badge de cette couleur');
         return;
       }
@@ -903,7 +970,7 @@ export class HeistInstance {
       if (!this.todo.has('service')) return;
       if (p.info.post !== STAGE_OWNER.service) return this.deny(p, 'Seul le Technicien peut crocheter la porte de service');
       // Une goupille à la fois : elle monte tant que [E] est maintenu, et se juge quand on relâche.
-      p.act = { target, p: this.lock.n / LOCK_PINS };
+      p.act = { target, p: this.lock.n / this.lockPins };
       this.lock.h = 0;
       if (!this.patrol.next) this.patrol.next = t + PATROL_FIRST;
       return;
@@ -952,17 +1019,25 @@ export class HeistInstance {
     if (!p || !this.running() || p.st !== 0) return;
     if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur a un sifflet');
     if (this.whistled >= this.whistleMax(p)) return this.deny(p, 'Plus de sifflet pour ce casse');
+    const guards = this.lureGuards(p.x, p.y);
+    // Entraînement : le sifflet ne s'épuise pas, pour réessayer si personne n'a entendu.
+    if (this.tuto < 0) this.whistled++;
+    this.emit({ k: 'whistle', id, x: p.x, y: p.y, guards });
+  }
+
+  /** Un bruit en (x, y) (sifflet, leurre sonore) : les gardes à portée de marche viennent voir, puis retournent à leur ronde. */
+  private lureGuards(x: number, y: number): string[] {
     const t = this.t;
     const guards: string[] = [];
     for (const g of this.world.guards) {
       const gid = g.o.id;
       if (this.dyn.ko[gid] || this.baratins[gid] || this.asleep(gid, t)) continue;
       const q = this.world.guardPose(g, t, this.dyn);
-      const go = walkPath(this.world.walk, q.x, q.y, p.x, p.y);
+      const go = walkPath(this.world.walk, q.x, q.y, x, y);
       if (!go || pathLength(go) > WHISTLE_RANGE) continue;
       // Déjà attiré : il retournera au point de sa ronde qu'il avait quitté.
       const [hx, hy] = this.lureHome(gid) ?? [q.x, q.y];
-      const back = walkPath(this.world.walk, p.x, p.y, hx, hy);
+      const back = walkPath(this.world.walk, x, y, hx, hy);
       if (!back) continue;
       this.cutLures(gid, t);
       const v = guardSpeed(g.o);
@@ -970,15 +1045,16 @@ export class HeistInstance {
       (this.dyn.lures[gid] ??= []).push([t, t1, ...go], [t1, t1 + pathLength(back) / v, ...back]);
       guards.push(gid);
     }
-    // Entraînement : le sifflet ne s'épuise pas, pour réessayer si personne n'a entendu.
-    if (this.tuto < 0) this.whistled++;
-    this.emit({ k: 'whistle', id, x: p.x, y: p.y, guards });
+    return guards;
   }
 
   onEmp(id: string) {
     const p = this.players.get(id);
-    if (!p || !this.running() || p.st !== 0 || p.emp <= 0) return;
-    p.emp--;
+    if (!p || !this.running() || p.st !== 0) return;
+    // Sans brouilleur de base (en équipe), celui du marché noir.
+    if (p.emp > 0) p.emp--;
+    else if (this.hasGear(id, 'emp')) this.spend(id, 'emp');
+    else return;
     p.stats.emps++;
     const t = this.t;
     this.dyn.emps.push({ x: p.x, y: p.y, t0: t, t1: t + EMP_DURATION });
@@ -1101,6 +1177,11 @@ export class HeistInstance {
     if (t < p.immuneUntil) return;
     const kind = this.level.objects.find((o) => o.id === by)?.kind;
     if (this.dyn.ko[by] || this.asleep(by, t)) return;
+    // Soudoyé, ou dans un fumigène, on n'est pas vu (un laser, si)… mais un garde qu'on bouscule vous attrape quand même.
+    const g = kind === 'guard' ? this.world.guards.find((g) => g.o.id === by) : undefined;
+    const q = g && this.world.guardPose(g, t, this.dyn);
+    const touch = !!q && Math.hypot(q.x - p.x, q.y - p.y) < GUARD_TOUCH + 0.6;
+    if (!touch && ((this.dyn.bribed[by] ?? 0) > t || ((kind === 'guard' || kind === 'camera') && this.inSmoke(p.x, p.y, t)))) return;
     // Déguisé, on ne se fait prendre que par un laser… ou par un garde ou une caméra près du coffre (marge pour le décalage réseau).
     const v = this.world.vault;
     const restricted = (kind === 'guard' || kind === 'camera') && Math.hypot(v.x + 1 - p.x, v.y + 1 - p.y) < RESTRICTED_RANGE + 1;
@@ -1115,6 +1196,12 @@ export class HeistInstance {
     p.arrestedAt = t;
     // Entraînement : on repart vite, d'un point de reprise proche (voir la scène).
     p.rt = t + (this.scene ? SCENE_RESPAWN : RESPAWN_TIME);
+    // Bon avocat (marché noir) : pas de frais pour cette arrestation, et l'on repart plus vite.
+    if (this.hasGear(id, 'lawyer')) {
+      this.spend(id, 'lawyer');
+      this.lawyered++;
+      p.rt = Math.min(p.rt, t + RESPAWN_TIME * GEAR.lawyer.v.respawn);
+    }
     p.act = null;
     p.job = null;
     p.m = 0;
@@ -1371,6 +1458,9 @@ export class HeistInstance {
         p.job = null;
         this.clearStage('alarm', p.info.id);
       }
+      // Leurres sonores : ils sonnent à leur heure
+      for (const d of this.decoys.filter((d) => t >= d.at)) this.emit({ k: 'decoy', id: d.by, x: d.x, y: d.y, guards: this.lureGuards(d.x, d.y) });
+      this.decoys = this.decoys.filter((d) => t < d.at);
       this.endBaratins(t);
       this.endGrips(t);
       this.spotBodies(t, dt);
@@ -1487,7 +1577,7 @@ export class HeistInstance {
     const bodies = this.items.filter((i) => i.k === 'body');
     if (!bodies.length) return;
     // Portes ouvertes par un passage proche (comme à l'écran) : fermées, elles cachent les corps.
-    const guards = this.world.guards.filter((g) => !this.dyn.ko[g.o.id] && !this.asleep(g.o.id, t)).map((g) => ({ id: g.o.id, pose: this.world.guardPose(g, t, this.dyn) }));
+    const guards = this.world.guards.filter((g) => !this.dyn.ko[g.o.id] && !this.asleep(g.o.id, t) && !((this.dyn.bribed[g.o.id] ?? 0) > t)).map((g) => ({ id: g.o.id, pose: this.world.guardPose(g, t, this.dyn) }));
     const near = (x: number, y: number) => [...this.players.values(), ...guards.map((g) => g.pose)].some((q) => Math.abs(q.x - x) < 1.15 && Math.abs(q.y - y) < 1.15);
     const block = this.world.updateBlock(this.world.doors.map((d) => (!d.lock || !!this.dyn.unlocked[d.lock.id]) && near(d.x + 0.5, d.y + 0.5)));
     for (const g of guards) {
@@ -1641,10 +1731,14 @@ export class HeistInstance {
       jam: this.jams,
       zz: Object.keys(this.dyn.sleep).length ? this.dyn.sleep : undefined,
       rush: this.dyn.rush.length ? this.dyn.rush : undefined,
+      smk: this.dyn.smokes.length ? this.dyn.smokes : undefined,
+      brb: Object.keys(this.dyn.bribed).length ? this.dyn.bribed : undefined,
+      kit: this.kit.size ? Object.fromEntries([...this.kit].map(([id, k]) => [id, [...k]])) : undefined,
+      dco: this.decoys.length ? this.decoys.map((d) => ({ x: d.x, y: d.y, at: d.at })) : undefined,
       once: this.once.size ? [...this.once] : undefined,
       sealed: this.dyn.sealed,
       lock: this.todo.has('service')
-        ? { n: this.lock.n, h: Math.round(this.lock.h * 1000) / 1000, z: Math.round(this.lock.z * 1000) / 1000, on: !!this.picker(), pat: this.patrol.ph }
+        ? { n: this.lock.n, h: Math.round(this.lock.h * 1000) / 1000, z: Math.round(this.lock.z * 1000) / 1000, on: !!this.picker(), pat: this.patrol.ph, need: this.lockPins }
         : undefined,
       ct: Object.fromEntries(Object.entries(this.contracts).map(([c, need]) => [c, [Math.min(need, this.ctCount(c as ContractPost)), need]])),
       sc: this.scene?.snap(),
@@ -1668,6 +1762,7 @@ export class HeistInstance {
       police: this.police,
       contracts: [...this.contractsDone],
       left: this.left,
+      lawyered: this.lawyered || undefined,
       arrests: Object.values(stats).reduce((a, s) => a + s.arrests, 0),
       stats,
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },

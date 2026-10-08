@@ -11,6 +11,7 @@ import { store } from '../store';
 import { clear, h } from '../ui/dom';
 import { icon, soundButton } from '../ui/common';
 import { talentsBetween, xpBar, xpLabel } from '../ui/talents';
+import { showShop } from '../ui/shop';
 import { levelList } from './lobby';
 
 export interface Award {
@@ -157,7 +158,7 @@ export class ResultsScreen implements Screen {
     const hst = r.heist;
     const card = h('div', { class: 'r-card panel' + (hst.success ? ' win' : '') });
     card.append(
-      h('div', { class: 'r-total', dataset: { v: String(r.total) } }, fmtMoney(0)),
+      h('div', { class: 'r-total' + (r.total < 0 ? ' neg' : ''), dataset: { v: String(r.total) } }, fmtMoney(0)),
       h(
         'div',
         { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
@@ -295,6 +296,7 @@ export class ResultsScreen implements Screen {
         icon('check'),
         me?.ready ? `Prêt (${readyN}/${online.length})` : 'Je suis prêt',
       ),
+      h('button', { class: 'btn big', onclick: () => (sound.click(), showShop()) }, icon('coins'), 'Marché noir'),
       h('button', { class: 'btn big ghost', onclick: () => quitGame() }, icon('exit'), 'Quitter'),
     );
   }

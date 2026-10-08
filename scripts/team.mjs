@@ -80,9 +80,10 @@ await runner.evaluate(() => window.__ct.net.send({ t: 'switch' }));
 await op.evaluate(() => window.__ct.net.send({ t: 'mark', x: 15.5, y: 12.5, k: 'stop' }));
 await op.keyboard.press('KeyT');
 await sleep(1200);
-for (const [i, p] of pages.entries()) await p.screenshot({ path: `${OUT}/team-casse-${i}.png` });
+// Le fil s'efface au bout de quelques secondes : on le lit avant les captures (lentes à 4 navigateurs).
 const got = await runner.evaluate(() => [...document.querySelectorAll('.feed-item, .hud-feed > *')].map((e) => e.textContent).join(' | '));
 if (!/Stop/.test(got)) await fail('l’ordre « Stop » n’est pas arrivé au Coureur');
+for (const [i, p] of pages.entries()) await p.screenshot({ path: `${OUT}/team-casse-${i}.png` });
 // Fin du chrono, résultats, puis bilan
 for (let i = 0; i < 60 && !(await host.evaluate(() => !!document.querySelector('.screen.results'))); i++) await sleep(1000);
 if (!(await host.evaluate(() => !!document.querySelector('.screen.results')))) await fail('pas d’écran de résultats');

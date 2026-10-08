@@ -11,6 +11,7 @@ import { crewXp, devLevelUp, emptyTalents, levelOf, levels, MAX_TALENT, missing,
 import { TUTO_STAGES } from '../shared/tutorial';
 import { deleteProgress, getProgress, resetProgressCache, setProgress } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
+import { STAKES } from '../shared/scoring';
 
 process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-progress-'));
 resetProgressCache();
@@ -121,6 +122,11 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Il faut un Coureur')));
   const c = room.join('s-lock-c', 'Chloé', 0, new FakeWS() as never) as SPlayer;
   assert.equal(c.post, 'runner');
+  // Gros coup : chacun doit avoir la mise
+  room.handle(a, { t: 'start' });
+  assert.equal(room.phase, 'lobby', 'pas de quoi miser');
+  assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Mise de') && m.msg.includes('Chloé')));
+  for (const p of [a, b, c]) p.progress.money = STAKES.forteresse;
   room.handle(a, { t: 'start' });
   assert.equal(room.phase, 'heist');
   // Toutes les dégaines disponibles sans casse réussi
@@ -157,7 +163,7 @@ test('fin de manche : chacun empoche le butin et l’XP de son poste, et c’est
     assert.equal(a.progress.xp.runner, XP.win);
     // Relu depuis le disque
     resetProgressCache();
-    assert.deepEqual(getProgress('s-win-b'), { money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } });
+    assert.deepEqual(getProgress('s-win-b'), { ...emptyProgress(), money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } });
   } finally {
     Date.now = realNow;
   }
@@ -173,7 +179,7 @@ test('ancienne progression : on garde les casses réussis, et le niveau des tale
       JSON.stringify({ vieux: { cleared: 3, wins: 5 }, casse: { wins: 'x' }, achats: { money: 10, wins: 2, talents: { runner: 2, guard: 5, hacker: 0 } } }),
     );
     resetProgressCache();
-    assert.deepEqual(getProgress('vieux'), { money: 0, wins: 5, xp: emptyTalents() });
+    assert.deepEqual(getProgress('vieux'), { ...emptyProgress(), wins: 5 });
     assert.deepEqual(getProgress('achats').xp, { runner: TALENT_XP[1], guard: TALENT_XP[4], hacker: 0, tech: 0 });
     assert.deepEqual(levels(getProgress('achats').xp), { runner: 2, guard: 5, hacker: 0, tech: 0 });
     assert.deepEqual(getProgress('casse'), emptyProgress());
@@ -225,8 +231,8 @@ test('réinitialisation : la progression du profil est effacée, celle des autre
   process.env.CT_DATA = dir;
   try {
     resetProgressCache();
-    setProgress('moi', { money: 5, wins: 2, xp: { ...emptyTalents(), guard: 300 } });
-    setProgress('autre', { money: 7, wins: 1, xp: emptyTalents() });
+    setProgress('moi', { ...emptyProgress(), money: 5, wins: 2, xp: { ...emptyTalents(), guard: 300 } });
+    setProgress('autre', { ...emptyProgress(), money: 7, wins: 1 });
     deleteProgress('moi');
     resetProgressCache();
     assert.deepEqual(getProgress('moi'), emptyProgress());

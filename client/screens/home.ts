@@ -16,6 +16,7 @@ import { store } from '../store';
 import { h, modal, svg, toast } from '../ui/dom';
 import { icon, optionsButton, showWiki } from '../ui/common';
 import { showTalents } from '../ui/talents';
+import { showShop } from '../ui/shop';
 
 const L = (x: number, y: number): [number, number] => [BX0 + x, BY0 + y];
 
@@ -39,6 +40,11 @@ const ART = {
       '<rect x="86" y="34" width="10" height="10" rx="1.5" stroke="#ffcc4d" stroke-width="1.8"/><circle cx="91" cy="39" r="2" stroke="#ffcc4d" stroke-width="1.4"/>' +
       '<path d="M18 30h22" stroke="#ffcc4d" stroke-width="2.4" stroke-dasharray="3 3"/><circle cx="40" cy="30" r="3" fill="#ffcc4d"/>',
   ),
+  // Une mallette de billets
+  shop: art(
+    '<rect x="34" y="14" width="52" height="30" rx="4" stroke="#ffcc4d" stroke-width="2.4"/><path d="M50 14v-5h20v5" stroke="#ffcc4d" stroke-width="2"/>' +
+      '<rect x="44" y="22" width="32" height="14" rx="2" fill="#3ddc97" fill-opacity=".85"/><circle cx="60" cy="29" r="4" stroke="#0b1426" stroke-width="1.6"/>',
+  ),
   // Une barre par poste, à la couleur du rôle, qui monte vers l'étincelle.
   talents: art(
     POSTS.map((post, i) => `<rect x="${22 + i * 20}" y="${40 - (i + 1) * 7}" width="12" height="${(i + 1) * 7}" rx="2" fill="${POST_INFO[post].color}" fill-opacity=".85"/>`).join('') +
@@ -48,6 +54,7 @@ const ART = {
 };
 
 const TALENTS_SUB = 'Vos postes montent avec l’XP';
+const SHOP_SUB = 'Matériel et peintures du van';
 
 // Tuile d'accès aux modes secondaires (atelier, talents).
 function modeTile(ic: Parameters<typeof icon>[0], pic: string, title: string, sub: string, onclick: () => void): HTMLElement {
@@ -183,6 +190,11 @@ export class HomeScreen implements Screen {
       sound.click();
       showTalents();
     });
+    const shopTile = modeTile('coins', ART.shop, 'Marché noir', SHOP_SUB, () => {
+      if (!store.dev) return soon();
+      sound.click();
+      showShop();
+    });
     this.el = h(
       'div',
       { class: 'screen home' },
@@ -225,6 +237,7 @@ export class HomeScreen implements Screen {
           { class: 'home-modes' },
           modeTile('wall', ART.atelier, 'Atelier de plans', 'Créer et tester vos bâtiments', atelier),
           talentsTile,
+          shopTile,
         ),
         h(
           'div',
@@ -243,6 +256,8 @@ export class HomeScreen implements Screen {
       createBtn.replaceChildren(...(open ? [icon('plus'), label] : [icon('lock'), label, h('span', { class: 'soon-tag' }, 'Bientôt disponible')]));
       talentsTile.classList.toggle('soon', !open);
       talentsTile.querySelector('.mode-sub')!.textContent = open ? TALENTS_SUB : 'Bientôt disponible';
+      shopTile.classList.toggle('soon', !open);
+      shopTile.querySelector('.mode-sub')!.textContent = open ? SHOP_SUB : 'Bientôt disponible';
     };
     renderLocks();
 

@@ -126,6 +126,8 @@ export interface SceneState {
   rain?: boolean;
   /** panne de courant : plus de plafonniers dans le bâtiment */
   dark?: boolean;
+  /** leurres sonores posés (marché noir), qui sonneront à l'heure `at` */
+  decoys?: { x: number; y: number; at: number }[];
 }
 
 const TAU = Math.PI * 2;
@@ -572,6 +574,7 @@ export class Scene {
 
     // 4. Au-dessus : IEM, repères, cambrioleurs, particules ; de près, ce qui sort du cadre
     this.drawOverlay(ctx, st, guards);
+    if (!st.tactical) this.drawGear(ctx, st);
     if (st.edge && !st.tactical) this.drawEdgeMarkers(ctx, st);
 
     // 5. Post-traitement (écran) ; la pluie, vue de dehors
@@ -637,6 +640,38 @@ export class Scene {
       if (v.torch !== undefined) drawTorchBeam(l, v.x, v.y, v.torch, VISION_NEAR, now, i, !prefs.lowFx);
     });
     l.restore();
+  }
+
+  /** Marché noir : les nuages des fumigènes, et les leurres sonores posés qui clignotent avant de sonner. */
+  private drawGear(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const t = st.t;
+    this.stage.world(ctx);
+    st.dyn.smokes.forEach((s, i) => {
+      if (t < s.t0 || t >= s.t1) return;
+      const life = (t - s.t0) / (s.t1 - s.t0);
+      const a = Math.min(1, (t - s.t0) * 3) * (life > 0.8 ? (1 - life) / 0.2 : 1);
+      for (let k = 0; k < 9; k++) {
+        const ang = k * 0.7 + i + t * 0.15 * (k % 2 ? 1 : -1);
+        const d = (k / 9) * s.r * 0.75;
+        const x = s.x + Math.cos(ang) * d,
+          y = s.y + Math.sin(ang) * d;
+        const r = s.r * (0.45 + 0.15 * Math.sin(t * 0.8 + k));
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(190, 196, 206, ${0.5 * a})`);
+        g.addColorStop(1, 'rgba(190, 196, 206, 0)');
+        ctx.fillStyle = g;
+        circle(ctx, x, y, r);
+        ctx.fill();
+      }
+    });
+    for (const d of st.decoys ?? []) {
+      const on = Math.floor(t * 4) % 2 === 0;
+      ctx.fillStyle = '#2a2d36';
+      ctx.fillRect(d.x - 0.16, d.y - 0.1, 0.32, 0.2);
+      ctx.fillStyle = on ? '#ffb547' : '#5a4320';
+      circle(ctx, d.x + 0.09, d.y - 0.02, 0.045);
+      ctx.fill();
+    }
   }
 
   /** De temps en temps, une voiture passe dans la rue d'en face, phares allumés (au même moment chez tout le monde). */
@@ -877,6 +912,12 @@ export class Scene {
           l.lineTo(p.x + 0.14, p.y - 0.5 - dy);
         }
         l.stroke();
+      }
+      // Pot-de-vin : il regarde ailleurs
+      if ((st.dyn.bribed[g.o.id] ?? 0) > t) {
+        l.font = '700 0.34px "Space Grotesk Variable", sans-serif';
+        l.textAlign = 'center';
+        l.fillText('💵', p.x, p.y - 0.55);
       }
       // Somnifère : il dort debout
       if ((st.dyn.sleep[g.o.id] ?? 0) > t) {
