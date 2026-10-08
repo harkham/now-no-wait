@@ -4720,3 +4720,60 @@ input[type='range'] {
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
+
+/* ── Règles avancées : palier d'alerte sous le chrono, défis du bâtiment ── */
+.tl-alert {
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.tl-alert.lvl0 {
+  color: #3ddc97;
+  background: rgba(61, 220, 151, 0.12);
+}
+
+.tl-alert.lvl1 {
+  color: #ffd166;
+  background: rgba(255, 209, 102, 0.16);
+}
+
+.tl-alert.lvl2 {
+  color: #fff;
+  background: #d9364c;
+  animation: alert-blink 0.8s steps(2) infinite;
+}
+
+@keyframes alert-blink {
+  50% {
+    background: #7a1a26;
+  }
+}
+
+.feat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.feat-chip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 204, 77, 0.14);
+  border: 1px solid rgba(255, 204, 77, 0.4);
+  font-size: 15px;
+}
+
+.feat-chip.lost {
+  filter: grayscale(1);
+  opacity: 0.35;
+  border-color: transparent;
+}

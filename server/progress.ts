@@ -6,6 +6,7 @@ import { POSTS, type Post } from '../shared/roles';
 import { MAX_TALENT, TALENT_XP } from '../shared/talents';
 import { BAG_MAX, GEAR_IDS } from '../shared/gear';
 import { PAINT_IDS } from '../shared/cosmetics';
+import { FEATS } from '../shared/rules';
 
 function file(): string {
   return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'progress.json');
@@ -41,6 +42,9 @@ function all(): Record<string, Progress> {
       }
       const paints = (v as { paints?: unknown[] }).paints;
       if (Array.isArray(paints)) out.paints = PAINT_IDS.filter((id) => paints.includes(id));
+      // Défis réussis, par bâtiment
+      const feats = (v as { feats?: Record<string, unknown> }).feats ?? {};
+      for (const [lv, ids] of Object.entries(feats)) if (Array.isArray(ids)) out.feats[lv] = ids.filter((f): f is string => typeof f === 'string' && f in FEATS);
       cache[k] = out;
     }
   } catch (e) {
@@ -51,12 +55,12 @@ function all(): Record<string, Progress> {
 
 export function getProgress(profile: string): Progress {
   const p = all()[profile] ?? emptyProgress();
-  return { ...p, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints] };
+  return { ...p, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints], feats: Object.fromEntries(Object.entries(p.feats).map(([k, v]) => [k, [...v]])) };
 }
 
 export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints] };
+  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints], feats: p.feats };
   write(data);
 }
 

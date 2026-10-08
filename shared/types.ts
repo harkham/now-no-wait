@@ -22,7 +22,24 @@ export interface GuardObj extends Base {
   key?: boolean;
   /** garde zélé (soirée « Garde zélé ») */
   zeal?: boolean;
+  /** rôle particulier (shared/rules.ts) : chef de la sécurité, chien, employé de nuit, opérateur vidéo ; absent : garde ordinaire */
+  role?: GuardRole;
+  /** binôme : les gardes du même numéro s'appellent à la radio (shared/rules.ts) */
+  pair?: number;
+  /** renfort : il dort dans la salle de pause jusqu'à l'alerte */
+  reserve?: boolean;
+  /** porte sur lui le badge de cette couleur (il tombe quand on lui fait les poches ou qu'on l'assomme) */
+  card?: number;
 }
+export type GuardRole = 'chief' | 'dog' | 'staff' | 'monitor';
+/** Verrière : (x, y) la case intérieure sous la verrière, (lx, ly) l'échelle de secours dehors, contre le mur. */
+export interface SkylightObj extends Base {
+  kind: 'skylight';
+  lx: number;
+  ly: number;
+}
+/** Outil posé dans le bâtiment : 0 perceuse, 1 charge explosive. */
+export interface ToolObj extends Base { kind: 'tool'; type: number }
 export interface CameraObj extends Base {
   kind: 'camera';
   dir: number;
@@ -63,7 +80,9 @@ export type LObj =
   | LockdoorObj
   | KeycardObj
   | DecorObj
-  | ConsoleObj;
+  | ConsoleObj
+  | SkylightObj
+  | ToolObj;
 
 export type ObjKind = LObj['kind'];
 
@@ -74,6 +93,20 @@ export interface Level {
   nextId: number;
   /** bâtiment de la campagne (clé du plan tout prêt) : son enseigne, sa façade et son toit vus de la rue */
   theme?: string;
+  /** règles avancées de ce bâtiment (shared/rules.ts) ; absent : les règles de toujours */
+  rules?: LevelRules;
+}
+
+/** Règles avancées d'un bâtiment (voir shared/rules.ts). */
+export interface LevelRules {
+  /** paliers d'alerte : méfiance puis alerte (police, renforts) au lieu d'un casse raté sur-le-champ */
+  tiers?: boolean;
+  /** étapes du casse en chaîne gardées (les autres n'existent pas dans ce bâtiment) */
+  stages?: ('service' | 'alarm' | 'key')[];
+  /** coffre : le cadran et la clé du chef l'ouvrent sans bruit ; perceuse et explosif, bruyamment */
+  vaultWays?: boolean;
+  /** défis du bâtiment (shared/rules.ts) */
+  feats?: string[];
 }
 
 /** Propriétés éditables par type, avec leurs valeurs autorisées. */

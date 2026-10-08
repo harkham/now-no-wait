@@ -1,5 +1,6 @@
 // Sprites procéduraux (style « scène éclairée »). Toutes les coordonnées sont en cases.
 import { hash2, rng } from '../../shared/geometry';
+import type { GuardRole } from '../../shared/types';
 import { C, hexA, LOOKS, shade, type Look } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -8,6 +9,21 @@ const TAU = Math.PI * 2;
 export function ellipse(ctx: Ctx, x: number, y: number, rx: number, ry: number, rot = 0) {
   ctx.beginPath();
   ctx.ellipse(x, y, Math.max(0.0001, rx), Math.max(0.0001, ry), rot, 0, TAU);
+}
+
+/**
+ * Emoji centré en (x, y), haut de `size` cases. Les emoji en couleur ne s'affichent pas avec une police de moins d'un
+ * pixel (le monde est en cases) : on les écrit en pixels, à une échelle réduite.
+ */
+export function emoji(ctx: Ctx, ch: string, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 32, size / 32);
+  ctx.font = '32px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch, 0, 2);
+  ctx.restore();
 }
 
 export function circle(ctx: Ctx, x: number, y: number, r: number) {
@@ -37,7 +53,7 @@ export function drawSymbol(ctx: Ctx, ch: number, x: number, y: number, s: number
 export interface CharOpts {
   walk: number;
   moving: boolean;
-  carry: number; // 0 rien, 1 diamant, 2+ objet de valeur (type+2)
+  carry: number; // 0 rien, 1 diamant, 2+ objet de valeur (type+2), 10+ outil (type+10)
   arrested: boolean;
   t: number;
   alpha?: number;
@@ -257,6 +273,11 @@ export function drawRobber(ctx: Ctx, x: number, y: number, a: number, teamColor:
     ctx.rotate(-a);
     drawDiamond(ctx, 0, 0, 0.2, o.t);
     ctx.restore();
+  } else if (o.carry >= 10) {
+    ctx.save();
+    ctx.translate(0.3, 0);
+    drawTool(ctx, o.carry - 10, 0, 0, 0.36, o.t);
+    ctx.restore();
   } else if (o.carry >= 2) {
     ctx.save();
     ctx.translate(0.31, 0);
@@ -267,10 +288,16 @@ export function drawRobber(ctx: Ctx, x: number, y: number, a: number, teamColor:
   ctx.restore();
 }
 
-export function drawGuard(ctx: Ctx, x: number, y: number, a: number, o: { walk: number; moving: boolean; t: number; alarm: boolean }) {
+/**
+ * Garde vu de dessus. `role` (règles avancées) : le chef (casquette rouge à galon doré, plus massif), l'employé de
+ * nuit (blouse, balai), l'opérateur vidéo (casque audio). Le chien a son propre dessin (drawDog).
+ */
+export function drawGuard(ctx: Ctx, x: number, y: number, a: number, o: { walk: number; moving: boolean; t: number; alarm: boolean; role?: GuardRole }) {
+  if (o.role === 'staff') return drawStaff(ctx, x, y, a, o);
+  const chief = o.role === 'chief';
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1.2, 1.2);
+  ctx.scale(chief ? 1.38 : 1.2, chief ? 1.38 : 1.2);
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ellipse(ctx, 0.05, 0.08, 0.36, 0.31);
   ctx.fill();
@@ -306,21 +333,199 @@ export function drawGuard(ctx: Ctx, x: number, y: number, a: number, o: { walk: 
   ctx.fillStyle = '#fff4c2';
   rrect(ctx, 0.37, 0.155, 0.04, 0.09, 0.02);
   ctx.fill();
-  // Casquette
-  ctx.fillStyle = '#0f1424';
+  // Casquette (le chef : rouge sombre, galon doré)
+  ctx.fillStyle = chief ? '#3a0e14' : '#0f1424';
   ellipse(ctx, 0.17, 0, 0.1, 0.14);
   ctx.fill();
-  ctx.fillStyle = '#1d2744';
+  ctx.fillStyle = chief ? '#7a1a26' : '#1d2744';
   circle(ctx, 0.03, 0, 0.165);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-  ctx.lineWidth = 0.015;
+  ctx.strokeStyle = chief ? '#e8c65a' : 'rgba(255,255,255,0.1)';
+  ctx.lineWidth = chief ? 0.03 : 0.015;
   circle(ctx, 0.03, 0, 0.12);
   ctx.stroke();
   const blink = o.alarm && Math.floor(o.t * 6) % 2 === 0;
   ctx.fillStyle = blink ? '#ff3b4e' : '#e8c65a';
-  circle(ctx, 0.14, 0, 0.035);
+  circle(ctx, 0.14, 0, chief ? 0.05 : 0.035);
   ctx.fill();
+  // Opérateur vidéo : casque audio
+  if (o.role === 'monitor') {
+    ctx.strokeStyle = '#d8dde8';
+    ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    ctx.arc(0.03, 0, 0.17, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.stroke();
+    ctx.fillStyle = '#d8dde8';
+    circle(ctx, 0.03, -0.17, 0.045);
+    ctx.fill();
+    circle(ctx, 0.03, 0.17, 0.045);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Employé de nuit : blouse bleu-vert, cheveux, balai à la main. */
+function drawStaff(ctx: Ctx, x: number, y: number, a: number, o: { walk: number; moving: boolean; t: number }) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.15, 1.15);
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ellipse(ctx, 0.05, 0.08, 0.34, 0.29);
+  ctx.fill();
+  ctx.rotate(a);
+  const step = o.moving ? Math.sin(o.walk) : 0;
+  drawFeet(ctx, step, '#2a2620');
+  ctx.fillStyle = '#3f7f80';
+  ellipse(ctx, 0, 0, 0.19, 0.3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 0.02;
+  ctx.stroke();
+  // Balai
+  ctx.strokeStyle = '#a07a4a';
+  ctx.lineWidth = 0.04;
+  ctx.beginPath();
+  ctx.moveTo(-0.05, 0.26);
+  ctx.lineTo(0.42, 0.18);
+  ctx.stroke();
+  ctx.fillStyle = '#d8c070';
+  rrect(ctx, 0.4, 0.1, 0.08, 0.18, 0.03);
+  ctx.fill();
+  ctx.fillStyle = '#2f6566';
+  circle(ctx, 0.04, -0.26, 0.065);
+  ctx.fill();
+  circle(ctx, 0.04, 0.26, 0.065);
+  ctx.fill();
+  // Tête
+  ctx.fillStyle = '#e0b48c';
+  circle(ctx, 0.03, 0, 0.14);
+  ctx.fill();
+  ctx.fillStyle = '#5a3b22';
+  ctx.beginPath();
+  ctx.arc(0.0, 0, 0.145, Math.PI * 0.55, Math.PI * 1.45);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Chien de garde, vu de dessus : il trottine, la queue remue. */
+export function drawDog(ctx: Ctx, x: number, y: number, a: number, o: { walk: number; moving: boolean; t: number; alarm: boolean }) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ellipse(ctx, 0.04, 0.07, 0.42, 0.2);
+  ctx.fill();
+  ctx.rotate(a);
+  const step = o.moving ? Math.sin(o.walk * 1.4) : 0;
+  // Pattes
+  ctx.fillStyle = '#3a2614';
+  for (const [px, py, k] of [
+    [0.18, -0.12, 1],
+    [0.18, 0.12, -1],
+    [-0.17, -0.12, -1],
+    [-0.17, 0.12, 1],
+  ] as const) {
+    ellipse(ctx, px + step * 0.06 * k, py, 0.06, 0.04);
+    ctx.fill();
+  }
+  // Queue
+  const wag = Math.sin(o.t * (o.moving ? 14 : 6)) * 0.35;
+  ctx.strokeStyle = '#6b4520';
+  ctx.lineWidth = 0.06;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.26, 0);
+  ctx.quadraticCurveTo(-0.38, wag * 0.5, -0.44, wag);
+  ctx.stroke();
+  // Corps
+  const g = ctx.createRadialGradient(0.02, -0.04, 0.02, 0, 0, 0.3);
+  g.addColorStop(0, '#9a6a36');
+  g.addColorStop(1, '#5e3a1a');
+  ctx.fillStyle = g;
+  ellipse(ctx, 0, 0, 0.3, 0.14);
+  ctx.fill();
+  // Dos plus sombre
+  ctx.fillStyle = 'rgba(30, 18, 8, 0.55)';
+  ellipse(ctx, -0.04, 0, 0.18, 0.07);
+  ctx.fill();
+  // Tête, museau, oreilles
+  ctx.fillStyle = '#7a4e24';
+  circle(ctx, 0.3, 0, 0.1);
+  ctx.fill();
+  ctx.fillStyle = '#c99a62';
+  ellipse(ctx, 0.41, 0, 0.06, 0.045);
+  ctx.fill();
+  ctx.fillStyle = '#1a1008';
+  circle(ctx, 0.46, 0, 0.022);
+  ctx.fill();
+  ctx.fillStyle = '#3a2410';
+  ellipse(ctx, 0.27, -0.09, 0.05, 0.03, -0.5);
+  ctx.fill();
+  ellipse(ctx, 0.27, 0.09, 0.05, 0.03, 0.5);
+  ctx.fill();
+  // Collier (rouge clignotant en alerte)
+  ctx.strokeStyle = o.alarm && Math.floor(o.t * 6) % 2 === 0 ? '#ff3b4e' : '#d23a3a';
+  ctx.lineWidth = 0.03;
+  ctx.beginPath();
+  ctx.moveTo(0.21, -0.08);
+  ctx.lineTo(0.21, 0.08);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Outil posé ou porté : 0 perceuse (jaune), 1 charge explosive (bâtons rouges et minuteur). */
+export function drawTool(ctx: Ctx, type: number, x: number, y: number, s: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s / 0.4, s / 0.4);
+  if (type === 0) {
+    ctx.fillStyle = '#f2b632';
+    rrect(ctx, -0.18, -0.09, 0.26, 0.18, 0.05);
+    ctx.fill();
+    ctx.fillStyle = '#2a2d36';
+    rrect(ctx, -0.14, 0.05, 0.08, 0.16, 0.03);
+    ctx.fill();
+    ctx.fillStyle = '#b8bec8';
+    ctx.fillRect(0.08, -0.025, 0.16, 0.05);
+    ctx.fillStyle = '#7d838e';
+    for (let k = 0; k < 3; k++) ctx.fillRect(0.11 + k * 0.045, -0.035, 0.015, 0.07);
+  } else {
+    ctx.fillStyle = '#c8302c';
+    for (let k = -1; k <= 1; k++) {
+      rrect(ctx, -0.17, k * 0.07 - 0.03, 0.34, 0.06, 0.025);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#2a2d36';
+    ctx.fillRect(-0.06, -0.13, 0.12, 0.26);
+    const on = Math.floor(t * 3) % 2 === 0;
+    ctx.fillStyle = on ? '#ff4040' : '#5a1818';
+    circle(ctx, 0, 0, 0.035);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Verrière, vue d'en dessous : une dalle de verre au plafond et la corde qui pend. */
+export function drawSkylight(ctx: Ctx, x: number, y: number, t: number) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(150, 200, 255, 0.16)';
+  ctx.fillRect(x + 0.06, y + 0.06, 0.88, 0.88);
+  ctx.strokeStyle = 'rgba(190, 225, 255, 0.55)';
+  ctx.lineWidth = 0.04;
+  ctx.strokeRect(x + 0.06, y + 0.06, 0.88, 0.88);
+  ctx.beginPath();
+  ctx.moveTo(x + 0.5, y + 0.06);
+  ctx.lineTo(x + 0.5, y + 0.94);
+  ctx.moveTo(x + 0.06, y + 0.5);
+  ctx.lineTo(x + 0.94, y + 0.5);
+  ctx.stroke();
+  // Corde
+  const sw = Math.sin(t * 1.3) * 0.05;
+  ctx.strokeStyle = '#c9a46a';
+  ctx.lineWidth = 0.05;
+  ctx.beginPath();
+  ctx.moveTo(x + 0.5, y + 0.5);
+  ctx.quadraticCurveTo(x + 0.55 + sw, y + 0.68, x + 0.5 + sw * 2, y + 0.86);
+  ctx.stroke();
   ctx.restore();
 }
 

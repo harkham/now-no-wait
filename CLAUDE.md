@@ -19,6 +19,7 @@ Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir READM
 - `client/` : écrans (`screens/`), rendu, interface (`ui/`)
 - Talents : un seul registre, `TALENTS` dans `shared/talents.ts` (poste, niveau, nom, effet, réglages). Le jeu les teste par leur nom (`hasTalent`), l'arbre et le wiki se construisent depuis le registre : modifier ou retirer un talent se fait là.
 - Marché noir : matériel `GEAR` (`shared/gear.ts`) et peintures du van `PAINTS_VAN` (`shared/cosmetics.ts`), sur le même principe : la boutique et le wiki se construisent depuis les registres. Mises des gros coups : `STAKES` (`shared/scoring.ts`).
+- Règles avancées d'un bâtiment (`Level.rules`) : `shared/rules.ts` (rôles de gardes, binômes, paliers d'alerte, verrière, façons d'ouvrir le coffre, défis `FEATS`). Seul le banc d'essai (`TESTBED`, l'Hôtel des ventes Valmont) s'en sert : les autres bâtiments se jouent comme toujours.
 - Soirées (réglage du salon) : `shared/evenings.ts`, sur le même principe. En soirée normale, un bâtiment n'est jamais modifié : les plans sont réglés au dixième de seconde près (rondes, caméras, lasers).
 
 ## Règles

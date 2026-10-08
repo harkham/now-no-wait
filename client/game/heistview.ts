@@ -67,7 +67,8 @@ import {
   type ContractPost,
   type StageKey,
 } from '../../shared/crew';
-import { distToSegment, lerpAngle } from '../../shared/geometry';
+import { distToSegment, lerpAngle, losClear } from '../../shared/geometry';
+import { ALERT_CAUSES, ALERT_NAMES, arrests, CHARGE_DELAY, DOG_SMELL, DOG_SMELL_RATE, FEATS, GUARD_ROLES, levelFeats, strikable, talkable, TOOLS } from '../../shared/rules';
 import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PingKind, PSnap, SceneCall, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
@@ -873,7 +874,9 @@ export class HeistView {
     const timer = h('div', { class: 'tt' }, fmtTime(this.info.duration));
     // La soirée du casse (pluie, panne de courant, garde zélé) se lit sous le chrono.
     const ev = this.info.evening ? EVENINGS[this.info.evening] : null;
-    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null);
+    // Règles avancées : le palier d'alerte, sous le chrono.
+    this.alertEl = this.info.level.rules?.tiers ? h('div', { class: 'tl-alert' }) : null;
+    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, this.alertEl);
     const team = h('div', { class: 'hud hud-team panel' });
     const obj = h('div', { class: 'hud hud-obj panel' });
     const feed = h('div', { class: 'hud hud-feed' });
@@ -1047,9 +1050,24 @@ export class HeistView {
     );
   }
 
+  private alertEl: HTMLElement | null = null;
+  /** pour les défis : quelqu'un a assommé ou neutralisé un garde */
+  private tookDown = false;
+
+  /** Palier d'alerte (règles avancées) : calme, méfiance (et ce qu'il en reste), alerte. */
+  private updateAlert(t: number) {
+    const el = this.alertEl;
+    if (!el) return;
+    const [lvl, until] = this.snap?.al ?? [0, 0];
+    const text = lvl === 1 ? `${ALERT_NAMES[1]} · ${Math.max(0, Math.ceil(until - t))} s` : ALERT_NAMES[lvl];
+    if (el.textContent !== text) el.textContent = text;
+    el.className = 'tl-alert lvl' + lvl;
+  }
+
   private updateHud() {
     const t = this.t;
     const s = this.snap;
+    this.updateAlert(t);
     this.updateHint(s);
     this.updateBoard();
     // Minuteur (pas de chrono à l'entraînement)
@@ -1068,7 +1086,18 @@ export class HeistView {
       const item = p.c ? s?.items.find((i) => i.id === p.c) : null;
       const post = this.postOf(p.id);
       const where = p.pl ? '🖥 Branché au local technique' : p.dg > 0 ? `🎭 ${DISGUISES[disguiseOf(p.id)].name} · ${Math.round(p.dg * 100)} %` : post && post !== 'runner' ? `${POST_INFO[post].emoji} Sur le terrain` : 'En mission';
-      const status = p.st === 1 ? `Arrêté · ${Math.max(0, Math.ceil(p.rt - t))} s` : item ? (item.k === 'diamond' ? '💎 le diamant' : item.k === 'body' ? '🧍 porte un corps' : `🖼 ${VALUABLE_TYPES[item.type]}`) : where;
+      const status =
+        p.st === 1
+          ? `Arrêté · ${Math.max(0, Math.ceil(p.rt - t))} s`
+          : item
+            ? item.k === 'diamond'
+              ? '💎 le diamant'
+              : item.k === 'body'
+                ? '🧍 porte un corps'
+                : item.k === 'drill' || item.k === 'charge'
+                  ? `${TOOLS[item.type].icon} ${TOOLS[item.type].name}`
+                  : `🖼 ${VALUABLE_TYPES[item.type]}`
+            : where;
       team.append(
         h(
           'div',
@@ -1112,14 +1141,28 @@ export class HeistView {
       // Casse en chaîne : chaque étape a son responsable.
       const todo = s?.todo ?? [];
       for (const st of this.info.stages ?? []) obj.append(row(!todo.includes(st), todo.includes(st), `${POST_INFO[STAGE_OWNER[st]].emoji} ${STAGE_TEXT[st]}`));
+      const ways = !!this.info.level.rules?.vaultWays;
       obj.append(
         s?.dial
-          ? row(vaultOpen, !vaultOpen && !todo.some((st) => st !== 'service'), 'Ouvrir le coffre au cadran', !vaultOpen ? `${s.dial.n} / ${DIAL_STEPS}` : null)
+          ? row(vaultOpen, !vaultOpen && !todo.some((st) => st !== 'service'), ways ? 'Ouvrir le coffre (cadran, clé du chef, perceuse ou explosif)' : 'Ouvrir le coffre au cadran', !vaultOpen ? `${s.dial.n} / ${DIAL_STEPS}` : null)
           : row(vaultOpen, !vaultOpen && !todo.some((st) => st !== 'service'), 'Percer le coffre', !vaultOpen && (s?.vault ?? 0) > 0 ? `${Math.round((s?.vault ?? 0) * 100)} %` : null),
         row(carrying || secured, vaultOpen && !carrying && !secured, 'Prendre le diamant'),
         row(secured, carrying, 'Le ramener au van'),
       );
       if (this.hasValuables()) obj.append(h('div', { class: 'divider' }), row((s?.loot.v ?? 0) >= VALUABLE_COUNT, false, 'Objets de valeur', `${s?.loot.v ?? 0} / ${VALUABLE_COUNT}`));
+      // Défis du bâtiment : ceux qui sont encore possibles, ceux qui sont déjà perdus.
+      const feats = levelFeats(this.info.level);
+      if (feats.length) {
+        obj.append(h('div', { class: 'divider' }), h('div', { class: 'kicker' }, 'Défis'));
+        const lost = this.lostFeats(s, t);
+        obj.append(
+          h(
+            'div',
+            { class: 'feat-row' },
+            ...feats.map((f) => h('span', { class: 'feat-chip' + (lost.has(f) ? ' lost' : ''), 'data-tip': `${FEATS[f].name} : ${FEATS[f].desc}` }, FEATS[f].icon)),
+          ),
+        );
+      }
       // Contrats des opérateurs : un objectif personnel chacun.
       // Avec « Votre mission », son contrat y figure déjà : on n'affiche pas ceux de toute l'équipe.
       const ct = Object.entries(s?.ct ?? {}) as [ContractPost, [number, number]][];
@@ -1180,6 +1223,21 @@ export class HeistView {
     this.lockEl.style.top = up ? `${this.hud.timerBox.offsetTop + this.hud.timerBox.offsetHeight + 10}px` : '';
     this.lockEl.style.bottom = up ? 'auto' : '';
   }
+
+  /** Défis déjà impossibles pendant ce casse (d'après ce que le client sait). */
+  private lostFeats(s: HeistSnap | null, t: number): Set<string> {
+    const out = new Set<string>();
+    const al = s?.al?.[0] ?? 0;
+    if (al > 0 || this.everAlert || (s?.p ?? []).some((p) => p.st === 1)) out.add('ghost');
+    if (al > 0) this.everAlert = true;
+    if (this.tookDown) out.add('pacifist');
+    if (s?.vo && this.openedHow !== 'key') out.add('key');
+    if (s?.vo && this.openedHow !== 'boom') out.add('boom');
+    if (t >= 150) out.add('fast');
+    return out;
+  }
+  private everAlert = false;
+  private openedHow = '';
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
   private updatePanels() {
@@ -1759,6 +1817,8 @@ export class HeistView {
     const isMe = 'id' in ev && ev.id === store.me;
     switch (ev.k) {
       case 'arrest': {
+        // Défi « Fantômes » : une arrestation suffit à le perdre.
+        this.everAlert = true;
         sound.caught();
         this.alarmSound();
         this.scene.fx.shake = Math.max(this.scene.fx.shake, 0.6);
@@ -1817,7 +1877,10 @@ export class HeistView {
           this.feed(`💎 ${this.who(ev.id)} ${isMe ? 'tenez' : 'tient'} le diamant !`, 'good');
           if (isMe) this.banner('LE DIAMANT !', 'Filez au van, vite !', '#8ff0ff', 1800);
         } else if (ev.kind === 'body') this.feed(`🧍 ${this.who(ev.id)} ${isMe ? 'portez' : 'porte'} un corps : cachez-le vite !`, 'info');
-        else this.feed(`🖼 ${this.who(ev.id)} : ${VALUABLE_TYPES[it?.type ?? 0]} dérobé`, 'info');
+        else if (ev.kind === 'drill' || ev.kind === 'charge') {
+          const tool = TOOLS[ev.kind === 'drill' ? 0 : 1];
+          this.feed(`${tool.icon} ${this.who(ev.id)} ${isMe ? 'prenez' : 'prend'} : ${tool.name.toLowerCase()}`, 'info');
+        } else this.feed(`🖼 ${this.who(ev.id)} : ${VALUABLE_TYPES[it?.type ?? 0]} dérobé`, 'info');
         break;
       }
       case 'dropped':
@@ -1828,11 +1891,77 @@ export class HeistView {
         const v = this.world.vault;
         this.scene.fx.spark(v.x + 1, v.y + 1, 30, '#ffd27a');
         this.scene.fx.ring(v.x + 1, v.y + 1, '#ffcc4d', 2.5);
-        this.alarmSound();
-        this.banner('ALARME !', `Coffre ouvert : ${ESCAPE_TIME} s pour ramener le diamant au van`, '#ff4d5e', 2200);
-        this.feed('🔐 Le coffre est ouvert !', 'good');
+        const how = { dial: 'au cadran', key: 'avec la clé du chef', drill: 'à la perceuse', boom: 'à l’explosif', plain: '' }[ev.how ?? 'plain'];
+        this.openedHow = ev.how ?? '';
+        // Règles avancées : au cadran ou à la clé, le coffre s'ouvre sans bruit.
+        if (ev.silent) this.banner('COFFRE OUVERT', 'Sans un bruit : prenez le diamant', '#3ddc97', 2000);
+        else {
+          this.alarmSound();
+          this.banner('ALARME !', `Coffre ouvert : ${ESCAPE_TIME} s pour ramener le diamant au van`, '#ff4d5e', 2200);
+        }
+        this.feed(`🔐 Le coffre est ouvert${how ? ` ${how}` : ''} !`, 'good');
         break;
       }
+      case 'alert': {
+        const cause = ev.cause ? ALERT_CAUSES[ev.cause].text : '';
+        if (ev.lvl === 2) {
+          this.alarmSound();
+          this.banner('ALERTE !', `${cause ? cause[0].toUpperCase() + cause.slice(1) : 'Alerte'} : la police arrive, les renforts se lèvent`, '#ff4d5e', 2600);
+          this.feed(`🚨 Alerte : ${cause}. La police est appelée !`, 'bad');
+        } else if (ev.lvl === 1) {
+          sound.beep(true);
+          this.feed(`⚠️ Méfiance : ${cause}. Les gardes pressent le pas ; une autre faute et c’est l’alerte.`, 'bad');
+        } else this.feed('😌 Retour au calme', 'info');
+        break;
+      }
+      case 'radio':
+        this.alarmSound();
+        this.feed('📻 Un garde du binôme ne répond plus à la radio : son partenaire part voir !', 'bad');
+        break;
+      case 'bark': {
+        sound.whistle();
+        this.scene.fx.ring(ev.x, ev.y, '#ffaa5a', 2.4, 0.8);
+        this.feed('🐕 Le chien a flairé une piste : il la remonte !', 'bad');
+        break;
+      }
+      case 'spot': {
+        const g = this.world.guards.find((x) => x.o.id === ev.by);
+        const who = g ? GUARD_ROLES[g.o.role ?? 'staff'].name.toLowerCase() : 'une caméra';
+        this.feed(`👀 ${this.who(ev.id)} ${isMe ? 'êtes repéré' : 'est repéré'} par ${g ? `l’${who}` : who}${ev.guards.length ? ` : ${ev.guards.length} garde${ev.guards.length > 1 ? 's arrivent' : ' arrive'}` : ''}`, 'bad');
+        if (isMe) sound.caught();
+        break;
+      }
+      case 'rope':
+        sound.whoosh();
+        if (isMe && me) {
+          me.x = ev.x;
+          me.y = ev.y;
+          me.immuneUntil = t + IMMUNITY_TIME;
+        }
+        this.feed(`🪢 ${this.who(ev.id)} ${ev.down ? (isMe ? 'descendez' : 'descend') + ' par la verrière' : (isMe ? 'remontez' : 'remonte') + ' sur le toit'}`, 'info');
+        break;
+      case 'noise':
+        sound.drill(true);
+        this.scene.fx.ring(ev.x, ev.y, '#ffb547', WHISTLE_RANGE, 0.9);
+        if (ev.guards.length) this.feed(`🔩 La perceuse fait du bruit : ${ev.guards.length} garde${ev.guards.length > 1 ? 's viennent' : ' vient'} voir`, 'bad');
+        break;
+      case 'plant':
+        sound.click();
+        this.feed(`🧨 ${this.who(ev.id)} ${isMe ? 'posez' : 'pose'} la charge : elle saute dans ${CHARGE_DELAY} s, éloignez-vous !`, 'bad');
+        if (isMe) this.banner('ÉLOIGNEZ-VOUS !', `La charge saute dans ${CHARGE_DELAY} s`, '#ffb547', 1600);
+        break;
+      case 'boom':
+        sound.caught();
+        this.scene.fx.shake = Math.max(this.scene.fx.shake, 1);
+        this.scene.fx.flash = 0.9;
+        this.scene.fx.flashColor = '255, 180, 80';
+        this.scene.fx.spark(ev.x, ev.y, 40, '#ffb547');
+        this.scene.fx.ring(ev.x, ev.y, '#ffb547', 3);
+        this.feed(`💥 Le coffre saute !${ev.hit.length ? ` ${ev.hit.map((id) => this.who(id)).join(', ')} : trop près !` : ''}`, 'good');
+        break;
+      case 'reinforce':
+        this.feed(`💤 Les renforts se lèvent (${ev.guards.length})`, 'bad');
+        break;
       case 'secure': {
         sound.secure();
         const v = this.world.entry.van;
@@ -1899,10 +2028,14 @@ export class HeistView {
         else sound.caught();
         const g = this.world.guards.find((x) => x.o.id === ev.guard);
         if (g) this.scene.fx.ring(this.world.guardPose(g, Math.max(0, t), this.dyn).x, this.world.guardPose(g, Math.max(0, t), this.dyn).y, '#ffe07a', 1.2, 0.5);
-        if (ev.kill) this.feed(`🪢 ${this.who(ev.id)} ${isMe ? 'neutralisez' : 'neutralise'} un garde. Cachez le corps : s’il est vu, c’est fini !`, 'good');
-        else this.feed(`💫 ${this.who(ev.id)} ${isMe ? 'assommez' : 'assomme'} un garde : il se relève dans ${STUN_TIME} s. S’il est vu à terre, c’est fini !`, 'good');
+        // Paliers d'alerte : un corps découvert donne l'alerte, ce n'est pas fini.
+        const found = this.world.level.rules?.tiers ? 'c’est l’alerte' : 'c’est fini';
+        if (ev.kill) this.feed(`🪢 ${this.who(ev.id)} ${isMe ? 'neutralisez' : 'neutralise'} un garde. Cachez le corps : s’il est vu, ${found} !`, 'good');
+        else this.feed(`💫 ${this.who(ev.id)} ${isMe ? 'assommez' : 'assomme'} un garde : il se relève dans ${STUN_TIME} s. S’il est vu à terre, ${found} !`, 'good');
+        this.tookDown = true;
         if (ev.key) this.feed('🔑 La clé du coffre tombe par terre : au Coureur de la ramasser !', 'good');
         else if ((this.snap?.todo ?? []).includes('key')) this.feed('🔑 Pas de clé sur lui…', 'info');
+        if (ev.card !== undefined) this.feed(`🪪 Il avait le badge ${KEY_COLORS[ev.card].name} : il est tombé par terre`, 'good');
         break;
       }
       case 'body':
@@ -1996,7 +2129,7 @@ export class HeistView {
         break;
       case 'pocket':
         sound.key();
-        this.feed(`👛 ${this.who(ev.id)} ${isMe ? 'faites' : 'fait'} les poches d’un garde${ev.key ? ' : la clé du coffre ! Posée au sol pour le Coureur 🔑' : (this.snap?.todo ?? []).includes('key') ? ' : pas de clé sur lui…' : ''}`, 'good');
+        this.feed(`👛 ${this.who(ev.id)} ${isMe ? 'faites' : 'fait'} les poches d’un garde${ev.key ? ' : la clé du coffre ! Posée au sol pour le Coureur 🔑' : ev.card !== undefined ? ` : le badge ${KEY_COLORS[ev.card].name}, posé au sol 🪪` : (this.snap?.todo ?? []).includes('key') ? ' : pas de clé sur lui…' : ''}`, 'good');
         break;
       case 'contract':
         sound.secure();
@@ -2575,20 +2708,41 @@ export class HeistView {
       let seenShady = false;
       // Fumigène (marché noir) : ni les gardes ni les caméras ne voient qui est dedans.
       const smoked = this.dyn.smokes.some((sm) => t >= sm.t0 && t < sm.t1 && Math.hypot(sm.x - me.x, sm.y - me.y) < sm.r);
+      // Règles avancées : l'employé de nuit, l'opérateur vidéo et les caméras qu'il regarde donnent l'alerte au lieu d'arrêter.
+      const monitored = w.guards.some((g) => g.o.role === 'monitor');
+      const spotters = new Set<string>();
       for (const g of w.guards) {
         if (this.dyn.ko[g.o.id] || (this.dyn.sleep[g.o.id] ?? 0) > t) continue;
         const p = w.guardPose(g, t, this.dyn);
-        if (!disg && Math.hypot(p.x - me.x, p.y - me.y) < GUARD_TOUCH) {
+        const role = g.o.role;
+        const harmless = !arrests(g.o);
+        if (harmless) spotters.add(g.o.id);
+        // Le chef et le chien ne se laissent pas tromper par le déguisement.
+        const fooled = disg && role !== 'chief' && role !== 'dog';
+        if (!fooled && !harmless && Math.hypot(p.x - me.x, p.y - me.y) < GUARD_TOUCH) {
           this.caught(g.o.id);
           return;
+        }
+        // Le chien vous sent tout autour de lui, même dans la fumée ou invisible ; il ne voit pas plus loin.
+        if (role === 'dog') {
+          const d = Math.hypot(p.x - me.x, p.y - me.y);
+          if (d < DOG_SMELL && losClear(block, p.x, p.y, me.x, me.y)) {
+            this.watchers.set(g.o.id, 1);
+            if (DOG_SMELL_RATE > rate) {
+              rate = DOG_SMELL_RATE;
+              by = g.o.id;
+            }
+          }
+          continue;
         }
         if (ghost || smoked || (this.dyn.bribed[g.o.id] ?? 0) > t) continue;
         const r = guardSeeRate(p, me.x, me.y, block, feel);
         if (r > 0) {
-          if (disg) {
+          if (fooled) {
             // Près du coffre, un garde ou une caméra qui voit le Leurre le fait arrêter sur-le-champ.
             if (restricted) {
-              this.caught(g.o.id);
+              if (harmless) this.spot(g.o.id);
+              else this.caught(g.o.id);
               return;
             }
             if (shady) {
@@ -2607,10 +2761,12 @@ export class HeistView {
       for (const c of w.cams) {
         const s = w.camState(c, t, this.dyn);
         if (!s.on || ghost || smoked) continue;
+        if (monitored) spotters.add(c.o.id);
         const r = cameraSeeRate(c, s.a, me.x, me.y, block);
         if (r > 0 && disg) {
           if (restricted) {
-            this.caught(c.o.id);
+            if (monitored) this.spot(c.o.id);
+            else this.caught(c.o.id);
             return;
           }
           if (shady) {
@@ -2643,7 +2799,9 @@ export class HeistView {
       for (const k of this.watchers.keys()) this.watchers.set(k, disg ? 1 - this.cred : me.susp);
       this.unseenWatch = rate > 0 && [...this.watchers.keys()].every((id) => !this.canSee(id));
       if (me.susp >= 1) {
-        this.caught(by);
+        // Repéré par qui n'arrête pas : l'alerte (il ne peut pas vous arrêter).
+        if (spotters.has(by)) this.spot(by);
+        else this.caught(by);
         return;
       }
     } else if (me.st === 0 && !me.pendingCaught) me.susp = Math.max(0, me.susp - SUSP_DECAY * dt);
@@ -2680,6 +2838,17 @@ export class HeistView {
   private canSee(id: string): boolean {
     const layer = deviceLayer(this.world.level.objects.find((o) => o.id === id)?.kind);
     return !layer || !!(this.layers & layer);
+  }
+
+  /** Repéré par un employé de nuit ou une caméra regardée par l'opérateur vidéo : le serveur donne l'alerte. */
+  private spotWait = 0;
+  private spot(by: string) {
+    const me = this.me!;
+    me.susp = 0.45;
+    const now = performance.now();
+    if (now < this.spotWait) return;
+    this.spotWait = now + 2500;
+    net.send({ t: 'spot', by });
   }
 
   private caught(by: string) {
@@ -2719,6 +2888,14 @@ export class HeistView {
         cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Porter le corps (G pour le déposer)', hold: false, deny: !!me.carry });
         continue;
       }
+      if (it.k === 'drill' || it.k === 'charge') {
+        cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Prendre : ${TOOLS[it.type].icon} ${TOOLS[it.type].name}`, hold: false, deny: !!me.carry });
+        continue;
+      }
+      if (it.k === 'card') {
+        cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Ramasser le badge ${KEY_COLORS[it.type].name}`, hold: false });
+        continue;
+      }
       if (it.k === 'diamond') {
         if (!s.vo) continue;
         const inVault = Math.abs(it.x - vx) < 0.01 && Math.abs(it.y - vy) < 0.01;
@@ -2726,7 +2903,18 @@ export class HeistView {
       } else if (this.crew && this.myPost() !== 'runner') cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Seul le Coureur peut voler les objets de valeur', hold: false, deny: true });
       else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${VALUABLE_TYPES[it.type]}`, hold: false, deny: !!me.carry });
     }
-    if (!s.vo) {
+    // Règles avancées : la perceuse ou la charge en main, ou la clé du chef, ouvrent le coffre autrement qu'au cadran.
+    const carried = me.carry ? s.items.find((i) => i.id === me.carry) : null;
+    const ways = !!this.world.level.rules?.vaultWays;
+    if (!s.vo && ways && carried?.k === 'drill') cands.push({ id: '@drill', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Percer le coffre à la perceuse (bruyant !)', hold: true });
+    else if (!s.vo && ways && carried?.k === 'charge')
+      cands.push(
+        s.bomb
+          ? { id: 'vault', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Une charge est déjà posée : éloignez-vous !', hold: false, deny: true }
+          : { id: '@charge', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: `Poser la charge explosive (elle saute ${CHARGE_DELAY} s après)`, hold: true },
+      );
+    else if (!s.vo && ways && s.vk === store.me) cands.push({ id: '@vkey', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Ouvrir le coffre avec la clé du chef (sans bruit)', hold: false });
+    else if (!s.vo) {
       const todo = s.todo ?? [];
       if (todo.includes('alarm')) cands.push({ id: 'vault', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Coffre sous alarme : le Hacker doit la couper à la console', hold: false, deny: true });
       else if (todo.includes('key')) cands.push({ id: 'vault', x: vx, y: vy, r: INTERACT_RANGE + 0.75, label: 'Il faut la clé du coffre : un garde l’a sur lui 🔑', hold: false, deny: true });
@@ -2747,8 +2935,9 @@ export class HeistView {
         for (const g of w.guards) {
           if (this.dyn.ko[g.o.id]) continue;
           const p = w.guardPose(g, t, this.dyn);
-          if (!behindGuard(p, me.x, me.y))
-            cands.push({ id: g.o.id, x: p.x, y: p.y, r: BARATIN_RANGE, label: 'Baratiner le garde (jusqu’au bout : ses poches)', hold: true });
+          if (behindGuard(p, me.x, me.y)) continue;
+          if (!talkable(g.o)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: BARATIN_RANGE, label: g.o.role === 'dog' ? 'On ne baratine pas un chien' : 'Le chef ne se laisse pas baratiner', hold: false, deny: true });
+          else cands.push({ id: g.o.id, x: p.x, y: p.y, r: BARATIN_RANGE, label: g.o.role === 'staff' ? 'Baratiner l’employé (jusqu’au bout : son badge)' : 'Baratiner le garde (jusqu’au bout : ses poches)', hold: true });
         }
       if (this.postOf(store.me) === 'tech') {
         for (const la of w.lasers) {
@@ -2768,6 +2957,19 @@ export class HeistView {
       }
     }
     for (const l of w.levers) cands.push({ id: l.o.id, x: l.ix, y: l.iy, r: INTERACT_RANGE, label: `Actionner le levier ${CHANNELS[l.o.channel].short}`, hold: false });
+    // Verrière : par l'échelle de secours dehors, ou sous la verrière dedans (les mains vides).
+    for (const sk of w.skylights) {
+      const out = w.isOutside(me.x, me.y);
+      cands.push({
+        id: '@rope:' + sk.id,
+        x: out ? sk.lx + 0.5 : sk.x + 0.5,
+        y: out ? sk.ly + 0.5 : sk.y + 0.5,
+        r: INTERACT_RANGE,
+        label: me.carry ? 'Il faut les mains vides pour grimper' : out ? 'Monter sur le toit et descendre par la verrière' : 'Remonter sur le toit par la corde',
+        hold: !me.carry,
+        deny: !!me.carry,
+      });
+    }
     // En équipe, seul le Hacker pirate les terminaux (comme le serveur).
     const hacks = !this.crew || this.myPost() === 'hacker';
     for (const tm of w.terminals)
@@ -2793,9 +2995,10 @@ export class HeistView {
     if (this.canStrike()) {
       const label = this.neutralizeMax() > (s.nz ?? 0) ? `Assommer le garde (R maintenu ${NEUTRALIZE_TIME} s : le neutraliser)` : 'Assommer le garde';
       for (const g of w.guards) {
-        if (this.dyn.ko[g.o.id]) continue;
+        if (this.dyn.ko[g.o.id] || !strikable(g.o)) continue;
         const p = w.guardPose(g, s.t, this.dyn);
-        if (behindGuard(p, me.x, me.y)) cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label, hold: false, strike: true });
+        if (!behindGuard(p, me.x, me.y) && !((this.dyn.sleep[g.o.id] ?? 0) > s.t)) continue;
+        cands.push({ id: g.o.id, x: p.x, y: p.y, r: TAKEDOWN_RANGE, label: g.o.role === 'chief' ? 'Maîtriser le chef (à deux : un coéquipier dans son dos)' : label, hold: false, strike: true });
       }
     }
     let best: Cand | null = null,
@@ -2847,7 +3050,7 @@ export class HeistView {
       for (const p of s.p) {
         const n = this.names.get(p.id) ?? { name: '?', look: 0, color: 0 };
         const item = p.c ? s.items.find((i) => i.id === p.c) : null;
-        const carry = item ? (item.k === 'diamond' ? 1 : item.type + 2) : 0;
+        const carry = item ? (item.k === 'diamond' ? 1 : item.k === 'drill' || item.k === 'charge' ? 10 + item.type : item.type + 2) : 0;
         if (this.me && p.id === store.me) {
           const me = this.me;
           actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, color: n.color, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
@@ -2917,6 +3120,7 @@ export class HeistView {
       foresight: tactical && this.talent('foresight') ? TALENTS.foresight.v.time : undefined,
       rain: this.info.evening === 'rain',
       decoys: s?.dco,
+      bomb: s?.bomb,
       // Panne de courant : le bâtiment reste dans le noir jusqu'au groupe électrogène.
       dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time,
     });

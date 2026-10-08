@@ -115,6 +115,13 @@ Toutes les dégaines sont disponibles dès le départ.
 
 **XP et talents** : chaque mission rapporte de l'XP au poste que l'on a tenu (100 XP pour un casse réussi, plus 15 par rang du bâtiment dans la campagne ; 30 XP pour un casse raté ; 50 XP de plus par contrat rempli ; +50 % en Expert), partagée au prorata du temps passé à chaque poste. Paliers de 100, 300, 600, 1 000 et 1 500 XP : chaque niveau débloque un talent de l'arbre du poste, et certains bâtiments exigent un spécialiste d'un niveau minimum. L'entraînement ne rapporte ni butin ni XP.
 
+**Banc d'essai : l'Hôtel des ventes Valmont** (en fin de liste au salon, hors campagne, sans exigence) : un bâtiment qui réunit toutes les **mécaniques avancées**, pour les essayer. Les autres bâtiments ne changent pas.
+
+- Des gardes particuliers : le **chef** de la sécurité (voit à travers les déguisements, ne se laisse pas baratiner, se maîtrise à deux, a la clé du coffre), le **chien** (vous sent tout autour de lui, même dans la fumée, et remonte votre piste ; on ne l'assomme pas), l'**employé de nuit** (n'arrête personne mais donne l'alerte ; il a le badge de l'entrée du personnel), l'**opérateur vidéo** (tant qu'il regarde ses écrans, une caméra qui vous filme donne l'alerte), un **binôme** qui s'appelle à la radio toutes les 15 s et un **renfort** qui dort jusqu'à l'alerte.
+- Des **paliers d'alerte** au lieu d'un casse raté sur-le-champ : méfiance (les gardes pressent le pas), puis alerte (la police arrive en 60 s, les renforts se lèvent).
+- Trois entrées (porte de service, entrée du personnel, verrière par l'échelle de secours) et quatre façons d'ouvrir le coffre : le cadran ou la clé du chef sans bruit, la perceuse ou la charge explosive bruyamment.
+- Des **défis** (Fantômes, Sans violence, Par le toit, La clé du chef, Feu d'artifice, Éclair, Rafle) : 50 000 € chacun à chaque casse réussi ainsi, et ils restent acquis.
+
 **Marché noir** (accueil, salon, résultats) : l'argent ne débloque pas les talents, il se dépense. Du **matériel** pour le casse suivant (fumigène, leurre sonore, passe-partout, faux badge, brouilleur portable, repérages, pot-de-vin, bon avocat), à usage unique : chacun en emporte un de chaque, ce qui n'a pas servi revient dans le sac. Des **peintures du van**, sans effet sur le jeu : l'hôte choisit celle du van de l'équipe.
 
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
@@ -208,6 +215,7 @@ shared/     règles communes au client et au serveur
   gear.ts        registre du matériel du marché noir
   cosmetics.ts   registre des peintures du van
   evenings.ts    registre des soirées
+  rules.ts       règles avancées d'un bâtiment (rôles de gardes, binômes, alerte, coffre, défis)
 server/     Node + ws : salles, phases, arbitrage des casses
 client/     TypeScript + Canvas 2D, sans framework
   render/        scène éclairée, plan d'architecte, sprites procéduraux

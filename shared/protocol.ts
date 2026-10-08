@@ -2,6 +2,7 @@
 import type { ContractPost, Features, StageKey } from './crew';
 import type { EveningId } from './evenings';
 import type { GearId } from './gear';
+import type { AlertCause, AlertLevel, FeatId, VaultWay } from './rules';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
 import type { Requirement, Skill, TalentId } from './talents';
@@ -69,6 +70,10 @@ export interface CatalogEntry {
   req?: Requirement;
   /** gros coup : mise de chaque cambrioleur */
   stake?: number;
+  /** hors campagne : ce qu'est ce bâtiment (casse d'initiation, banc d'essai) */
+  note?: string;
+  /** défis du bâtiment (shared/rules.ts) */
+  feats?: FeatId[];
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
   /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
@@ -198,7 +203,8 @@ export interface ISnap {
   id: string;
   /** « body » : garde assommé, qu'on peut porter (identifiant « body:<garde> ») */
   /** « vaultkey » : clé du coffre tombée d'un garde assommé, à ramasser */
-  k: 'diamond' | 'valuable' | 'body' | 'vaultkey';
+  /** « drill », « charge » : outils (perceuse, charge explosive) ; « card » : badge tombé d'un garde (type : sa couleur) */
+  k: 'diamond' | 'valuable' | 'body' | 'vaultkey' | 'drill' | 'charge' | 'card';
   type: number;
   x: number;
   y: number;
@@ -221,8 +227,14 @@ export interface HeistSnap {
   emps: Emp[];
   alarms: [number, number][];
   loot: { d: boolean; v: number };
-  /** arrivée de la police (coffre percé), 0 avant */
+  /** arrivée de la police (coffre percé, ou alerte), 0 avant */
   esc: number;
+  /** paliers d'alerte (règles avancées) : palier, fin de la méfiance */
+  al?: [AlertLevel, number];
+  /** charge explosive posée : où, et quand elle saute */
+  bomb?: { x: number; y: number; at: number };
+  /** qui a la clé du chef (règles avancées) */
+  vk?: string;
   done: number;
   /** pouvoirs actifs : dispositif → fin de l'effet */
   pw: Record<string, number>;
@@ -285,7 +297,7 @@ export type HeistEvent =
   | { k: 'respawn'; id: string; x: number; y: number }
   | { k: 'pick'; id: string; item: string; kind: string }
   | { k: 'dropped'; id: string; item: string; x: number; y: number }
-  | { k: 'vault'; by: string }
+  | { k: 'vault'; by: string; how?: VaultWay; silent?: boolean }
   | { k: 'secure'; id: string; item: string; kind: string }
   | { k: 'key'; id: string; color: number }
   | { k: 'unlock'; id: string; door: string }
@@ -304,7 +316,7 @@ export type HeistEvent =
   | { k: 'wedge'; id: string; gate: string }
   | { k: 'destroy'; id: string; target: string }
   | { k: 'crack'; id: string; ok: boolean; done: boolean }
-  | { k: 'takedown'; id: string; guard: string; key: boolean; kill: boolean }
+  | { k: 'takedown'; id: string; guard: string; key: boolean; kill: boolean; card?: number }
   | { k: 'wake'; guard: string }
   | { k: 'body'; guard: string; body: string }
   | { k: 'stage'; id: string; stage: StageKey }
@@ -314,7 +326,24 @@ export type HeistEvent =
   | { k: 'patrol'; ph: 0 | 1 | 2 }
   /** le Technicien a été vu à la serrure par la ronde : toutes les goupilles retombent */
   | { k: 'spotted'; id: string }
-  | { k: 'pocket'; id: string; guard: string; key: boolean }
+  | { k: 'pocket'; id: string; guard: string; key: boolean; card?: number }
+  /** règles avancées : palier d'alerte franchi (0 : retour au calme) et sa cause */
+  | { k: 'alert'; lvl: AlertLevel; cause?: AlertCause }
+  /** un garde du binôme ne répond plus à la radio : son partenaire part voir */
+  | { k: 'radio'; guard: string; partner: string }
+  /** le chien a flairé une piste et la remonte */
+  | { k: 'bark'; guard: string; x: number; y: number }
+  /** un employé ou l'opérateur vidéo (par une caméra) a repéré quelqu'un : les gardes alentour viennent voir */
+  | { k: 'spot'; id: string; by: string; guards: string[] }
+  /** par l'échelle et la verrière : descendu dans le bâtiment, ou remonté dehors */
+  | { k: 'rope'; id: string; down: boolean; x: number; y: number }
+  /** perceuse : un bruit, les gardes alentour viennent voir */
+  | { k: 'noise'; x: number; y: number; guards: string[] }
+  /** charge explosive posée, puis l'explosion (ceux qui sont trop près sont arrêtés) */
+  | { k: 'plant'; id: string; at: number }
+  | { k: 'boom'; x: number; y: number; hit: string[] }
+  /** à l'alerte, les renforts se lèvent */
+  | { k: 'reinforce'; guards: string[] }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
   | { k: 'blackout'; id: string; until: number }
@@ -389,6 +418,10 @@ export interface HeistResult {
   left?: number;
   /** arrestations prises en charge par le Bon avocat (sans frais) */
   lawyered?: number;
+  /** règles avancées : palier d'alerte le plus haut atteint, façon d'ouvrir le coffre, défis réussis */
+  alert?: AlertLevel;
+  vaultHow?: VaultWay;
+  feats?: FeatId[];
   arrests: number;
   stats: Record<string, PlayerStats>;
   replay: Replay;
@@ -460,6 +493,8 @@ export type C2S =
   | { t: 'whistle' }
   | { t: 'power'; target: string }
   | { t: 'caught'; by: string }
+  /** repéré par un employé ou une caméra (règles avancées) : pas d'arrestation, l'alerte */
+  | { t: 'spot'; by: string }
   | { t: 'ping'; c: number }
   | { t: 'mark'; x: number; y: number; k?: PingKind }
   /** compte à rebours partagé : « 3, 2, 1, maintenant ! » chez toute l'équipe */

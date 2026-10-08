@@ -4,7 +4,8 @@ import type { WebSocket } from 'ws';
 import { COUNT_COOLDOWN, COUNT_TIME, CREW_NAME_MAX, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
-import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
+import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS, TESTBED } from '../shared/presets';
+import { levelFeats } from '../shared/rules';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import { PING_KINDS, type C2S, type CatalogEntry, type HeistResult, type Phase, type PingKind, type RoomKind, type RoomState, type RoundResult, type S2C, type Settings, type XpGain } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
@@ -63,7 +64,8 @@ export function catalog(): CatalogEntry[] {
   return [
     ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key] })),
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
-    { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name },
+    { key: `preset:${TESTBED}`, name: PRESET_SPECS[TESTBED].name, note: 'Banc d’essai · toutes les mécaniques', feats: levelFeats(presetLevel(TESTBED)) },
+    { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name, note: 'Hors campagne · tuto à 4' },
   ];
 }
 
@@ -469,6 +471,9 @@ export class Room {
       case 'caught':
         this.instanceOf(p.id)?.onCaught(p.id, String(m.by ?? ''));
         return;
+      case 'spot':
+        this.instanceOf(p.id)?.onSpot(p.id, String(m.by ?? ''));
+        return;
       case 'next':
         if (p.id !== this.hostId) return;
         if (this.phase === 'results') this.nextRound();
@@ -758,6 +763,8 @@ export class Room {
         // Le matériel qui a servi quitte le sac.
         prog = { ...prog, bag: unpack(prog.bag, used(c.id)) };
       }
+      // Défis du bâtiment réussis : ils restent acquis.
+      if (heist.feats?.length) prog = { ...prog, feats: { ...prog.feats, [this.levelKey]: [...new Set([...(prog.feats[this.levelKey] ?? []), ...heist.feats])] } };
       for (const q of this.players.values()) if (q.profile === profile) q.progress = prog;
       setProgress(profile, prog);
     }

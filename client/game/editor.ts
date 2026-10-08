@@ -85,6 +85,8 @@ export const KIND_LABEL: Record<ObjKind, string> = {
   keycard: 'Badge',
   decor: 'Mobilier',
   console: 'Console du local technique',
+  skylight: 'Verrière',
+  tool: 'Outil',
 };
 
 const PAINT_TOOLS: ToolId[] = ['wall', 'glass', 'door', 'paint', 'erase'];

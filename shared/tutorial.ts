@@ -37,6 +37,30 @@ import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
 import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
+import {
+  ALERT_CALL,
+  ALERT_CAUSES,
+  ALERT_POLICE,
+  BLAST_RADIUS,
+  CHARGE_DELAY,
+  CHARGE_PLANT,
+  DRILL_NOISE,
+  DRILL_TIME,
+  FEAT_BONUS,
+  FEATS,
+  GUARD_ROLES,
+  RADIO_PERIOD,
+  ROPE_TIME,
+  WARY_TIME,
+} from './rules';
+
+/** Causes d'un palier d'alerte, en toutes lettres. */
+function causes(lvl: 1 | 2): string {
+  return Object.values(ALERT_CAUSES)
+    .filter((c) => c.lvl === lvl)
+    .map((c) => c.text)
+    .join(', ');
+}
 
 /** Nombre à virgule, à la française. */
 const fr = (n: number) => String(n).replace('.', ',');
@@ -352,6 +376,78 @@ export const TUTO_WELCOME: TutoCard[] = [
 
 /** Wiki seulement : ce que l'entraînement ne montre pas. */
 export const WIKI_CARDS: TutoCard[] = [
+  {
+    title: 'Le banc d’essai : l’Hôtel des ventes Valmont',
+    body: [
+      'Un bâtiment hors campagne, sans exigence, qui réunit toutes les **mécaniques avancées** : à choisir au salon, en fin de liste. Les autres bâtiments se jouent comme toujours.',
+      'Trois entrées, quatre façons d’ouvrir le coffre, des gardes qui ont chacun leurs règles, des paliers d’alerte au lieu d’un casse raté sur-le-champ, et des **défis** à réussir.',
+    ],
+    sections: [
+      {
+        title: 'Trois entrées',
+        items: [
+          '🚪 La **porte de service** : le Technicien la crochète (s’il est dans l’équipe).',
+          '🪪 L’**entrée du personnel** : il faut le badge vert, dans la poche de l’employé de nuit (baratin complet, ou assommé : il tombe par terre).',
+          `🪢 La **verrière** : par l’échelle de secours dehors, on monte sur le toit et on descend par la corde (E maintenu ${ROPE_TIME} s, les mains vides). On remonte de la même façon… mais on ne grimpe pas avec le diamant.`,
+          'De la rue, chaque entrée se repère à sa lumière et aux chevrons qui y mènent : verts pour la porte de service, à la couleur du badge pour l’entrée du personnel, bleus pour l’échelle (des pas sur le toit montrent le chemin jusqu’à la verrière).',
+        ],
+      },
+      {
+        title: 'Quatre façons d’ouvrir le coffre',
+        items: [
+          '🔐 Le **cadran**, guidé par le Technicien : sans bruit.',
+          '🗝 La **clé du chef** : elle tombe quand on maîtrise le chef de la sécurité ; le Coureur la ramasse et ouvre le coffre d’un coup (E), sans bruit.',
+          `🔩 La **perceuse** (atelier) : portée jusqu’au coffre, E maintenu ${DRILL_TIME} s. Toutes les ${DRILL_NOISE} s, le bruit attire les gardes alentour.`,
+          `🧨 La **charge explosive** (atelier) : posée contre le coffre (E maintenu ${CHARGE_PLANT} s), elle saute ${CHARGE_DELAY} s plus tard. Le coffre s’ouvre, c’est l’alerte, et qui est à moins de ${BLAST_RADIUS} cases est arrêté.`,
+          `Perceuse et explosif déclenchent l’alarme du coffre : ${ESCAPE_TIME} s pour ramener le diamant au van.`,
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Les gardes particuliers',
+    body: ['Dans certains bâtiments (le banc d’essai), tous les gardes ne se ressemblent pas : une icône au-dessus d’eux dit qui ils sont.'],
+    sections: [
+      {
+        title: 'Qui est qui',
+        items: [
+          ...(Object.keys(GUARD_ROLES) as (keyof typeof GUARD_ROLES)[]).map((r) => `${GUARD_ROLES[r].icon} **${GUARD_ROLES[r].name}** : ${GUARD_ROLES[r].desc}`),
+          `📻 **Binôme** : deux gardes reliés par un pointillé s’appellent à la radio toutes les ${RADIO_PERIOD} s (le compte à rebours s’affiche au-dessus d’eux juste avant). Si l’un ne répond plus (assommé, endormi), l’autre donne l’alerte et va voir : prenez les deux entre deux appels, ou passez sans les toucher.`,
+          '💤 **Renfort** : il dort dans la salle de pause et se lève à l’alerte. Endormi, on l’assomme de tous côtés ; il se rendort en se relevant.',
+        ],
+      },
+      {
+        title: 'Combinaisons',
+        items: [
+          'Un garde endormi (Somnifère, renfort) s’assomme de tous côtés, pas seulement de dos.',
+          'L’opérateur vidéo attiré par un sifflet ou baratiné quitte ses écrans : les caméras ne servent plus à rien le temps qu’il revienne.',
+          'Le chien remonte la piste : sifflez ou posez un leurre loin de votre chemin pour l’emmener ailleurs.',
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Méfiance et alerte',
+    body: [
+      `Dans le banc d’essai, une faute ne fait pas rater le casse sur-le-champ : le bâtiment passe en **méfiance**, puis en **alerte**. Le palier s’affiche sous le chrono.`,
+    ],
+    sections: [
+      {
+        title: 'Les paliers',
+        items: [
+          `🟢 **Calme** : les rondes habituelles.`,
+          `🟡 **Méfiance** (${WARY_TIME} s) : les gardes pressent le pas. Une autre faute pendant la méfiance, et c’est l’alerte. Causes : ${causes(1)}.`,
+          `🔴 **Alerte** : la police est appelée (elle arrive au bout de ${ALERT_POLICE} s : le Hacker peut brouiller l’appel), les renforts se lèvent, et les gardes à moins de ${ALERT_CALL} cases accourent là où quelqu’un est repéré. Causes : ${causes(2)}.`,
+        ],
+      },
+      { title: '⚠ Attention', risk: true, items: ['La perceuse et le chien donnent la méfiance, mais pas l’alerte à eux seuls.', 'La police arrivée avant que le diamant soit au van : le casse est raté.'] },
+    ],
+  },
+  {
+    title: 'Les défis',
+    body: [`Certains bâtiments ont des **défis** : chacun rapporte **${fmtMoney(FEAT_BONUS)}** de plus à chaque casse où on le réussit, et reste acquis (🏅 dans la liste des bâtiments du salon). Pendant le casse, ceux qui sont déjà perdus s’affichent en gris sous les objectifs.`],
+    sections: [{ title: 'Les défis du banc d’essai', items: (Object.keys(FEATS) as (keyof typeof FEATS)[]).map((f) => `${FEATS[f].icon} **${FEATS[f].name}** : ${FEATS[f].desc}.`) }],
+  },
   {
     title: 'Les soirées',
     body: [

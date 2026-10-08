@@ -18,6 +18,7 @@ import { showTalents } from '../ui/talents';
 import { showStats } from '../ui/stats';
 import { savedPaint, showShop } from '../ui/shop';
 import { fmtMoney } from '../../shared/scoring';
+import type { FeatId } from '../../shared/rules';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
@@ -50,7 +51,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : 'Hors campagne · tuto à 4'),
+        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(

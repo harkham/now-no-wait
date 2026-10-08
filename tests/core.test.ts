@@ -27,11 +27,11 @@ test('modèles valides et patrouilles calculables', () => {
     for (const g of w.guards) assert.ok(g.patrol.ok, `${key}: patrouille ${g.o.id}`);
     const issues = levelIssues(l).filter((i) => i.severity === 'error');
     assert.equal(issues.length, 0, `${key}: ${JSON.stringify(issues)}`);
-    // Bâtiment fermé : hors de l'entrée, aucun sol ne donne directement sur l'extérieur.
+    // Bâtiment fermé : hors de l'entrée (et des portes à badge du mur d'enceinte), aucun sol ne donne directement sur l'extérieur.
     for (let y = 0; y < GRID_H; y++)
       for (let x = 0; x < GRID_W; x++) {
         const t = l.tiles[idx(x, y)];
-        if ((t !== TILE.FLOOR && t !== TILE.DOOR) || (x === w.entry.x && y === w.entry.y)) continue;
+        if ((t !== TILE.FLOOR && t !== TILE.DOOR) || (x === w.entry.x && y === w.entry.y) || w.lockdoors.some((d) => d.x === x && d.y === y)) continue;
         for (const [dx, dy] of DIRS4) assert.notEqual(l.tiles[idx(x + dx, y + dy)], TILE.OUT, `${key}: ouverture en ${x - BX0},${y - BY0}`);
       }
     // Pose cohérente dans le temps

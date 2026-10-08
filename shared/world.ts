@@ -30,7 +30,9 @@ import type {
   LObj,
   LockdoorObj,
   PlateObj,
+  SkylightObj,
   TerminalObj,
+  ToolObj,
   ValuableObj,
   VaultObj,
 } from './types';
@@ -95,6 +97,9 @@ export class World {
   consoles: ConsoleObj[] = [];
   keycards: KeycardObj[] = [];
   valuables: ValuableObj[] = [];
+  /** verrières (et leur échelle de secours dehors), outils posés (perceuse, charge explosive) */
+  skylights: SkylightObj[] = [];
+  tools: ToolObj[] = [];
   vault: VaultObj;
   entry: EntryInfo;
   /** Grille de vue courante (statique + portes fermées). */
@@ -182,6 +187,12 @@ export class World {
           break;
         case 'valuable':
           this.valuables.push(o);
+          break;
+        case 'skylight':
+          this.skylights.push(o);
+          break;
+        case 'tool':
+          this.tools.push(o);
           break;
       }
     }

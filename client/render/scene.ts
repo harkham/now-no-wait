@@ -8,6 +8,7 @@ import { PINGS } from '../game/pings';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
+import { DOG_SMELL, GUARD_ROLES, nextRadio } from '../../shared/rules';
 import { drawBpDevice } from './bpicons';
 import { drawEntranceLive, renderCity, renderExterior, renderStreetDim, type Entrance } from './exterior';
 import { ceilingLights, drawBeacon, drawCeilingLights, drawDoorGlow, drawTorchBeam, type CeilLight } from './interior';
@@ -19,6 +20,7 @@ import {
   drawConsole,
   drawDiamond,
   drawDisguised,
+  drawDog,
   drawDoor,
   drawGate,
   drawGuard,
@@ -28,11 +30,15 @@ import {
   drawPlate,
   drawPoliceCar,
   drawRobber,
+  drawSkylight,
   drawTerminal,
+  drawTool,
   drawValuableItem,
   drawVan,
   drawVault,
   ellipse,
+  emoji,
+  rrect,
 } from './sprites';
 import { makeCanvas, type Stage } from './stage';
 import { renderFog, renderLitStatic } from './textures';
@@ -128,6 +134,8 @@ export interface SceneState {
   dark?: boolean;
   /** leurres sonores posés (marché noir), qui sonneront à l'heure `at` */
   decoys?: { x: number; y: number; at: number }[];
+  /** charge explosive posée contre le coffre (règles avancées), qui saute à l'heure `at` */
+  bomb?: { x: number; y: number; at: number };
 }
 
 const TAU = Math.PI * 2;
@@ -860,9 +868,24 @@ export class Scene {
       vy = w.vault.y + 1;
     const diamondInVault = !!diamond && !diamond.c && !diamond.sec && Math.abs(diamond.x - vx) < 0.01 && Math.abs(diamond.y - vy) < 0.01;
     drawVault(l, w.vault.x, w.vault.y, { progress: st.vault, open: st.vaultOpen, hasDiamond: diamondInVault, t, drilling: st.drilling });
+    // Verrières, vues de dedans (l'échelle de secours, dehors, est dessinée avec le toit : voir exterior.ts)
+    for (const sk of w.skylights) drawSkylight(l, sk.x, sk.y, t);
     for (const it of st.items) {
       if (it.k === 'vaultkey') {
         drawKeycard(l, it.x, it.y, '#ffcc4d', t);
+        continue;
+      }
+      if (it.k === 'card') {
+        if (!it.c) drawKeycard(l, it.x, it.y, keyColor(it.type), t);
+        continue;
+      }
+      if (it.k === 'drill' || it.k === 'charge') {
+        if (!it.c) {
+          l.fillStyle = 'rgba(0,0,0,0.35)';
+          ellipse(l, it.x + 0.03, it.y + 0.06, 0.24, 0.16);
+          l.fill();
+          drawTool(l, it.type, it.x, it.y, 0.42, t);
+        }
         continue;
       }
       if (it.k === 'body') {
@@ -893,14 +916,62 @@ export class Scene {
       drawValuableItem(l, it.type, it.x, it.y, atHome ? 0.56 : 0.48, Number(it.id.slice(1)) || 1);
     }
     for (const k of w.keycards) if (!st.cardsTaken.has(k.id)) drawKeycard(l, k.x + 0.5, k.y + 0.5, keyColor(k.color), t + k.x);
+    // Charge explosive posée : elle clignote de plus en plus vite, le compte à rebours au-dessus.
+    if (st.bomb) {
+      const left = Math.max(0, st.bomb.at - t);
+      drawTool(l, 1, st.bomb.x, st.bomb.y, 0.4, t * (1 + (5 - left)));
+      l.font = '800 0.3px "Space Grotesk Variable", sans-serif';
+      l.textAlign = 'center';
+      l.fillStyle = '#ff5a5a';
+      l.fillText(left.toFixed(1), st.bomb.x, st.bomb.y - 0.32);
+    }
     for (const c of this.layers & LAYER.CAMERAS ? w.cams : []) {
       const s = w.camState(c, t, st.dyn);
       drawCamera(l, c.ox, c.oy, s.a, c.wall, s.on, t);
     }
     const alarm = st.alarm > 0;
+    // Binômes : un trait entre les deux gardes, et la radio qui grésille avant chaque appel.
+    if (this.layers & LAYER.GUARDS) {
+      const pairs = new Map<number, { x: number; y: number }[]>();
+      for (const { g, p } of guards) if (g.o.pair !== undefined) pairs.set(g.o.pair, [...(pairs.get(g.o.pair) ?? []), p]);
+      const radio = nextRadio(t) - t;
+      for (const ps of pairs.values()) {
+        if (ps.length < 2) continue;
+        l.strokeStyle = 'rgba(255, 214, 102, 0.28)';
+        l.lineWidth = 0.04;
+        l.setLineDash([0.12, 0.14]);
+        l.beginPath();
+        l.moveTo(ps[0].x, ps[0].y);
+        for (const q of ps.slice(1)) l.lineTo(q.x, q.y);
+        l.stroke();
+        l.setLineDash([]);
+        if (radio <= 5)
+          for (const q of ps) {
+            const blink = radio <= 1.5 && Math.floor(t * 6) % 2 === 0;
+            l.fillStyle = 'rgba(8, 12, 22, 0.85)';
+            rrect(l, q.x - 0.42, q.y - 1.02, 0.84, 0.36, 0.12);
+            l.fill();
+            emoji(l, '📻', q.x - 0.16, q.y - 0.84, 0.24);
+            l.font = '800 0.26px "Space Grotesk Variable", sans-serif';
+            l.textAlign = 'center';
+            l.textBaseline = 'middle';
+            l.fillStyle = blink ? '#ffffff' : '#ffd166';
+            l.fillText(String(Math.ceil(radio)), q.x + 0.18, q.y - 0.83);
+            l.textBaseline = 'alphabetic';
+          }
+      }
+    }
     for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
       const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
-      drawGuard(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm });
+      if (g.o.role === 'dog') drawDog(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm });
+      else drawGuard(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm, role: g.o.role });
+      // Rôle particulier : son icône dans une pastille au-dessus de lui (le chien se reconnaît tout seul)
+      if (g.o.role && g.o.role !== 'dog') {
+        l.fillStyle = 'rgba(8, 12, 22, 0.8)';
+        circle(l, p.x + 0.36, p.y - 0.36, 0.2);
+        l.fill();
+        emoji(l, GUARD_ROLES[g.o.role].icon, p.x + 0.36, p.y - 0.36, 0.24);
+      }
       // Garde zélé : deux chevrons rouges au-dessus de lui
       if (g.o.zeal) {
         l.strokeStyle = '#ff5a5f';
@@ -915,9 +986,7 @@ export class Scene {
       }
       // Pot-de-vin : il regarde ailleurs
       if ((st.dyn.bribed[g.o.id] ?? 0) > t) {
-        l.font = '700 0.34px "Space Grotesk Variable", sans-serif';
-        l.textAlign = 'center';
-        l.fillText('💵', p.x, p.y - 0.55);
+        emoji(l, '💵', p.x, p.y - 0.6, 0.32);
       }
       // Somnifère : il dort debout
       if ((st.dyn.sleep[g.o.id] ?? 0) > t) {
@@ -939,8 +1008,23 @@ export class Scene {
     // Lampes torches des gardes
     for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
       if ((st.dyn.sleep[g.o.id] ?? 0) > t) continue;
-      const poly = visibilityPolygon(p.x, p.y, this.segs, GUARD_RANGE + 0.5);
       const seen = st.watchers.get(g.o.id) ?? 0;
+      // Le chien : pas de faisceau, un halo de flair tout autour de lui.
+      if (g.o.role === 'dog') {
+        const poly = visibilityPolygon(p.x, p.y, this.segs, DOG_SMELL + 0.3);
+        ctx.save();
+        clipPoly(ctx, poly);
+        const grad = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, DOG_SMELL);
+        grad.addColorStop(0, `rgba(255, 170, 90, ${0.2 + seen * 0.3})`);
+        grad.addColorStop(0.8, `rgba(255, 150, 70, ${0.1 + seen * 0.2})`);
+        grad.addColorStop(1, 'rgba(255, 140, 60, 0)');
+        ctx.fillStyle = grad;
+        circle(ctx, p.x, p.y, DOG_SMELL);
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
+      const poly = visibilityPolygon(p.x, p.y, this.segs, GUARD_RANGE + 0.5);
       ctx.save();
       clipPoly(ctx, poly);
       const grad = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, GUARD_RANGE);
@@ -1118,11 +1202,9 @@ export class Scene {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 0.05;
         ctx.stroke();
-        ctx.font = '700 0.36px "Space Grotesk Variable", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // Certaines icônes (➜, ⚠) sont des caractères, pas des emoji : à la couleur de l'ordre.
         ctx.fillStyle = p.color;
-        ctx.fillText(PINGS[p.k].icon, p.x, p.y - 0.83);
+        emoji(ctx, PINGS[p.k].icon, p.x, p.y - 0.85, 0.34);
       }
     }
     // Cibles du pouvoir armé : anneaux pulsants
@@ -1473,6 +1555,14 @@ export class Scene {
         ctx.strokeStyle = `rgba(255, 45, 65, ${k})`;
         ctx.lineWidth = 0.05;
         line(ctx, b.x, b.y, b.x + Math.cos(b.a) * 0.5, b.y + Math.sin(b.a) * 0.5);
+        // Règles avancées : qui est cet écho (chef, chien, employé, opérateur vidéo, binôme)
+        const o = this.world.guards.find((g) => g.o.id === id)?.o;
+        const tag = o?.role ? GUARD_ROLES[o.role].icon : o?.pair !== undefined ? '📻' : '';
+        if (tag) {
+          ctx.globalAlpha = Math.max(0.45, k);
+          emoji(ctx, tag, b.x + 0.38, b.y - 0.38, 0.3);
+          ctx.globalAlpha = 1;
+        }
       }
       // Prévision : depuis son écho, là où chaque garde va passer dans les secondes qui suivent (pointillés de plus en
       // plus pâles) ; comme l'écho, elle ne se met à jour qu'au passage du faisceau.

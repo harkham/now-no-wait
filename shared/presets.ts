@@ -5,7 +5,7 @@ import { NO_FEATURES, type Features } from './crew';
 import type { Post } from './roles';
 import type { Requirement } from './talents';
 import { TUTO_STAGES } from './tutorial';
-import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
+import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './types';
 
 /*
  Légende :
@@ -16,6 +16,8 @@ import type { CameraObj, GuardObj, LaserObj, Level, LObj } from './types';
   X  grille         P  plaque         K  levier (mural)       T  terminal
   R  porte à badge  k  badge          S  console du local technique
   p plante  b bureau  s canapé  u statue  v vitrine  e étagère
+  O  verrière (case intérieure)       H  échelle de secours (dehors, contre le mur ; la n-ième va avec la n-ième verrière)
+  F  perceuse       B  charge explosive
 */
 
 interface PresetSpec {
@@ -34,6 +36,8 @@ interface PresetSpec {
   hints?: [number, number, number, number, string, Post?][];
   /** durée du casse imposée (s), à la place du réglage du salon */
   time?: number;
+  /** règles avancées (shared/rules.ts) */
+  rules?: LevelRules;
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -46,6 +50,8 @@ export function buildPreset(spec: PresetSpec): Level {
   const next = (k: string) => (counters[k] = (counters[k] ?? -1) + 1);
   let vaultDone = false;
   const add = (o: Record<string, unknown>) => level.objects.push({ ...(o as unknown as LObj), id: newId(level) });
+  const ladders: [number, number][] = [];
+  const skylights: [number, number][] = [];
   for (let y = 0; y < spec.rows.length; y++) {
     const row = spec.rows[y];
     for (let x = 0; x < row.length; x++) {
@@ -84,6 +90,10 @@ export function buildPreset(spec: PresetSpec): Level {
             wait: g.wait ?? 1,
             dir: g.dir ?? 2,
             ...(g.key ? { key: true } : {}),
+            ...(g.role ? { role: g.role } : {}),
+            ...(g.pair !== undefined ? { pair: g.pair } : {}),
+            ...(g.reserve ? { reserve: true } : {}),
+            ...(g.card !== undefined ? { card: g.card } : {}),
           });
           break;
         }
@@ -121,11 +131,26 @@ export function buildPreset(spec: PresetSpec): Level {
         case 'S':
           add({ kind: 'console', x: X, y: Y });
           break;
+        case 'H':
+          level.tiles[i] = TILE.OUT;
+          ladders.push([X, Y]);
+          break;
+        case 'O':
+          skylights.push([X, Y]);
+          break;
+        case 'F':
+        case 'B':
+          add({ kind: 'tool', x: X, y: Y, type: ch === 'F' ? 0 : 1 });
+          break;
         default:
           if (ch in DECOR) add({ kind: 'decor', x: X, y: Y, type: DECOR[ch], rot: 0 });
       }
     }
   }
+  skylights.forEach(([x, y], k) => {
+    const l = ladders[k];
+    if (l) add({ kind: 'skylight', x, y, lx: l[0], ly: l[1] });
+  });
   for (const [x0, y0, x1, y1, p] of spec.paint ?? [])
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) level.paint[idx(BX0 + x, BY0 + y)] = p;
   return level;
@@ -1191,6 +1216,91 @@ PRESET_SPECS.forteresse = {
   keyColor: [0],
 };
 
+// Banc d'essai, hors campagne : toutes les mécaniques avancées (shared/rules.ts) dans un seul bâtiment, pour les
+// essayer d'un coup. Trois entrées (porte de service, entrée du personnel, verrière), quatre façons d'ouvrir le coffre,
+// un binôme, un chef, un chien, un employé de nuit, un opérateur vidéo et un renfort qui dort.
+PRESET_SPECS.valmont = {
+  name: 'Hôtel des ventes Valmont',
+  rows: [
+    '   #############K###########',
+    '   #e...3.#..VV..c#.b.S#.s.#',
+    '  H#..O...#..VV...#.G..#.G.#',
+    '   #.G...e#.......#....#...#',
+    '   #e.....#L......#e...#..p#',
+    '#######R######X######D###D##',
+    '#.........T................#',
+    '#.G.....L....P.............#',
+    '#..........................#',
+    '####D#####D#C####D#####D####',
+    '#......e#1.........#......k#',
+    '#.B.....#....G.....#..G.b..#',
+    '#....b..#.G........C.......R',
+    '#.F.....#...v..v...#.b.....#',
+    '#e......#p........p#2.....c#',
+    '#############E##############',
+  ],
+  paint: [
+    [4, 1, 9, 4, 4],
+    [11, 1, 17, 4, 1],
+    [19, 1, 22, 4, 3],
+    [24, 1, 26, 4, 2],
+    [1, 6, 26, 8, 3],
+    [1, 10, 7, 14, 4],
+    [9, 10, 18, 14, 0],
+    [20, 10, 26, 14, 2],
+  ],
+  guards: [
+    // L'opérateur vidéo, à son bureau, le dos à la porte du poste de sécurité.
+    { role: 'monitor', dir: 6, route: [] },
+    // Le renfort dort dans la salle de pause : à l'alerte, il file vers le coffre.
+    { reserve: true, dir: 2, route: [[25, 4], [25, 7], [15, 7], [15, 6]], loop: false, speed: 1, wait: 1 },
+    // Le chien fait la navette entre la réserve (sous la verrière) et le bout ouest du couloir.
+    { role: 'dog', speed: 2, wait: 1, route: [[8, 3], [8, 4], [7, 4], [7, 7], [3, 7]], loop: false },
+    // Le chef fait les cent pas dans le couloir (il passe sur la plaque de la grille du coffre).
+    { role: 'chief', speed: 0, wait: 2, route: [[25, 7]], loop: false },
+    // Binôme de la salle des ventes : l'un face à l'entrée, l'autre qui fait le tour.
+    { pair: 1, dir: 2, route: [] },
+    // L'employé de nuit, entre les bureaux et le couloir : il a le badge vert de l'entrée du personnel.
+    { role: 'staff', card: 1, speed: 0, wait: 2, route: [[25, 13], [23, 10], [23, 7], [19, 7]], loop: true },
+    { pair: 1, speed: 1, wait: 1, route: [[17, 12], [17, 14], [10, 14]], loop: true },
+  ],
+  cameras: [
+    { dir: 3, sweep: 2, speed: 0 },
+    { dir: 6, sweep: 2, speed: 0 },
+    { dir: 4, sweep: 2, speed: 1 },
+    { dir: 5, sweep: 2, speed: 0 },
+  ],
+  lasers: [
+    { mode: 1, phase: 0, channel: 2 },
+    { vertical: true, mode: 2, phase: 1 },
+  ],
+  channel: { X: [0], P: [0], K: [0], T: [2] },
+  keyColor: [0, 1],
+  rules: { tiers: true, stages: ['service'], vaultWays: true, feats: ['ghost', 'pacifist', 'roof', 'key', 'boom', 'fast', 'sweep'] },
+  hints: [
+    // Dehors
+    [0, 16, 27, 17, '👁 Salle des ventes : deux gardes en binôme s’appellent à la radio toutes les 15 s (📻). Si l’un ne répond plus, l’autre donne l’alerte : prenez-les entre deux appels. Le chef ⭐ du couloir voit à travers votre déguisement.', 'guard'],
+    [0, 16, 27, 17, '📡 L’opérateur vidéo 📺 regarde les caméras depuis le poste de sécurité (en haut à droite). Tant qu’il est à son bureau, une caméra qui vous filme donne l’alerte ; assommé, endormi ou attiré ailleurs, les caméras ne servent plus à rien.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Au coffre, quatre façons : le cadran ou la clé du chef (sans bruit), la perceuse ou la charge explosive de l’atelier (bruyantes). Le laser du couloir garde l’atelier et la réserve.', 'tech'],
+    // Réserve
+    [4, 1, 9, 4, '🐕 Le chien vous sent tout autour de lui, même déguisé ou dans la fumée, et il remonte votre piste. On ne l’assomme pas : sifflez pour l’attirer ailleurs, ou endormez-le. Pour remonter sur le toit : E sous la verrière, les mains vides.'],
+    // Poste de sécurité
+    [19, 1, 22, 4, '📺 L’opérateur vidéo vous tourne le dos. Assommé, il ne regarde plus les écrans : les caméras ne servent plus à rien… jusqu’à son réveil.'],
+    // Salle de pause
+    [24, 1, 26, 4, '💤 Un renfort dort ici : il se lève à l’alerte. Assommé dans son sommeil, il ne viendra pas.'],
+    // Coffre
+    [11, 1, 17, 4, '🔐 Le levier du mur nord garde la grille ouverte pour ressortir. Le laser s’éteint quand le Hacker pirate le terminal du couloir.'],
+    // Atelier
+    [1, 10, 7, 14, '🧨 La perceuse et la charge explosive se portent jusqu’au coffre (E). La perceuse attire les gardes à chaque bruit ; la charge saute 5 s après : éloignez-vous !'],
+    // Bureaux
+    [20, 10, 26, 14, '🧹 L’employé de nuit n’arrête personne, mais s’il vous voit, c’est l’alerte. Le badge rouge de la réserve est sur le bureau du fond.'],
+    // Salle des ventes
+    [9, 10, 18, 14, '📻 Binôme : prenez les deux gardes entre deux appels radio, ou passez sans les toucher. Le garde de face surveille l’entrée.'],
+    // Couloir
+    [1, 6, 26, 8, '⭐ Le chef de la sécurité a la clé du coffre. Pour le maîtriser, il faut être deux dans son dos : le Guetteur, et un coéquipier tout près.'],
+  ],
+};
+
 /** Plan d'entraînement du Coureur : dernier rôle de l'entraînement (lancé depuis l'accueil, joué seul, hors campagne). */
 export const TUTORIAL = 'entrainement';
 /** Dernier rôle de l'entraînement : seul au van, on change de poste (voir server/scene.ts). */
@@ -1198,6 +1308,8 @@ export const DUO = 'tuto_duo';
 
 /** Grand tuto à quatre : proposé en fin de liste, hors campagne. */
 export const INITIATION = 'initiation';
+/** Banc d'essai des mécaniques avancées : proposé en fin de liste, hors campagne, sans exigence. */
+export const TESTBED = 'valmont';
 
 /** Ordre de la campagne : difficulté croissante (voir REQUIREMENTS pour les spécialistes exigés). */
 export const CAMPAIGN = ['boutique', 'pharmacie', 'poste', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
@@ -1223,7 +1335,7 @@ export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL || k === DUO) return { ...NO_FEATURES, dial: true };
-  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || TUTO_STAGES.some((s) => s.level === k))
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || k === TESTBED || TUTO_STAGES.some((s) => s.level === k))
     return { dial: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }
@@ -1241,5 +1353,5 @@ export function presetHints(key: string): [number, number, number, number, strin
 export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
-  return { ...buildPreset(spec), theme: key };
+  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}) };
 }

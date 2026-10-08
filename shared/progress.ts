@@ -17,6 +17,8 @@ export interface Progress {
   bag: Bag;
   /** peintures du van achetées (shared/cosmetics.ts), celle de départ en plus */
   paints: PaintId[];
+  /** défis réussis, par bâtiment (« preset:<clé> » → défis de shared/rules.ts) */
+  feats: Record<string, string[]>;
 }
 
 export const LOOK_COUNT = 8;
@@ -24,7 +26,7 @@ export const LOOK_COUNT = 8;
 export const START_LOOKS = LOOK_COUNT;
 
 export function emptyProgress(): Progress {
-  return { money: 0, wins: 0, xp: emptyTalents(), bag: {}, paints: [] };
+  return { money: 0, wins: 0, xp: emptyTalents(), bag: {}, paints: [], feats: {} };
 }
 
 export function looksUnlocked(p: Progress, dev: boolean): number {

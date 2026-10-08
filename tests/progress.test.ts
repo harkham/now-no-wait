@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
+import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS, TESTBED } from '../shared/presets';
 import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
 import { crewXp, devLevelUp, emptyTalents, levelOf, levels, MAX_TALENT, missing, missionXp, reqText, TALENT_XP, XP } from '../shared/talents';
@@ -37,7 +37,7 @@ function advance(room: Room, ms: number) {
 
 test('campagne : treize bâtiments, tous les plans tout prêts sauf l’entraînement', () => {
   assert.equal(CAMPAIGN.length, 13);
-  assert.deepEqual([...CAMPAIGN, ...TUTO_STAGES.map((st) => st.level), INITIATION].sort(), Object.keys(PRESET_SPECS).sort());
+  assert.deepEqual([...CAMPAIGN, ...TUTO_STAGES.map((st) => st.level), INITIATION, TESTBED].sort(), Object.keys(PRESET_SPECS).sort());
 });
 
 test('XP : chaque palier fait monter le poste d’un niveau, jusqu’au niveau 5', () => {

@@ -1,7 +1,7 @@
 // Extérieur du bâtiment, vu de la rue : le toit, les façades sur rue en fausse perspective (fenêtres, vitrines,
 // porte d'entrée sous son auvent), l'enseigne au néon propre à chaque bâtiment, et le quartier autour du plan
 // (rues qui continuent, trottoirs d'en face, immeubles voisins, voitures garées, arbres, lampadaires).
-import { BX0, BX1, BY0, BY1, GRID_H, GRID_W, TILE } from '../../shared/constants';
+import { BX0, BX1, BY0, BY1, GRID_H, GRID_W, KEY_COLORS, TILE } from '../../shared/constants';
 import { hash2, rng } from '../../shared/geometry';
 import { entryInfo, tileAt, type EntryInfo } from '../../shared/level';
 import type { Level } from '../../shared/types';
@@ -55,6 +55,7 @@ const THEMES: Record<string, Theme> = {
   ambassade: { wall: '#6a6e72', trim: '#c8ccd2', awning: '#1f3a6a', sign: 'flag', neon: '#7fb2ff', roof: ['flagpole', 'dish', 'antenna'] },
   reserve: { wall: '#4c5056', trim: '#8a8e96', awning: '#2a2e36', sign: 'bars', neon: '#ffd27a', roof: ['helipad', 'antenna'] },
   forteresse: { wall: '#5a5c60', trim: '#8e9096', awning: '#6a1a1a', sign: 'swiss', neon: '#ff4545', roof: ['helipad', 'antenna', 'dish'] },
+  valmont: { wall: '#5e4a3e', trim: '#d0b070', awning: '#3a1f2a', sign: 'frame', neon: '#ffd27a', glass: true, roof: ['tank', 'antenna'] },
 };
 /** Entraînement, Casse d'initiation, plans de l'Atelier. */
 const DEFAULT_THEME: Theme = { wall: '#55575e', trim: '#8a8d96', awning: '#3a3f4c', sign: 'key', neon: '#ffcc4d' };
@@ -73,7 +74,15 @@ export interface Entrance {
   sign: { x: number; y: number };
   /** feux d'obstacle des antennes */
   blinks: [number, number][];
+  /**
+   * autres entrées (règles avancées) : entrée du personnel, échelle de secours. (x, y) : la case de la porte ou de
+   * l'échelle, (nx, ny) : vers la rue ; des chevrons à leur couleur y mènent, comme à la porte d'entrée
+   */
+  others: { x: number; y: number; nx: number; ny: number; color: string }[];
 }
+
+/** Couleur des repères de l'échelle de secours (la corde de la verrière). */
+const LADDER_COLOR = '#8fd8ff';
 
 // ── Toit et façades ─────────────────────────────────────────
 
@@ -175,6 +184,26 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
     ctx.shadowOffsetY = 0.14 * s;
   };
   const blinks: [number, number][] = [];
+  // Verrières du plan (règles avancées) : on y descend par une corde depuis l'échelle de secours.
+  for (const o of level.objects) {
+    if (o.kind !== 'skylight') continue;
+    used.push([o.x, o.y, 1, 1]);
+    ctx.save();
+    shadow();
+    ctx.fillStyle = '#566078';
+    ctx.fillRect(o.x + 0.04, o.y + 0.04, 0.92, 0.92);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(150, 205, 255, 0.55)';
+    ctx.fillRect(o.x + 0.12, o.y + 0.12, 0.76, 0.76);
+    ctx.strokeStyle = '#2b3242';
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();
+    ctx.moveTo(o.x + 0.5, o.y + 0.12);
+    ctx.lineTo(o.x + 0.5, o.y + 0.88);
+    ctx.moveTo(o.x + 0.12, o.y + 0.5);
+    ctx.lineTo(o.x + 0.88, o.y + 0.5);
+    ctx.stroke();
+  }
   for (const extra of theme.roof ?? []) {
     const [w, h] = ROOF_SIZE[extra];
     place(w, h, (x, y) => {
@@ -259,10 +288,111 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
     for (let x = BX0; x <= BX1; x++) if (south(x, y)) drawFacadeCell(ctx, level, theme, x, y, on, south, facade && x === e.x && y === e.y);
   if (facade) drawFrontDoor(ctx, theme, e, s);
   else drawRoofEntry(ctx, e, theme, s);
+  // Autres entrées (règles avancées) : une porte à badge dans le mur d'enceinte, une échelle de secours vers la verrière.
+  const others: Entrance['others'] = [];
+  const outward = (x: number, y: number): [number, number] | null => {
+    for (const [dx, dy] of [
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+    ] as const)
+      if (tileAt(level, x + dx, y + dy) === TILE.OUT) return [dx, dy];
+    return null;
+  };
+  for (const o of level.objects) {
+    if (o.kind === 'lockdoor') {
+      const n = outward(o.x, o.y);
+      if (!n) continue;
+      const color = KEY_COLORS[o.color]?.color ?? BP.entry;
+      drawTopDoor(ctx, o.x, o.y, n[0], n[1], theme, s, color, true);
+      others.push({ x: o.x, y: o.y, nx: n[0], ny: n[1], color });
+    } else if (o.kind === 'skylight') {
+      // Le mur contre lequel l'échelle est posée
+      const w = (
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const
+      ).find(([dx, dy]) => on(o.lx + dx, o.ly + dy));
+      if (!w) continue;
+      drawFireLadder(ctx, o.lx, o.ly, w[0], w[1], o.x, o.y, s);
+      others.push({ x: o.lx, y: o.ly, nx: -w[0], ny: -w[1], color: LADDER_COLOR });
+    }
+  }
   const nx = e.ox - e.x,
     ny = e.oy - e.y;
   const sign = facade ? { x: e.x + 0.5, y: e.y + 1 - FACADE_H - 0.28 } : { x: e.x + 0.5 - nx * 1.05, y: e.y + 0.5 - ny * 1.05 };
-  return { roof: cv, entrance: { e, facade, theme, sign, blinks } };
+  return { roof: cv, entrance: { e, facade, theme, sign, blinks, others } };
+}
+
+/**
+ * Échelle de secours contre le mur (wx, wy : vers le mur) : montants qui dépassent du rebord du toit, applique
+ * bleutée et flaque de lumière au pied ; sur le toit, le chemin jusqu'à la verrière (sx, sy).
+ */
+function drawFireLadder(ctx: Ctx, x: number, y: number, wx: number, wy: number, sx: number, sy: number, s: number) {
+  ctx.save();
+  // Sur le toit : des pas jusqu'à la verrière
+  const x0 = x + 0.5 + wx * 0.9,
+    y0 = y + 0.5 + wy * 0.9;
+  const x1 = sx + 0.5,
+    y1 = sy + 0.5;
+  ctx.strokeStyle = hexA(LADDER_COLOR, 0.5);
+  ctx.lineWidth = 0.06;
+  ctx.lineCap = 'round';
+  ctx.setLineDash([0.06, 0.22]);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.translate(x + 0.5, y + 0.5);
+  // Repère local : le mur du côté des y négatifs, la rue du côté des y positifs.
+  ctx.rotate(Math.atan2(-wy, -wx) - Math.PI / 2);
+  const pool = ctx.createRadialGradient(0, 0.2, 0, 0, 0.2, 1.4);
+  pool.addColorStop(0, hexA(LADDER_COLOR, 0.3));
+  pool.addColorStop(1, hexA(LADDER_COLOR, 0));
+  ctx.fillStyle = pool;
+  ctx.fillRect(-1.5, -0.5, 3, 1.9);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 0.15 * s;
+  ctx.shadowOffsetY = 0.08 * s;
+  ctx.strokeStyle = '#b8c2d0';
+  ctx.lineWidth = 0.07;
+  ctx.beginPath();
+  for (const rx of [-0.22, 0.22]) {
+    ctx.moveTo(rx, -0.75);
+    ctx.lineTo(rx, 0.42);
+  }
+  ctx.stroke();
+  ctx.lineWidth = 0.045;
+  ctx.beginPath();
+  for (let k = 0; k < 7; k++) {
+    const ry = -0.62 + k * 0.165;
+    ctx.moveTo(-0.22, ry);
+    ctx.lineTo(0.22, ry);
+  }
+  ctx.stroke();
+  ctx.restore();
+  // Crosses qui dépassent du rebord du toit
+  ctx.strokeStyle = '#d8e0ea';
+  ctx.lineWidth = 0.06;
+  ctx.beginPath();
+  for (const rx of [-0.22, 0.22]) {
+    ctx.moveTo(rx, -0.75);
+    ctx.quadraticCurveTo(rx, -0.95, rx * 0.4, -0.95);
+  }
+  ctx.stroke();
+  // Applique bleutée sur le mur, au-dessus de l'échelle
+  ctx.shadowColor = LADDER_COLOR;
+  ctx.shadowBlur = 0.4 * s;
+  ctx.fillStyle = '#e6f6ff';
+  circle(ctx, 0.42, -0.42, 0.06);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Une case de façade sud : enduit, corniche, soubassement, et fenêtre, vitrine ou porte. */
@@ -475,17 +605,25 @@ function drawFrontDoor(ctx: Ctx, th: Theme, e: EntryInfo, s: number) {
 
 /** Porte d'entrée sur un autre côté (plans de l'Atelier) : vue d'en haut, auvent qui déborde sur le trottoir. */
 function drawRoofEntry(ctx: Ctx, e: EntryInfo, th: Theme, s: number) {
-  const nx = e.ox - e.x,
-    ny = e.oy - e.y;
+  drawTopDoor(ctx, e.x, e.y, e.ox - e.x, e.oy - e.y, th, s, BP.entry, false);
+}
+
+/**
+ * Porte vue d'en haut, dans le mur d'enceinte (nx, ny : vers la rue) : auvent qui déborde sur le trottoir, liseré à sa
+ * couleur, applique et flaque de lumière. `badge` : une entrée à badge (le badge, à sa couleur, sur l'auvent).
+ */
+function drawTopDoor(ctx: Ctx, x: number, y: number, nx: number, ny: number, th: Theme, s: number, accent: string, badge: boolean) {
   ctx.save();
   // Repère local : la façade suit l'axe x, le trottoir est du côté des y positifs.
-  ctx.translate(e.x + 0.5 + nx * 0.5, e.y + 0.5 + ny * 0.5);
+  ctx.translate(x + 0.5 + nx * 0.5, y + 0.5 + ny * 0.5);
   ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
-  const g = ctx.createRadialGradient(0, 0.45, 0, 0, 0.45, 1.5);
-  g.addColorStop(0, 'rgba(255, 214, 150, 0.34)');
-  g.addColorStop(1, 'rgba(255, 214, 150, 0)');
+  // Flaque de lumière : chaude à la porte d'entrée, à la couleur du badge pour une entrée à badge
+  const r0 = badge ? 1.9 : 1.5;
+  const g = ctx.createRadialGradient(0, 0.45, 0, 0, 0.45, r0);
+  g.addColorStop(0, badge ? hexA(accent, 0.42) : 'rgba(255, 214, 150, 0.34)');
+  g.addColorStop(1, badge ? hexA(accent, 0) : 'rgba(255, 214, 150, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(-1.6, 0, 3.2, 1.9);
+  ctx.fillRect(-r0 - 0.1, 0, r0 * 2 + 0.2, r0 + 0.4);
   ctx.fillStyle = '#15181f';
   ctx.fillRect(-0.45, -0.26, 0.9, 0.26);
   ctx.save();
@@ -498,13 +636,24 @@ function drawRoofEntry(ctx: Ctx, e: EntryInfo, th: Theme, s: number) {
   ctx.restore();
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
   for (let i = -4; i < 4; i += 2) ctx.fillRect(i * 0.2, -0.06, 0.2, 0.5);
-  ctx.fillStyle = BP.entry;
+  ctx.fillStyle = accent;
   ctx.fillRect(-0.8, 0.44, 1.6, 0.07);
+  if (badge) {
+    // Le badge qui l'ouvre, sur l'auvent
+    ctx.fillStyle = '#0c0e13';
+    rrect(ctx, -0.2, 0.06, 0.4, 0.28, 0.05);
+    ctx.fill();
+    ctx.fillStyle = accent;
+    rrect(ctx, -0.15, 0.1, 0.3, 0.2, 0.04);
+    ctx.fill();
+    ctx.fillStyle = '#0c0e13';
+    ctx.fillRect(-0.1, 0.15, 0.08, 0.05);
+  }
   ctx.save();
-  ctx.shadowColor = '#ffd27a';
-  ctx.shadowBlur = 0.4 * s;
-  ctx.fillStyle = '#ffe6b0';
-  circle(ctx, 0, 0.56, 0.06);
+  ctx.shadowColor = badge ? accent : '#ffd27a';
+  ctx.shadowBlur = (badge ? 0.6 : 0.4) * s;
+  ctx.fillStyle = badge ? '#eaffef' : '#ffe6b0';
+  circle(ctx, 0, 0.56, badge ? 0.08 : 0.06);
   ctx.fill();
   ctx.restore();
   ctx.restore();
@@ -729,28 +878,9 @@ export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: numbe
   const { e, theme } = en;
   ctx.save();
   ctx.globalAlpha = alpha;
-  // Chevrons sur le trottoir
-  const nx = e.ox - e.x,
-    ny = e.oy - e.y;
-  ctx.save();
-  ctx.translate(e.x + 0.5, e.y + 0.5);
-  ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < 3; i++) {
-    const d = 1.35 - i * 0.24;
-    const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (t * 0.9 - i * 0.22)), 3);
-    for (const [w, c] of [[0.13, `rgba(5, 8, 16, ${0.6 * a})`], [0.065, hexA(BP.entry, a)]] as const) {
-      ctx.lineWidth = w;
-      ctx.strokeStyle = c;
-      ctx.beginPath();
-      ctx.moveTo(-0.22, d + 0.12);
-      ctx.lineTo(0, d);
-      ctx.lineTo(0.22, d + 0.12);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
+  // Chevrons sur le trottoir, vers la porte d'entrée et vers les autres entrées (à leur couleur)
+  drawChevrons(ctx, e.x, e.y, e.ox - e.x, e.oy - e.y, BP.entry, t);
+  for (const o of en.others) drawChevrons(ctx, o.x, o.y, o.nx, o.ny, o.color, t + 0.4);
   // Feux d'obstacle : un éclat rouge toutes les deux secondes
   const on = (t % 2) < 0.35;
   for (const [bx, by] of en.blinks) {
@@ -790,6 +920,29 @@ export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: numbe
   ctx.lineJoin = 'round';
   drawPictogram(ctx, theme.sign, f);
   ctx.restore();
+  ctx.restore();
+}
+
+/** Trois chevrons qui défilent sur le sol vers la case (x, y), depuis la rue (nx, ny). */
+function drawChevrons(ctx: Ctx, x: number, y: number, nx: number, ny: number, color: string, t: number) {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const d = 1.35 - i * 0.24;
+    const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (t * 0.9 - i * 0.22)), 3);
+    for (const [w, c] of [[0.13, `rgba(5, 8, 16, ${0.6 * a})`], [0.065, hexA(color, a)]] as const) {
+      ctx.lineWidth = w;
+      ctx.strokeStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(-0.22, d + 0.12);
+      ctx.lineTo(0, d);
+      ctx.lineTo(0.22, d + 0.12);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 

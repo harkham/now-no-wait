@@ -1,6 +1,7 @@
 // Calcul du butin d'une manche.
 import { SCORE, VALUABLE_COUNT } from './constants';
 import { CONTRACT_LABEL } from './crew';
+import { FEAT_BONUS, FEATS } from './rules';
 import type { HeistResult, ScoreLine } from './protocol';
 
 export const ARREST_FEE = 50_000;
@@ -49,6 +50,7 @@ export function scoreHeist(h: HeistResult | null, duration: number, targetValida
   if (h.valuables > 0)
     lines.push({ label: 'Objets de valeur', amount: h.valuables * SCORE.valuable, detail: `${h.valuables} / ${VALUABLE_COUNT}` });
   for (const c of h.contracts ?? []) lines.push({ label: `Contrat ${CONTRACT_LABEL[c]}`, amount: SCORE.contract, detail: 'rempli' });
+  for (const f of h.feats ?? []) lines.push({ label: `Défi ${FEATS[f].icon} ${FEATS[f].name}`, amount: FEAT_BONUS, detail: 'réussi' });
   if (h.left)
     lines.push({ label: 'Complices abandonnés', amount: -h.left * ARREST_FEE, detail: `${h.left} resté${h.left > 1 ? 's' : ''} dans le bâtiment` });
   // Le Bon avocat (marché noir) prend à sa charge une arrestation de ceux qui l'ont pris.
