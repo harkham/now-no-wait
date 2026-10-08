@@ -1102,13 +1102,18 @@ export class HeistView {
     this.updatePostBar(this.canSwap);
     this.updateRoleChip();
     this.updateAbilities();
-    // Le fil d'actualité se range sous le panneau des objectifs, quelle que soit sa hauteur ; la consigne, sous l'équipe.
-    this.hud.feed.style.top = `${obj.offsetTop + obj.offsetHeight + 10}px`;
+    // Le fil d'actualité se range sous le panneau des objectifs, quelle que soit sa hauteur, sans descendre sur la
+    // colonne des pouvoirs (les plus anciens messages sont coupés) ; la consigne, sous l'équipe.
+    const feedTop = obj.offsetTop + obj.offsetHeight + 10;
+    this.hud.feed.style.top = `${feedTop}px`;
+    const floor = this.abilityEl.childElementCount ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
+    this.hud.feed.style.maxHeight = `${Math.max(0, floor - feedTop - 10)}px`;
     this.hint.style.top = `${this.hud.team.offsetTop + this.hud.team.offsetHeight + 10}px`;
     this.updatePanels();
-    // Panneaux de la console et du cadran : au-dessus de la barre des pouvoirs, quelle que soit sa hauteur.
-    const above = `${this.el.clientHeight - this.abilityEl.offsetTop + 10}px`;
-    for (const el of [this.consoleEl, this.dialEl, this.lockEl]) if (!el.classList.contains('hidden') && (el !== this.lockEl || el.classList.contains('center'))) el.style.bottom = above;
+    // Serrure écoutée depuis le van : en haut, sous le chrono, loin de la porte et de la ronde (en bas, sauf porte au nord).
+    const up = this.lockEl.classList.contains('center') && this.world.entry.side !== 'N';
+    this.lockEl.style.top = up ? `${this.hud.timerBox.offsetTop + this.hud.timerBox.offsetHeight + 10}px` : '';
+    this.lockEl.style.bottom = up ? 'auto' : '';
   }
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
@@ -1191,14 +1196,13 @@ export class HeistView {
     const tech = this.myPost() === 'tech';
     const atDoor = this.target?.id === '@service' || this.mine?.act?.target === '@service';
     const mode = !l || this.ended || this.info.role === 'spectator' ? '' : tech ? (atDoor ? 'pick' : '') : 'listen';
-    // Au van, au centre au-dessus des pouvoirs ; sur le terrain, à gauche (l'invite de la porte est au centre, en bas).
+    // Au van, au centre (en haut, voir updateHud) ; sur le terrain, à gauche (l'invite de la porte est au centre, en bas).
     const center = mode === 'listen' && !!s?.van.includes(store.me);
     const key = [mode, l?.n, l?.pat, l?.on, center].join('|');
     if (key !== this.lockKey) {
       this.lockKey = key;
       this.lockEl.classList.toggle('hidden', !mode);
       this.lockEl.classList.toggle('center', center);
-      if (!center) this.lockEl.style.bottom = '';
       clear(this.lockEl);
       const guide = this.tuto ? 'de Lulu' : 'de l’équipe';
       if (mode === 'pick')
@@ -1470,9 +1474,10 @@ export class HeistView {
       el.append(
         h(
           'div',
-          { class: `ab-slot ab-${sl.state}${sl.pick ? ' ab-pick' : ''}${sl.sel ? ' ab-sel' : ''}`, 'data-tip': sl.tip, onpointerdown: sl.pick },
-          h('div', { class: 'ab-icon' }, sl.icon, sl.key ? h('kbd', null, sl.key) : null),
+          { class: `ab-slot ab-${sl.state}${sl.pick ? ' ab-pick' : ''}${sl.sel ? ' ab-sel' : ''}`, 'data-tip': `<b>${sl.name}</b><br>${sl.tip}`, onpointerdown: sl.pick },
+          h('div', { class: 'ab-icon' }, sl.icon),
           h('div', { class: 'ab-name' }, sl.name),
+          sl.key ? h('kbd', { class: 'ab-key' }, sl.key) : null,
           h('div', { class: 'ab-bar' }, h('span', { style: { width: `${Math.round(Math.max(0, Math.min(1, sl.frac)) * 100)}%` } })),
           h('div', { class: 'ab-text' }, sl.text),
         ),

@@ -1364,6 +1364,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow: hidden;
 }
 
 .feed-item {
@@ -2993,7 +2994,7 @@ input[type='range'] {
 
 .dial-panel {
   left: 50%;
-  bottom: 104px;
+  bottom: 14px;
   transform: translateX(-50%);
   width: 320px;
   padding: 12px 16px;
@@ -3102,7 +3103,7 @@ input[type='range'] {
 /* Console du local technique : travaux (alarme du coffre, fichiers) et brouillage de la police */
 .console-panel {
   left: 50%;
-  bottom: 104px;
+  bottom: 14px;
   transform: translateX(-50%);
   width: 360px;
   padding: 12px 16px;
@@ -3143,9 +3144,10 @@ input[type='range'] {
   border: 2px solid rgba(92, 240, 200, 0.5);
 }
 
+/* Écoutée depuis le van : en haut, sous le chrono (la porte et la ronde sont en bas) ; voir updateHud */
 .lock-panel.center {
   left: 50%;
-  bottom: 104px;
+  bottom: 14px;
   transform: translateX(-50%);
 }
 
@@ -3347,54 +3349,60 @@ input[type='range'] {
   font-weight: 600;
 }
 
-/* ── Barre des pouvoirs (bas de l'écran) ── */
+/* ── Barre des pouvoirs : colonne compacte en bas à droite, au-dessus du bouton pause ──
+   (le bas de l'écran, au centre, reste libre : la porte d'entrée et le van y sont toujours) */
 .ability-bar {
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
+  right: 14px;
+  bottom: 58px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
   pointer-events: auto;
 }
 
 .ab-slot {
-  width: 104px;
-  padding: 7px 8px 6px;
+  width: 216px;
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  grid-template-areas: 'icon name key' 'icon bar text';
+  align-items: center;
+  column-gap: 8px;
+  padding: 6px 10px 6px 8px;
   border-radius: 12px;
   border: 1px solid var(--line-2);
   background: rgba(8, 12, 22, 0.86);
-  text-align: center;
   transition: border-color 0.2s, opacity 0.2s;
 }
 
 .ab-icon {
-  position: relative;
+  grid-area: icon;
   font-size: 22px;
   line-height: 1.1;
+  text-align: center;
 }
 
-.ab-icon kbd {
-  position: absolute;
-  right: -2px;
-  top: -2px;
+.ab-name {
+  grid-area: name;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ab-key {
+  grid-area: key;
+  justify-self: end;
   font-size: 9.5px;
   padding: 0 4px;
 }
 
-.ab-name {
-  margin-top: 2px;
-  min-height: 2.3em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1.15;
-}
-
 .ab-bar {
-  height: 5px;
-  margin: 5px 0 3px;
+  grid-area: bar;
+  height: 4px;
+  margin: 4px 0 1px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
@@ -3408,8 +3416,11 @@ input[type='range'] {
 }
 
 .ab-text {
+  grid-area: text;
+  justify-self: end;
   font: 600 11px var(--font-mono);
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .ab-ready {
@@ -3431,6 +3442,34 @@ input[type='range'] {
 
 .ab-on .ab-bar span {
   background: var(--cyan);
+}
+
+/* Écran étroit (le plan prend toute la largeur) : tuiles carrées, le nom passe dans l'infobulle */
+@media (max-width: 1150px) {
+  .ab-slot {
+    position: relative;
+    width: 60px;
+    grid-template-columns: 1fr;
+    grid-template-areas: 'icon' 'bar' 'text';
+    row-gap: 3px;
+    padding: 6px 6px 4px;
+  }
+  .ab-icon {
+    justify-self: start;
+    font-size: 20px;
+  }
+  .ab-name {
+    display: none;
+  }
+  .ab-key {
+    position: absolute;
+    top: 4px;
+    right: 3px;
+  }
+  .ab-text {
+    justify-self: center;
+    font-size: 10px;
+  }
 }
 
 .ab-pick {
@@ -3866,12 +3905,10 @@ input[type='range'] {
   left: calc(var(--van-side) + 12px);
 }
 
-/* Au van, la barre des pouvoirs se range à droite : la rue et l'entrée restent visibles. */
+/* Au van, la colonne des pouvoirs reste à droite, au-dessus de l'établi. */
 .van-mode .ability-bar {
   bottom: calc(var(--van-desk) + 14px);
-  left: auto;
   right: calc(var(--van-side) + 12px);
-  transform: none;
 }
 
 /* Changement de poste : personne n'est Coureur */
