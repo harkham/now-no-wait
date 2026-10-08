@@ -4,6 +4,9 @@ import { Music, type Track } from './music';
 
 const mtof = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
+/** Sol sous les pas (sons différents). */
+export type Floor = 'wood' | 'marble' | 'carpet' | 'tile' | 'concrete' | 'street' | 'puddle';
+
 function loadNum(k: string, d: number): number {
   try {
     const v = localStorage.getItem(k);
@@ -28,6 +31,11 @@ class Sound {
   private whine: { osc: OscillatorNode; gain: GainNode } | null = null;
   private lastStep = 0;
   intensity = 0;
+  /** ambiance du casse : boucles de bruit et de bourdonnement, et l'endroit qu'elles décrivent */
+  private amb: { street: GainNode; streetLp: BiquadFilterNode; rain: GainNode; rainLp: BiquadFilterNode; hum: GainNode } | null = null;
+  private ambKey = '';
+  private nextBeat = 0;
+  private nextZap = 0;
 
   /** À appeler lors d'un geste utilisateur. */
   unlock() {
@@ -161,11 +169,113 @@ class Sound {
   }
 
   // ── Casse ───────────────────────────────────────────────
-  step(carry = false) {
+  /** Un pas, selon le sol : bois, marbre, moquette, carrelage, béton, trottoir (flaque s'il pleut). */
+  step(carry = false, floor: Floor = 'street') {
     const now = performance.now();
     if (now - this.lastStep < 120) return;
     this.lastStep = now;
-    this.noise(0.05, { type: 'bandpass', freq: carry ? 260 : 380 + Math.random() * 120, q: 1.2, gain: 0.045 });
+    const g = carry ? 0.8 : 1;
+    switch (floor) {
+      case 'wood':
+        this.noise(0.05, { type: 'bandpass', freq: 520 + Math.random() * 80, q: 2, gain: 0.05 * g });
+        this.tone(170, 0.05, { type: 'triangle', gain: 0.05 * g });
+        break;
+      case 'marble':
+        this.noise(0.03, { type: 'highpass', freq: 2600, gain: 0.05 * g });
+        this.tone(1250 + Math.random() * 150, 0.025, { type: 'sine', gain: 0.02 * g });
+        break;
+      case 'carpet':
+        this.noise(0.07, { type: 'lowpass', freq: 320, gain: 0.035 * g });
+        break;
+      case 'tile':
+        this.noise(0.035, { type: 'bandpass', freq: 950 + Math.random() * 150, q: 2.5, gain: 0.05 * g });
+        break;
+      case 'concrete':
+        this.noise(0.05, { type: 'bandpass', freq: 420, q: 1, gain: 0.05 * g });
+        break;
+      case 'puddle':
+        this.noise(0.09, { type: 'bandpass', freq: 1500 + Math.random() * 400, q: 0.8, gain: 0.045 * g });
+        this.noise(0.04, { type: 'highpass', freq: 4500, gain: 0.03 * g, when: (this.ctx?.currentTime ?? 0) + 0.03 });
+        break;
+      default:
+        this.noise(0.05, { type: 'bandpass', freq: carry ? 260 : 380 + Math.random() * 120, q: 1.2, gain: 0.045 });
+    }
+  }
+
+  /**
+   * Ambiance du casse, en fondu : la rue dehors (circulation lointaine, pluie), étouffée dans le bâtiment et au van ;
+   * dans le bâtiment, le bourdonnement des néons (sauf panne de courant). `null` : silence.
+   */
+  ambience(where: 'street' | 'inside' | 'van' | null, o: { rain?: boolean; dark?: boolean } = {}) {
+    const c = this.ctx;
+    if (!c) return;
+    const key = `${where}|${o.rain}|${o.dark}`;
+    if (!this.amb) {
+      const loop = (filter: BiquadFilterType, freq: number) => {
+        const src = c.createBufferSource();
+        src.buffer = this.noiseBuf;
+        src.loop = true;
+        const f = c.createBiquadFilter();
+        f.type = filter;
+        f.frequency.value = freq;
+        const g = c.createGain();
+        g.gain.value = 0;
+        src.connect(f);
+        f.connect(g);
+        g.connect(this.sfx);
+        src.start();
+        return { f, g };
+      };
+      const street = loop('lowpass', 260);
+      const rain = loop('highpass', 3200);
+      // Néons : 100 Hz et son harmonique, à peine audibles
+      const hum = c.createGain();
+      hum.gain.value = 0;
+      for (const [f, gv] of [
+        [100, 1],
+        [200, 0.5],
+        [300, 0.2],
+      ]) {
+        const osc = c.createOscillator();
+        osc.frequency.value = f;
+        const g = c.createGain();
+        g.gain.value = gv;
+        osc.connect(g);
+        g.connect(hum);
+        osc.start();
+      }
+      hum.connect(this.sfx);
+      this.amb = { street: street.g, streetLp: street.f, rain: rain.g, rainLp: rain.f, hum };
+    }
+    // Des étincelles de néon fatigué, de temps en temps
+    const now = c.currentTime;
+    if (where === 'inside' && !o.dark && now > this.nextZap) {
+      this.nextZap = now + 4 + Math.random() * 7;
+      this.noise(0.05, { type: 'highpass', freq: 5000, gain: 0.015 });
+      this.noise(0.03, { type: 'highpass', freq: 6000, gain: 0.012, when: now + 0.07 });
+    }
+    if (key === this.ambKey) return;
+    this.ambKey = key;
+    const a = this.amb;
+    const out = where === 'street';
+    const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, now, 0.4);
+    set(a.street.gain, where === null ? 0 : out ? 0.05 : 0.018);
+    set(a.streetLp.frequency, out ? 420 : 180);
+    set(a.rain.gain, where === null || !o.rain ? 0 : out ? 0.045 : 0.012);
+    set(a.rainLp.frequency, out ? 3200 : 900);
+    set(a.hum.gain, where === 'inside' && !o.dark ? 0.0035 : where === 'van' ? 0.002 : 0);
+  }
+
+  /** Battement de cœur : il s'entend et s'accélère avec le soupçon (0 : rien). À appeler à chaque image. */
+  heartbeat(level: number) {
+    const c = this.ctx;
+    if (!c || level < 0.15) return;
+    const now = c.currentTime;
+    if (now < this.nextBeat) return;
+    this.nextBeat = now + 60 / (70 + level * 90);
+    const g = 0.12 + level * 0.18;
+    this.tone(62, 0.12, { type: 'sine', gain: g, to: 40 });
+    this.tone(58, 0.1, { type: 'sine', gain: g * 0.7, to: 38, when: now + 0.18 });
   }
   pickup() {
     const t = this.ctx?.currentTime ?? 0;
@@ -249,11 +359,15 @@ class Sound {
     this.tone(220, 0.6, { type: 'sawtooth', gain: 0.04, to: 90, lp: 800, when: t + 0.1 });
     [79, 83, 86, 91].forEach((n, i) => this.tone(mtof(n), 0.6, { type: 'sine', gain: 0.08, when: t + 0.45 + i * 0.08 }));
   }
-  alarm() {
+  /** Sirène de l'alarme ; `pan` (-1 à 1) : elle vient de ce côté (là où sonne le gyrophare). */
+  alarm(pan = 0) {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime;
-    for (let i = 0; i < 8; i++) this.tone(i % 2 ? 660 : 880, 0.26, { type: 'sawtooth', gain: 0.05, lp: 2200, when: t + i * 0.25, attack: 0.02 });
+    const p = c.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    p.connect(this.sfx);
+    for (let i = 0; i < 8; i++) this.tone(i % 2 ? 660 : 880, 0.26, { type: 'sawtooth', gain: 0.05, lp: 2200, when: t + i * 0.25, attack: 0.02, dest: p });
   }
   caught() {
     const t = this.ctx?.currentTime ?? 0;

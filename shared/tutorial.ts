@@ -3,6 +3,7 @@
 import {
   ALARM_CUT,
   BARATIN_COOLDOWN,
+  COUNT_COOLDOWN,
   BARATIN_MAX,
   BARATIN_TIME,
   CAM_DESTROY,
@@ -32,10 +33,20 @@ import {
 import { LOCK_PINS, PATROL_WARN } from './crew';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { fmtMoney, fmtNum } from './scoring';
-import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_XP, XP } from './talents';
+import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
+import { EVENING_IDS, EVENINGS } from './evenings';
 
 /** Nombre à virgule, à la française. */
 const fr = (n: number) => String(n).replace('.', ',');
+
+/** Section « Vos talents » d'un poste (wiki) : tirée du registre des talents (shared/talents.ts). */
+function talentSection(post: Post): { title: string; items: TutoText[]; wiki: boolean } {
+  return {
+    title: 'Vos talents',
+    wiki: true,
+    items: ['Gagnés avec l’XP du poste, ils ne servent qu’à ce poste (et pas à l’entraînement) :', ...talentsOf(post).map(([, t]) => `**${t.name}** (niveau ${t.level}) : ${t.desc}`)],
+  };
+}
 
 /** Détail réservé au wiki : l'entraînement ne montre que l'essentiel. */
 export interface WikiOnly {
@@ -150,6 +161,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Se déplacer : [Z][Q][S][D] (ou [W][A][S][D]) ou les flèches. Interagir : [E] ou [Espace] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
           `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
           '[M] maintenu : le **plan du bâtiment** déplié (la vue d’ensemble). Vous restez sur place le temps de le lire.',
+          'Les touches se changent dans les **Options** (accueil ou menu pause), avec aussi des couleurs adaptées au daltonisme (caméras bleues, lasers ambre) et des effets allégés pour les petites machines.',
         ],
       },
       {
@@ -165,7 +177,8 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: 'Se parler',
         items: [
           'Le jeu se joue **en vocal** : annoncez ce que vous voyez, comptez à voix haute avant un pouvoir, dites où vous allez.',
-          'Un clic ailleurs que sur un dispositif pose un **signal** sur le plan, visible par toute l’équipe.',
+          'Un clic ailleurs que sur un dispositif pose un **signal** sur le plan, visible par toute l’équipe. Un **clic droit** ouvre la roue des ordres : ✋ Stop, ➜ Fonce, ⚠ Danger ou 📍 Ici, à l’endroit visé.',
+          `[T] lance un **compte à rebours** chez toute l’équipe : « 3, 2, 1… maintenant ! », pile au même instant. Idéal pour couper une caméra au moment où le Coureur passe (un toutes les ${COUNT_COOLDOWN} s au plus).`,
           'Si l’hôte l’a activé, le **tableau** permet à ceux qui sont au van de tracer sur le plan (chemins, zones à éviter).',
         ],
       },
@@ -297,6 +310,26 @@ export const TUTO_WELCOME: TutoCard[] = [
 /** Wiki seulement : ce que l'entraînement ne montre pas. */
 export const WIKI_CARDS: TutoCard[] = [
   {
+    title: 'Les soirées',
+    body: [
+      'En **soirée normale**, chaque bâtiment se joue exactement tel qu’il a été conçu : mêmes rondes, mêmes caméras, mêmes lasers, à la seconde près. L’hôte peut choisir au salon une soirée qui change la donne.',
+    ],
+    sections: [
+      {
+        title: 'La soirée (réglage du salon)',
+        items: [
+          ...EVENING_IDS.map((id) => `${EVENINGS[id].icon} **${EVENINGS[id].name}** : ${EVENINGS[id].desc}`),
+          '🎲 **Surprise** : une de ces soirées au hasard, à chaque casse. Elle s’affiche sous le chrono.',
+        ],
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: ['L’entraînement et le Casse d’initiation se jouent toujours en soirée normale.'],
+      },
+    ],
+  },
+  {
     title: 'Les mécanismes',
     body: ['Les bâtiments cachent des mécanismes reliés par des **circuits** (▲ ● ■) : un déclencheur agit sur tous les appareils de son circuit.'],
     sections: [
@@ -408,12 +441,12 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Sur le terrain',
           wiki: true,
           items: [
-            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse.** Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
+            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse** (une de plus avec le talent ${TALENTS.spare.name}). Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
             `**Cale** : [E] maintenu ${WEDGE_TIME} s devant une grille ouverte : elle reste ouverte pour tout le casse. Pas de limite, mais il faut d’abord l’ouvrir (levier, plaque, terminal ou votre pouvoir).`,
-            `**Crochetage** (talent de niveau 3) : ouvrir une porte à badge sans badge, [E] maintenu ${LOCKPICK_TIME} s.`,
             '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Ne touchez jamais un laser.',
           ],
         },
+        talentSection('tech'),
       ],
     },
     outro: {
@@ -572,11 +605,7 @@ export const TUTO_STAGES: TutoStage[] = [
             'Les lasers vous arrêtent comme n’importe qui.',
           ],
         },
-        {
-          title: 'Vos talents',
-          wiki: true,
-          items: ['Gagnés avec l’XP du poste, ils ne servent qu’au poste de Guetteur (et pas à l’entraînement) :', '**Coup double** (niveau 3) : une neutralisation de plus par casse.'],
-        },
+        talentSection('guard'),
       ],
     },
     outro: {
@@ -708,7 +737,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Assommer puis neutraliser : pratique si vous avez assommé un garde là où son corps sera vu, pour pouvoir ensuite le déplacer.'),
         ],
         risk: [
-          '**Une seule neutralisation par casse** (deux avec le talent Coup double).',
+          `**Une seule neutralisation par casse** (deux avec le talent ${TALENTS.neutralize.name}).`,
           wiki('Le corps reste **pour tout le casse** : il faut le cacher, sinon un autre garde finira par le voir et le casse sera raté.'),
         ],
       },
@@ -781,7 +810,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `**Couper une caméra** : touche [1] puis clic sur la caméra, éteinte ${POWER_TIME.camera} s. Illimité, recharge ${CONSOLE_COOLDOWN} s.`,
-            `**Détruire une caméra** : touche [2] puis clic, éteinte pour tout le casse. ${CAM_DESTROY} fois par casse ; même recharge.`,
+            `**Détruire une caméra** : touche [2] puis clic, éteinte pour tout le casse. ${CAM_DESTROY} fois par casse (une de plus avec le talent ${TALENTS.sabotage.name}) ; même recharge.`,
             `**Couper l’alarme du coffre** : ${ALARM_CUT} s branché.`,
             `**Brouiller l’appel à la police** : une fois le coffre ouvert, +${JAM_TIME} s avant l’arrivée de la police. Une seule fois par casse.`,
             'On se débranche avec [E], ou en s’éloignant de la console.',
@@ -795,6 +824,7 @@ export const TUTO_STAGES: TutoStage[] = [
             '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Faites-vous guider par le 👁 Guetteur et le 🔧 Technicien.',
           ],
         },
+        talentSection('hacker'),
       ],
     },
     outro: {
@@ -977,17 +1007,7 @@ export const TUTO_STAGES: TutoStage[] = [
             `Arrêté, vous lâchez ce que vous portiez et repartez du van ${RESPAWN_TIME} s plus tard (50 000 € d’avocat). Un coéquipier peut vous libérer avant : [E] maintenu près de vous.`,
           ],
         },
-        {
-          title: 'Vos talents',
-          wiki: true,
-          items: [
-            'Gagnés avec l’XP du poste, ils ne servent qu’au poste de Coureur (et pas à l’entraînement) :',
-            '**Pas feutré** (niveau 1) : un garde de dos vous sent de moins près.',
-            `**Sprint** (niveau 2) : [Maj], vitesse ×${fr(SPRINT_MULT)} pendant ${SPRINT_TIME} s, une fois par casse.`,
-            `**Fantôme** (niveau 3) : [R], invisible des gardes et des caméras pendant ${GHOST_TIME} s, une fois par casse. Les lasers et le contact d’un garde vous arrêtent toujours.`,
-            '**Double sifflet** (niveau 4) : un coup de sifflet de plus.',
-          ],
-        },
+        talentSection('runner'),
       ],
     },
     outro: {
@@ -1083,7 +1103,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Un garde attiré marche face au sifflet : le 👁 Guetteur peut l’attendre sur son chemin pour l’assommer par derrière.'),
         ],
         risk: [
-          'En vrai casse, **un seul coup par casse** (deux avec le talent Double sifflet). Ici, il est illimité pour que vous puissiez réessayer.',
+          `En vrai casse, **un seul coup par casse** (deux avec le talent ${TALENTS.whistle.name}). Ici, il est illimité pour que vous puissiez réessayer.`,
           wiki('Les gardes viennent vers vous : ne restez pas là où vous avez sifflé.'),
         ],
       },

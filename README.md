@@ -67,9 +67,9 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau et la lampe torche (dans le bâtiment, on ne voit bien que devant soi).
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau, la lampe torche (dans le bâtiment, on ne voit bien que devant soi) et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
-3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan).
+3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -144,6 +144,10 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
 | `G` | lâcher l'objet porté |
 | `M` (maintenir) | plan du bâtiment, la vue d'ensemble (on reste sur place) |
+| `T` | compte à rebours pour toute l'équipe : « 3, 2, 1… maintenant ! » |
+| clic droit | roue des ordres : Stop, Fonce, Danger, Ici |
+
+Les touches du casse se changent dans les **Options** (accueil ou menu pause), qui proposent aussi des couleurs adaptées au daltonisme (caméras bleues, lasers ambre) et des effets allégés pour les petites machines.
 | `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse, au test d'un plan de l'Atelier) |
 | clic | signaler un point à l'équipe |
 

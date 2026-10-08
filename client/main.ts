@@ -16,6 +16,9 @@ import { HomeScreen } from './screens/home';
 import { LobbyScreen } from './screens/lobby';
 import { ResultsScreen } from './screens/results';
 import { store } from './store';
+import { prefs } from './prefs';
+import { BP } from './render/bpicons';
+import { setColorblind } from './render/theme';
 import { h, installTooltips, modal, toast } from './ui/dom';
 
 export interface Screen {
@@ -226,6 +229,14 @@ export function quitGame() {
 (window as unknown as { __ct: unknown }).__ct = { net, store };
 
 installTooltips();
+// Préférences d'affichage : la palette de la sécurité suit l'option daltonisme.
+const applyPrefs = () => {
+  setColorblind(prefs.colorblind);
+  BP.camera = prefs.colorblind ? '#5aa2ff' : '#ff8fa3';
+  BP.laser = prefs.colorblind ? '#ffb020' : '#ff4d6d';
+};
+applyPrefs();
+prefs.on(applyPrefs);
 // Un bouton cliqué ne garde pas le focus : Espace / Entrée restent des touches de jeu.
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest?.('button');

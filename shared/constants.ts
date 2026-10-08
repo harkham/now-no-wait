@@ -68,6 +68,11 @@ export const VAN_ARRIVAL = 3;
 export const BOARD_MAX = 200;
 export const BOARD_POINTS = 300;
 export const BOARD_TEXT = 24;
+/** Compte à rebours partagé (« 3, 2, 1, maintenant ! ») : durée, et délai avant d'en relancer un (s). */
+export const COUNT_TIME = 3;
+export const COUNT_COOLDOWN = 5;
+/** Longueur maximale du nom de l'équipe. */
+export const CREW_NAME_MAX = 24;
 export const TERMINAL_HACK = 2.5;
 export const TERMINAL_ACTIVE = 12;
 export const FREE_TIME = 1.5;
@@ -192,6 +197,7 @@ export const DEFAULT_SETTINGS = {
   expert: 0,
   board: 1,
   torch: 1,
+  evening: 0,
 };
 
 export const SETTING_CHOICES = {
@@ -201,4 +207,6 @@ export const SETTING_CHOICES = {
   expert: [0, 1],
   board: [0, 1],
   torch: [0, 1],
+  /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts (EVENING_SETTING) */
+  evening: [0, 1, 2, 3, 4, 5],
 };

@@ -238,7 +238,7 @@ export class World {
       te -= Math.min(t, l[1]) - l[0];
       if (t < l[1]) lure = lurePose(l, t, guardSpeed(g.o));
     }
-    const p = lure ?? patrolPose(g.patrol, patrolClock(te, dyn.alarms, ALARM_GUARD_BOOST), g.o);
+    const p = lure ?? patrolPose(g.patrol, patrolClock(te, dyn.rush.length ? [...dyn.alarms, ...dyn.rush] : dyn.alarms, ALARM_GUARD_BOOST), g.o);
     if (face) return { x: p.x, y: p.y, a: Math.atan2(face[1] - p.y, face[0] - p.x), moving: false };
     // Diversion d'un opérateur : le garde regarde derrière lui.
     return dyn.ovr[g.o.id] ? { ...p, a: p.a + Math.PI } : p;

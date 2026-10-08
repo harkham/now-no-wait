@@ -105,7 +105,7 @@ export class ResultsScreen implements Screen {
         h(
           'div',
           null,
-          h('div', { class: 'kicker' }, `Manche ${r.round} · ${r.levelName}`),
+          h('div', { class: 'kicker' }, `${room.crew ? `${room.crew} · ` : ''}Manche ${r.round} · ${r.levelName}`),
           h('div', { class: 'title' }, hst.success ? 'Casse réussi !' : hst.vaultOpened ? 'Si près du but…' : 'Casse raté'),
         ),
       ),

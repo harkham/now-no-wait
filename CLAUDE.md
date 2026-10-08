@@ -10,12 +10,15 @@ Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir READM
 - `npm test` : tests (`tests/*.test.ts`)
 - `npm run dev` : serveur + client Vite (http://localhost:5173)
 - `npm run smoke:solo` : partie de bout en bout, en solo
+- `N=4 npm run smoke:team` : partie de bout en bout à 2, 3 ou 4 navigateurs (serveur lancé avec `CT_DEBUG=1 PORT=3100 npm start`)
 
 ## Architecture
 
 - `shared/` : règles du jeu, constantes, simulation, fiches de l'entraînement (`tutorial.ts`)
 - `server/` : salons et casses (WebSocket)
 - `client/` : écrans (`screens/`), rendu, interface (`ui/`)
+- Talents : un seul registre, `TALENTS` dans `shared/talents.ts` (poste, niveau, nom, effet, réglages). Le jeu les teste par leur nom (`hasTalent`), l'arbre et le wiki se construisent depuis le registre : modifier ou retirer un talent se fait là.
+- Soirées (réglage du salon) : `shared/evenings.ts`, sur le même principe. En soirée normale, un bâtiment n'est jamais modifié : les plans sont réglés au dixième de seconde près (rondes, caméras, lasers).
 
 ## Règles
 

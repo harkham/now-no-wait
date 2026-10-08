@@ -2,8 +2,9 @@
 // cambrioleurs, effets et post-traitement.
 import { BX0, BX1, BY0, BY1, CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, TORCH_FOV, TORCH_NEAR, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
 import { DISGUISES } from '../../shared/crew';
-import { losClear, visibilityPolygon } from '../../shared/geometry';
-import type { ISnap, Stroke } from '../../shared/protocol';
+import { distToSegment, hash2, losClear, visibilityPolygon } from '../../shared/geometry';
+import type { ISnap, PingKind, Stroke } from '../../shared/protocol';
+import { PINGS } from '../game/pings';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
@@ -35,7 +36,8 @@ import {
 } from './sprites';
 import { makeCanvas, type Stage } from './stage';
 import { renderFog, renderLitStatic } from './textures';
-import { hexA } from './theme';
+import { hexA, sec } from './theme';
+import { prefs } from '../prefs';
 
 export interface Actor {
   id: string;
@@ -94,7 +96,7 @@ export interface SceneState {
   watchers: Map<string, number>;
   alarm: number;
   highlight: { x: number; y: number; r: number } | null;
-  pings: { x: number; y: number; t0: number; color: string }[];
+  pings: { x: number; y: number; t0: number; color: string; k?: PingKind }[];
   /** tableau : tracés de l'équipe, à la couleur de leur auteur */
   board?: { s: Stroke; color: string }[];
   /** cibles du pouvoir armé (opérateur, console), cerclées */
@@ -116,6 +118,14 @@ export interface SceneState {
   roof?: boolean;
   /** caméra rapprochée : coéquipiers et signaux hors du cadre indiqués au bord de l'écran, tracés à la craie */
   edge?: boolean;
+  /** talent Détecteur : les lasers tout proches de ce point sont visibles (même sans voir les lasers) */
+  detect?: { x: number; y: number; r: number };
+  /** talent Prévision : sur l'écran du scanner, la ronde de chaque garde pour les prochaines secondes */
+  foresight?: number;
+  /** soirée pluvieuse : la pluie tombe dehors */
+  rain?: boolean;
+  /** panne de courant : plus de plafonniers dans le bâtiment */
+  dark?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -182,7 +192,7 @@ export class Scene {
   /** Arrivée du van au début du casse (horodatage, -1 : van déjà garé) */
   private arrivalAt = -1;
   /** scanner : gardes captés au dernier passage du faisceau, dispositifs balayés (id → instant), angle précédent */
-  blips = new Map<string, { x: number; y: number; a: number; at: number }>();
+  blips = new Map<string, { x: number; y: number; a: number; at: number; t: number }>();
   private swept = new Map<string, number>();
   private sweepPrev = -1;
 
@@ -436,11 +446,12 @@ export class Scene {
     stage.clear('#04070d');
     const polys = st.fullVision ? [] : st.viewers.map((v, i) => this.viewerPoly(i, v.x, v.y));
 
-    // 0. Le quartier autour du plan (pas sur l'écran du scanner)
+    // 0. Le quartier autour du plan (pas sur l'écran du scanner), et une voiture qui passe de temps en temps
     if (!st.tactical) {
       const c = this.city;
       stage.world(ctx);
       ctx.drawImage(c.cv, c.rect.x, c.rect.y, c.rect.w, c.rect.h);
+      this.drawTraffic(ctx, st);
     }
 
     // 1. Plan sombre + mémoire des dispositifs aperçus
@@ -563,8 +574,9 @@ export class Scene {
     this.drawOverlay(ctx, st, guards);
     if (st.edge && !st.tactical) this.drawEdgeMarkers(ctx, st);
 
-    // 5. Post-traitement (écran)
+    // 5. Post-traitement (écran) ; la pluie, vue de dehors
     stage.screen(ctx);
+    if (st.rain && this.roofK > 0 && !st.tactical) this.drawRain(ctx, st);
     if (st.postFx !== false) this.post(ctx, st);
     stage.ox -= shx;
     stage.oy -= shy;
@@ -616,15 +628,72 @@ export class Scene {
     const now = st.now / 1000;
     l.save();
     l.globalCompositeOperation = 'lighter';
-    drawCeilingLights(l, this.ceil, now);
+    if (!st.dark) drawCeilingLights(l, this.ceil, now);
     this.world.doors.forEach((d, k) => {
       if (!d.entry && this.doorK[k] < 0.35) drawDoorGlow(l, d.x, d.y, d.horiz);
     });
     if (st.alarm > 0) this.beacons.forEach(([bx, by], i) => drawBeacon(l, bx, by, now, st.alarm, i * 1.3));
     st.viewers.forEach((v, i) => {
-      if (v.torch !== undefined) drawTorchBeam(l, v.x, v.y, v.torch, VISION_NEAR, now, i);
+      if (v.torch !== undefined) drawTorchBeam(l, v.x, v.y, v.torch, VISION_NEAR, now, i, !prefs.lowFx);
     });
     l.restore();
+  }
+
+  /** De temps en temps, une voiture passe dans la rue d'en face, phares allumés (au même moment chez tout le monde). */
+  private drawTraffic(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const PERIOD = 47,
+      DRIVE = 5;
+    for (const [lane, dir, off] of [
+      [GRID_H + 0.5, 1, 9],
+      [-0.5, -1, 31],
+    ] as const) {
+      const k = (st.t + off) % PERIOD;
+      if (k > DRIVE) continue;
+      const span = GRID_W + 30;
+      const x = dir > 0 ? -15 + (k / DRIVE) * span : GRID_W + 15 - (k / DRIVE) * span;
+      ctx.save();
+      ctx.translate(x, lane);
+      if (dir < 0) ctx.rotate(Math.PI);
+      const g = ctx.createRadialGradient(1.1, 0, 0, 1.1, 0, 2.6);
+      g.addColorStop(0, 'rgba(255, 240, 200, 0.3)');
+      g.addColorStop(1, 'rgba(255, 240, 200, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0.9, -0.25);
+      ctx.lineTo(3.4, -1);
+      ctx.lineTo(3.4, 1);
+      ctx.lineTo(0.9, 0.25);
+      ctx.fill();
+      ctx.fillStyle = '#2c3340';
+      ctx.beginPath();
+      ctx.roundRect(-0.85, -0.36, 1.7, 0.72, 0.22);
+      ctx.fill();
+      ctx.fillStyle = '#1e2a38';
+      ctx.fillRect(0.2, -0.28, 0.24, 0.56);
+      ctx.fillStyle = '#ff4050';
+      ctx.fillRect(-0.87, -0.28, 0.05, 0.12);
+      ctx.fillRect(-0.87, 0.16, 0.05, 0.12);
+      ctx.restore();
+    }
+  }
+
+  /** Soirée pluvieuse : de fines gouttes obliques sur tout l'écran (vues de dehors). */
+  private drawRain(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const { w, h } = this.stage;
+    const now = st.now / 1000;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, this.roofK);
+    ctx.strokeStyle = 'rgba(175, 195, 235, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 160; i++) {
+      const x = ((hash2(i, 1, 91) * w + now * 120) % (w + 40)) - 20;
+      const y = ((hash2(i, 2, 91) * h + now * (520 + hash2(i, 3, 91) * 220)) % (h + 40)) - 20;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 4, y - 14);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** Caméra rapprochée : une flèche au bord de l'écran vers chaque coéquipier et chaque signal hors du cadre. */
@@ -684,7 +753,7 @@ export class Scene {
     }
     for (const p of st.pings) {
       const age = (st.now - p.t0) / 1000;
-      if (age < 6) mark(p.x, p.y, p.color, '!', Math.max(0, Math.sin(age * 8)) * (1 - age / 6));
+      if (age < 6) mark(p.x, p.y, p.color, p.k && p.k !== 'here' ? PINGS[p.k].icon : '!', Math.max(0, Math.sin(age * 8)) * (1 - age / 6));
     }
   }
 
@@ -735,7 +804,8 @@ export class Scene {
     }
     for (const lv of w.levers) drawLever(l, lv.ix, lv.iy, lv.nx, lv.ny, !!st.levers[lv.o.id], chColor(lv.o.channel), lv.o.channel);
     for (const c of w.consoles) drawConsole(l, c.x, c.y, t, !!st.plugged?.has(c.id));
-    for (const la of this.layers & LAYER.LASERS ? w.lasers : []) {
+    const near = st.detect;
+    for (const la of this.layers & LAYER.LASERS ? w.lasers : near ? w.lasers.filter((l) => distToSegment(near.x, near.y, l.x1, l.y1, l.x2, l.y2) < near.r) : []) {
       const s = w.laserState(la, t, st.dyn);
       const dx = la.x2 - la.x1,
         dy = la.y2 - la.y1;
@@ -796,6 +866,28 @@ export class Scene {
     for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
       const speed = [1.5, 2.1, 2.8][g.o.speed] ?? 2;
       drawGuard(l, p.x, p.y, p.a, { walk: t * speed * 4.4, moving: p.moving, t, alarm });
+      // Garde zélé : deux chevrons rouges au-dessus de lui
+      if (g.o.zeal) {
+        l.strokeStyle = '#ff5a5f';
+        l.lineWidth = 0.06;
+        l.beginPath();
+        for (const dy of [0, 0.14]) {
+          l.moveTo(p.x - 0.14, p.y - 0.5 - dy);
+          l.lineTo(p.x, p.y - 0.62 - dy);
+          l.lineTo(p.x + 0.14, p.y - 0.5 - dy);
+        }
+        l.stroke();
+      }
+      // Somnifère : il dort debout
+      if ((st.dyn.sleep[g.o.id] ?? 0) > t) {
+        l.font = '800 0.32px "Space Grotesk Variable", sans-serif';
+        l.textAlign = 'center';
+        for (let i = 0; i < 3; i++) {
+          const k = (t * 0.6 + i / 3) % 1;
+          l.fillStyle = `rgba(190, 210, 255, ${1 - k})`;
+          l.fillText('z', p.x + 0.25 + k * 0.35, p.y - 0.45 - k * 0.6);
+        }
+      }
     }
   }
 
@@ -805,6 +897,7 @@ export class Scene {
     ctx.globalCompositeOperation = 'screen';
     // Lampes torches des gardes
     for (const { g, p } of this.layers & LAYER.GUARDS ? guards : []) {
+      if ((st.dyn.sleep[g.o.id] ?? 0) > t) continue;
       const poly = visibilityPolygon(p.x, p.y, this.segs, GUARD_RANGE + 0.5);
       const seen = st.watchers.get(g.o.id) ?? 0;
       ctx.save();
@@ -842,23 +935,23 @@ export class Scene {
       ctx.globalCompositeOperation = 'source-over';
       const grad = ctx.createRadialGradient(c.ox, c.oy, 0.1, c.ox, c.oy, CAMERA_RANGE);
       const a0 = 0.3 + seen * 0.3;
-      grad.addColorStop(0, `rgba(255, 30, 60, ${a0})`);
-      grad.addColorStop(0.65, `rgba(255, 30, 60, ${a0 * 0.5})`);
-      grad.addColorStop(1, 'rgba(255, 30, 60, 0)');
+      grad.addColorStop(0, sec('camera', a0));
+      grad.addColorStop(0.65, sec('camera', a0 * 0.5));
+      grad.addColorStop(1, sec('camera', 0));
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(c.ox, c.oy);
       ctx.arc(c.ox, c.oy, CAMERA_RANGE, s.a - CAMERA_FOV / 2, s.a + CAMERA_FOV / 2);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = `rgba(255, 90, 120, ${0.25 + seen * 0.5})`;
+      ctx.strokeStyle = sec('cameraEdge', 0.25 + seen * 0.5);
       ctx.lineWidth = 0.03;
       ctx.stroke();
       ctx.restore();
       // LED
       const gl = ctx.createRadialGradient(c.ox, c.oy, 0, c.ox, c.oy, 0.4);
-      gl.addColorStop(0, 'rgba(255, 50, 70, 0.5)');
-      gl.addColorStop(1, 'rgba(255, 50, 70, 0)');
+      gl.addColorStop(0, sec('camera', 0.5));
+      gl.addColorStop(1, sec('camera', 0));
       ctx.fillStyle = gl;
       circle(ctx, c.ox, c.oy, 0.4);
       ctx.fill();
@@ -871,13 +964,13 @@ export class Scene {
       const fl = 0.85 + 0.15 * Math.sin(t * 43 + la.x1 * 7);
       if (s.on) {
         ctx.lineCap = 'round';
-        ctx.strokeStyle = `rgba(255, 40, 70, ${0.14 * fl})`;
+        ctx.strokeStyle = sec('laser', 0.14 * fl);
         ctx.lineWidth = 0.42;
         line(ctx, la.x1, la.y1, la.x2, la.y2);
-        ctx.strokeStyle = `rgba(255, 50, 80, ${0.45 * fl})`;
+        ctx.strokeStyle = sec('laser', 0.45 * fl);
         ctx.lineWidth = 0.12;
         line(ctx, la.x1, la.y1, la.x2, la.y2);
-        ctx.strokeStyle = `rgba(255, 220, 228, ${0.95 * fl})`;
+        ctx.strokeStyle = sec('laserCore', 0.95 * fl);
         ctx.lineWidth = 0.035;
         line(ctx, la.x1, la.y1, la.x2, la.y2);
         for (const [ex, ey] of [
@@ -885,15 +978,15 @@ export class Scene {
           [la.x2, la.y2],
         ]) {
           const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, 0.5);
-          g.addColorStop(0, 'rgba(255, 60, 90, 0.6)');
-          g.addColorStop(1, 'rgba(255, 60, 90, 0)');
+          g.addColorStop(0, sec('laserGlow', 0.6));
+          g.addColorStop(1, sec('laserGlow', 0));
           ctx.fillStyle = g;
           circle(ctx, ex, ey, 0.5);
           ctx.fill();
         }
       } else if (Math.random() < 0.6) {
         ctx.setLineDash([0.12, 0.18]);
-        ctx.strokeStyle = 'rgba(255, 60, 90, 0.35)';
+        ctx.strokeStyle = sec('laserGlow', 0.35);
         ctx.lineWidth = 0.04;
         line(ctx, la.x1, la.y1, la.x2, la.y2);
         ctx.setLineDash([]);
@@ -976,6 +1069,20 @@ export class Scene {
       ctx.lineTo(p.x + 0.18, p.y - 0.45);
       ctx.closePath();
       ctx.fill();
+      // Un ordre : son icône dans une pastille, au-dessus du point
+      if (p.k && p.k !== 'here') {
+        ctx.fillStyle = 'rgba(8, 12, 22, 0.88)';
+        circle(ctx, p.x, p.y - 0.85, 0.32);
+        ctx.fill();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 0.05;
+        ctx.stroke();
+        ctx.font = '700 0.36px "Space Grotesk Variable", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = p.color;
+        ctx.fillText(PINGS[p.k].icon, p.x, p.y - 0.83);
+      }
     }
     // Cibles du pouvoir armé : anneaux pulsants
     if (st.armed) {
@@ -1261,15 +1368,15 @@ export class Scene {
         ctx.moveTo(c.ox, c.oy);
         ctx.arc(c.ox, c.oy, CAMERA_RANGE, s.a - CAMERA_FOV / 2, s.a + CAMERA_FOV / 2);
         ctx.closePath();
-        ctx.fillStyle = s.on ? 'rgba(255, 60, 90, 0.08)' : 'rgba(150, 170, 190, 0.04)';
+        ctx.fillStyle = s.on ? sec('camera', 0.08) : 'rgba(150, 170, 190, 0.04)';
         ctx.fill();
         ctx.setLineDash(s.on ? [] : [0.15, 0.15]);
-        ctx.strokeStyle = s.on ? 'rgba(255, 90, 120, 0.6)' : 'rgba(150, 170, 190, 0.35)';
+        ctx.strokeStyle = s.on ? sec('cameraEdge', 0.6) : 'rgba(150, 170, 190, 0.35)';
         ctx.lineWidth = 0.04;
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
-        ctx.fillStyle = s.on ? '#ff4d6a' : '#8a96a8';
+        ctx.fillStyle = s.on ? sec('cameraEdge', 1) : '#8a96a8';
         circle(ctx, c.ox, c.oy, 0.16);
         ctx.fill();
         ping(c.o.id, c.ox, c.oy, '#ff7a90');
@@ -1281,7 +1388,7 @@ export class Scene {
         const s = w.laserState(la, t, st.dyn);
         const blink = s.arming && Math.floor(t * 8) % 2 === 0;
         ctx.setLineDash(s.on ? [] : [0.15, 0.15]);
-        ctx.strokeStyle = s.on ? 'rgba(255, 60, 90, 0.8)' : blink ? 'rgba(255, 60, 90, 0.6)' : 'rgba(150, 170, 190, 0.35)';
+        ctx.strokeStyle = s.on ? sec('laserGlow', 0.8) : blink ? sec('laserGlow', 0.6) : 'rgba(150, 170, 190, 0.35)';
         ctx.lineWidth = s.on ? 0.07 : 0.04;
         line(ctx, la.x1, la.y1, la.x2, la.y2);
         ctx.setLineDash([]);
@@ -1289,7 +1396,7 @@ export class Scene {
           [la.x1, la.y1],
           [la.x2, la.y2],
         ]) {
-          ctx.fillStyle = s.on ? '#ff4d6a' : '#8a96a8';
+          ctx.fillStyle = s.on ? sec('laserGlow', 1) : '#8a96a8';
           circle(ctx, ex, ey, 0.1);
           ctx.fill();
         }
@@ -1306,7 +1413,7 @@ export class Scene {
 
     // Gardes : échos rouges du scanner (pas de confusion avec les coéquipiers), là où le faisceau les a vus, qui pâlissent jusqu'au tour suivant
     if (this.layers & LAYER.GUARDS) {
-      for (const { g, p } of guards) if (crossed(p.x, p.y)) this.blips.set(g.o.id, { x: p.x, y: p.y, a: p.a, at: now });
+      for (const { g, p } of guards) if (crossed(p.x, p.y)) this.blips.set(g.o.id, { x: p.x, y: p.y, a: p.a, at: now, t });
       for (const [id, b] of this.blips) {
         if (st.dyn.ko[id]) {
           this.blips.delete(id);
@@ -1326,6 +1433,28 @@ export class Scene {
         ctx.lineWidth = 0.05;
         line(ctx, b.x, b.y, b.x + Math.cos(b.a) * 0.5, b.y + Math.sin(b.a) * 0.5);
       }
+      // Prévision : depuis son écho, là où chaque garde va passer dans les secondes qui suivent (pointillés de plus en
+      // plus pâles) ; comme l'écho, elle ne se met à jour qu'au passage du faisceau.
+      if (st.foresight)
+        for (const { g } of guards) {
+          const b = this.blips.get(g.o.id);
+          if (!b || (st.dyn.sleep[g.o.id] ?? 0) > b.t) continue;
+          let px = b.x,
+            py = b.y;
+          ctx.lineWidth = 0.06;
+          ctx.setLineDash([0.12, 0.12]);
+          for (let dt = 0.25; dt <= st.foresight; dt += 0.25) {
+            const q = this.world.guardPose(g, b.t + dt, st.dyn);
+            ctx.strokeStyle = `rgba(255, 120, 130, ${0.7 * (1 - dt / st.foresight)})`;
+            line(ctx, px, py, q.x, q.y);
+            px = q.x;
+            py = q.y;
+          }
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(255, 120, 130, 0.5)';
+          circle(ctx, px, py, 0.1);
+          ctx.fill();
+        }
     }
 
     // Coéquipiers : échos de leur balise, en direct (rouge et bleu quand ils sont arrêtés)
@@ -1394,7 +1523,8 @@ export class Scene {
       ctx.fillStyle = `rgba(${this.fx.flashColor}, ${this.fx.flash * 0.35})`;
       ctx.fillRect(0, 0, w, h);
     }
-    // Grain de pellicule
+    // Grain de pellicule (pas en effets allégés)
+    if (prefs.lowFx) return;
     ctx.globalAlpha = 0.035;
     ctx.globalCompositeOperation = 'overlay';
     const gr = grain();

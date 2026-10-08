@@ -4,7 +4,8 @@ import { sound } from '../audio/sound';
 import { allEntries, fillBrowser } from '../game/tutocoach';
 import { drawPortrait } from '../render/portrait';
 import { LOOKS } from '../render/theme';
-import { h, modal, svg } from './dom';
+import { ACTIONS, prefs, type Action } from '../prefs';
+import { h, modal, seg, svg } from './dom';
 import { FOX, ICONS } from './icons';
 
 export function icon(name: keyof typeof ICONS, cls = '') {
@@ -76,12 +77,58 @@ function volumeRows(): HTMLElement[] {
   return [mk('Musique', sound.musicVol, (v) => sound.setMusic(v)), mk('Effets', sound.sfxVol, (v) => sound.setSfx(v))];
 }
 
-// Menu Options (fenêtre centrée), ouvert depuis l'accueil et le menu pause.
+// Menu Options (fenêtre centrée), ouvert depuis l'accueil et le menu pause : son, affichage, touches du casse.
 export function showOptions() {
-  const close = modal(
-    h('div', { class: 'col' }, h('h2', null, 'Options'), ...volumeRows(), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => close() }, 'Fermer'))),
-    { width: '360px' },
-  );
+  const body = h('div', { class: 'col options' });
+  // Touche en cours de choix : la prochaine pressée la remplace (Échap annule).
+  let waiting: Action | null = null;
+  const onKey = (e: KeyboardEvent) => {
+    if (!waiting) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code !== 'Escape') prefs.setKey(waiting, e.code);
+    waiting = null;
+    render();
+  };
+  window.addEventListener('keydown', onKey, true);
+  const toggle = (label: string, sub: string, on: boolean, set: (v: boolean) => void) =>
+    h('div', { class: 'opt-row' }, h('div', null, h('b', null, label), h('div', { class: 'muted small' }, sub)), seg([{ v: false, label: 'Non' }, { v: true, label: 'Oui' }], on, (v) => (set(v), sound.click(), render())));
+  const render = () => {
+    body.replaceChildren(
+      h('h2', null, 'Options'),
+      h('div', { class: 'kicker' }, 'Son'),
+      ...volumeRows(),
+      h('div', { class: 'kicker' }, 'Affichage'),
+      toggle('Effets allégés', 'Moins d’effets de lumière et de particules, pour les petites machines', prefs.lowFx, (v) => prefs.setLowFx(v)),
+      toggle('Couleurs adaptées au daltonisme', 'Caméras en bleu, lasers en ambre (au lieu de tout en rouge)', prefs.colorblind, (v) => prefs.setColorblind(v)),
+      h('div', { class: 'kicker' }, 'Touches du casse'),
+      h(
+        'div',
+        { class: 'opt-keys' },
+        ...ACTIONS.map((a) =>
+          h(
+            'div',
+            { class: 'opt-key' },
+            h('span', null, a.label),
+            h(
+              'button',
+              { class: 'btn small' + (waiting === a.id ? ' primary' : ''), onclick: () => ((waiting = a.id), sound.click(), render()) },
+              waiting === a.id ? 'Appuyez sur une touche…' : prefs.label(a.id),
+            ),
+          ),
+        ),
+      ),
+      h('div', { class: 'muted small' }, 'Les flèches marchent toujours pour se déplacer, et Espace pour interagir. Le wiki cite les touches par défaut.'),
+      h(
+        'div',
+        { class: 'row', style: { justifyContent: 'space-between' } },
+        h('button', { class: 'btn small ghost', onclick: () => (prefs.resetKeys(), sound.click(), render()) }, 'Touches par défaut'),
+        h('button', { class: 'btn primary', onclick: () => close() }, 'Fermer'),
+      ),
+    );
+  };
+  render();
+  const close = modal(body, { width: 'min(520px, 94vw)', onClose: () => window.removeEventListener('keydown', onKey, true) });
 }
 
 export function optionsButton(): HTMLElement {

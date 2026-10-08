@@ -71,7 +71,8 @@ import { cloneLevel } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
 import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COOLDOWN, POWER_TIME, type Post } from '../shared/roles';
 import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, SceneCall, Stroke } from '../shared/protocol';
-import { GHOST_TIME, GUARD_TALENT, LOCKPICK_TIME, RUNNER_TALENT, SPRINT_TIME, TECH_TALENT, type Skill } from '../shared/talents';
+import { hasTalent, TALENTS, type Skill, type TalentId } from '../shared/talents';
+import { EVENINGS, type EveningId } from '../shared/evenings';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level } from '../shared/types';
 import { guardSeeRate, World } from '../shared/world';
@@ -142,6 +143,10 @@ export interface HeistOpts {
   board?: boolean;
   /** lampe torche (réglage du salon) : seulement l'affichage des joueurs */
   torch?: boolean;
+  /** soirée de ce casse (shared/evenings.ts) */
+  evening?: EveningId;
+  /** soirée « Relève de la garde » : elle arrive à cet instant du casse (s) */
+  rushAt?: number;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -208,10 +213,11 @@ export class HeistInstance {
   lock = { n: 0, h: 0, z: pinZone() };
   /** ronde dans la rue : phase (1 : en approche, 2 : elle passe), prochain passage, fin de la phase, Technicien déjà vu à ce passage */
   patrol = { ph: 0 as 0 | 1 | 2, next: 0, until: 0, seen: false };
-  /** caméras que le Hacker peut encore détruire depuis la console */
-  camKills = CAM_DESTROY;
-  /** lasers que le Technicien peut encore couper à la pince */
-  laserCuts = LASER_CUTS;
+  /** caméras détruites depuis la console, lasers coupés pour de bon à la pince */
+  camKilled = 0;
+  laserCut = 0;
+  /** talents à usage unique déjà utilisés dans ce casse (Panne de secteur, Court-circuit, Somnifère) */
+  once = new Set<TalentId>();
   /** contrats des opérateurs : objectif par poste, gardes dépouillés, lasers coupés par le Technicien */
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
@@ -229,6 +235,7 @@ export class HeistInstance {
   /** tableau activé pour la partie */
   private boardOn: boolean;
   private torch: boolean;
+  private evening?: EveningId;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
   private strokeN = 0;
@@ -290,6 +297,10 @@ export class HeistInstance {
     this.expert = !!o.expert;
     this.boardOn = !!o.board;
     this.torch = !!o.torch;
+    this.evening = o.evening;
+    // Panne de courant : les caméras sont coupées le temps que le groupe électrogène démarre.
+    if (o.evening === 'blackout') for (const c of this.world.cams) this.powers[c.o.id] = EVENINGS.blackout.v.time;
+    if (o.rushAt !== undefined) this.dyn.rush = [[o.rushAt, o.rushAt + EVENINGS.shift.v.time]];
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -411,6 +422,7 @@ export class HeistInstance {
       expert: this.expert,
       board: this.boardOn ? this.board : undefined,
       torch: this.torch || undefined,
+      evening: this.evening,
     };
   }
 
@@ -727,7 +739,18 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p || !p.plug || p.st !== 0 || !this.running()) return;
     const t = this.t;
-    if ((k === 'jam' || k === 'alarm') && p.info.post !== 'hacker') return this.deny(p, 'C’est le travail du Hacker : laissez-le faire');
+    if ((k === 'jam' || k === 'alarm' || k === 'blackout') && p.info.post !== 'hacker') return this.deny(p, 'C’est le travail du Hacker : laissez-le faire');
+    if (k === 'blackout') {
+      // Panne de secteur : toutes les caméras s'éteignent un moment (une fois par casse).
+      if (!this.talent(p, 'blackout') || this.once.has('blackout')) return;
+      this.once.add('blackout');
+      const until = t + TALENTS.blackout.v.time;
+      for (const c of this.world.cams) if ((this.powers[c.o.id] ?? 0) < until) this.powers[c.o.id] = until;
+      p.stats.powers++;
+      this.updatePowers(t);
+      this.emit({ k: 'blackout', id, until });
+      return;
+    }
     if (k === 'jam') {
       if (!this.escapeUntil || this.jams <= 0) return;
       this.jams--;
@@ -794,7 +817,7 @@ export class HeistInstance {
       if (this.dyn.unlocked[door.id]) return;
       if (!this.keys.has(door.color)) {
         // Crochetage (Technicien) : sans badge, la porte s'ouvre lentement.
-        if (this.techLvl(p) >= TECH_TALENT.lockpick) p.act = { target, p: 0 };
+        if (this.talent(p, 'lockpick')) p.act = { target, p: 0 };
         else this.deny(p, 'Il vous faut le badge de cette couleur');
         return;
       }
@@ -835,6 +858,7 @@ export class HeistInstance {
     const guard = this.world.guards.find((g) => g.o.id === target);
     if (guard) {
       if (this.dyn.ko[target]) return;
+      if (this.asleep(target) && !behindGuard(this.world.guardPose(guard, t, this.dyn), p.x, p.y) && p.dg > 0) return this.deny(p, 'Il dort : inutile de le baratiner');
       // Par derrière : le Guetteur l'assomme (lui seul, et jamais en solo). De face : seul le Leurre peut l'approcher… pour le baratiner.
       const pose = this.world.guardPose(guard, t, this.dyn);
       const striker = this.crew && p.info.post === 'guard';
@@ -853,8 +877,10 @@ export class HeistInstance {
       if (this.tuto < 0) this.baratined++;
       p.act = { target, p: 0 };
       this.baratins[target] = p.info.id;
-      (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME, p.x, p.y]);
-      p.dg = Math.max(0, p.dg - BARATIN_COST);
+      // Bagou : plus court, et il coûte moins de crédibilité.
+      const gab = this.talent(p, 'gab');
+      (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME * (gab ? TALENTS.gab.v.time : 1), p.x, p.y]);
+      p.dg = Math.max(0, p.dg - (gab ? TALENTS.gab.v.cost : BARATIN_COST));
       this.emit({ k: 'baratin', id, guard: target });
       if (p.dg <= 0) this.unmask(p);
       return;
@@ -862,7 +888,7 @@ export class HeistInstance {
     const laser = this.world.lasers.find((l) => l.o.id === target);
     if (laser) {
       if (!this.crew || p.info.post !== 'tech' || (this.powers[target] ?? 0) >= FOREVER) return;
-      if (this.laserCuts <= 0) return this.deny(p, 'Plus de pince : un seul laser coupé pour de bon par casse');
+      if (this.cutsLeft() <= 0) return this.deny(p, 'Plus de pince : plus de laser à couper pour de bon dans ce casse');
       p.act = { target, p: 0 };
       return;
     }
@@ -915,8 +941,8 @@ export class HeistInstance {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0 || (skill !== 'sprint' && skill !== 'ghost')) return;
     const i = skill === 'sprint' ? 0 : 1;
-    if (p.sk[i] || this.runnerLvl(p) < RUNNER_TALENT[skill]) return;
-    p.sk[i] = this.t + (skill === 'sprint' ? SPRINT_TIME : GHOST_TIME);
+    if (p.sk[i] || !this.talent(p, skill)) return;
+    p.sk[i] = this.t + TALENTS[skill].v.time;
     this.emit({ k: 'skill', id, skill, until: p.sk[i] });
   }
 
@@ -930,7 +956,7 @@ export class HeistInstance {
     const guards: string[] = [];
     for (const g of this.world.guards) {
       const gid = g.o.id;
-      if (this.dyn.ko[gid] || this.baratins[gid]) continue;
+      if (this.dyn.ko[gid] || this.baratins[gid] || this.asleep(gid, t)) continue;
       const q = this.world.guardPose(g, t, this.dyn);
       const go = walkPath(this.world.walk, q.x, q.y, p.x, p.y);
       if (!go || pathLength(go) > WHISTLE_RANGE) continue;
@@ -965,11 +991,21 @@ export class HeistInstance {
     const t = this.t;
     const fp = this.players.get(id);
     if (fp) {
-      // Branché à la console du local technique : couper une caméra.
+      // Branché à la console du local technique : couper une caméra, ou (Accès distant) pirater un terminal.
+      if (!fp.plug || fp.st !== 0 || t < fp.cd) return;
+      const term = this.world.terminals.find((tm) => tm.id === target);
+      if (term && this.talent(fp, 'remote')) {
+        this.terms[term.id] = t + TERMINAL_ACTIVE;
+        fp.cd = t + CONSOLE_COOLDOWN;
+        fp.stats.hacks++;
+        this.emit({ k: 'hack', id, terminal: term.id });
+        this.updateChannels(t);
+        return;
+      }
       const cam = this.world.cams.find((c) => c.o.id === target);
-      if (!fp.plug || fp.st !== 0 || t < fp.cd || !cam) return;
+      if (!cam) return;
       if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(fp, 'Cette caméra est détruite');
-      this.powers[target] = t + POWER_TIME.camera;
+      this.powers[target] = t + this.powerTime(fp, 'camera');
       fp.cd = t + CONSOLE_COOLDOWN;
       fp.stats.powers++;
       this.updatePowers(t);
@@ -985,22 +1021,63 @@ export class HeistInstance {
     if (o.kind === 'camera' && this.features.console && this.crew)
       return this.deny(id, 'Réseau vidéo isolé : il faut se brancher à la console du local technique');
     if ((this.powers[o.id] ?? 0) >= FOREVER || this.dyn.ko[o.id]) return;
-    this.powers[o.id] = t + POWER_TIME[o.kind];
+    this.powers[o.id] = t + this.powerTime(op, o.kind);
     op.cd = t + POWER_COOLDOWN;
     op.stats.powers++;
     this.updatePowers(t);
     this.emit({ k: 'power', id, target: o.id, kind: o.kind, until: this.powers[o.id] });
   }
 
+  /** Durée d'un pouvoir sur ce dispositif, allongée par le talent de son poste. */
+  private powerTime(p: { info: HeistPlayerInfo }, kind: string): number {
+    const bonus = kind === 'guard' ? (this.talent(p, 'divert') ? TALENTS.divert.v.bonus : 0) : kind === 'camera' ? (this.talent(p, 'loop') ? TALENTS.loop.v.bonus : 0) : this.talent(p, 'bypass') ? TALENTS.bypass.v.bonus : 0;
+    return POWER_TIME[kind] + bonus;
+  }
+
+  /** Court-circuit (Technicien, au van, une fois par casse) : tout le circuit du dispositif visé est coupé. */
+  onShort(id: string, target: string) {
+    const op = this.operators.get(id);
+    if (!op || !this.running() || !this.talent(op, 'short') || this.once.has('short')) return;
+    const o = this.level.objects.find((x) => x.id === target);
+    if (!o || (o.kind !== 'laser' && o.kind !== 'gate' && o.kind !== 'camera')) return;
+    // Son circuit ▲ ● ■ ; hors circuit, tout ce qui l'entoure.
+    const ch = o.channel;
+    const t = this.t;
+    const until = t + TALENTS.short.v.time;
+    this.once.add('short');
+    for (const x of this.level.objects)
+      if ((x.kind === 'laser' || x.kind === 'camera' || x.kind === 'gate') && (ch >= 0 ? x.channel === ch : Math.hypot(x.x - o.x, x.y - o.y) <= TALENTS.short.v.range) && (this.powers[x.id] ?? 0) < until)
+        this.powers[x.id] = until;
+    op.stats.powers++;
+    this.updatePowers(t);
+    this.emit({ k: 'short', id, ch, until });
+  }
+
+  /** Somnifère (Guetteur, au van, une fois par casse) : le garde s'endort sur place ; il ne voit plus rien. */
+  onSleep(id: string, target: string) {
+    const op = this.operators.get(id);
+    const g = this.world.guards.find((x) => x.o.id === target);
+    if (!op || !g || !this.running() || !this.talent(op, 'sleep') || this.once.has('sleep') || this.dyn.ko[target]) return;
+    const t = this.t;
+    const until = t + TALENTS.sleep.v.time;
+    const pose = this.world.guardPose(g, t, this.dyn);
+    this.once.add('sleep');
+    this.cutLures(target, t);
+    (this.dyn.stops[target] ??= []).push([t, until, pose.x + Math.cos(pose.a), pose.y + Math.sin(pose.a)]);
+    this.dyn.sleep[target] = until;
+    op.stats.powers++;
+    this.emit({ k: 'sleep', id, guard: target, until });
+  }
+
   /** Branché à la console : détruire une caméra pour tout le casse (nombre limité). */
   onDestroy(id: string, target: string) {
     const p = this.players.get(id);
     const cam = this.world.cams.find((c) => c.o.id === target);
-    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || this.camKills <= 0) return;
+    if (!p || !cam || !p.plug || p.st !== 0 || !this.running() || this.killsLeft() <= 0) return;
     const t = this.t;
     if (t < p.cd) return;
     if ((this.powers[target] ?? 0) >= FOREVER) return this.deny(p, 'Cette caméra est déjà détruite');
-    this.camKills--;
+    this.camKilled++;
     this.powers[target] = FOREVER;
     p.cd = t + CONSOLE_COOLDOWN;
     p.stats.powers++;
@@ -1023,7 +1100,7 @@ export class HeistInstance {
     const t = this.t;
     if (t < p.immuneUntil) return;
     const kind = this.level.objects.find((o) => o.id === by)?.kind;
-    if (this.dyn.ko[by]) return;
+    if (this.dyn.ko[by] || this.asleep(by, t)) return;
     // Déguisé, on ne se fait prendre que par un laser… ou par un garde ou une caméra près du coffre (marge pour le décalage réseau).
     const v = this.world.vault;
     const restricted = (kind === 'guard' || kind === 'camera') && Math.hypot(v.x + 1 - p.x, v.y + 1 - p.y) < RESTRICTED_RANGE + 1;
@@ -1210,7 +1287,7 @@ export class HeistInstance {
         }
         if (this.baratins[tg] === p.info.id) {
           const stop = this.dyn.stops[tg][this.dyn.stops[tg].length - 1];
-          p.act.p = Math.min(1, (t - stop[0]) / BARATIN_TIME);
+          p.act.p = Math.min(1, (t - stop[0]) / (stop[1] - stop[0]));
           if (t >= stop[1]) {
             p.act = null;
             this.pickpocket(p, tg);
@@ -1231,7 +1308,7 @@ export class HeistInstance {
             this.updatePowers(t);
             this.emit(laser ? { k: 'cut', id: p.info.id, laser: tg } : { k: 'wedge', id: p.info.id, gate: tg });
             if (laser) {
-              this.laserCuts--;
+              this.laserCut++;
               this.techCuts++;
               this.bumpContract('tech');
             }
@@ -1257,7 +1334,7 @@ export class HeistInstance {
             p.act = null;
             continue;
           }
-          p.act.p += dt / LOCKPICK_TIME;
+          p.act.p += dt / TALENTS.lockpick.v.time;
           if (p.act.p >= 1) {
             this.dyn.unlocked[door.id] = true;
             p.act = null;
@@ -1289,7 +1366,7 @@ export class HeistInstance {
           p.job = null;
           continue;
         }
-        p.job.p += dt / ALARM_CUT;
+        p.job.p += (dt / ALARM_CUT) * (this.talent(p, 'transfer') ? TALENTS.transfer.v.speed : 1);
         if (p.job.p < 1) continue;
         p.job = null;
         this.clearStage('alarm', p.info.id);
@@ -1397,12 +1474,12 @@ export class HeistInstance {
 
   /** Coups de sifflet permis par casse : un de plus avec le talent du Coureur. */
   private whistleMax(p: HP): number {
-    return WHISTLE + (this.runnerLvl(p) >= RUNNER_TALENT.whistle ? 1 : 0);
+    return WHISTLE + (this.talent(p, 'whistle') ? TALENTS.whistle.v.extra : 0);
   }
 
   /** Neutralisations permises par casse (Guetteur seulement) : une de plus avec son talent. */
   private neutralizeMax(p: HP): number {
-    return NEUTRALIZE + (this.crew && p.info.post === 'guard' && (p.info.lvl ?? 0) >= GUARD_TALENT.neutralize ? 1 : 0);
+    return NEUTRALIZE + (this.crew && this.talent(p, 'neutralize') ? TALENTS.neutralize.v.extra : 0);
   }
 
   /** Un garde qui voit un corps (au sol ou porté) donne l'alerte générale : casse raté. */
@@ -1410,7 +1487,7 @@ export class HeistInstance {
     const bodies = this.items.filter((i) => i.k === 'body');
     if (!bodies.length) return;
     // Portes ouvertes par un passage proche (comme à l'écran) : fermées, elles cachent les corps.
-    const guards = this.world.guards.filter((g) => !this.dyn.ko[g.o.id]).map((g) => ({ id: g.o.id, pose: this.world.guardPose(g, t, this.dyn) }));
+    const guards = this.world.guards.filter((g) => !this.dyn.ko[g.o.id] && !this.asleep(g.o.id, t)).map((g) => ({ id: g.o.id, pose: this.world.guardPose(g, t, this.dyn) }));
     const near = (x: number, y: number) => [...this.players.values(), ...guards.map((g) => g.pose)].some((q) => Math.abs(q.x - x) < 1.15 && Math.abs(q.y - y) < 1.15);
     const block = this.world.updateBlock(this.world.doors.map((d) => (!d.lock || !!this.dyn.unlocked[d.lock.id]) && near(d.x + 0.5, d.y + 0.5)));
     for (const g of guards) {
@@ -1482,14 +1559,29 @@ export class HeistInstance {
     this.onEnd(this);
   }
 
-  /** Niveau des talents du Coureur : seulement à ce poste (seul, on les a tous). */
-  private runnerLvl(p: HP): number {
-    return !this.crew || p.info.post === 'runner' ? (p.info.lvl ?? 0) : 0;
+  /** Ce joueur (sur le terrain ou au van) a-t-il ce talent ? Il faut tenir son poste (seul, on a ceux de son niveau). */
+  private talent(p: { info: HeistPlayerInfo }, id: TalentId): boolean {
+    return hasTalent(id, p.info, this.crew);
   }
 
-  /** Niveau des talents du Technicien : seulement à ce poste (seul, on les a tous). */
-  private techLvl(p: HP): number {
-    return !this.crew || p.info.post === 'tech' ? (p.info.lvl ?? 0) : 0;
+  /** Quelqu'un dans l'équipe a-t-il ce talent ? */
+  private teamHas(id: TalentId): boolean {
+    return [...this.players.values(), ...this.operators.values()].some((p) => this.talent(p, id));
+  }
+
+  /** Caméras qu'on peut encore détruire depuis la console (Sabotage : une de plus). */
+  killsLeft(): number {
+    return CAM_DESTROY + (this.teamHas('sabotage') ? TALENTS.sabotage.v.extra : 0) - this.camKilled;
+  }
+
+  /** Lasers qu'on peut encore couper pour de bon à la pince (Pince de rechange : un de plus). */
+  cutsLeft(): number {
+    return LASER_CUTS + (this.teamHas('spare') ? TALENTS.spare.v.extra : 0) - this.laserCut;
+  }
+
+  /** Garde endormi (Somnifère) : il ne voit plus rien. */
+  private asleep(gid: string, t = this.t): boolean {
+    return (this.dyn.sleep[gid] ?? 0) > t;
   }
 
   snapshot(): HeistSnap {
@@ -1537,8 +1629,8 @@ export class HeistInstance {
       ly: this.layers,
       stops: this.dyn.stops,
       lures: this.dyn.lures,
-      kill: this.camKills,
-      pince: this.laserCuts,
+      kill: this.killsLeft(),
+      pince: this.cutsLeft(),
       dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       ko: Object.keys(this.dyn.ko),
       stun: this.stuns,
@@ -1547,6 +1639,9 @@ export class HeistInstance {
       wh: this.whistled,
       todo: [...this.todo],
       jam: this.jams,
+      zz: Object.keys(this.dyn.sleep).length ? this.dyn.sleep : undefined,
+      rush: this.dyn.rush.length ? this.dyn.rush : undefined,
+      once: this.once.size ? [...this.once] : undefined,
       sealed: this.dyn.sealed,
       lock: this.todo.has('service')
         ? { n: this.lock.n, h: Math.round(this.lock.h * 1000) / 1000, z: Math.round(this.lock.z * 1000) / 1000, on: !!this.picker(), pat: this.patrol.ph }

@@ -1,11 +1,16 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
+import type { EveningId } from './evenings';
 import type { EditOp, Patch } from './edit';
 import type { Post } from './roles';
-import type { Requirement, Skill } from './talents';
+import type { Requirement, Skill, TalentId } from './talents';
 import type { Dyn, Emp, Level } from './types';
 
 export type Phase = 'lobby' | 'design' | 'heist' | 'results' | 'final';
+
+/** Signal posé sur le plan : un point (ici), ou un ordre (stop, fonce, danger). */
+export type PingKind = 'here' | 'stop' | 'go' | 'danger';
+export const PING_KINDS: PingKind[] = ['here', 'stop', 'go', 'danger'];
 
 /** « game » : partie en équipe sur un niveau tout prêt ; « atelier » : création de plans. */
 export type RoomKind = 'game' | 'atelier';
@@ -20,6 +25,8 @@ export interface Settings {
   board: number;
   /** 1 : lampe torche (à l'intérieur, on ne voit bien que devant soi), 0 : vision tout autour */
   torch: number;
+  /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts */
+  evening: number;
 }
 
 export interface PlayerInfo {
@@ -80,6 +87,8 @@ export interface RoomState {
   levelName: string;
   /** butin cumulé de l'équipe */
   score: number;
+  /** nom de l'équipe, choisi par l'hôte (vide : « L'équipe ») */
+  crew: string;
   plan: PlanPub;
   catalog: CatalogEntry[];
   history: RoundResult[];
@@ -133,6 +142,8 @@ export interface HeistInfo {
   board?: Stroke[];
   /** lampe torche : à l'intérieur, chacun ne voit bien que devant lui */
   torch?: boolean;
+  /** soirée de ce casse (pluie, panne de courant, garde zélé) */
+  evening?: EveningId;
 }
 
 /** Tableau : un tracé sur le plan (coordonnées en cases, à plat : x0, y0, x1, y1…). */
@@ -235,6 +246,12 @@ export interface HeistSnap {
   /** casse en chaîne : étapes restantes, brouillages de la police restants (le porteur de la clé reste secret) */
   todo?: StageKey[];
   jam?: number;
+  /** gardes endormis (talent Somnifère) : garde → heure du réveil */
+  zz?: Record<string, number>;
+  /** relève de la garde : fenêtres où les rondes accélèrent */
+  rush?: [number, number][];
+  /** talents à usage unique déjà utilisés dans ce casse */
+  once?: TalentId[];
   /** porte de service verrouillée */
   sealed?: boolean;
   /**
@@ -286,6 +303,9 @@ export type HeistEvent =
   | { k: 'pocket'; id: string; guard: string; key: boolean }
   | { k: 'contract'; post: ContractPost }
   | { k: 'jam'; id: string; until: number }
+  | { k: 'blackout'; id: string; until: number }
+  | { k: 'short'; id: string; ch: number; until: number }
+  | { k: 'sleep'; id: string; guard: string; until: number }
   | { k: 'end'; success: boolean }
   | { k: 'deny'; id: string; msg: string }
   /** entraînement en scène : réplique d'un complice joué par le serveur */
@@ -386,6 +406,8 @@ export interface XpGain {
 export type C2S =
   | { t: 'hello'; session: string; profile?: string; name: string; look: number; color?: number; room?: string; create?: boolean; atelier?: boolean; tutorial?: boolean; dev?: boolean }
   | { t: 'name'; name: string }
+  /** l'hôte nomme l'équipe */
+  | { t: 'crew'; name: string }
   | { t: 'look'; look: number }
   | { t: 'color'; color: number }
   | { t: 'post'; post: Post }
@@ -405,7 +427,10 @@ export type C2S =
   | { t: 'dial'; v: number }
   | { t: 'crack' }
   | { t: 'destroy'; target: string }
-  | { t: 'console'; k: ConsoleJob | 'jam' }
+  | { t: 'console'; k: ConsoleJob | 'jam' | 'blackout' }
+  /** talents à usage unique, depuis le van : court-circuit (un dispositif et tout son circuit), somnifère (un garde) */
+  | { t: 'short'; target: string }
+  | { t: 'sleep'; target: string }
   | { t: 'act'; target: string | null }
   | { t: 'drop' }
   | { t: 'emp' }
@@ -413,7 +438,9 @@ export type C2S =
   | { t: 'power'; target: string }
   | { t: 'caught'; by: string }
   | { t: 'ping'; c: number }
-  | { t: 'mark'; x: number; y: number }
+  | { t: 'mark'; x: number; y: number; k?: PingKind }
+  /** compte à rebours partagé : « 3, 2, 1, maintenant ! » chez toute l'équipe */
+  | { t: 'count' }
   | { t: 'draw'; op: DrawOp }
   | { t: 'next' }
   | { t: 'finish' }
@@ -440,6 +467,8 @@ export type S2C =
   | { t: 'hend'; h: string; result: HeistResult; mode: 'real' | 'test'; validated: boolean }
   | { t: 'hpause'; h: string; startAt: number; pz?: number }
   | { t: 'pong'; c: number; s: number }
-  | { t: 'mark'; id: string; x: number; y: number }
+  | { t: 'mark'; id: string; x: number; y: number; k?: PingKind }
+  /** compte à rebours lancé par `id` : « maintenant ! » à l'heure serveur `at` (ms) */
+  | { t: 'count'; id: string; at: number }
   | { t: 'draw'; h: string; op: DrawOp }
   | { t: 'round'; result: RoundResult };

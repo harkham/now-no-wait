@@ -461,6 +461,27 @@
   line-height: 1;
 }
 
+/* Nom de l'équipe, modifiable par l'hôte : il garde l'allure du titre */
+.team-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: transparent;
+  outline: none;
+}
+
+.team-input::placeholder {
+  color: var(--tc);
+  opacity: 1;
+}
+
+.team-input:hover,
+.team-input:focus {
+  border-bottom-color: var(--line-2);
+}
+
 .team-sub {
   font-size: 12.5px;
   color: var(--muted);
@@ -1249,6 +1270,15 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* Soirée du casse (pluie, panne de courant, garde zélé), sous le chrono */
+.hud-timer .tl-evening {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9fc4ff;
+  pointer-events: auto;
 }
 
 .hud-timer.urgent .tt {
@@ -3349,6 +3379,53 @@ input[type='range'] {
   font-weight: 600;
 }
 
+/* ── Roue des signaux (clic droit) : un ordre pour l'équipe ── */
+.ping-wheel {
+  position: absolute;
+  z-index: 6;
+  width: 0;
+  height: 0;
+}
+
+.ping-wheel::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.pw-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 2px solid var(--line-2);
+  background: rgba(8, 12, 22, 0.92);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  animation: pop-in 0.12s ease;
+}
+
+.pw-btn:hover {
+  background: rgba(30, 40, 60, 0.95);
+}
+
+.pw-icon {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
 /* ── Plan du bâtiment déplié (M maintenu) : un plan papier tenu devant soi ── */
 .plan-frame {
   position: absolute;
@@ -4465,4 +4542,104 @@ input[type='range'] {
   80% {
     transform: translate(4px, 3px);
   }
+}
+
+/* ── Options : affichage et touches du casse ── */
+.options {
+  gap: 10px;
+}
+
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.opt-keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+}
+
+.opt-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.opt-key .btn {
+  min-width: 64px;
+}
+
+/* ── Bilan : nom de l'équipe, moments forts, carte à partager ── */
+.final-crew {
+  font-family: var(--font-display);
+  font-size: 46px;
+  letter-spacing: 0.05em;
+  color: #fff;
+  line-height: 1;
+  margin-top: 6px;
+}
+
+.final-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.share-preview {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+}
+
+/* ── Mode développeur : statistiques d'un bâtiment ── */
+.lc-stats {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lc-stats:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.stats-map {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+}
+
+.stats-sum {
+  gap: 22px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.stats-sum b {
+  font-size: 20px;
+  color: var(--gold);
+}
+
+.stats-legend {
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.stats-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
 }

@@ -347,7 +347,7 @@ export function drawBeacon(ctx: Ctx, x: number, y: number, t: number, k: number,
 }
 
 /** Faisceau d'une lampe torche (lumière additive) et la poussière qui y flotte. */
-export function drawTorchBeam(ctx: Ctx, x: number, y: number, a: number, range: number, t: number, seed: number) {
+export function drawTorchBeam(ctx: Ctx, x: number, y: number, a: number, range: number, t: number, seed: number, dust = true) {
   const g = ctx.createRadialGradient(x, y, 0.2, x, y, range);
   g.addColorStop(0, 'rgba(255, 244, 220, 0.16)');
   g.addColorStop(0.6, 'rgba(255, 238, 205, 0.07)');
@@ -358,7 +358,7 @@ export function drawTorchBeam(ctx: Ctx, x: number, y: number, a: number, range: 
   ctx.arc(x, y, range, a - TORCH_FOV / 2, a + TORCH_FOV / 2);
   ctx.closePath();
   ctx.fill();
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < (dust ? 28 : 0); i++) {
     const h1 = hash2(i, seed, 71),
       h2 = hash2(i, seed, 72);
     const d = 0.7 + ((h1 + t * 0.04 * (0.5 + h2)) % 1) * (range * 0.8);

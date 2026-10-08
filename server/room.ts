@@ -1,20 +1,22 @@
 // Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
 // soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
+import { COUNT_COOLDOWN, COUNT_TIME, CREW_NAME_MAX, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
-import type { C2S, CatalogEntry, HeistResult, Phase, RoomKind, RoomState, RoundResult, S2C, Settings, XpGain } from '../shared/protocol';
+import { PING_KINDS, type C2S, type CatalogEntry, type HeistResult, type Phase, type PingKind, type RoomKind, type RoomState, type RoundResult, type S2C, type Settings, type XpGain } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
 import { crewXp, levelOf, levels, missing, reqText } from '../shared/talents';
 import { scoreHeist } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
+import { eveningLevel, EVENINGS, pickEvening } from '../shared/evenings';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
 import { deletePlan, getPlan, listPlans, savePlan, type SavedPlan } from './plans';
 import { getProgress, setProgress } from './progress';
+import { recordHeist } from './stats';
 
 export interface SPlayer {
   id: string;
@@ -97,6 +99,8 @@ export class Room {
   heist: HeistInstance | null = null;
   history: RoundResult[] = [];
   score = 0;
+  /** nom de l'équipe (l'hôte) */
+  crewName = '';
   emptySince = 0;
   /** Entraînement lancé depuis l'accueil : un seul joueur, un rôle après l'autre. */
   tutorial: boolean;
@@ -105,6 +109,8 @@ export class Room {
   /** Partie dissoute (l'hôte est parti) : plus aucun message n'est traité. */
   closed = false;
   private hid = 0;
+  /** prochain compte à rebours permis (ms) */
+  private countUntil = 0;
   private roundEndAt = 0;
   private pid = 0;
 
@@ -259,6 +265,7 @@ export class Room {
       levelKey: this.levelKey,
       levelName: resolveName(this.levelKey),
       score: this.score,
+      crew: this.crewName,
       plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
       catalog: catalog().map((c) => {
         const out = this.locked(c.key) ? { ...c, locked: true } : c;
@@ -374,8 +381,19 @@ export class Room {
         if (this.phase !== 'design') return;
         this.broadcast({ t: 'cursor', id: p.id, x: +m.x || 0, y: +m.y || 0, tool: String(m.tool ?? '').slice(0, 16) }, p.id);
         return;
+      case 'crew':
+        if (p.id !== this.hostId) return;
+        this.crewName = String(m.name ?? '').replace(/\s+/g, ' ').trim().slice(0, CREW_NAME_MAX);
+        this.broadcastRoom();
+        return;
+      case 'count':
+        // Compte à rebours partagé, pendant le casse ; pas plus d'un toutes les COUNT_COOLDOWN s.
+        if (this.phase !== 'heist' || Date.now() < this.countUntil) return;
+        this.countUntil = Date.now() + COUNT_COOLDOWN * 1000;
+        this.broadcast({ t: 'count', id: p.id, at: Date.now() + COUNT_TIME * 1000 });
+        return;
       case 'mark':
-        this.broadcast({ t: 'mark', id: p.id, x: +m.x || 0, y: +m.y || 0 });
+        this.broadcast({ t: 'mark', id: p.id, x: +m.x || 0, y: +m.y || 0, k: PING_KINDS.includes(m.k as PingKind) ? m.k : undefined });
         return;
       case 'draw':
         this.heist?.onDraw(p.id, m.op);
@@ -426,6 +444,12 @@ export class Room {
         return;
       case 'destroy':
         this.heist?.onDestroy(p.id, String(m.target ?? ''));
+        return;
+      case 'short':
+        this.heist?.onShort(p.id, String(m.target ?? ''));
+        return;
+      case 'sleep':
+        this.heist?.onSleep(p.id, String(m.target ?? ''));
         return;
       case 'caught':
         this.instanceOf(p.id)?.onCaught(p.id, String(m.by ?? ''));
@@ -579,6 +603,11 @@ export class Room {
       for (const p of all) p.post = st.post;
     }
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
+    // Soirée choisie au salon (jamais à l'entraînement ni à l'initiation) ; en soirée normale, le bâtiment est joué
+    // tel qu'il a été conçu.
+    const preset = this.levelKey.startsWith('preset:') ? this.levelKey.slice(7) : '';
+    const evening = !this.tutorial && preset !== INITIATION ? pickEvening(this.settings.evening) : undefined;
+    lv.level = eveningLevel(lv.level, Math.floor(Math.random() * 1e9), evening);
     const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
@@ -612,6 +641,9 @@ export class Room {
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       board: !this.tutorial && this.settings.board === 1,
       torch: !this.tutorial && this.settings.torch === 1,
+      evening,
+      // Soirée « Relève de la garde » : une fois, à un moment imprévu du casse.
+      rushAt: evening === 'shift' ? Math.round(duration * (EVENINGS.shift.v.from + Math.random() * (EVENINGS.shift.v.to - EVENINGS.shift.v.from))) : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
@@ -669,6 +701,7 @@ export class Room {
     if (!this.tutorial) {
       this.score += total;
       xp = this.reward([...h.players.keys(), ...h.operators.keys()], total, heist);
+      recordHeist(this.levelKey, h.level, heist);
     }
     const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names, xp };
     this.history.push(result);

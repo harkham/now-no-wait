@@ -1,11 +1,12 @@
 // Salon : l'équipe, les réglages et le choix du niveau par l'hôte, lien d'invitation.
-import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES } from '../../shared/constants';
+import { CREW_NAME_MAX, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES } from '../../shared/constants';
 import type { Settings } from '../../shared/protocol';
 import { INITIATION, PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
 import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { missing, reqText } from '../../shared/talents';
+import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
@@ -14,6 +15,7 @@ import { store } from '../store';
 import { clear, h, modal, seg, toast } from '../ui/dom';
 import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
+import { showStats } from '../ui/stats';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
@@ -47,6 +49,22 @@ export function levelList(): HTMLElement {
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
         h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? reqChips(c.req) : 'Hors campagne · tuto à 4'),
+        // Mode développeur : les statistiques du bâtiment (carte des arrestations)
+        store.dev && c.key.startsWith('preset:')
+          ? h(
+              'span',
+              {
+                class: 'lc-stats',
+                'data-tip': 'Statistiques : où l’on se fait arrêter',
+                onclick: (e: MouseEvent) => {
+                  e.stopPropagation();
+                  sound.click();
+                  void showStats(c.key, c.name);
+                },
+              },
+              '📊',
+            )
+          : null,
       ),
     ),
   );
@@ -77,6 +95,7 @@ const ROLE_DETAILS: Record<Post, [string, string][]> = {
 export class LobbyScreen implements Screen {
   el: HTMLElement;
   private crew: HTMLElement;
+  private crewInput: HTMLInputElement;
   private levels: HTMLElement;
   private center: HTMLElement;
   private unsub: (() => void)[] = [];
@@ -104,6 +123,21 @@ export class LobbyScreen implements Screen {
     this.nameInput.addEventListener('blur', commitName);
     this.nameInput.addEventListener('keydown', (e) => e.key === 'Enter' && (this.nameInput.blur(), commitName()));
 
+    // Nom de l'équipe : l'hôte le choisit, il est retenu dans son navigateur d'une partie à l'autre.
+    this.crewInput = h('input', { class: 'team-name team-input', maxlength: CREW_NAME_MAX, placeholder: 'L’équipe', spellcheck: 'false' }) as HTMLInputElement;
+    const commitCrew = () => {
+      const n = this.crewInput.value.replace(/\s+/g, ' ').trim().slice(0, CREW_NAME_MAX);
+      try {
+        localStorage.setItem('ct.crew', n);
+      } catch {}
+      if (n !== (store.room?.crew ?? '')) net.send({ t: 'crew', name: n });
+    };
+    this.crewInput.addEventListener('blur', commitCrew);
+    this.crewInput.addEventListener('keydown', (e) => e.key === 'Enter' && this.crewInput.blur());
+    try {
+      const saved = localStorage.getItem('ct.crew');
+      if (saved && store.isHost && !store.room?.crew) net.send({ t: 'crew', name: saved });
+    } catch {}
     this.crew = h('div', { class: 'team-col panel t0' });
     this.levels = h('div', { class: 'team-col panel t1' });
     this.center = h('div', { class: 'lobby-center panel' });
@@ -154,6 +188,7 @@ export class LobbyScreen implements Screen {
 
   private renderCrew() {
     const room = store.room!;
+    if (document.activeElement !== this.crewInput) this.crewInput.value = room.crew;
     const col = this.crew;
     clear(col);
     const members = room.players;
@@ -162,7 +197,12 @@ export class LobbyScreen implements Screen {
         'div',
         { class: 'team-head' },
         emblem(58),
-        h('div', null, h('div', { class: 'team-name' }, 'L’équipe'), h('div', { class: 'team-sub' }, `${members.length} cambrioleur${members.length > 1 ? 's' : ''}`)),
+        h(
+          'div',
+          null,
+          store.isHost ? this.crewInput : h('div', { class: 'team-name' }, room.crew || 'L’équipe'),
+          h('div', { class: 'team-sub' }, `${members.length} cambrioleur${members.length > 1 ? 's' : ''}`),
+        ),
       ),
     );
     const roster = h('div', { class: 'roster' });
@@ -296,6 +336,21 @@ export class LobbyScreen implements Screen {
           s.board ? 'Tracés sur le plan pour toute l’équipe, pendant le casse' : 'Pas de tracés sur le plan',
           seg(SETTING_CHOICES.board.map((v) => ({ v, label: v ? 'Activé' : 'Désactivé' })), s.board, host ? set('board') : null),
         ),
+        room.levelKey === `preset:${INITIATION}`
+          ? setting('Soirée', 'Toujours normale pour l’initiation', h('b', null, 'Normale'))
+          : setting(
+              'Soirée',
+              s.evening === 1 ? 'Une soirée au hasard à chaque casse' : s.evening >= 2 ? EVENINGS[EVENING_IDS[s.evening - 2]].desc : 'Rien d’imprévu… à part la relève de la garde',
+              seg(
+                SETTING_CHOICES.evening.map((v) => ({
+                  v,
+                  label: v === 0 ? 'Normale' : v === 1 ? '🎲' : EVENINGS[EVENING_IDS[v - 2]].icon,
+                  tip: v === 0 ? 'Soirée normale' : v === 1 ? 'Surprise : une soirée au hasard' : EVENINGS[EVENING_IDS[v - 2]].name,
+                })),
+                s.evening,
+                host ? set('evening') : null,
+              ),
+            ),
         setting(
           'Lampe torche',
           s.torch ? 'À l’intérieur, on ne voit bien que devant soi' : 'À l’intérieur, on voit tout autour de soi',

@@ -354,7 +354,7 @@ function* techScene(s: Scene): Script {
 
   // Le laser du coffre
   if (!off(front)) {
-    const pince = h.laserCuts > 0;
+    const pince = h.cutsLeft() > 0;
     s.setGoal(
       3,
       'Couper le laser du coffre',
@@ -593,7 +593,7 @@ function* hackerScene(s: Scene): Script {
 
   // Pour de bon : le Hacker doit aller au terminal, en plein dans son champ.
   const destroyed = () => (h.powers[cam] ?? 0) >= FOREVER;
-  if (!destroyed() && h.camKills > 0) {
+  if (!destroyed() && h.killsLeft() > 0) {
     s.setGoal(
       3,
       'Détruire la caméra',

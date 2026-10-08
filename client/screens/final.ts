@@ -5,8 +5,9 @@ import { quitGame, type Screen } from '../main';
 import { VAN_COLOR } from '../render/theme';
 import { net } from '../net';
 import { store } from '../store';
-import { h } from '../ui/dom';
+import { h, modal, toast } from '../ui/dom';
 import { emblem, icon, soundButton } from '../ui/common';
+import { highlights, renderShareCard } from '../ui/sharecard';
 import { computeAwards } from './results';
 
 export class FinalScreen implements Screen {
@@ -25,9 +26,11 @@ export class FinalScreen implements Screen {
       'div',
       { class: 'final-hero' },
       h('div', { class: 'emblem', style: { width: '150px', height: '150px' } }, emblem(150)),
+      room.crew ? h('div', { class: 'final-crew' }, room.crew) : null,
       h('div', { class: 'kicker' }, `${won} casse${won > 1 ? 's' : ''} réussi${won > 1 ? 's' : ''} sur ${room.history.length}`),
       h('div', { class: 'ft', style: { color: 'var(--gold)' } }, fmtMoney(room.score)),
       h('div', { style: { fontSize: '20px', fontWeight: '700', marginTop: '8px' } }, 'Butin total de l’équipe'),
+      h('div', { class: 'final-highlights' }, ...highlights(room).map((l) => h('div', null, l))),
     );
     const table = h(
       'div',
@@ -87,7 +90,48 @@ export class FinalScreen implements Screen {
             'Rejouer (retour au salon)',
           )
         : h('div', { class: 'muted' }, 'L’hôte peut relancer une partie.'),
+      h('button', { class: 'btn big', onclick: () => (sound.click(), void this.share()) }, icon('trophy'), 'Partager la soirée'),
       h('button', { class: 'btn big ghost', onclick: () => quitGame() }, icon('exit'), 'Quitter'),
+    );
+  }
+
+  /** Carte de la soirée : aperçu, à télécharger ou à copier pour l'envoyer à ses amis. */
+  private async share() {
+    const room = store.room;
+    if (!room) return;
+    const cv = await renderShareCard(room);
+    const name = `${(room.crew || 'soiree').replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.png`;
+    const download = () => {
+      const a = h('a', { href: cv.toDataURL('image/png'), download: name }) as HTMLAnchorElement;
+      a.click();
+      sound.click();
+    };
+    const copy = () =>
+      cv.toBlob(async (blob) => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob! })]);
+          toast('Image copiée : collez-la dans votre conversation', 'good');
+          sound.success();
+        } catch {
+          toast('Copie impossible ici : téléchargez l’image', 'warn');
+        }
+      }, 'image/png');
+    const img = h('img', { src: cv.toDataURL('image/png'), class: 'share-preview', alt: 'Carte de la soirée' });
+    const close = modal(
+      h(
+        'div',
+        { class: 'col' },
+        h('h2', null, 'Partager la soirée'),
+        img,
+        h(
+          'div',
+          { class: 'row', style: { justifyContent: 'flex-end', gap: '8px' } },
+          h('button', { class: 'btn', onclick: () => copy() }, 'Copier l’image'),
+          h('button', { class: 'btn primary', onclick: () => download() }, 'Télécharger'),
+          h('button', { class: 'btn ghost', onclick: () => close() }, 'Fermer'),
+        ),
+      ),
+      { width: 'min(860px, 96vw)' },
     );
   }
 

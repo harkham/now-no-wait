@@ -20,6 +20,8 @@ export interface GuardObj extends Base {
   dir: number;
   /** porte la clé du coffre (sinon, le porteur est tiré au hasard) */
   key?: boolean;
+  /** garde zélé (soirée « Garde zélé ») */
+  zeal?: boolean;
 }
 export interface CameraObj extends Base {
   kind: 'camera';
@@ -119,8 +121,12 @@ export interface Dyn {
   ko: Record<string, true>;
   /** porte de service verrouillée : l'entrée est fermée tant qu'on ne l'a pas crochetée */
   sealed: boolean;
+  /** gardes endormis sur place (talent Somnifère) : garde → heure du réveil ; ils ne voient plus rien */
+  sleep: Record<string, number>;
+  /** relève de la garde (soirée) : les rondes accélèrent pendant ces fenêtres [début, fin] (comme une alarme, sans la sirène) */
+  rush: [number, number][];
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false, sleep: {}, rush: [] };
 }

@@ -5,11 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { TILE } from '../shared/constants';
+import { COUNT_COOLDOWN, COUNT_TIME, TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
 import { LAYER, RUNNER } from '../shared/roles';
 import { TALENT_XP } from '../shared/talents';
 import { Room, type SPlayer } from '../server/room';
+import { getStats, resetStatsCache } from '../server/stats';
 
 // Progression des joueurs écrite dans un dossier jetable.
 process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-data-'));
@@ -182,6 +183,57 @@ test('tableau désactivé au salon : pas de tracés', () => {
   assert.ok(h.t >= 0);
   a.send({ t: 'draw', op: { k: 'add', s: { id: '', by: '', k: 'arrow', pts: [3, 3, 4, 4] } } });
   assert.equal(h.board.length, 0);
+});
+
+test('signaux et compte à rebours : un ordre typé pour toute l’équipe, un « maintenant ! » partagé', () => {
+  const room = new Room('SIGN');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  a.send({ t: 'mark', x: 3, y: 4, k: 'stop' });
+  assert.deepEqual(b.ws.last('mark'), { t: 'mark', id: a.p.id, x: 3, y: 4, k: 'stop' });
+  a.send({ t: 'mark', x: 1, y: 1, k: 'nimporte' as never });
+  assert.equal(b.ws.last('mark')?.k, undefined, 'un ordre inconnu devient un simple point');
+  a.send({ t: 'count' });
+  assert.equal(b.ws.all('count').length, 0, 'pas au salon');
+  a.send({ t: 'start' });
+  a.send({ t: 'count' });
+  const c = b.ws.last('count')!;
+  assert.equal(c.id, a.p.id);
+  assert.equal(c.at, now + COUNT_TIME * 1000, 'maintenant dans COUNT_TIME s, à l’heure du serveur');
+  b.send({ t: 'count' });
+  assert.equal(b.ws.all('count').length, 1, 'pas deux à la fois');
+  now += COUNT_COOLDOWN * 1000;
+  b.send({ t: 'count' });
+  assert.equal(b.ws.all('count').length, 2);
+});
+
+test('nom de l’équipe : choisi par l’hôte, nettoyé, partagé avec tous', () => {
+  const room = new Room('NOMS');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  b.send({ t: 'crew', name: 'Les Intrus' });
+  assert.equal(room.crewName, '', 'seul l’hôte nomme l’équipe');
+  a.send({ t: 'crew', name: '   Les   Renards   de la nuit et du brouillard  ' });
+  assert.equal(room.crewName, 'Les Renards de la nuit e', 'espaces resserrés, longueur limitée');
+  assert.equal(b.ws.last('room')?.room.crew, room.crewName);
+});
+
+test('statistiques : chaque casse est compté par bâtiment, avec ses arrestations', () => {
+  resetStatsCache();
+  const room = new Room('STAT');
+  const a = join(room, 'Alice');
+  join(room, 'Bob');
+  a.send({ t: 'start' });
+  advance(room, 10100);
+  const h = room.heist!;
+  h.emit({ k: 'arrest', id: 'x', by: h.world.guards[0]?.o.id ?? 'x', x: 5.5, y: 6.5 });
+  h.finish(false);
+  advance(room, 7000);
+  const s = getStats(room.levelKey);
+  assert.equal(s.plays, 1);
+  assert.equal(s.wins, 0);
+  assert.equal(s.fails.time, 1, 'raté au chrono');
+  assert.deepEqual(s.arrests.at(-1)?.slice(0, 3), [5.5, 6.5, h.world.guards.length ? 'guard' : 'other']);
 });
 
 test('lampe torche : réglée par l’hôte au salon, annoncée dans la fiche du casse', () => {

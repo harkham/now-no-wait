@@ -1,4 +1,6 @@
-// Clavier : touches physiques (event.code) → fonctionne en AZERTY comme en QWERTY.
+// Clavier : touches physiques (event.code) → fonctionne en AZERTY comme en QWERTY. Déplacement : les touches
+// choisies dans les options (prefs), et les flèches.
+import { prefs } from '../prefs';
 
 export class Keys {
   down = new Set<string>();
@@ -35,10 +37,10 @@ export class Keys {
     const d = this.down;
     let x = 0,
       y = 0;
-    if (d.has('KeyA') || d.has('ArrowLeft')) x -= 1;
-    if (d.has('KeyD') || d.has('ArrowRight')) x += 1;
-    if (d.has('KeyW') || d.has('ArrowUp')) y -= 1;
-    if (d.has('KeyS') || d.has('ArrowDown')) y += 1;
+    if (d.has(prefs.key('left')) || d.has('ArrowLeft')) x -= 1;
+    if (d.has(prefs.key('right')) || d.has('ArrowRight')) x += 1;
+    if (d.has(prefs.key('up')) || d.has('ArrowUp')) y -= 1;
+    if (d.has(prefs.key('down')) || d.has('ArrowDown')) y += 1;
     const l = Math.hypot(x, y);
     return l > 0 ? { x: x / l, y: y / l } : { x: 0, y: 0 };
   }

@@ -58,6 +58,19 @@ export const LOOKS: Look[] = [
   { name: 'Lupin', hat: 'tophat', c1: '#15161c', c2: '#c8a24a', skin: '#f5d6bb' },
 ];
 
+/**
+ * Couleurs de la sécurité, en « r, g, b » : caméras et lasers rouges d'ordinaire ; avec les couleurs adaptées au
+ * daltonisme (options), caméras bleues et lasers ambre, pour ne plus les confondre.
+ */
+export const SEC = { camera: '255, 30, 60', cameraEdge: '255, 90, 120', laser: '255, 50, 80', laserGlow: '255, 60, 90', laserCore: '255, 220, 228' };
+const SEC_RED = { ...SEC };
+const SEC_CB = { camera: '60, 140, 255', cameraEdge: '120, 180, 255', laser: '255, 170, 0', laserGlow: '255, 190, 40', laserCore: '255, 244, 210' };
+/** rgba d'une couleur de la sécurité. */
+export const sec = (k: keyof typeof SEC, a: number) => `rgba(${SEC[k]}, ${a})`;
+export function setColorblind(on: boolean) {
+  Object.assign(SEC, on ? SEC_CB : SEC_RED);
+}
+
 /** Couleur du van de l'équipe. */
 export const VAN_COLOR = '#ff7847';
 

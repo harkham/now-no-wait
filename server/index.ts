@@ -10,6 +10,7 @@ import type { C2S } from '../shared/protocol';
 import { POSTS, type Post } from '../shared/roles';
 import { devLevelUp } from '../shared/talents';
 import { deleteProgress, getProgress, setProgress } from './progress';
+import { getStats } from './stats';
 import { cleanName, Room, type SPlayer } from './room';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -67,6 +68,13 @@ const server = http.createServer((req, res) => {
     for (const r of rooms.values()) for (const p of r.players.values()) if (p.ws) players++;
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ players }));
+    return;
+  }
+  // Statistiques d'un bâtiment (mode développeur : carte des arrestations) : ?key=preset:…
+  if (pathname === '/api/stats') {
+    const key = new URL(req.url ?? '/', 'http://x').searchParams.get('key') ?? '';
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(getStats(key.slice(0, 80))));
     return;
   }
   if (pathname === '/api/progress') {

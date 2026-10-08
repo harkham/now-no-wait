@@ -1,62 +1,18 @@
 // Arbre de talents : chaque poste monte de niveau avec l'XP gagnée à ce poste en mission. Le niveau sert aux exigences
-// des bâtiments ; les talents du Coureur et Coup double du Guetteur ont leur effet en jeu (les autres viendront plus tard).
-import { POSTS, ROLE_LIST, RUNNER_INFO, type Post, type RoleInfo } from '../../shared/roles';
+// des bâtiments, et chaque niveau débloque un talent. Les talents viennent tous du registre (shared/talents.ts).
+import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { fmtNum } from '../../shared/scoring';
-import { GHOST_TIME, levelOf, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_XP } from '../../shared/talents';
+import { levelOf, MAX_TALENT, TALENT_XP, talentsOf, type TalentDef } from '../../shared/talents';
 import { sound } from '../audio/sound';
+import { rich } from '../game/tutocoach';
 import { store } from '../store';
 import { clear, h, modal, toast } from './dom';
 
-interface Branch {
-  role: RoleInfo;
-  talents: [string, string][];
-}
-
-const BRANCHES: Branch[] = [
-  {
-    role: RUNNER_INFO,
-    talents: [
-      ['Pas feutré', 'Les gardes vous sentent de moins loin quand ils vous tournent le dos.'],
-      ['Sprint', `Maj : vitesse ×${SPRINT_MULT} pendant ${SPRINT_TIME} s, une fois par manche.`],
-      ['Fantôme', `R : invisible pour les gardes et les caméras pendant ${GHOST_TIME} s, une fois par manche.`],
-      ['Double sifflet', 'C : un coup de sifflet de plus par casse pour attirer les gardes proches (un seul sans ce talent).'],
-    ],
-  },
-  {
-    role: ROLE_LIST[0],
-    talents: [
-      ['Diversion longue', 'Au van : un garde retourné le reste plus longtemps.'],
-      ['Bagou', 'Déguisé : baratin plus rapide, qui coûte moins de crédibilité.'],
-      ['Coup double', 'Une neutralisation de plus par casse.'],
-      ['Prévision', 'Au van : le scanner montre où va chaque garde.'],
-      ['Somnifère', 'Une fois par casse, depuis le van : un garde s’endort un long moment. Pas de corps à cacher.'],
-    ],
-  },
-  {
-    role: ROLE_LIST[1],
-    talents: [
-      ['Boucle vidéo', 'Console : caméras coupées plus longtemps.'],
-      ['Sabotage', 'Une caméra de plus à détruire par casse.'],
-      ['Transfert rapide', 'Console : alarme du coffre coupée et fichiers copiés plus vite.'],
-      ['Accès distant', 'Branché à la console : pirate aussi les terminaux à distance.'],
-      ['Panne de secteur', 'Une fois par casse, depuis la console : toutes les caméras du bâtiment s’éteignent quelques secondes.'],
-    ],
-  },
-  {
-    role: ROLE_LIST[2],
-    talents: [
-      ['Dérivation', 'Au van : lasers coupés et grilles ouvertes plus longtemps.'],
-      ['Pince de rechange', 'Un laser de plus à couper pour de bon par casse.'],
-      ['Crochetage', `Maintenez E ${LOCKPICK_TIME} s pour ouvrir une porte à badge sans le badge.`],
-      ['Détecteur', 'Le Coureur aperçoit les lasers tout proches.'],
-      ['Court-circuit', 'Une fois par casse : coupe tout un circuit ▲ ● ■ (lasers, caméras, grilles reliés).'],
-    ],
-  },
-];
-
 /** Talents débloqués en passant du niveau `from` au niveau `to` d'un poste. */
 export function talentsBetween(post: Post, from: number, to: number): string[] {
-  return BRANCHES[POSTS.indexOf(post)].talents.slice(from, to).map(([name]) => name);
+  return talentsOf(post)
+    .filter(([, t]) => t.level > from && t.level <= to)
+    .map(([, t]) => t.name);
 }
 
 /** XP d'un poste : niveau, palier du niveau atteint et du suivant (au niveau maximum, les deux sont égaux). */
@@ -95,23 +51,25 @@ export function showTalents() {
       h(
         'p',
         null,
-        `Chaque mission rapporte de l’XP au poste que vous avez tenu : à chaque palier, il monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un talent. `,
-        h('span', { class: 'muted' }, 'Talents du Coureur, Coup double du Guetteur et Crochetage du Technicien actifs en jeu ; les autres arrivent bientôt.'),
+        `Chaque mission rapporte de l’XP au poste que vous avez tenu : à chaque palier, il monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un talent. Les talents ne servent qu’à leur poste.`,
       ),
       h(
         'div',
         { class: 'talent-tree' },
-        ...BRANCHES.map((b, bi) => {
-          const post = POSTS[bi];
+        ...POSTS.map((post) => {
+          const role = POST_INFO[post];
           const xp = store.progress.xp[post];
           const lvl = levelOf(xp);
+          // Un nœud par niveau : le talent qu'il débloque (s'il y en a un).
+          const byLevel = new Map<number, TalentDef>(talentsOf(post).map(([, t]) => [t.level, t]));
           return h(
             'div',
-            { class: 'talent-branch', style: `--c: ${b.role.color}` },
-            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, b.role.emoji), h('b', null, b.role.name), h('span', { class: 'talent-of mono' }, `niv. ${lvl} / ${MAX_TALENT}`)),
+            { class: 'talent-branch', style: `--c: ${role.color}` },
+            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, role.emoji), h('b', null, role.name), h('span', { class: 'talent-of mono' }, `niv. ${lvl} / ${MAX_TALENT}`)),
             h('div', { class: 'talent-xp' }, xpBar(xp), h('div', { class: 'mono muted' }, xpLabel(xp))),
-            ...b.talents.map(([name, desc], i) => {
+            ...Array.from({ length: MAX_TALENT }, (_, i) => {
               const next = i === lvl;
+              const tl = byLevel.get(i + 1);
               return h(
                 'div',
                 { class: 'talent-node' + (i < lvl ? ' owned' : next ? ' next' : '') },
@@ -119,8 +77,13 @@ export function showTalents() {
                 h(
                   'div',
                   { class: 'talent-body' },
-                  h('div', { class: 'talent-title' }, h('b', null, name), i >= lvl ? h('span', { class: 'mono muted' }, `${fmtNum(TALENT_XP[i])} XP`) : null),
-                  h('p', null, desc),
+                  h(
+                    'div',
+                    { class: 'talent-title' },
+                    h('b', null, tl?.name ?? 'Niveau supérieur'),
+                    tl?.soon ? h('span', { class: 'mono muted' }, 'bientôt') : i >= lvl ? h('span', { class: 'mono muted' }, `${fmtNum(TALENT_XP[i])} XP`) : null,
+                  ),
+                  h('p', null, ...(tl ? rich(tl.desc) : ['Pas de nouveau talent à ce niveau.'])),
                   // Mode développeur : le niveau suivant offert, pour essayer les talents.
                   next && store.dev
                     ? h(
