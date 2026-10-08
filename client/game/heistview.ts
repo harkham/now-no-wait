@@ -7,6 +7,10 @@ import {
   BARATIN_RANGE,
   BARATIN_TIME,
   BOARD_POINTS,
+  BX0,
+  BX1,
+  BY0,
+  BY1,
   BOARD_TEXT,
   CHANNELS,
   CAM_DESTROY,
@@ -44,6 +48,7 @@ import {
   VALUABLE_TYPES,
   VAN_ARRIVAL,
   WHISTLE,
+  WHISTLE_RANGE,
 } from '../../shared/constants';
 import {
   BARATIN_LINES,
@@ -86,6 +91,16 @@ import { isTyping, Keys } from './input';
 const INTRO_HOLD = 1.1;
 const INTRO_OUT = 1.15;
 const INTRO_W = 14;
+/**
+ * Dans le bâtiment, la caméra suit de près : au moins CLOSE_W cases de large et CLOSE_H de haut à l'écran (la portée
+ * d'un garde reste toujours visible), regard porté de CLOSE_LOOK cases devant soi, zoom en CLOSE_TIME s ; résolution
+ * maximale des calques de près (pixels par case).
+ */
+const CLOSE_W = 22;
+const CLOSE_H = 13.4;
+const CLOSE_LOOK = 1.6;
+const CLOSE_TIME = 0.7;
+const CLOSE_RES = 120;
 
 interface Local {
   x: number;
@@ -186,6 +201,16 @@ export class HeistView {
   private arrival = false;
   /** arrivée du van : la caméra cadre d'abord la porte (voir updateIntroCam) */
   private intro = false;
+  /** caméra rapprochée dans le bâtiment : 0 vue d'ensemble, 1 de près (voir updateCam) */
+  private camK = 0;
+  /** centre de la caméra rapprochée (lissé) et regard porté devant soi (cases) */
+  private camC: { x: number; y: number } | null = null;
+  private look = { x: 0, y: 0 };
+  /** plan du bâtiment déplié (M maintenu) : vue d'ensemble, on ne bouge plus */
+  private planHeld = false;
+  /** dernier dépliage ou repliage du plan (ms) : la caméra va plus vite */
+  private planAt = 0;
+  private planEl = h('div', { class: 'plan-frame hidden' }, h('div', { class: 'plan-tag' }, 'Plan du bâtiment · relâchez M pour reprendre'));
   private arrivalHeard = false;
   private went = false;
   /** Leurre : crédibilité locale (elle ne fait que baisser) */
@@ -831,7 +856,7 @@ export class HeistView {
     }
     this.syncVanMode();
     this.buildBoardBar();
-    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boardBar);
+    this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boardBar, this.planEl);
     const role = this.updateRoleChip();
     if (role && (this.isRobberInfo() || this.isOperator))
       timerBox.append(
@@ -1085,6 +1110,7 @@ export class HeistView {
         ...(this.dialing ? [] : [h('span', null, h('kbd', null, 'ZQSD'), h('kbd', null, 'Flèches'), 'Se déplacer')]),
         h('span', null, h('kbd', null, 'E'), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, 'G'), 'Lâcher'),
+        ...(this.dialing || this.plugged ? [] : [h('span', null, h('kbd', null, 'M'), 'Plan')]),
         ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, 'Espace'), 'Valider'), h('span', null, h('kbd', null, 'E'), 'Se relever')] : []),
         ...(this.plugged
           ? [h('span', { class: this.powerReady ? '' : 'off' }, h('kbd', null, '1'), 'Couper'), h('span', { class: this.powerReady && (this.snap?.kill ?? 0) > 0 ? '' : 'off' }, h('kbd', null, '2'), 'Détruire')]
@@ -1791,7 +1817,8 @@ export class HeistView {
       }
       case 'whistle': {
         sound.whistle();
-        this.scene.fx.ring(ev.x, ev.y, '#ffe07a', 3, 0.7);
+        // L'onde du sifflet montre jusqu'où il porte.
+        this.scene.fx.ring(ev.x, ev.y, '#ffe07a', WHISTLE_RANGE, 1.2);
         const n = ev.guards.length;
         const come = n ? `${n} garde${n > 1 ? 's viennent' : ' vient'} voir` : 'personne n’a entendu';
         this.feed(`📣 ${this.who(ev.id)} ${isMe ? 'sifflez' : 'siffle'} : ${come}`, n ? 'info' : 'other');
@@ -2000,7 +2027,8 @@ export class HeistView {
       } else if (code === 'KeyE' || code === 'Escape') this.dialing = false;
       return;
     }
-    if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
+    if (code === 'KeyM') this.setPlan(true);
+    else if (code === 'KeyE' || code === 'Space' || code === 'Enter') {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       const c = this.target;
       if (!c) return;
@@ -2109,6 +2137,19 @@ export class HeistView {
 
   private onRelease(code: string) {
     if ((code === 'KeyE' || code === 'KeyR' || code === 'Space' || code === 'Enter') && this.hold) this.releaseHold();
+    if (code === 'KeyM') this.setPlan(false);
+  }
+
+  /** Plan du bâtiment déplié (M maintenu) : la vue d'ensemble revient, et l'on reste sur place le temps de le lire. */
+  private setPlan(on: boolean) {
+    if (on === this.planHeld) return;
+    this.planHeld = on;
+    this.planAt = performance.now();
+    this.planEl.classList.toggle('hidden', !on);
+    if (on) {
+      if (this.hold) this.releaseHold();
+      sound.click();
+    }
   }
 
   private releaseHold() {
@@ -2168,6 +2209,7 @@ export class HeistView {
     this.updateEscape(t);
     // Musique adaptative : la suspicion ouvre la couche de tension, la fuite celle de poursuite.
     sound.intensity = this.ended ? 0 : (this.snap?.esc ?? 0) > 0 ? 1 : Math.min(0.8, this.me?.susp ?? 0);
+    this.updateCam(dt);
     this.render(dt, t);
     this.placePrompt();
     this.drawDial();
@@ -2201,6 +2243,62 @@ export class HeistView {
     this.stage.view = this.introView(k * k * (3 - 2 * k));
     this.stage.fit();
     if (k <= 0) this.intro = false;
+  }
+
+  /** Dans le bâtiment, en vrai casse : pas au van, ni aux écrans de la console, ni le plan déplié. */
+  private get inside(): boolean {
+    const me = this.me;
+    return !!me && this.info.mode === 'real' && !this.tactical && !this.world.isOutside(me.x, me.y);
+  }
+
+  /** Échelle de la vue rapprochée (pixels par case), toujours plus près que la vue d'ensemble. */
+  private closeScale(full: number): number {
+    return Math.max(full * 1.2, Math.min(this.stage.w / CLOSE_W, this.stage.h / CLOSE_H));
+  }
+
+  /**
+   * Caméra : vue d'ensemble dehors (et au van, à la console, plan déplié) ; dans le bâtiment, elle plonge vers le
+   * joueur et le suit, le regard porté devant lui. Les calques sont redessinés plus finement de près.
+   */
+  private updateCam(dt: number) {
+    const st = this.stage;
+    const me = this.me;
+    const close = this.inside && !this.plugged && !this.planHeld && !this.ended;
+    const speed = performance.now() - this.planAt < 600 ? 1 / 0.25 : 1 / CLOSE_TIME;
+    this.camK = close ? Math.min(1, this.camK + dt * speed) : Math.max(0, this.camK - dt * speed);
+    // Vue d'ensemble de référence (marges du HUD, arrivée du van)
+    if (!this.intro) this.fitPads();
+    const full = st.scale;
+    const res = this.inside || this.camK > 0 ? Math.min(CLOSE_RES, Math.round(this.closeScale(full) * st.dpr)) : 0;
+    if (res !== this.scene.res && (res > st.texScale || this.scene.res)) {
+      this.scene.res = res > st.texScale ? res : 0;
+      this.scene.rebuild();
+    }
+    if (this.camK <= 0 || !me) {
+      this.camC = null;
+      return;
+    }
+    const s1 = this.closeScale(full);
+    const fx = (st.w / 2 - st.ox) / full,
+      fy = (st.h / 2 - st.oy) / full;
+    // Regard porté dans le sens de la marche ; la vue ne déborde pas de plus de 2 cases au-delà du bâtiment
+    const k0 = Math.min(1, dt * 2.5);
+    this.look.x += ((me.moving ? Math.cos(me.a) * CLOSE_LOOK : 0) - this.look.x) * k0;
+    this.look.y += ((me.moving ? Math.sin(me.a) * CLOSE_LOOK : 0) - this.look.y) * k0;
+    const hold = (c: number, half: number, lo: number, hi: number) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, c)));
+    const tx = hold(me.x + this.look.x, st.w / 2 / s1, BX0 - 2, BX1 + 3),
+      ty = hold(me.y + this.look.y, st.h / 2 / s1, BY0 - 2, BY1 + 3);
+    if (!this.camC) this.camC = { x: tx, y: ty };
+    const kc = Math.min(1, dt * 7);
+    this.camC.x += (tx - this.camC.x) * kc;
+    this.camC.y += (ty - this.camC.y) * kc;
+    const k = this.camK * this.camK * (3 - 2 * this.camK);
+    const s = Math.exp(Math.log(full) + (Math.log(s1) - Math.log(full)) * k);
+    const cx = fx + (this.camC.x - fx) * k,
+      cy = fy + (this.camC.y - fy) * k;
+    st.scale = s;
+    st.ox = st.w / 2 - cx * s;
+    st.oy = st.h / 2 - cy * s;
   }
 
   /** Cadre de la caméra : la porte et la rue devant elle (`k` = 1), le plan entier (`k` = 0). */
@@ -2264,7 +2362,7 @@ export class HeistView {
       }
     }
     // Déplacement
-    const ax = canAct && !this.dialing ? this.keys!.axis() : { x: 0, y: 0 };
+    const ax = canAct && !this.dialing && !this.planHeld ? this.keys!.axis() : { x: 0, y: 0 };
     const item = me.carry ? this.snap?.items.find((i) => i.id === me.carry) : null;
     const sk = this.mySkills();
     const sprint = t < sk[0] ? SPRINT_MULT : 1;
@@ -2281,6 +2379,8 @@ export class HeistView {
         me.stepAcc = 0;
         sound.step(!!item);
         if (Math.random() < 0.5) this.scene.fx.dust(me.x - Math.cos(me.a) * 0.2, me.y - Math.sin(me.a) * 0.2);
+        // Dans le bâtiment, l'onde de chaque pas montre jusqu'où un garde vous sent, même de dos.
+        if (this.inside) this.scene.fx.ring(me.x, me.y, 'rgba(170, 205, 255, 0.55)', this.runnerLvl() >= RUNNER_TALENT.soft ? SOFT_FEEL : GUARD_FEEL, 0.5);
       }
     }
     // Détection
@@ -2614,7 +2714,8 @@ export class HeistView {
       cardsTaken: new Set(s?.kc ?? []),
       actors,
       fullVision: full,
-      viewers: tactical ? [] : [...actors.map((a) => ({ x: a.x, y: a.y })), ...camViews],
+      // Lampe torche : dans le bâtiment, chacun ne voit bien que devant lui.
+      viewers: tactical ? [] : [...actors.map((a) => ({ x: a.x, y: a.y, torch: this.info.torch && !this.world.isOutside(a.x, a.y) ? a.a : undefined })), ...camViews],
       watchers: this.watchers,
       alarm,
       highlight: tgt && !tgt.deny ? { x: tgt.x, y: tgt.y, r: tgt.id === 'vault' ? 1.25 : 0.55 } : this.powerTarget && this.powerReady ? { x: this.powerTarget.x, y: this.powerTarget.y, r: 0.6 } : null,
@@ -2623,11 +2724,13 @@ export class HeistView {
       armed: this.armedTargets(),
       now: Date.now(),
       bubbles,
-      avoid: bubbles.length ? this.avoidRects() : undefined,
+      avoid: bubbles.length || this.camK > 0.5 ? this.avoidRects() : undefined,
       plugged: new Set((s?.p ?? []).map((p) => p.pl).filter(Boolean)),
       tactical,
       // Le toit ne s'efface qu'une fois entré dans le bâtiment.
       roof: this.scene.arriving || (!!this.me && this.world.isOutside(this.me.x, this.me.y)),
+      // De près : ce qui sort du cadre (coéquipiers, signaux) est indiqué au bord de l'écran.
+      edge: this.camK > 0.5,
     });
   }
 

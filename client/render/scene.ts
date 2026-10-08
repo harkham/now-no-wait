@@ -1,6 +1,6 @@
 // Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
 // cambrioleurs, effets et post-traitement.
-import { BX0, BX1, BY0, BY1, CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
+import { BX0, BX1, BY0, BY1, CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, TORCH_FOV, TORCH_NEAR, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
 import { DISGUISES } from '../../shared/crew';
 import { losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap, Stroke } from '../../shared/protocol';
@@ -9,6 +9,7 @@ import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
 import { drawBpDevice } from './bpicons';
 import { drawEntranceLive, renderCity, renderExterior, renderStreetDim, type Entrance } from './exterior';
+import { ceilingLights, drawBeacon, drawCeilingLights, drawDoorGlow, drawTorchBeam, type CeilLight } from './interior';
 import { FX } from './fx';
 import {
   circle,
@@ -85,8 +86,11 @@ export interface SceneState {
   cardsTaken: Set<string>;
   actors: Actor[];
   fullVision: boolean;
-  /** points de vue éclairés : un personnage (disque de vision), ou une caméra (`cone` : son champ, en direct) */
-  viewers: { x: number; y: number; cone?: { a: number; fov: number; r: number } }[];
+  /**
+   * points de vue éclairés : un personnage (disque de vision ; `torch` : sa lampe torche, vers cet angle), ou une
+   * caméra (`cone` : son champ, en direct)
+   */
+  viewers: { x: number; y: number; cone?: { a: number; fov: number; r: number }; torch?: number }[];
   watchers: Map<string, number>;
   alarm: number;
   highlight: { x: number; y: number; r: number } | null;
@@ -110,6 +114,8 @@ export interface SceneState {
   tactical?: boolean;
   /** toit du bâtiment : l'intérieur (et ceux qui s'y trouvent) reste caché */
   roof?: boolean;
+  /** caméra rapprochée : coéquipiers et signaux hors du cadre indiqués au bord de l'écran, tracés à la craie */
+  edge?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -162,6 +168,9 @@ export class Scene {
   private roofCv!: HTMLCanvasElement;
   /** toit : 1 posé, 0 ouvert (-1 : pas encore affiché) */
   private roofK = -1;
+  /** plafonniers, et ceux qui portent un gyrophare quand l'alarme sonne (avec le coffre) */
+  private ceil: CeilLight[] = [];
+  private beacons: [number, number][] = [];
   private lit!: HTMLCanvasElement;
   private mask!: HTMLCanvasElement;
   private segs: number[] = [];
@@ -184,21 +193,29 @@ export class Scene {
   ) {
     this.world = new World(level);
     this.doorK = this.world.doors.map(() => 0);
+    this.ceil = ceilingLights(level);
+    const v = this.world.vault;
+    this.beacons = [[v.x + 1, v.y + 1], ...this.ceil.filter((_, i) => i % 3 === 1).map((l): [number, number] => [l.x, l.y])];
     this.rebuild();
   }
 
+  /** Résolution imposée des calques (pixels par case) quand la caméra s'approche ; 0 : celle de l'écran. */
+  res = 0;
+
   rebuild() {
-    const s = this.stage.texScale;
+    const s = this.res || this.stage.texScale;
+    // L'extérieur (toit, quartier) ne se voit que de loin : il garde la résolution de la vue d'ensemble.
+    const se = Math.min(s, 96);
     this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0);
     this.fog = renderFog(this.level, s, this.stage.dpr);
-    if (s !== this.extScale) {
-      this.extScale = s;
-      const ext = renderExterior(this.level, s);
+    if (se !== this.extScale) {
+      this.extScale = se;
+      const ext = renderExterior(this.level, se);
       this.roof = ext.roof;
       this.entrance = ext.entrance;
-      this.city = renderCity(this.level, s);
+      this.city = renderCity(this.level, se);
     }
-    this.streetDim = renderStreetDim(this.level, this.litStatic, s);
+    this.streetDim = renderStreetDim(this.level, this.litStatic, se);
     this.roofCv = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
@@ -258,10 +275,16 @@ export class Scene {
         const len = Math.max(9, stage.scale * 0.4);
         for (const d of [-0.5, 0.5]) heads.push([b.x - Math.cos(ang + d) * len, b.y - Math.sin(ang + d) * len]);
       }
-      // Liseré sombre dessous : le tracé reste lisible sur le plan comme dans le brouillard.
-      for (const [w, c] of [[lw + 3, 'rgba(5, 8, 16, 0.7)'], [lw, color]] as const) {
+      // Liseré sombre dessous : le tracé reste lisible sur le plan comme dans le brouillard. De près, il est tracé
+      // au sol à la craie (un grain plus clair par-dessus).
+      for (const [w, c, dash] of [
+        [lw + 3, 'rgba(5, 8, 16, 0.7)', null],
+        [lw, color, null],
+        ...(st.edge ? [[lw * 0.45, 'rgba(255, 255, 255, 0.4)', [lw * 0.7, lw * 1.2]] as const] : []),
+      ] as const) {
         ctx.lineWidth = w;
         ctx.strokeStyle = c;
+        ctx.setLineDash(dash ? [...dash] : []);
         ctx.beginPath();
         ctx.moveTo(p[0].x, p[0].y);
         for (const q of p.slice(1)) ctx.lineTo(q.x, q.y);
@@ -441,6 +464,7 @@ export class Scene {
     stage.drawLayer(this.litStatic, l);
     stage.world(l);
     this.drawDynamic(l, st, guards);
+    this.drawInteriorLights(l, st);
     if (!st.fullVision) {
       const m = this.mask.getContext('2d')!;
       m.setTransform(1, 0, 0, 1, 0, 0);
@@ -452,41 +476,47 @@ export class Scene {
       st.viewers.forEach((v, i) => {
         const poly = polys[i];
         if (poly.length < 6) return;
-        // Caméra : seulement son champ.
-        const wedge = () => {
-          if (!v.cone) return;
-          m.beginPath();
-          m.moveTo(v.x, v.y);
-          m.arc(v.x, v.y, v.cone.r, v.cone.a - v.cone.fov / 2, v.cone.a + v.cone.fov / 2);
-          m.closePath();
-          m.clip();
-        };
-        m.save();
-        wedge();
-        m.beginPath();
-        m.moveTo(poly[0], poly[1]);
-        for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
-        m.closePath();
-        m.clip();
-        const R = v.cone?.r ?? VISION_NEAR;
-        const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, R);
-        g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
-        g.addColorStop(0.85, 'rgba(255,255,255,0.55)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        m.fillStyle = g;
-        m.fillRect(v.x - R, v.y - R, R * 2, R * 2);
-        m.restore();
-        const walls = this.polyCache[i]?.walls ?? [];
-        if (walls.length) {
+        // Une source de vue : jusqu'à R, et seulement dans son champ pour une caméra ou une lampe torche.
+        const light = (R: number, cone?: { a: number; fov: number }) => {
+          const wedge = () => {
+            if (!cone) return;
+            m.beginPath();
+            m.moveTo(v.x, v.y);
+            m.arc(v.x, v.y, R, cone.a - cone.fov / 2, cone.a + cone.fov / 2);
+            m.closePath();
+            m.clip();
+          };
           m.save();
           wedge();
-          m.fillStyle = g;
           m.beginPath();
-          for (let j = 0; j < walls.length; j += 2) m.rect(walls[j], walls[j + 1], 1, 1);
-          m.fill();
+          m.moveTo(poly[0], poly[1]);
+          for (let j = 2; j < poly.length; j += 2) m.lineTo(poly[j], poly[j + 1]);
+          m.closePath();
+          m.clip();
+          const g = m.createRadialGradient(v.x, v.y, 0, v.x, v.y, R);
+          g.addColorStop(0, 'rgba(255,255,255,1)');
+          g.addColorStop(0.6, 'rgba(255,255,255,0.96)');
+          g.addColorStop(0.85, 'rgba(255,255,255,0.55)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          m.fillStyle = g;
+          m.fillRect(v.x - R, v.y - R, R * 2, R * 2);
           m.restore();
-        }
+          const walls = this.polyCache[i]?.walls ?? [];
+          if (walls.length) {
+            m.save();
+            wedge();
+            m.fillStyle = g;
+            m.beginPath();
+            for (let j = 0; j < walls.length; j += 2) m.rect(walls[j], walls[j + 1], 1, 1);
+            m.fill();
+            m.restore();
+          }
+        };
+        // Lampe torche : un halo tout autour de soi, la vue au loin seulement devant.
+        if (v.torch !== undefined) {
+          light(TORCH_NEAR);
+          light(VISION_NEAR, { a: v.torch, fov: TORCH_FOV });
+        } else light(v.cone?.r ?? VISION_NEAR, v.cone);
       });
       l.setTransform(1, 0, 0, 1, 0, 0);
       l.globalCompositeOperation = 'destination-in';
@@ -529,8 +559,9 @@ export class Scene {
     // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
     if (st.tactical) this.drawTactical(ctx, st, guards);
 
-    // 4. Au-dessus : IEM, repères, cambrioleurs, particules
+    // 4. Au-dessus : IEM, repères, cambrioleurs, particules ; de près, ce qui sort du cadre
     this.drawOverlay(ctx, st, guards);
+    if (st.edge && !st.tactical) this.drawEdgeMarkers(ctx, st);
 
     // 5. Post-traitement (écran)
     stage.screen(ctx);
@@ -577,12 +608,94 @@ export class Scene {
     return Math.hypot(x - e.x - 0.5, y - e.y - 0.5) > this.holeR() - 0.7;
   }
 
+  /**
+   * Éclairage de l'intérieur, dans le calque éclairé (on ne le voit que dans son champ de vision) : plafonniers,
+   * lumière sous les portes fermées, gyrophares de l'alarme, faisceau des lampes torches.
+   */
+  private drawInteriorLights(l: CanvasRenderingContext2D, st: SceneState) {
+    const now = st.now / 1000;
+    l.save();
+    l.globalCompositeOperation = 'lighter';
+    drawCeilingLights(l, this.ceil, now);
+    this.world.doors.forEach((d, k) => {
+      if (!d.entry && this.doorK[k] < 0.35) drawDoorGlow(l, d.x, d.y, d.horiz);
+    });
+    if (st.alarm > 0) this.beacons.forEach(([bx, by], i) => drawBeacon(l, bx, by, now, st.alarm, i * 1.3));
+    st.viewers.forEach((v, i) => {
+      if (v.torch !== undefined) drawTorchBeam(l, v.x, v.y, v.torch, VISION_NEAR, now, i);
+    });
+    l.restore();
+  }
+
+  /** Caméra rapprochée : une flèche au bord de l'écran vers chaque coéquipier et chaque signal hors du cadre. */
+  private drawEdgeMarkers(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const { stage } = this;
+    stage.screen(ctx);
+    const W = stage.w,
+      H = stage.h;
+    const M = { l: 26, r: 26, t: 86, b: 64 };
+    const cx = W / 2,
+      cy = H / 2;
+    const mark = (wx: number, wy: number, color: string, label: string, pulse: number) => {
+      const p = stage.toScreen(wx, wy);
+      if (p.x >= M.l && p.x <= W - M.r && p.y >= M.t && p.y <= H - M.b) return;
+      const dx = p.x - cx,
+        dy = p.y - cy;
+      const kx = dx > 0 ? (W - M.r - cx) / dx : dx < 0 ? (M.l - cx) / dx : Infinity;
+      const ky = dy > 0 ? (H - M.b - cy) / dy : dy < 0 ? (M.t - cy) / dy : Infinity;
+      let k = Math.min(kx, ky);
+      // Pas sous un panneau de l'interface : on rentre vers le centre jusqu'à en sortir.
+      const hit = (k: number) => (st.avoid ?? []).some((r) => cx + dx * k > r.x0 - 34 && cx + dx * k < r.x1 + 34 && cy + dy * k > r.y0 - 34 && cy + dy * k < r.y1 + 34);
+      for (let n = 0; n < 60 && hit(k); n++) k *= 0.96;
+      const ex = cx + dx * k,
+        ey = cy + dy * k;
+      const a = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 9);
+      ctx.lineTo(Math.cos(a + 2.4) * 9, Math.sin(a + 2.4) * 9);
+      ctx.lineTo(Math.cos(a - 2.4) * 9, Math.sin(a - 2.4) * 9);
+      ctx.closePath();
+      ctx.fill();
+      const bx = -Math.cos(a) * 17,
+        by = -Math.sin(a) * 17;
+      ctx.fillStyle = 'rgba(8, 12, 22, 0.88)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2 + pulse;
+      ctx.beginPath();
+      ctx.arc(bx, by, 12 + pulse * 2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = '700 13px "Space Grotesk Variable", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = color;
+      ctx.fillText(label, bx, by + 1);
+      ctx.restore();
+    };
+    for (const a of st.actors) {
+      if (a.local) continue;
+      if (this.world.isOutside(a.x, a.y) && (this.getawayAt >= 0 || this.arrivalAt >= 0)) continue;
+      mark(a.x, a.y, PLAYER_COLORS[a.color].color, a.role?.emoji ?? '●', 0);
+    }
+    for (const p of st.pings) {
+      const age = (st.now - p.t0) / 1000;
+      if (age < 6) mark(p.x, p.y, p.color, '!', Math.max(0, Math.sin(age * 8)) * (1 - age / 6));
+    }
+  }
+
   private updateDiscovered(st: SceneState, guardPos: { x: number; y: number }[]) {
     const w = this.world;
     const check = (id: string, x: number, y: number) => {
       if (this.discovered.has(id)) return;
       for (const v of st.viewers) {
-        if (Math.hypot(v.x - x, v.y - y) > VISION_NEAR * 0.85) continue;
+        const d = Math.hypot(v.x - x, v.y - y);
+        if (d > VISION_NEAR * 0.85) continue;
+        if (v.torch !== undefined && d > TORCH_NEAR && Math.abs(Math.atan2(Math.sin(Math.atan2(y - v.y, x - v.x) - v.torch), Math.cos(Math.atan2(y - v.y, x - v.x) - v.torch))) > TORCH_FOV / 2) continue;
         if (losClear(w.block, v.x, v.y, x, y)) {
           this.discovered.add(id);
           return;
@@ -1253,7 +1366,10 @@ export class Scene {
     if (susp > 0.02) {
       const gs = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.7);
       gs.addColorStop(0, 'rgba(255, 60, 40, 0)');
-      gs.addColorStop(1, `rgba(255, 60, 40, ${Math.min(0.55, susp * 0.6) * (0.8 + 0.2 * Math.sin(st.t * 12))})`);
+      // Battement de cœur : il s'accélère avec la suspicion.
+      const ph = ((st.now / 1000) * (1.1 + susp * 1.5)) % 1;
+      const beat = Math.exp(-ph * 16) + 0.65 * (ph > 0.2 ? Math.exp(-(ph - 0.2) * 16) : 0);
+      gs.addColorStop(1, `rgba(255, 60, 40, ${Math.min(0.6, susp * 0.6) * (0.55 + 0.45 * Math.min(1, beat))})`);
       ctx.fillStyle = gs;
       ctx.fillRect(0, 0, w, h);
     }

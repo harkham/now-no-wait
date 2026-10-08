@@ -5,6 +5,7 @@ import { doorHorizontal, idx, isInterior, tileAt } from '../../shared/level';
 import type { Level } from '../../shared/types';
 import type { World } from '../../shared/world';
 import { drawCrosswalks } from './exterior';
+import { drawWallFaces } from './interior';
 import { circle, drawDecor, drawFloorCell, drawVan, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
 import { C } from './theme';
@@ -215,6 +216,8 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
       if (y < GRID_H - 1 && edge(0, 1)) ctx.fillRect(x, y + 0.93, 1, 0.07);
       if (x < GRID_W - 1 && edge(1, 0)) ctx.fillRect(x + 0.93, y, 0.07, 1);
     }
+  // Murs en relief : la face sud de chaque mur, avec le décor accroché du bâtiment
+  drawWallFaces(ctx, level);
   // Vitres
   for (let y = 0; y < GRID_H; y++)
     for (let x = 0; x < GRID_W; x++) {

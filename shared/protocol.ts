@@ -18,6 +18,8 @@ export interface Settings {
   expert: number;
   /** 1 : tableau (tracés sur le plan pendant le casse), 0 : sans tableau */
   board: number;
+  /** 1 : lampe torche (à l'intérieur, on ne voit bien que devant soi), 0 : vision tout autour */
+  torch: number;
 }
 
 export interface PlayerInfo {
@@ -129,6 +131,8 @@ export interface HeistInfo {
   expert?: boolean;
   /** tableau : tracés sur le plan, pour toute l'équipe (absent : pas de tableau dans cette partie) */
   board?: Stroke[];
+  /** lampe torche : à l'intérieur, chacun ne voit bien que devant lui */
+  torch?: boolean;
 }
 
 /** Tableau : un tracé sur le plan (coordonnées en cases, à plat : x0, y0, x1, y1…). */

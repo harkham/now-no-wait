@@ -27,6 +27,9 @@ export const SPEED_WITH_DIAMOND = 3.0;
 export const SPEED_WITH_VALUABLE = 2.5;
 export const INTERACT_RANGE = 1.25;
 export const VISION_NEAR = 7.5;
+/** Lampe torche (réglage du salon) : dans le bâtiment, on voit au loin dans ce faisceau (rad), et tout près autour de soi (cases). */
+export const TORCH_FOV = 1.9;
+export const TORCH_NEAR = 2.3;
 export const EMP_RADIUS = 3.5;
 export const EMP_DURATION = 8;
 export const EMP_CHARGES = 1;
@@ -188,6 +191,7 @@ export const DEFAULT_SETTINGS = {
   budget: 100,
   expert: 0,
   board: 1,
+  torch: 1,
 };
 
 export const SETTING_CHOICES = {
@@ -196,4 +200,5 @@ export const SETTING_CHOICES = {
   budget: [60, 100, 150],
   expert: [0, 1],
   board: [0, 1],
+  torch: [0, 1],
 };

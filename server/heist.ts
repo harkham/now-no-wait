@@ -140,6 +140,8 @@ export interface HeistOpts {
   expert?: boolean;
   /** tableau : tracés sur le plan (réglage du salon) */
   board?: boolean;
+  /** lampe torche (réglage du salon) : seulement l'affichage des joueurs */
+  torch?: boolean;
   send: (ids: string[], msg: S2C) => void;
   onEnd: (h: HeistInstance) => void;
 }
@@ -226,6 +228,7 @@ export class HeistInstance {
   left = 0;
   /** tableau activé pour la partie */
   private boardOn: boolean;
+  private torch: boolean;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
   private strokeN = 0;
@@ -286,6 +289,7 @@ export class HeistInstance {
     this.swap = !!o.swap && this.crew;
     this.expert = !!o.expert;
     this.boardOn = !!o.board;
+    this.torch = !!o.torch;
     this.features = o.features ?? NO_FEATURES;
     if (o.tuto !== undefined) {
       this.tuto = o.tuto;
@@ -406,6 +410,7 @@ export class HeistInstance {
       swap: this.swap,
       expert: this.expert,
       board: this.boardOn ? this.board : undefined,
+      torch: this.torch || undefined,
     };
   }
 

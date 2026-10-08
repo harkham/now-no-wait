@@ -533,6 +533,7 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     assert.ok(h.operators.has(p.id) && [...h.players.keys()].every((id) => id.startsWith('npc:')), 'seul au van (avec ses complices joués par le serveur)');
     assert.equal(h.info('operator').tuto, 0);
     assert.equal(h.info('operator').board, undefined, 'pas de tableau à l’entraînement');
+    assert.equal(h.info('operator').torch, undefined, 'ni de lampe torche');
     assert.equal(h.operators.get(p.id)!.info.lvl, 0, 'règles de base : pas de talents (Crochetage…)');
     tick(12);
     h.finish(true);

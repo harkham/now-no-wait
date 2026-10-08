@@ -611,6 +611,7 @@ export class Room {
       swap: this.tutorial ? !!TUTO_STAGES[this.tutoStage].swap : all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       board: !this.tutorial && this.settings.board === 1,
+      torch: !this.tutorial && this.settings.torch === 1,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });

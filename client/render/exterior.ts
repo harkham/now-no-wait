@@ -960,9 +960,9 @@ function drawPictogram(ctx: Ctx, kind: SignKind, f: number) {
  * Rien n'y est caché (les rondes et les joueurs sont dessinés à part, dans le champ de vision seulement).
  */
 export function renderStreetDim(level: Level, lit: HTMLCanvasElement, s: number): HTMLCanvasElement {
-  const cv = makeCanvas(lit.width, lit.height);
+  const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
-  ctx.drawImage(lit, 0, 0);
+  ctx.drawImage(lit, 0, 0, cv.width, cv.height);
   ctx.globalCompositeOperation = 'destination-in';
   ctx.scale(s, s);
   ctx.beginPath();

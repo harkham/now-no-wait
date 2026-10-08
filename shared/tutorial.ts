@@ -22,6 +22,7 @@ import {
   SPEED_WITH_DIAMOND,
   SPEED_WITH_VALUABLE,
   STUN_TIME,
+  TORCH_NEAR,
   TERMINAL_ACTIVE,
   VISION_NEAR,
   WEDGE_TIME,
@@ -148,6 +149,16 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Descendre du van : [E] ou le bouton « Sortir du van ». Y remonter : [E] sur le trottoir, les mains vides.',
           'Se déplacer : [Z][Q][S][D] (ou [W][A][S][D]) ou les flèches. Interagir : [E] ou [Espace] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
           `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
+          '[M] maintenu : le **plan du bâtiment** déplié (la vue d’ensemble). Vous restez sur place le temps de le lire.',
+        ],
+      },
+      {
+        title: 'Dans le bâtiment',
+        items: [
+          'La caméra **vous suit de près** : vous ne voyez plus tout le plan, seulement les alentours. Le plan d’ensemble, c’est l’affaire du van.',
+          'Les coéquipiers et les signaux qui sortent du cadre sont indiqués par une **flèche au bord de l’écran**. Les tracés du tableau apparaissent au sol, à la craie.',
+          `Avec la **lampe torche** (réglage du salon), vous ne voyez bien que **devant vous**, plus ${fr(TORCH_NEAR)} cases tout autour. Les gardes dans votre dos, c’est l’équipe qui vous les annonce.`,
+          'Branché à la console, le 📡 Hacker retrouve la vue d’ensemble : il regarde les écrans.',
         ],
       },
       {
@@ -179,6 +190,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Un garde ou une caméra qui vous voit remplit une **jauge de soupçon**, d’autant plus vite que vous êtes proche. Pleine : arrêté. Hors de vue, elle redescend.',
           'Toucher un garde ou un laser allumé : **arrêté sur-le-champ**.',
           'Les murs et les portes fermées cachent de la vue.',
+          'Dans le bâtiment, l’onde de chacun de vos pas montre jusqu’où un garde vous sent, même de dos ; celle du sifflet, jusqu’où il porte.',
         ],
       },
       {
@@ -271,6 +283,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         wiki: true,
         items: [
           'Pas de chrono, et la police ne vient pas : prenez votre temps.',
+          'Pas de lampe torche : on voit tout autour de soi.',
           'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
           'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
           'Un corps découvert ne fait pas rater : l’alarme sonne, et le corps retourne là où le garde est tombé.',
@@ -937,7 +950,9 @@ export const TUTO_STAGES: TutoStage[] = [
         {
           title: 'Ce que vous voyez',
           items: [
-            wiki(`Dans le bâtiment : les gardes à portée de vue (environ ${VISION_NEAR} cases), tout autour de vous, tant qu’aucun mur ne les cache. Le reste du plan reste dans l’ombre.`),
+            wiki(
+              `Dans le bâtiment, la caméra vous suit de près : les gardes à portée de vue (environ ${fr(VISION_NEAR)} cases), tant qu’aucun mur ne les cache, tout autour de vous ou, avec la lampe torche (réglage du salon), seulement devant vous. Le reste du plan reste dans l’ombre : [M] maintenu pour le déplier, sans bouger.`,
+            ),
             wiki('**Jamais les caméras ni les lasers** : ils sont là quand même. Ne franchissez pas une zone sans l’accord du 📡 Hacker et du 🔧 Technicien.'),
             wiki('Au van (en vrai casse, tout le monde part du van) : les échos des gardes, comme le 👁 Guetteur. Vous sortez quand l’équipe est prête.'),
             'À l’entraînement, Lulu est au van : elle voit la caméra et le laser pour vous, et les coupe. Quand elle dit « stop », arrêtez-vous.',
@@ -985,6 +1000,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             '[Z][Q][S][D] ou les flèches pour vous déplacer, [E] pour ramasser, voler, ouvrir une porte ou vous installer au cadran, [G] pour lâcher.',
             'Au cadran : ← → pour tourner, [Espace] pour valider, [E] pour vous relever. [C] pour siffler.',
+            '[M] maintenu : le plan du bâtiment, le temps de le lire (vous ne bougez plus).',
           ],
         },
         {

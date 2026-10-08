@@ -296,6 +296,11 @@ export class LobbyScreen implements Screen {
           s.board ? 'Tracés sur le plan pour toute l’équipe, pendant le casse' : 'Pas de tracés sur le plan',
           seg(SETTING_CHOICES.board.map((v) => ({ v, label: v ? 'Activé' : 'Désactivé' })), s.board, host ? set('board') : null),
         ),
+        setting(
+          'Lampe torche',
+          s.torch ? 'À l’intérieur, on ne voit bien que devant soi' : 'À l’intérieur, on voit tout autour de soi',
+          seg(SETTING_CHOICES.torch.map((v) => ({ v, label: v ? 'Activée' : 'Désactivée' })), s.torch, host ? set('torch') : null),
+        ),
       ),
       h(
         'div',

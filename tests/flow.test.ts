@@ -184,6 +184,24 @@ test('tableau désactivé au salon : pas de tracés', () => {
   assert.equal(h.board.length, 0);
 });
 
+test('lampe torche : réglée par l’hôte au salon, annoncée dans la fiche du casse', () => {
+  const room = new Room('TRCH');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  assert.equal(room.settings.torch, 1, 'activée par défaut');
+  a.send({ t: 'start' });
+  assert.equal(a.ws.last('heist')?.info.torch, true);
+  assert.equal(b.ws.last('heist')?.info.torch, true);
+  const off = new Room('NOTR');
+  const c = join(off, 'Chloé');
+  const d = join(off, 'Dan');
+  d.send({ t: 'settings', settings: { torch: 0 } });
+  assert.equal(off.settings.torch, 1, 'seul l’hôte la règle');
+  c.send({ t: 'settings', settings: { torch: 0 } });
+  c.send({ t: 'start' });
+  assert.equal(c.ws.last('heist')?.info.torch, undefined);
+});
+
 test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâtiment suivant', () => {
   const room = new Room('ARRT');
   const a = join(room, 'Alice');

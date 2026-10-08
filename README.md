@@ -8,6 +8,7 @@ Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui,
 - **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
+- Dans le bâtiment, la caméra suit de près (lampe torche en option) : le plan d'ensemble, c'est l'affaire du van
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
 
@@ -66,7 +67,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse et la difficulté (Normal ou Expert).
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau et la lampe torche (dans le bâtiment, on ne voit bien que devant soi).
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
 3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan).
 
@@ -142,6 +143,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | `ZQSD` / `WASD` / flèches | se déplacer |
 | `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
 | `G` | lâcher l'objet porté |
+| `M` (maintenir) | plan du bâtiment, la vue d'ensemble (on reste sur place) |
 | `F` | brouilleur IEM (coupe caméras et lasers alentour pendant 8 s, 1 par casse, au test d'un plan de l'Atelier) |
 | clic | signaler un point à l'équipe |
 
