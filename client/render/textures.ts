@@ -1,9 +1,10 @@
 // Calques statiques pré-rendus : scène éclairée, brouillard (plan sombre), plan d'architecte (éditeur).
 import { BX0, BX1, BY0, BY1, GRID_H, GRID_W, PAINTS, TILE } from '../../shared/constants';
 import { hash2, rng } from '../../shared/geometry';
-import { doorHorizontal, idx, isInterior, tileAt } from '../../shared/level';
+import { doorHorizontal, entryInfo, idx, isInterior, tileAt, type EntryInfo } from '../../shared/level';
 import type { Level } from '../../shared/types';
 import type { World } from '../../shared/world';
+import { BP } from './bpicons';
 import { drawDecor, drawFloorCell, drawVan, rrect } from './sprites';
 import { makeCanvas } from './stage';
 import { C } from './theme';
@@ -349,7 +350,54 @@ export function renderRoof(level: Level, s: number): HTMLCanvasElement {
       ctx.arc(x + 0.5, y + 0.5, 0.12, 0, Math.PI * 2);
       ctx.fill();
     });
+  drawRoofEntry(ctx, entryInfo(level), s);
   return cv;
+}
+
+/** Porte d'entrée vue du dehors : le rebord du toit s'interrompt, un auvent déborde sur le trottoir, une applique l'éclaire. */
+function drawRoofEntry(ctx: Ctx, e: EntryInfo, s: number) {
+  const nx = e.ox - e.x,
+    ny = e.oy - e.y;
+  ctx.save();
+  // Repère local : la façade suit l'axe x, le trottoir est du côté des y positifs.
+  ctx.translate(e.x + 0.5 + nx * 0.5, e.y + 0.5 + ny * 0.5);
+  ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
+  const g = ctx.createRadialGradient(0, 0.4, 0, 0, 0.4, 1.2);
+  g.addColorStop(0, 'rgba(255, 214, 150, 0.3)');
+  g.addColorStop(1, 'rgba(255, 214, 150, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-1.3, 0, 2.6, 1.6);
+  ctx.fillStyle = '#15181f';
+  ctx.fillRect(-0.42, -0.24, 0.84, 0.24);
+  // Auvent en tôle nervurée, liseré vert (la couleur de l'entrée sur les plans)
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 0.2 * s;
+  ctx.shadowOffsetX = 0.08 * s;
+  ctx.shadowOffsetY = 0.14 * s;
+  ctx.fillStyle = '#5b6273';
+  ctx.fillRect(-0.64, -0.06, 1.28, 0.48);
+  ctx.restore();
+  ctx.strokeStyle = '#464c5a';
+  ctx.lineWidth = 0.03;
+  ctx.beginPath();
+  for (let i = -3; i <= 3; i++) {
+    ctx.moveTo(i * 0.18, -0.04);
+    ctx.lineTo(i * 0.18, 0.34);
+  }
+  ctx.stroke();
+  ctx.fillStyle = BP.entry;
+  ctx.fillRect(-0.64, 0.35, 1.28, 0.07);
+  // Applique
+  ctx.save();
+  ctx.shadowColor = '#ffd27a';
+  ctx.shadowBlur = 0.35 * s;
+  ctx.fillStyle = '#ffe6b0';
+  ctx.beginPath();
+  ctx.arc(0, 0.47, 0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
 }
 
 export function renderFog(level: Level, s: number, dpr: number): HTMLCanvasElement {

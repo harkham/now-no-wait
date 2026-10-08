@@ -7,7 +7,7 @@ import type { ISnap, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, LAYER } from '../../shared/roles';
 import type { Dyn, Level } from '../../shared/types';
 import { World } from '../../shared/world';
-import { drawBpDevice } from './bpicons';
+import { BP, drawBpDevice } from './bpicons';
 import { FX } from './fx';
 import {
   circle,
@@ -477,8 +477,11 @@ export class Scene {
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
 
-    // Toit : il recouvre le bâtiment et tout ce qui s'y passe
-    if (st.roof) stage.drawLayer(this.roof);
+    // Toit : il recouvre le bâtiment et tout ce qui s'y passe ; on y repère la porte d'entrée
+    if (st.roof) {
+      stage.drawLayer(this.roof);
+      if (!st.tactical) this.drawEntrance(ctx, st);
+    }
 
     // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
     if (st.tactical) this.drawTactical(ctx, st, guards);
@@ -491,6 +494,34 @@ export class Scene {
     if (st.postFx !== false) this.post(ctx, st);
     stage.ox -= shx;
     stage.oy -= shy;
+  }
+
+  /** Dehors, sous le toit qui cache tout : des chevrons défilent vers la porte d'entrée. */
+  private drawEntrance(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const e = this.world.entry;
+    const nx = e.ox - e.x,
+      ny = e.oy - e.y;
+    const t = st.now / 1000;
+    this.stage.world(ctx);
+    ctx.save();
+    ctx.translate(e.x + 0.5, e.y + 0.5);
+    ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+      const d = 1.35 - i * 0.24;
+      const a = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (t * 0.9 - i * 0.22)), 3);
+      for (const [w, c] of [[0.13, `rgba(5, 8, 16, ${0.6 * a})`], [0.065, hexA(BP.entry, a)]] as const) {
+        ctx.lineWidth = w;
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(-0.22, d + 0.12);
+        ctx.lineTo(0, d);
+        ctx.lineTo(0.22, d + 0.12);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   private updateDiscovered(st: SceneState, guardPos: { x: number; y: number }[]) {
