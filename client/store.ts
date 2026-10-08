@@ -113,12 +113,12 @@ class Store {
     this.emit('profile');
   }
 
-  /** Achète le niveau suivant d'un poste ; renvoie la raison d'un refus. */
-  async buyTalent(post: Post): Promise<string | null> {
+  /** Mode développeur : le niveau suivant d'un poste offert (son XP) ; renvoie la raison d'un refus. */
+  async devLevelUp(post: Post): Promise<string | null> {
     try {
       const r = await fetch('/api/talent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile, post, dev: this.dev }) });
       const data = await r.json();
-      if (!r.ok) return data.error ?? 'Achat impossible';
+      if (!r.ok) return data.error ?? 'Niveau refusé';
       this.progress = data;
       this.emit('profile');
       return null;

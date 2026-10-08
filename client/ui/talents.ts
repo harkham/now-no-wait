@@ -1,8 +1,8 @@
-// Arbre de talents : chaque poste monte de niveau avec l'argent des casses. Le niveau sert aux exigences des
-// bâtiments ; les talents du Coureur et Coup double du Guetteur ont leur effet en jeu (les autres viendront plus tard).
-import { POSTS, ROLE_LIST, RUNNER_INFO, type RoleInfo } from '../../shared/roles';
-import { fmtMoney } from '../../shared/scoring';
-import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_COST } from '../../shared/talents';
+// Arbre de talents : chaque poste monte de niveau avec l'XP gagnée à ce poste en mission. Le niveau sert aux exigences
+// des bâtiments ; les talents du Coureur et Coup double du Guetteur ont leur effet en jeu (les autres viendront plus tard).
+import { POSTS, ROLE_LIST, RUNNER_INFO, type Post, type RoleInfo } from '../../shared/roles';
+import { fmtNum } from '../../shared/scoring';
+import { GHOST_TIME, levelOf, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_XP } from '../../shared/talents';
 import { sound } from '../audio/sound';
 import { store } from '../store';
 import { clear, h, modal, toast } from './dom';
@@ -54,18 +54,48 @@ const BRANCHES: Branch[] = [
   },
 ];
 
+/** Talents débloqués en passant du niveau `from` au niveau `to` d'un poste. */
+export function talentsBetween(post: Post, from: number, to: number): string[] {
+  return BRANCHES[POSTS.indexOf(post)].talents.slice(from, to).map(([name]) => name);
+}
+
+/** XP d'un poste : niveau, palier du niveau atteint et du suivant (au niveau maximum, les deux sont égaux). */
+function tier(xp: number) {
+  const lvl = levelOf(xp);
+  const from = lvl ? TALENT_XP[lvl - 1] : 0;
+  return { lvl, from, to: lvl < MAX_TALENT ? TALENT_XP[lvl] : from };
+}
+
+/** « 340 / 600 XP », ou « 1 620 XP · niveau max ». */
+export function xpLabel(xp: number): string {
+  const { lvl, to } = tier(xp);
+  return lvl < MAX_TALENT ? `${fmtNum(xp)} / ${fmtNum(to)} XP` : `${fmtNum(xp)} XP · niveau max`;
+}
+
+/** Barre d'XP vers le niveau suivant, à la couleur du poste (`--c`) ; `before` : la part gagnée ressort (résultats). */
+export function xpBar(xp: number, before = xp): HTMLElement {
+  const { lvl, from, to } = tier(xp);
+  const k = (v: number) => (lvl < MAX_TALENT ? Math.max(0, Math.min(1, (v - from) / (to - from))) : 1);
+  const old = levelOf(before) < lvl ? 0 : k(before);
+  return h(
+    'div',
+    { class: 'xp-bar' },
+    h('div', { class: 'xp-fill', style: { width: `${old * 100}%` } }),
+    h('div', { class: 'xp-gain', style: { left: `${old * 100}%`, width: `${(k(xp) - old) * 100}%` } }),
+  );
+}
+
 export function showTalents() {
   const body = h('div', { class: 'talents' });
   let busy = false;
   const render = () => {
-    const money = store.progress.money;
     clear(body);
     body.append(
-      h('div', { class: 'row talents-top' }, h('h2', null, 'Arbre de talents'), h('div', { class: 'talent-money display' }, store.dev ? '∞' : fmtMoney(money))),
+      h('div', { class: 'row talents-top' }, h('h2', null, 'Arbre de talents')),
       h(
         'p',
         null,
-        'Le butin de vos casses fait monter vos postes jusqu’au niveau 5. ',
+        `Chaque mission rapporte de l’XP au poste que vous avez tenu : à chaque palier, il monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un talent. `,
         h('span', { class: 'muted' }, 'Talents du Coureur, Coup double du Guetteur et Crochetage du Technicien actifs en jeu ; les autres arrivent bientôt.'),
       ),
       h(
@@ -73,13 +103,14 @@ export function showTalents() {
         { class: 'talent-tree' },
         ...BRANCHES.map((b, bi) => {
           const post = POSTS[bi];
-          const lvl = store.progress.talents[post];
+          const xp = store.progress.xp[post];
+          const lvl = levelOf(xp);
           return h(
             'div',
             { class: 'talent-branch', style: `--c: ${b.role.color}` },
-            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, b.role.emoji), h('b', null, b.role.name), h('span', { class: 'talent-of mono' }, `${lvl} / ${MAX_TALENT}`)),
+            h('div', { class: 'talent-head' }, h('span', { class: 'talent-emoji' }, b.role.emoji), h('b', null, b.role.name), h('span', { class: 'talent-of mono' }, `niv. ${lvl} / ${MAX_TALENT}`)),
+            h('div', { class: 'talent-xp' }, xpBar(xp), h('div', { class: 'mono muted' }, xpLabel(xp))),
             ...b.talents.map(([name, desc], i) => {
-              const cost = TALENT_COST[i];
               const next = i === lvl;
               return h(
                 'div',
@@ -88,18 +119,19 @@ export function showTalents() {
                 h(
                   'div',
                   { class: 'talent-body' },
-                  h('div', { class: 'talent-title' }, h('b', null, name), i > lvl ? h('span', { class: 'mono muted' }, fmtMoney(cost)) : null),
+                  h('div', { class: 'talent-title' }, h('b', null, name), i >= lvl ? h('span', { class: 'mono muted' }, `${fmtNum(TALENT_XP[i])} XP`) : null),
                   h('p', null, desc),
-                  next
+                  // Mode développeur : le niveau suivant offert, pour essayer les talents.
+                  next && store.dev
                     ? h(
                         'button',
                         {
-                          class: 'btn small' + (store.dev || money >= cost ? ' primary' : ''),
-                          disabled: (!store.dev && money < cost) || busy,
+                          class: 'btn small primary',
+                          disabled: busy,
                           onclick: async () => {
                             busy = true;
                             render();
-                            const err = await store.buyTalent(post);
+                            const err = await store.devLevelUp(post);
                             busy = false;
                             if (err) {
                               toast(err, 'warn');
@@ -108,7 +140,7 @@ export function showTalents() {
                             render();
                           },
                         },
-                        store.dev ? 'Débloquer · gratuit (dev)' : `Débloquer · ${fmtMoney(cost)}`,
+                        'Débloquer · gratuit (dev)',
                       )
                     : null,
                 ),

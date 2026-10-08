@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { TILE } from '../shared/constants';
 import type { C2S, S2C } from '../shared/protocol';
 import { LAYER, RUNNER } from '../shared/roles';
+import { TALENT_XP } from '../shared/talents';
 import { Room, type SPlayer } from '../server/room';
 
 // Progression des joueurs écrite dans un dossier jetable.
@@ -238,7 +239,7 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   a.send({ t: 'next' });
   assert.equal(room.phase, 'results', 'exigence non remplie : on reste aux résultats');
   assert.ok(a.ws.last('toast')?.msg.includes('Hacker niv. 1'));
-  c.p.progress.talents.hacker = 1;
+  c.p.progress.xp.hacker = TALENT_XP[0];
   a.send({ t: 'next' });
   assert.equal(room.phase, 'heist');
   assert.equal(room.round, 2);

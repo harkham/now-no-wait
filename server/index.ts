@@ -8,7 +8,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { GAME_NAME } from '../shared/constants';
 import type { C2S } from '../shared/protocol';
 import { POSTS, type Post } from '../shared/roles';
-import { buyTalent } from '../shared/talents';
+import { devLevelUp } from '../shared/talents';
 import { deleteProgress, getProgress, setProgress } from './progress';
 import { cleanName, Room, type SPlayer } from './room';
 
@@ -75,7 +75,8 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(getProgress(profile.slice(0, 64))));
     return;
   }
-  // Achat du niveau suivant d'un poste : { profile, post } → progression à jour, ou { error }.
+  // Mode développeur : niveau suivant d'un poste offert (son XP) : { profile, post, dev } → progression à jour, ou { error }.
+  // Sinon, les niveaux se gagnent en mission.
   if (pathname === '/api/talent' && req.method === 'POST') {
     let body = '';
     req.on('data', (c) => {
@@ -89,7 +90,7 @@ const server = http.createServer((req, res) => {
       } catch {}
       const profile = typeof msg.profile === 'string' ? msg.profile.slice(0, 64) : '';
       const post = msg.post as Post;
-      const out = profile && POSTS.includes(post) ? buyTalent(getProgress(profile), post, msg.dev === true) : 'Requête invalide';
+      const out = !profile || !POSTS.includes(post) ? 'Requête invalide' : msg.dev !== true ? 'L’XP se gagne en mission' : devLevelUp(getProgress(profile), post);
       res.writeHead(typeof out === 'string' ? 400 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       if (typeof out === 'string') return res.end(JSON.stringify({ error: out }));
       setProgress(profile, out);

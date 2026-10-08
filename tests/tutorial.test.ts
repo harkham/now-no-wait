@@ -8,6 +8,7 @@ import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALI
 import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, postLayers, RUNNER } from '../shared/roles';
+import { TALENT_XP } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
@@ -519,7 +520,7 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     const room = new Room('TUTO', 'game', true);
     const ws = new FakeWS();
     const p = room.join('s', 'Solo', 0, ws as never) as SPlayer;
-    p.progress.talents.tech = 3;
+    p.progress.xp.tech = TALENT_XP[2];
     room.handle(p, { t: 'start' });
     const tick = (s: number) => {
       for (let i = 0; i < s * 20; i++) {
@@ -567,10 +568,13 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     assert.equal(room.heist, h, 'entraînement terminé : on attend « J’ai compris »');
     const money = p.progress.money;
     const wins = p.progress.wins;
+    const xp = { ...p.progress.xp };
     room.handle(p, { t: 'next' });
     assert.equal(room.phase, 'results');
     assert.equal(p.progress.money, money, 'l’entraînement ne rapporte rien');
     assert.equal(p.progress.wins, wins);
+    assert.deepEqual(p.progress.xp, xp, 'ni XP');
+    assert.equal(room.history[0].xp, undefined);
     assert.equal(room.score, 0);
   }));
 

@@ -6,9 +6,9 @@ import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
-import type { C2S, CatalogEntry, Phase, RoomKind, RoomState, RoundResult, S2C, Settings } from '../shared/protocol';
+import type { C2S, CatalogEntry, HeistResult, Phase, RoomKind, RoomState, RoundResult, S2C, Settings, XpGain } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
-import { missing, reqText } from '../shared/talents';
+import { crewXp, levelOf, levels, missing, reqText } from '../shared/talents';
 import { scoreHeist } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
 import type { Level } from '../shared/types';
@@ -253,7 +253,7 @@ export class Room {
         looks: looksUnlocked(p.progress, p.dev),
         dev: p.dev,
         post: p.post,
-        talents: p.progress.talents,
+        talents: levels(p.progress.xp),
       })),
       phaseEndsAt: this.phaseEndsAt,
       levelKey: this.levelKey,
@@ -298,7 +298,7 @@ export class Room {
         return;
       case 'post': {
         // En plein casse : changement de poste au van (moins de 4 joueurs).
-        if (this.phase === 'heist' && POSTS.includes(m.post)) return this.heist?.onPost(p.id, m.post, this.tutorial ? 0 : p.progress.talents[m.post]);
+        if (this.phase === 'heist' && POSTS.includes(m.post)) return this.heist?.onPost(p.id, m.post, this.tutorial ? 0 : levelOf(p.progress.xp[m.post]));
         if (this.kind !== 'game' || this.phase !== 'lobby' || !POSTS.includes(m.post)) return;
         // Un seul Coureur : prendre sa place échange les postes.
         const runner = [...this.players.values()].find((q) => q.post === 'runner');
@@ -477,7 +477,7 @@ export class Room {
   private missingFor(key: string) {
     if (this.players.get(this.hostId)?.dev) return [];
     const req = key.startsWith('preset:') ? REQUIREMENTS[key.slice(7)] : undefined;
-    return missing(req, [...this.players.values()].map((p) => ({ post: p.post, talents: p.progress.talents })));
+    return missing(req, [...this.players.values()].map((p) => ({ post: p.post, talents: levels(p.progress.xp) })));
   }
 
   private locked(key: string): boolean {
@@ -591,7 +591,7 @@ export class Room {
     const layers = postLayers(operators);
     if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
     // L'entraînement apprend les règles de base : pas de talents (Sprint, Fantôme, Coup double…).
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, color: p.color, post: p.post, lvl: this.tutorial ? 0 : p.progress.talents[p.post] });
+    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, color: p.color, post: p.post, lvl: this.tutorial ? 0 : levelOf(p.progress.xp[p.post]) });
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,
@@ -663,12 +663,13 @@ export class Room {
     for (const p of this.players.values()) names[p.id] = { name: p.name, look: p.look, color: p.color, post: p.post };
     const heist = h.result();
     const { lines, total } = scoreHeist(heist, h.duration, true);
-    // L'entraînement ne rapporte rien : ni butin, ni casse réussi au compteur.
+    // L'entraînement ne rapporte rien : ni butin, ni XP, ni casse réussi au compteur.
+    let xp: RoundResult['xp'];
     if (!this.tutorial) {
       this.score += total;
-      this.reward([...h.players.keys(), ...h.operators.keys()], total, heist.success);
+      xp = this.reward([...h.players.keys(), ...h.operators.keys()], total, heist);
     }
-    const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names };
+    const result: RoundResult = { round: this.round, levelName: h.levelName, heist, lines, total, layers: { ...h.layers }, level: cloneLevel(h.level), names, xp };
     this.history.push(result);
     this.heist = null;
     this.phase = 'results';
@@ -678,14 +679,26 @@ export class Room {
     this.broadcastRoom();
   }
 
-  /** Fin de manche : chaque membre de l'équipe empoche le butin. */
-  private reward(ids: string[], loot: number, success: boolean) {
-    for (const id of ids) {
+  /** Fin de manche : chaque membre de l'équipe empoche le butin, et l'XP des postes qu'il a tenus. */
+  private reward(ids: string[], loot: number, heist: HeistResult): Record<string, XpGain[]> {
+    const crew = ids.flatMap((id) => {
       const p = this.players.get(id);
-      if (!p) continue;
-      p.progress = afterHeist(p.progress, loot, success);
-      setProgress(p.profile, p.progress);
+      return p ? [{ id, post: p.post, posts: heist.stats[id]?.posts, p }] : [];
+    });
+    const key = this.levelKey.startsWith('preset:') ? this.levelKey.slice(7) : '';
+    const gains = crewXp(crew, { success: heist.success, rank: CAMPAIGN.indexOf(key) + 1, expert: !!heist.expert, contracts: heist.contracts });
+    const out: Record<string, XpGain[]> = {};
+    // Deux onglets du même navigateur : une seule progression, qui empoche le butin une fois et l'XP de chacun.
+    for (const profile of new Set(crew.map((c) => c.p.profile))) {
+      let prog = afterHeist(crew.find((c) => c.p.profile === profile)!.p.progress, loot, heist.success);
+      for (const c of crew.filter((c) => c.p.profile === profile)) {
+        out[c.id] = POSTS.filter((post) => gains[c.id][post]).map((post) => ({ post, xp: gains[c.id][post]!, before: prog.xp[post] }));
+        prog = afterHeist(prog, 0, false, gains[c.id]);
+      }
+      for (const q of this.players.values()) if (q.profile === profile) q.progress = prog;
+      setProgress(profile, prog);
     }
+    return out;
   }
 
   private checkReady() {

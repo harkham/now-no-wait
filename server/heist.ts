@@ -1156,6 +1156,11 @@ export class HeistInstance {
       this.updateChannels(t);
       this.updatePowers(t);
       this.lockStep(t, dt);
+      // Temps passé à chaque poste : l'XP de la mission se partage d'après lui.
+      for (const p of [...this.players.values(), ...this.operators.values()]) {
+        const post = p.info.post;
+        if (post) p.stats.posts[post] = (p.stats.posts[post] ?? 0) + dt;
+      }
       // Coffre : progression partagée.
       let drillers = 0;
       for (const p of this.players.values()) {
@@ -1571,7 +1576,7 @@ export class HeistInstance {
 }
 
 function newStats(): PlayerStats {
-  return { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0, powers: 0 };
+  return { arrests: 0, frees: 0, secured: 0, emps: 0, dist: 0, hacks: 0, blind: 0, powers: 0, posts: {} };
 }
 
 /** Tracé reçu d'un joueur : forme connue, points dans la grille (arrondis), texte court. */

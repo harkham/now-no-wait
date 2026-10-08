@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { emptyProgress, type Progress } from '../shared/progress';
-import { POSTS } from '../shared/roles';
-import { MAX_TALENT } from '../shared/talents';
+import { POSTS, type Post } from '../shared/roles';
+import { MAX_TALENT, TALENT_XP } from '../shared/talents';
 
 function file(): string {
   return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'progress.json');
@@ -23,9 +23,13 @@ function all(): Record<string, Progress> {
       const out = emptyProgress();
       out.wins = p.wins!;
       if (Number.isInteger(p.money) && p.money! > 0) out.money = p.money!;
+      // Talents achetés avec le butin (avant l'XP) : le poste garde son niveau, avec l'XP de ce niveau.
+      const old = (v as { talents?: Partial<Record<Post, number>> }).talents;
       for (const post of POSTS) {
-        const lvl = p.talents?.[post];
-        if (Number.isInteger(lvl)) out.talents[post] = Math.max(0, Math.min(MAX_TALENT, lvl!));
+        const xp = p.xp?.[post];
+        const lvl = old?.[post] ?? 0;
+        if (Number.isInteger(xp)) out.xp[post] = Math.max(0, xp!);
+        else if (Number.isInteger(lvl) && lvl > 0) out.xp[post] = TALENT_XP[Math.min(MAX_TALENT, lvl) - 1];
       }
       cache[k] = out;
     }
@@ -37,12 +41,12 @@ function all(): Record<string, Progress> {
 
 export function getProgress(profile: string): Progress {
   const p = all()[profile] ?? emptyProgress();
-  return { ...p, talents: { ...p.talents } };
+  return { ...p, xp: { ...p.xp } };
 }
 
 export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[profile] = { money: p.money, wins: p.wins, talents: { ...p.talents } };
+  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp } };
   write(data);
 }
 

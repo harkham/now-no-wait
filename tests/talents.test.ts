@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { GUARD_FEEL } from '../shared/constants';
 import { presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
-import { GHOST_TIME, LOCKPICK_TIME, SOFT_FEEL, SPRINT_TIME } from '../shared/talents';
+import { GHOST_TIME, LOCKPICK_TIME, SOFT_FEEL, SPRINT_TIME, TALENT_XP } from '../shared/talents';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
 import { Room, type SPlayer } from '../server/room';
@@ -124,7 +124,7 @@ test('salle : le Coureur entre avec son niveau, et le talent passe par la salle'
   withClock(() => {
     const room = new Room('TLNT');
     const a = room.join('s-tal-a', 'Alice', 0, new FakeWS() as never) as SPlayer;
-    a.progress.talents.runner = 5;
+    a.progress.xp.runner = TALENT_XP[4];
     room.join('s-tal-b', 'Bob', 0, new FakeWS() as never);
     room.handle(a, { t: 'start' });
     now += 13_100;

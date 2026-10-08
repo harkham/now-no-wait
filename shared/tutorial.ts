@@ -30,8 +30,8 @@ import {
 } from './constants';
 import { LOCK_PINS, PATROL_WARN } from './crew';
 import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
-import { fmtMoney } from './scoring';
-import { GHOST_TIME, LOCKPICK_TIME, SPRINT_MULT, SPRINT_TIME } from './talents';
+import { fmtMoney, fmtNum } from './scoring';
+import { GHOST_TIME, LOCKPICK_TIME, MAX_TALENT, SPRINT_MULT, SPRINT_TIME, TALENT_XP, XP } from './talents';
 
 /** Nombre à virgule, à la française. */
 const fr = (n: number) => String(n).replace('.', ',');
@@ -202,10 +202,7 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Le butin',
     wiki: true,
-    body: [
-      'Chaque casse rapporte à toute l’équipe. Le butin sert ensuite à acheter des **talents** pour chaque poste.',
-      'Certains bâtiments exigent des **spécialistes** : un poste avec un niveau de talent minimum dans l’équipe.',
-    ],
+    body: ['Chaque casse rapporte à toute l’équipe : chacun empoche tout le butin de la manche.'],
     sections: [
       {
         title: 'Ce qui rapporte',
@@ -220,6 +217,35 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: '⚠ Ce qui coûte',
         risk: true,
         items: ['Chaque arrestation : **−50 000 €**.', 'Chaque complice encore dans le bâtiment quand le diamant sort : **−50 000 €**.'],
+      },
+    ],
+  },
+  {
+    title: 'L’expérience et les talents',
+    wiki: true,
+    body: [
+      `Chaque mission rapporte de l’**XP** au poste que vous avez tenu. À chaque palier, le poste monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un **talent** : l’arbre de talents se consulte depuis l’accueil.`,
+      'Certains bâtiments exigent des **spécialistes** : un joueur à tel poste, avec un niveau minimum.',
+    ],
+    sections: [
+      {
+        title: 'Ce qui rapporte de l’XP',
+        items: [
+          `Casse réussi : **${XP.win} XP**, plus **${XP.rank} XP** par rang du bâtiment dans la campagne au-delà du premier. Hors campagne (Casse d’initiation, plans de l’Atelier) : comme le premier.`,
+          `Casse raté : **${XP.fail} XP**.`,
+          `Contrat rempli : **${XP.contract} XP** de plus pour son poste, à celui qui l’a tenu le plus longtemps.`,
+          `Mode **Expert** : **+${XP.expert * 100} %** d’XP.`,
+          'Changé de poste en cours de casse ? L’XP se partage entre vos postes, selon le temps passé à chacun.',
+        ],
+      },
+      {
+        title: 'Les paliers',
+        items: [`XP cumulée à un poste pour chaque niveau : ${TALENT_XP.map((x, i) => `niveau ${i + 1} à **${fmtNum(x)} XP**`).join(', ')}.`],
+      },
+      {
+        title: '⚠ Ce qui ne rapporte rien',
+        risk: true,
+        items: ['L’entraînement et les tests de plan de l’Atelier : ni butin, ni XP.'],
       },
     ],
   },
@@ -248,7 +274,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
           'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
           'Un corps découvert ne fait pas rater : l’alarme sonne, et le corps retourne là où le garde est tombé.',
-          'Vos talents ne comptent pas, et l’entraînement **ne rapporte rien**.',
+          'Vos talents ne comptent pas, et l’entraînement **ne rapporte rien** : ni butin, ni XP.',
         ],
       },
     ],
@@ -536,7 +562,7 @@ export const TUTO_STAGES: TutoStage[] = [
         {
           title: 'Vos talents',
           wiki: true,
-          items: ['Achetés avec le butin, ils ne servent qu’au poste de Guetteur (et pas à l’entraînement) :', '**Coup double** (niveau 3) : une neutralisation de plus par casse.'],
+          items: ['Gagnés avec l’XP du poste, ils ne servent qu’au poste de Guetteur (et pas à l’entraînement) :', '**Coup double** (niveau 3) : une neutralisation de plus par casse.'],
         },
       ],
     },
@@ -940,7 +966,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Vos talents',
           wiki: true,
           items: [
-            'Achetés avec le butin, ils ne servent qu’au poste de Coureur (et pas à l’entraînement) :',
+            'Gagnés avec l’XP du poste, ils ne servent qu’au poste de Coureur (et pas à l’entraînement) :',
             '**Pas feutré** (niveau 1) : un garde de dos vous sent de moins près.',
             `**Sprint** (niveau 2) : [Maj], vitesse ×${fr(SPRINT_MULT)} pendant ${SPRINT_TIME} s, une fois par casse.`,
             `**Fantôme** (niveau 3) : [R], invisible des gardes et des caméras pendant ${GHOST_TIME} s, une fois par casse. Les lasers et le contact d’un garde vous arrêtent toujours.`,
@@ -1107,7 +1133,7 @@ export const TUTO_STAGES: TutoStage[] = [
       title: 'Entraînement terminé !',
       body: [
         'Vous avez tenu les quatre postes, puis tous à la fois : place au vrai casse, **en équipe et à la voix**. Tout ce que vous avez vu, et bien plus, est dans le **Wiki**, depuis l’accueil ou le menu pause.',
-        wiki('L’entraînement ne rapporte rien : le butin se gagne en vrai casse, et il sert à acheter les talents de chaque poste.'),
+        wiki('L’entraînement ne rapporte rien : le butin et l’XP se gagnent en vrai casse. L’XP fait monter de niveau le poste que vous avez tenu, et débloque ses talents.'),
       ],
       sections: [
         {

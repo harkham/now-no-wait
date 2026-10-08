@@ -112,6 +112,8 @@ La campagne compte 13 bâtiments, de la Boutique Souvenirs (une caméra, un lase
 
 Toutes les dégaines sont disponibles dès le départ.
 
+**XP et talents** : chaque mission rapporte de l'XP au poste que l'on a tenu (100 XP pour un casse réussi, plus 15 par rang du bâtiment dans la campagne ; 30 XP pour un casse raté ; 50 XP de plus par contrat rempli ; +50 % en Expert), partagée au prorata du temps passé à chaque poste. Paliers de 100, 300, 600, 1 000 et 1 500 XP : chaque niveau débloque un talent de l'arbre du poste, et certains bâtiments exigent un spécialiste d'un niveau minimum. L'entraînement ne rapporte ni butin ni XP.
+
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
 **Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.

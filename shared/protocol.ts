@@ -35,7 +35,7 @@ export interface PlayerInfo {
   dev: boolean;
   /** poste choisi au salon */
   post: Post;
-  /** niveau de chaque poste */
+  /** niveau de chaque poste (d'après son XP) */
   talents: Record<Post, number>;
 }
 
@@ -315,6 +315,8 @@ export interface PlayerStats {
   blind: number;
   /** pouvoirs d'opérateur utilisés */
   powers: number;
+  /** temps passé à chaque poste (s) : l'XP de la mission se partage d'après lui */
+  posts: Partial<Record<Post, number>>;
 }
 
 export interface Replay {
@@ -366,6 +368,15 @@ export interface RoundResult {
   /** niveau joué, pour la rediffusion (vide dans l'historique du salon) */
   level: Level | null;
   names: Record<string, { name: string; look: number; color: number; post?: Post }>;
+  /** XP gagnée par chaque joueur (absent à l'entraînement) */
+  xp?: Record<string, XpGain[]>;
+}
+
+/** XP gagnée à un poste pendant la manche, et celle qu'il avait avant. */
+export interface XpGain {
+  post: Post;
+  xp: number;
+  before: number;
 }
 
 export type C2S =

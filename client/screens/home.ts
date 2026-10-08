@@ -47,6 +47,8 @@ const ART = {
   ),
 };
 
+const TALENTS_SUB = 'Vos postes montent avec l’XP';
+
 // Tuile d'accès aux modes secondaires (atelier, talents).
 function modeTile(ic: Parameters<typeof icon>[0], pic: string, title: string, sub: string, onclick: () => void): HTMLElement {
   return h(
@@ -90,7 +92,7 @@ export class HomeScreen implements Screen {
       if (store.look >= store.looks) store.setProfile(store.name, 0);
       const { money, wins } = store.progress;
       progressLine.textContent =
-        (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} en poche · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
+        (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} de butin · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
       resetBtn.classList.toggle('hidden', !store.dev);
@@ -176,7 +178,7 @@ export class HomeScreen implements Screen {
         h('span', { class: 'train-sub' }, `Entraînement en solo · ${TUTO_STAGES.length} soirs, chaque poste`),
       ),
     );
-    const talentsTile = modeTile('sparkle', ART.talents, 'Talents', 'Dépenser le butin pour vos postes', () => {
+    const talentsTile = modeTile('sparkle', ART.talents, 'Talents', TALENTS_SUB, () => {
       if (!store.dev) return soon();
       sound.click();
       showTalents();
@@ -240,7 +242,7 @@ export class HomeScreen implements Screen {
       const label = hasInvite ? 'Créer ma propre partie' : 'Créer une partie';
       createBtn.replaceChildren(...(open ? [icon('plus'), label] : [icon('lock'), label, h('span', { class: 'soon-tag' }, 'Bientôt disponible')]));
       talentsTile.classList.toggle('soon', !open);
-      talentsTile.querySelector('.mode-sub')!.textContent = open ? 'Dépenser le butin pour vos postes' : 'Bientôt disponible';
+      talentsTile.querySelector('.mode-sub')!.textContent = open ? TALENTS_SUB : 'Bientôt disponible';
     };
     renderLocks();
 
@@ -318,7 +320,7 @@ function askReset() {
       'div',
       null,
       h('h2', null, 'Réinitialiser le joueur ?'),
-      h('p', null, 'Argent, casses réussis et talents débloqués sont effacés, ainsi que le nom, la dégaine et le mode développeur. Vous repartez comme un nouveau joueur. C’est définitif.'),
+      h('p', null, 'Butin, casses réussis et XP des postes sont effacés, ainsi que le nom, la dégaine et le mode développeur. Vous repartez comme un nouveau joueur. C’est définitif.'),
       h(
         'div',
         { class: 'row', style: { justifyContent: 'flex-end', marginTop: '18px' } },

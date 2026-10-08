@@ -12,10 +12,14 @@ export function fmtTime(s: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function fmtMoney(n: number): string {
+/** Nombre entier à la française : « 1 500 ». */
+export function fmtNum(n: number): string {
   const sign = n < 0 ? '−' : '';
-  const digits = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
-  return sign + digits + '\u00a0€';
+  return sign + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+}
+
+export function fmtMoney(n: number): string {
+  return fmtNum(n) + '\u00a0€';
 }
 
 export function scoreHeist(h: HeistResult | null, duration: number, targetValidated: boolean): { lines: ScoreLine[]; total: number } {

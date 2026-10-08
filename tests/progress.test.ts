@@ -1,4 +1,4 @@
-// Progression : argent des casses, talents, exigences des bâtiments, dégaines, mode développeur, enregistrement sur le serveur.
+// Progression : butin des casses, XP et niveaux des postes, exigences des bâtiments, dégaines, mode développeur, enregistrement sur le serveur.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS } from '../shared/presets';
 import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
-import { buyTalent, emptyTalents, MAX_TALENT, missing, reqText, TALENT_COST } from '../shared/talents';
+import { crewXp, devLevelUp, emptyTalents, levelOf, levels, MAX_TALENT, missing, missionXp, reqText, TALENT_XP, XP } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { deleteProgress, getProgress, resetProgressCache, setProgress } from '../server/progress';
 import { Room, type SPlayer } from '../server/room';
@@ -39,23 +39,37 @@ test('campagne : treize bâtiments, tous les plans tout prêts sauf l’entraîn
   assert.deepEqual([...CAMPAIGN, ...TUTO_STAGES.map((st) => st.level), INITIATION].sort(), Object.keys(PRESET_SPECS).sort());
 });
 
-test('talents : achat au prix du niveau suivant, jusqu’au niveau 5', () => {
+test('XP : chaque palier fait monter le poste d’un niveau, jusqu’au niveau 5', () => {
+  assert.equal(TALENT_XP.length, MAX_TALENT);
+  assert.deepEqual([0, TALENT_XP[0] - 1, TALENT_XP[0], TALENT_XP[1], TALENT_XP[4], 1e6].map(levelOf), [0, 0, 1, 2, 5, 5]);
   let p = emptyProgress();
-  assert.equal(buyTalent(p, 'hacker'), 'Pas assez d’argent');
-  p = afterHeist(p, 2_000_000, true);
-  assert.deepEqual([p.money, p.wins], [2_000_000, 1]);
-  p = afterHeist(p, 100_000, false);
+  p = afterHeist(p, 2_000_000, true, { hacker: 120 });
+  assert.deepEqual([p.money, p.wins, p.xp.hacker], [2_000_000, 1, 120]);
+  p = afterHeist(p, 100_000, false, { hacker: 30, tech: 10 });
   assert.deepEqual([p.money, p.wins], [2_100_000, 1], 'un casse raté rapporte quand même son butin');
-  const q = buyTalent(p, 'hacker');
-  assert.ok(typeof q === 'object');
-  assert.equal(q.talents.hacker, 1);
-  assert.equal(q.money, 2_100_000 - TALENT_COST[0]);
-  assert.equal(p.talents.hacker, 0, 'la progression d’origine n’est pas modifiée');
-  let r = { ...emptyProgress(), money: 1e9 };
-  for (let i = 0; i < MAX_TALENT; i++) r = buyTalent(r, 'guard') as typeof r;
-  assert.equal(r.talents.guard, MAX_TALENT);
-  assert.equal(buyTalent(r, 'guard'), 'Niveau maximum atteint');
+  assert.deepEqual(levels(p.xp), { runner: 0, guard: 0, hacker: 1, tech: 0 });
   assert.equal(looksUnlocked(emptyProgress(), false), LOOK_COUNT, 'toutes les dégaines dès le départ');
+});
+
+test('XP d’une mission : réussite selon le rang du bâtiment, partage au temps passé à chaque poste, contrats, Expert', () => {
+  assert.equal(missionXp(true, 1, false), XP.win);
+  assert.equal(missionXp(true, 0, false), XP.win, 'hors campagne : comme le premier bâtiment');
+  assert.equal(missionXp(true, 13, false), XP.win + 12 * XP.rank);
+  assert.equal(missionXp(false, 13, false), XP.fail);
+  assert.equal(missionXp(true, 1, true), XP.win * (1 + XP.expert));
+  const xp = crewXp(
+    [
+      { id: 'a', post: 'runner', posts: { runner: 300 } },
+      { id: 'b', post: 'guard', posts: { guard: 200, tech: 100 } },
+      { id: 'c', post: 'tech', posts: { tech: 50, hacker: 250 } },
+      { id: 'd', post: 'hacker' },
+    ],
+    { success: true, rank: 1, expert: false, contracts: ['tech', 'guard'] },
+  );
+  assert.deepEqual(xp.a, { runner: XP.win });
+  assert.deepEqual(xp.b, { guard: Math.round((XP.win * 2) / 3) + XP.contract, tech: Math.round(XP.win / 3) + XP.contract }, 'chaque contrat va à celui qui a tenu le poste le plus longtemps');
+  assert.deepEqual(xp.c, { tech: Math.round(XP.win / 6), hacker: Math.round((XP.win * 5) / 6) });
+  assert.deepEqual(xp.d, { hacker: XP.win }, 'sans temps compté : tout au poste du salon');
 });
 
 test('exigences : le bon poste, au bon niveau', () => {
@@ -96,11 +110,11 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.equal(room.phase, 'lobby', 'lancement refusé');
   assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Hacker niv. 5')));
   // Les niveaux arrivent : Alice passe Hacker 5, mais il manque encore le Guetteur.
-  a.progress.talents.hacker = 5;
+  a.progress.xp.hacker = TALENT_XP[4];
   room.handle(a, { t: 'post', post: 'hacker' });
   room.handle(a, { t: 'start' });
   assert.equal(room.phase, 'lobby');
-  b.progress.talents.guard = 5;
+  b.progress.xp.guard = TALENT_XP[4];
   room.handle(b, { t: 'post', post: 'guard' });
   room.handle(a, { t: 'start' });
   assert.equal(room.phase, 'lobby', 'plus de Coureur');
@@ -123,7 +137,7 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.equal(dev.phase, 'heist');
 });
 
-test('fin de manche : chacun empoche le butin et c’est enregistré', () => {
+test('fin de manche : chacun empoche le butin et l’XP de son poste, et c’est enregistré', () => {
   Date.now = () => now;
   try {
     const room = new Room('WINS');
@@ -138,22 +152,30 @@ test('fin de manche : chacun empoche le butin et c’est enregistré', () => {
     const loot = room.history[0].total;
     assert.ok(loot >= 1_000_000, 'le diamant au moins');
     for (const p of [a, b]) assert.deepEqual([p.progress.money, p.progress.wins], [loot, 1], p.name);
+    assert.deepEqual([a.post, b.post], ['runner', 'guard']);
+    assert.deepEqual(room.history[0].xp?.[b.id], [{ post: 'guard', xp: XP.win, before: 0 }]);
+    assert.equal(a.progress.xp.runner, XP.win);
     // Relu depuis le disque
     resetProgressCache();
-    assert.deepEqual(getProgress('s-win-b'), { money: loot, wins: 1, talents: emptyTalents() });
+    assert.deepEqual(getProgress('s-win-b'), { money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } });
   } finally {
     Date.now = realNow;
   }
 });
 
-test('ancienne progression (bâtiments débloqués) : on garde les casses réussis', () => {
+test('ancienne progression : on garde les casses réussis, et le niveau des talents achetés', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-old-'));
   const before = process.env.CT_DATA;
   process.env.CT_DATA = dir;
   try {
-    fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ vieux: { cleared: 3, wins: 5 }, casse: { wins: 'x' } }));
+    fs.writeFileSync(
+      path.join(dir, 'progress.json'),
+      JSON.stringify({ vieux: { cleared: 3, wins: 5 }, casse: { wins: 'x' }, achats: { money: 10, wins: 2, talents: { runner: 2, guard: 5, hacker: 0 } } }),
+    );
     resetProgressCache();
-    assert.deepEqual(getProgress('vieux'), { money: 0, wins: 5, talents: emptyTalents() });
+    assert.deepEqual(getProgress('vieux'), { money: 0, wins: 5, xp: emptyTalents() });
+    assert.deepEqual(getProgress('achats').xp, { runner: TALENT_XP[1], guard: TALENT_XP[4], hacker: 0, tech: 0 });
+    assert.deepEqual(levels(getProgress('achats').xp), { runner: 2, guard: 5, hacker: 0, tech: 0 });
     assert.deepEqual(getProgress('casse'), emptyProgress());
   } finally {
     process.env.CT_DATA = before;
@@ -176,6 +198,7 @@ test('deux onglets du même navigateur : deux joueurs, une seule progression', (
     advance(room, 7000);
     resetProgressCache();
     assert.equal(getProgress('profil-tabs').wins, 1, 'enregistrée sous le profil');
+    assert.deepEqual(getProgress('profil-tabs').xp, { ...emptyTalents(), runner: XP.win, guard: XP.win }, 'l’XP des deux onglets');
     assert.deepEqual(getProgress('s-tab-1'), emptyProgress(), 'rien sous la session de l’onglet');
     // Un nouvel onglet du même navigateur retrouve la progression.
     const c = new Room('TAB2').join('s-tab-3', 'Chloé', 0, new FakeWS() as never, false, 'profil-tabs') as SPlayer;
@@ -186,13 +209,14 @@ test('deux onglets du même navigateur : deux joueurs, une seule progression', (
   }
 });
 
-test('mode développeur : talents gratuits, sans toucher à l’argent gagné', () => {
-  const p = { ...emptyProgress(), money: 1000 };
-  assert.equal(buyTalent(p, 'tech'), 'Pas assez d’argent');
-  const q = buyTalent(p, 'tech', true);
+test('mode développeur : le niveau suivant offert, sans toucher au butin', () => {
+  const p = { ...emptyProgress(), money: 1000, xp: { ...emptyTalents(), tech: 150 } };
+  const q = devLevelUp(p, 'tech');
   assert.ok(typeof q !== 'string');
   assert.equal(q.money, 1000);
-  assert.equal(q.talents.tech, 1);
+  assert.deepEqual([q.xp.tech, levelOf(q.xp.tech)], [TALENT_XP[1], 2]);
+  assert.equal(p.xp.tech, 150, 'la progression d’origine n’est pas modifiée');
+  assert.equal(devLevelUp({ ...p, xp: { ...p.xp, tech: TALENT_XP[4] } }, 'tech'), 'Niveau maximum atteint');
 });
 
 test('réinitialisation : la progression du profil est effacée, celle des autres reste', () => {
@@ -201,8 +225,8 @@ test('réinitialisation : la progression du profil est effacée, celle des autre
   process.env.CT_DATA = dir;
   try {
     resetProgressCache();
-    setProgress('moi', { money: 5, wins: 2, talents: { ...emptyTalents(), guard: 3 } });
-    setProgress('autre', { money: 7, wins: 1, talents: emptyTalents() });
+    setProgress('moi', { money: 5, wins: 2, xp: { ...emptyTalents(), guard: 300 } });
+    setProgress('autre', { money: 7, wins: 1, xp: emptyTalents() });
     deleteProgress('moi');
     resetProgressCache();
     assert.deepEqual(getProgress('moi'), emptyProgress());

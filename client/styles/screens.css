@@ -2161,9 +2161,86 @@ input[type='range'] {
   margin: 6px 0 0;
 }
 
-.talent-money {
-  font-size: 30px;
+.talent-xp {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 2px;
+  font-size: 11px;
+}
+
+/* Barre d'XP d'un poste (arbre de talents, résultats) : la part gagnée dans la manche ressort. */
+.xp-bar {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.xp-fill,
+.xp-gain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--c);
+}
+
+.xp-gain {
+  opacity: 0.55;
+  transform-origin: left;
+  animation: xp-grow 1.2s 0.6s both;
+}
+
+@keyframes xp-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.xp-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.xp-player {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xp-player.me {
+  border-color: rgba(255, 204, 77, 0.5);
+}
+
+.xp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.xp-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c);
+}
+
+.xp-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.xp-up {
+  font-size: 12px;
+  font-weight: 800;
   color: var(--gold);
+  animation: pop-in 0.4s 1.6s both;
 }
 
 @media (max-width: 1180px) {

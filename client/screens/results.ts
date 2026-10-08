@@ -1,6 +1,7 @@
 // Résultats d'une manche : butin détaillé, rediffusions, distinctions, suite.
 import type { RoundResult } from '../../shared/protocol';
-import { ALL_LAYERS, roleInfo } from '../../shared/roles';
+import { ALL_LAYERS, POST_INFO, roleInfo } from '../../shared/roles';
+import { levelOf } from '../../shared/talents';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
 import { sound } from '../audio/sound';
 import { ReplayPlayer } from '../game/replay';
@@ -9,6 +10,7 @@ import { net } from '../net';
 import { store } from '../store';
 import { clear, h } from '../ui/dom';
 import { icon, soundButton } from '../ui/common';
+import { talentsBetween, xpBar, xpLabel } from '../ui/talents';
 import { levelList } from './lobby';
 
 export interface Award {
@@ -122,6 +124,8 @@ export class ResultsScreen implements Screen {
         h('div', { class: 'sb-team' }, h('div', null, h('div', { class: 'kicker' }, 'Butin de l’équipe · cumul'), h('div', { class: 'sb-score', style: { color: 'var(--gold)' } }, fmtMoney(room.score)))),
       ),
     );
+    const xp = this.xpPanel(r);
+    if (xp) this.body.append(h('div', { class: 'kicker' }, 'Expérience de la manche'), xp);
     const aw = computeAwards([r]);
     if (aw.length)
       this.body.append(
@@ -186,6 +190,38 @@ export class ResultsScreen implements Screen {
         ...roles.map((x) => h('div', { style: { fontSize: '13px', fontWeight: '700', color: x.ri!.color } }, `${x.ri!.emoji} ${x.n} — ${x.ri!.name}`)),
       );
     return card;
+  }
+
+  /** XP de la manche : chaque joueur, poste par poste, avec les niveaux gagnés. */
+  private xpPanel(r: RoundResult): HTMLElement | null {
+    const rows = Object.entries(r.xp ?? {}).filter(([, gains]) => gains.length);
+    if (!rows.length) return null;
+    return h(
+      'div',
+      { class: 'xp-panel' },
+      ...rows.map(([id, gains]) =>
+        h(
+          'div',
+          { class: 'xp-player panel' + (id === store.me ? ' me' : '') },
+          h('b', null, r.names[id]?.name ?? '?'),
+          ...gains.map((g) => {
+            const after = g.before + g.xp;
+            const [from, to] = [levelOf(g.before), levelOf(after)];
+            const info = POST_INFO[g.post];
+            const unlocked = talentsBetween(g.post, from, to);
+            return h(
+              'div',
+              { class: 'xp-row', style: `--c: ${info.color}` },
+              h('div', { class: 'xp-line' }, h('span', null, `${info.emoji} ${info.name}`), h('span', { class: 'mono' }, `+${g.xp} XP`)),
+              xpBar(after, g.before),
+              to > from
+                ? h('div', { class: 'xp-up' }, `Niveau ${to} !`, unlocked.length ? ` ${unlocked.join(', ')} débloqué${unlocked.length > 1 ? 's' : ''}` : '')
+                : h('div', { class: 'xp-sub mono' }, xpLabel(after)),
+            );
+          }),
+        ),
+      ),
+    );
   }
 
   private renderActions() {
