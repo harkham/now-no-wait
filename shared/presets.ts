@@ -48,6 +48,8 @@ interface PresetSpec {
   season?: SeasonId;
   /** soirée du casse (shared/evenings.ts) ; absente : soirée normale */
   evening?: EveningId;
+  /** noms des trois objets de valeur (par type : tableau, lingots, vase) ; absents : les noms de toujours */
+  loot?: [string, string, string];
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -651,6 +653,8 @@ PRESET_SPECS.initiation = {
 // des rondes qui se croisent (les fenêtres se lisent depuis le van), des recoins où attendre. Les quatre premiers se
 // cambriolent en plein jour (on voit tout autour de soi) ; l'Horlogerie est le premier casse de nuit, à la lampe torche. Les rondes sont
 // déterministes : les fenêtres indiquées dans les commentaires se vérifient avec les horloges du jeu.
+// Chacun a son butin à lui (`loot`, affiché dans le casse à la place de « Tableau, Lingots, Vase Ming ») et un ou deux
+// défis (`rules.feats`, shared/rules.ts) qui vont avec sa mécanique : 50 000 € de plus par défi réussi, et 🏅 au salon.
 
 /**
  * 1. Boutique Souvenirs : les bases. Trois pièces au nord (réserve, salle du coffre, bureau), le magasin au sud.
@@ -663,6 +667,9 @@ PRESET_SPECS.boutique = {
   name: 'Boutique Souvenirs',
   weather: 'day',
   intro: 'Les bases : un garde en ronde, une caméra, un laser, trois chemins vers le coffre',
+  loot: ['Affiche « Visitez la côte »', 'Tour Eiffel en or massif', 'Boule à neige géante'],
+  // Défis : rafler les trois souvenirs (le Coureur apprend à voler en passant), sans mettre personne à terre.
+  rules: { feats: ['sweep', 'pacifist'] },
   rows: [
     '                            ',
     '                            ',
@@ -719,6 +726,10 @@ PRESET_SPECS.pharmacie = {
   name: 'Pharmacie du Port',
   weather: 'day',
   intro: 'Nouveau : les vitres, et deux rondes qui se croisent dans le couloir',
+  loot: ['Diplôme d’Hippocrate', 'Balance en laiton', 'Sirop de 1912'],
+  // Défis : dans une pharmacie, on ne fait de mal à personne (le pharmacien a la clé : le baratin jusqu'au bout), et
+  // les croisements du couloir se lisent assez vite pour l'Éclair.
+  rules: { feats: ['pacifist', 'fast'] },
   rows: [
     '                            ',
     '                            ',
@@ -782,6 +793,9 @@ PRESET_SPECS.poste = {
   name: 'Bureau de Poste',
   weather: 'day',
   intro: 'Nouveau : la plaque et la grille ▲ (les gardes aussi appuient sur les plaques)',
+  loot: ['Planche de timbres rares', 'Colis plombé', 'Encrier du guichet'],
+  // Défi : le courrier passe sans qu'on le voie (le facteur ouvre la grille lui-même : aucune arrestation).
+  rules: { feats: ['ghost'] },
   rows: [
     '                            ',
     '                            ',
@@ -842,6 +856,9 @@ PRESET_SPECS.bijouterie = {
   name: 'Bijouterie Lumière',
   weather: 'day',
   intro: 'Nouveau : le terminal ▲ et le levier ●, qui coupe un laser… et allume une caméra',
+  loot: ['Croquis de la parure royale', 'Montre en or', 'Coupe aux perles'],
+  // Défis : vider les vitrines (les bijoux sont dans le champ du comptable), et sans arrestation.
+  rules: { feats: ['sweep', 'ghost'] },
   rows: [
     '                            ',
     '                            ',
@@ -906,6 +923,11 @@ PRESET_SPECS.bijouterie = {
 PRESET_SPECS.horlogerie = {
   name: 'Horlogerie Kessler',
   intro: 'Nouveau : les badges et les portes à badge (sur un bureau, ou dans une poche), et le premier casse de nuit',
+  // Chez un horloger, la relève arrive à l'heure pile : une fois par casse, à un moment imprévu, les rondes accélèrent.
+  evening: 'shift',
+  loot: ['Cadran d’astronome', 'Montre à gousset en or', 'Pendule Empire'],
+  // Défis : montre en main (l'Éclair), et sans mettre personne à terre (deux badges à prendre par le baratin ou la ruse).
+  rules: { feats: ['fast', 'pacifist'] },
   rows: [
     '                            ',
     '                            ',
@@ -1470,5 +1492,5 @@ export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
   const season = presetSeason(key);
-  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}), ...(season ? { season } : {}), ...(spec.evening ? { evening: spec.evening } : {}) };
+  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}), ...(season ? { season } : {}), ...(spec.evening ? { evening: spec.evening } : {}), ...(spec.loot ? { loot: [...spec.loot] } : {}) };
 }

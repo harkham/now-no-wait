@@ -61,6 +61,7 @@ import {
   RADIO_PERIOD,
   ROPE_TIME,
   WARY_TIME,
+  type FeatId,
 } from './rules';
 
 /** Causes d'un palier d'alerte, en toutes lettres. */
@@ -422,7 +423,8 @@ export const WIKI_CARDS: TutoCard[] = [
           const req = reqText(k);
           const season = presetSeason(k);
           const wt = `${season ? ` ${SEASONS[season].icon}` : ''}${spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : ''}${spec.evening ? ` ${EVENINGS[spec.evening].icon}` : ''}`;
-          return `${i + 1}. **${spec.name}**${wt}${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
+          const feats = (spec.rules?.feats ?? []).filter((f): f is FeatId => f in FEATS);
+          return `${i + 1}. **${spec.name}**${wt}${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}${feats.length ? ` · défis ${feats.map((f) => `${FEATS[f].icon} ${FEATS[f].name}`).join(', ')}` : ''}`;
         }),
       },
       {
@@ -506,8 +508,11 @@ export const WIKI_CARDS: TutoCard[] = [
   },
   {
     title: 'Les défis',
-    body: [`Certains bâtiments ont des **défis** : chacun rapporte **${fmtMoney(FEAT_BONUS)}** de plus à chaque casse où on le réussit, et reste acquis (🏅 dans la liste des bâtiments du salon). Pendant le casse, ils s’affichent sous les objectifs : en gris ceux qui sont déjà perdus, en vert ceux qui sont déjà faits (il reste à réussir le casse). Survolez-en un : il dit comment le réussir, ce qui le fait perdre et où vous en êtes.`],
-    sections: [{ title: 'Les défis du banc d’essai', items: (Object.keys(FEATS) as (keyof typeof FEATS)[]).map((f) => `${FEATS[f].icon} **${FEATS[f].name}** : ${FEATS[f].desc}. ${FEATS[f].how} Perdu si : ${FEATS[f].lose[0].toLowerCase()}${FEATS[f].lose.slice(1)}`) }],
+    body: [
+      `Certains bâtiments ont des **défis** : chacun rapporte **${fmtMoney(FEAT_BONUS)}** de plus à chaque casse où on le réussit, et reste acquis (🏅 dans la liste des bâtiments du salon). Pendant le casse, ils s’affichent sous les objectifs : en gris ceux qui sont déjà perdus, en vert ceux qui sont déjà faits (il reste à réussir le casse). Survolez-en un : il dit comment le réussir, ce qui le fait perdre et où vous en êtes.`,
+      'Les premiers bâtiments de la campagne ont chacun un ou deux défis qui vont avec leur mécanique (voir « La campagne ») ; le banc d’essai les a tous.',
+    ],
+    sections: [{ title: 'Tous les défis', items: (Object.keys(FEATS) as (keyof typeof FEATS)[]).map((f) => `${FEATS[f].icon} **${FEATS[f].name}** : ${FEATS[f].desc}. ${FEATS[f].how} Perdu si : ${FEATS[f].lose[0].toLowerCase()}${FEATS[f].lose.slice(1)}`) }],
   },
   {
     title: 'Les soirées',

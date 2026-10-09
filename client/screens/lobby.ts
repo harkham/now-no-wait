@@ -67,7 +67,7 @@ export function levelList(): HTMLElement {
         // La vignette du plan ; un cadenas par-dessus si le bâtiment est fermé ou si l'équipe ne remplit pas les exigences
         h('span', { class: 'lc-ic' }, levelThumb(c.key), c.locked || c.closed ? h('span', { class: 'lc-lock' }, icon('lock')) : null),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, [weatherChip(c), c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')),
+        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, [weatherChip(c), c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : '', featsChip(c)].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', featsChip(c)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(
@@ -87,6 +87,13 @@ export function levelList(): HTMLElement {
       ),
     ),
   );
+}
+
+/** « 🏅 1/2 défis » : les défis d'un bâtiment, et combien sont déjà réussis (vide : aucun défi). */
+function featsChip(c: { key: string; feats?: string[] }): string {
+  if (!c.feats?.length) return '';
+  const won = (store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f)).length;
+  return `🏅 ${won}/${c.feats.length} défis`;
 }
 
 /** Infobulle des défis d'un bâtiment : lesquels, et ceux déjà réussis. */

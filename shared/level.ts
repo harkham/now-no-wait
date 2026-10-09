@@ -1,5 +1,5 @@
 // Outils autour du format de niveau : grille, empreintes, accessibilité, validation.
-import { BX0, BX1, BY0, BY1, COSTS, GRID_H, GRID_W, KEY_COLORS, TILE, VALUABLE_COUNT } from './constants';
+import { BX0, BX1, BY0, BY1, COSTS, GRID_H, GRID_W, KEY_COLORS, TILE, VALUABLE_COUNT, VALUABLE_TYPES } from './constants';
 import type { LObj, Level, ObjKind } from './types';
 
 export const idx = (x: number, y: number) => y * GRID_W + x;
@@ -44,6 +44,11 @@ export function findObj(level: Level, id: string): LObj | undefined {
 
 export function cloneLevel(level: Level): Level {
   return JSON.parse(JSON.stringify(level));
+}
+
+/** Nom d'un objet de valeur dans ce bâtiment : celui que le plan lui donne, sinon le nom de toujours. */
+export function valuableName(level: Pick<Level, 'loot'>, type: number): string {
+  return level.loot?.[type] || VALUABLE_TYPES[type] || VALUABLE_TYPES[0];
 }
 
 /** Objets qui bloquent physiquement le passage (en permanence). */

@@ -59,7 +59,7 @@ test('salle : la soirée du plan part avec le casse, et s’affiche dans la list
     room.join('s-soir-b', 'Bob', 0, wb as never);
     const entry = (wa.msgs.filter((m) => m.t === 'room').at(-1) as Extract<S2C, { t: 'room' }>).room.catalog.find((c) => c.key === `plan:${dark.id}`);
     assert.equal(entry?.evening, 'blackout', 'la liste des bâtiments annonce la soirée');
-    assert.ok((wa.msgs.filter((m) => m.t === 'room').at(-1) as Extract<S2C, { t: 'room' }>).room.catalog.every((c) => c.key === `plan:${dark.id}` || c.evening === undefined), 'les autres n’en ont pas');
+    assert.ok((wa.msgs.filter((m) => m.t === 'room').at(-1) as Extract<S2C, { t: 'room' }>).room.catalog.every((c) => c.key === `plan:${dark.id}` || c.key === 'preset:horlogerie' || c.evening === undefined), 'les autres n’en ont pas (sauf la relève de l’Horlogerie)');
     room.handle(a, { t: 'pick', key: `plan:${dark.id}` });
     room.handle(a, { t: 'start' });
     const h = room.heist!;
@@ -165,7 +165,7 @@ test('Atelier : la soirée se règle dans l’éditeur, part avec le plan, et se
     const info = ws.msgs.filter((m) => m.t === 'heist').at(-1)!;
     assert.ok(info.t === 'heist' && info.info.evening === 'blackout', 'le test joue la soirée du plan');
     assert.equal(info.t === 'heist' && info.info.level.evening, 'blackout');
-    room.handle(a, { t: 'test', action: 'stop' });
+    room.handle(a, { t: 'test', action: 'leave' });
     room.handle(a, { t: 'edit', op: { t: 'evening', evening: 'normal' }, opId: 3 });
     assert.ok(!('evening' in room.plan.level), 'plus de soirée');
   } finally {

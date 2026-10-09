@@ -26,7 +26,7 @@ function file(): string {
 
 function isLevel(l: unknown): l is Level {
   const v = l as Level;
-  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number' && (v.weather === undefined || isWeather(v.weather)) && (v.season === undefined || isSeason(v.season)) && (v.evening === undefined || isEvening(v.evening));
+  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number' && (v.weather === undefined || isWeather(v.weather)) && (v.season === undefined || isSeason(v.season)) && (v.evening === undefined || isEvening(v.evening)) && (v.loot === undefined || (Array.isArray(v.loot) && v.loot.every((n) => typeof n === 'string' && n.length <= 40)));
 }
 
 let cache: SavedPlan[] | null = null;

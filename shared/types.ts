@@ -105,6 +105,8 @@ export interface Level {
   season?: SeasonId;
   /** soirée du casse (shared/evenings.ts) ; absente : soirée normale, le bâtiment se joue tel quel */
   evening?: EveningId;
+  /** noms des objets de valeur de ce bâtiment, par type (VALUABLE_TYPES) ; absents : les noms de toujours */
+  loot?: string[];
 }
 
 /** Règles avancées d'un bâtiment (voir shared/rules.ts). */

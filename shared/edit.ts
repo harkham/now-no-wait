@@ -165,6 +165,7 @@ export function applyPatch(level: Level, p: Patch): void {
     level.weather = c.weather;
     level.season = c.season;
     level.evening = c.evening;
+    level.loot = c.loot;
     return;
   }
   if (p.weather) level.weather = p.weather;
@@ -243,6 +244,7 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       level.weather = c.weather;
       level.season = c.season;
       level.evening = c.evening;
+      level.loot = c.loot;
       return { patch: { full: cloneLevel(c) } };
     }
     case 'weather': {

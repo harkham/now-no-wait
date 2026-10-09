@@ -1,6 +1,6 @@
 // Vue de casse : simulation locale du joueur, détection, interactions, interpolation des coéquipiers,
 // HUD et rendu. Sert au vrai casse, aux tests de plan et au mode spectateur.
-import { DIRS4, idx, isInterior } from '../../shared/level';
+import { DIRS4, idx, isInterior, valuableName } from '../../shared/level';
 import { moveCircle } from '../../shared/collision';
 import {
   BARATIN_COST,
@@ -51,7 +51,6 @@ import {
   TAKEDOWN_RANGE,
   TERMINAL_ACTIVE,
   VALUABLE_COUNT,
-  VALUABLE_TYPES,
   VAN_ARRIVAL,
   WHISTLE,
   WHISTLE_RANGE,
@@ -1141,7 +1140,7 @@ export class HeistView {
                 ? '🧍 porte un corps'
                 : item.k === 'drill' || item.k === 'charge'
                   ? `${TOOLS[item.type].icon} ${TOOLS[item.type].name}`
-                  : `🖼 ${VALUABLE_TYPES[item.type]}`
+                  : `🖼 ${valuableName(this.info.level, item.type)}`
             : where;
       team.append(
         h(
@@ -1974,7 +1973,7 @@ export class HeistView {
         else if (ev.kind === 'drill' || ev.kind === 'charge') {
           const tool = TOOLS[ev.kind === 'drill' ? 0 : 1];
           this.feed(`${tool.icon} ${this.who(ev.id)} ${isMe ? 'prenez' : 'prend'} : ${tool.name.toLowerCase()}`, 'info');
-        } else this.feed(`🖼 ${this.who(ev.id)} : ${VALUABLE_TYPES[it?.type ?? 0]} dérobé`, 'info');
+        } else this.feed(`🖼 ${this.who(ev.id)} : ${valuableName(this.info.level, it?.type ?? 0)} dérobé`, 'info');
         break;
       }
       case 'dropped':
@@ -3095,7 +3094,7 @@ export class HeistView {
         const inVault = Math.abs(it.x - vx) < 0.01 && Math.abs(it.y - vy) < 0.01;
         cands.push({ id: it.id, x: it.x, y: it.y, r: inVault ? INTERACT_RANGE + 0.75 : INTERACT_RANGE, label: 'Prendre le diamant', hold: false, deny: !!me.carry });
       } else if (this.crew && this.myPost() !== 'runner') cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Seul le Coureur peut voler les objets de valeur', hold: false, deny: true });
-      else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${VALUABLE_TYPES[it.type]}`, hold: false, deny: !!me.carry });
+      else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${valuableName(this.info.level, it.type)}`, hold: false, deny: !!me.carry });
     }
     // Règles avancées : la perceuse ou la charge en main, ou la clé du chef, ouvrent le coffre autrement qu'au cadran.
     const carried = me.carry ? s.items.find((i) => i.id === me.carry) : null;

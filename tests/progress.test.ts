@@ -167,7 +167,7 @@ test('fin de manche : chacun empoche le butin et l’XP de son poste, et c’est
     assert.equal(a.progress.xp.runner, XP.win);
     // Relu depuis le disque
     resetProgressCache();
-    assert.deepEqual(getProgress('s-win-b'), { ...emptyProgress(), cleared: 1, money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } }, 'le premier bâtiment réussi ouvre le deuxième');
+    assert.deepEqual(getProgress('s-win-b'), { ...emptyProgress(), cleared: 1, money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win }, feats: { 'preset:boutique': ['pacifist'] } }, 'le premier bâtiment réussi ouvre le deuxième ; personne à terre : le défi « Sans violence » est acquis');
   } finally {
     Date.now = realNow;
   }

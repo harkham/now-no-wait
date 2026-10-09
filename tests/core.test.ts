@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { moveCircle } from '../shared/collision';
-import { BX0, BY0, GRID_H, GRID_W, TILE } from '../shared/constants';
+import { BX0, BY0, GRID_H, GRID_W, TILE, VALUABLE_TYPES } from '../shared/constants';
 import { applyEdit, applyPatch } from '../shared/edit';
 import { levelEvening } from '../shared/evenings';
 import { losClear, visibilityPolygon } from '../shared/geometry';
-import { cloneLevel, createBaseLevel, criticalIssue, DIRS4, idx, levelIssues } from '../shared/level';
+import { cloneLevel, createBaseLevel, criticalIssue, DIRS4, idx, levelIssues, valuableName } from '../shared/level';
+import { FEATS, levelFeats } from '../shared/rules';
 import { patrolPose } from '../shared/patrol';
 import { CAMPAIGN, CAMPAIGN_SEASONS, PRESET_SPECS, presetLevel, SEASON_SPAN } from '../shared/presets';
 import { scoreHeist } from '../shared/scoring';
@@ -72,6 +73,25 @@ test('édition : budget et pose', () => {
   assert.ok(r3.error);
   const r4 = applyEdit(l, { t: 'place', kind: 'lever', x: BX0, y: BY0 + 6 }, 100);
   assert.ok(r4.patch, 'levier sur le mur d’enceinte');
+});
+
+test('les cinq premiers bâtiments : un butin à eux, un ou deux défis connus, et la relève à l’Horlogerie', () => {
+  for (const k of CAMPAIGN.slice(0, 5)) {
+    const l = presetLevel(k);
+    assert.equal(l.loot?.length, 3, `${k} : trois noms`);
+    for (let t = 0; t < 3; t++) assert.ok(valuableName(l, t) === l.loot![t] && l.loot![t].length >= 4 && l.loot![t].length <= 40, `${k} : ${l.loot![t]}`);
+    const feats = levelFeats(l);
+    assert.ok(feats.length >= 1 && feats.length <= 2, `${k} : ${feats.length} défis`);
+    for (const f of feats) assert.ok(f in FEATS, `${k} : ${f}`);
+    assert.ok(!l.rules?.tiers && !l.rules?.vaultWays && !l.rules?.stages, `${k} : seulement des défis`);
+  }
+  assert.equal(presetLevel('horlogerie').evening, 'shift');
+  assert.equal(valuableName(createBaseLevel(), 1), VALUABLE_TYPES[1], 'sans butin nommé : le nom de toujours');
+  assert.equal(valuableName({ loot: ['A', '', 'C'] }, 1), VALUABLE_TYPES[1], 'nom vide : le nom de toujours');
+  // Le butin suit le plan chargé dans l'Atelier
+  const l = createBaseLevel();
+  applyEdit(l, { t: 'load', level: presetLevel('boutique') }, 100);
+  assert.deepEqual(l.loot, presetLevel('boutique').loot);
 });
 
 test('édition : la météo du plan, annulable et transmise par le patch', () => {

@@ -101,8 +101,8 @@ test('banc d’essai : hors campagne, tous les gardes particuliers, une verrièr
   assert.ok(sky && sky.kind === 'skylight' && l.tiles[sky.ly * 32 + sky.lx] === 0, 'l’échelle est dehors');
   assert.deepEqual(l.objects.filter((o) => o.kind === 'tool').map((o) => (o.kind === 'tool' ? o.type : -1)).sort(), [0, 1]);
   assert.ok(l.rules?.tiers && l.rules.vaultWays && l.rules.feats?.length);
-  // Les autres bâtiments n'ont aucune règle avancée.
-  assert.equal(presetLevel('bijouterie').rules, undefined);
+  // Les autres bâtiments n'ont aucune règle avancée (les premiers de la campagne ont seulement des défis).
+  for (const k of ['bijouterie', 'musee', 'banque']) assert.ok(!presetLevel(k).rules?.tiers && !presetLevel(k).rules?.vaultWays && !presetLevel(k).rules?.stages, k);
 });
 
 test('entrée du personnel : fermée tant qu’on n’a pas le badge de l’employé ; ses poches le font tomber', () =>
