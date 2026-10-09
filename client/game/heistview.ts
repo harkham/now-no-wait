@@ -75,6 +75,7 @@ import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { crewHas, hasTalent, TALENTS, type Skill, type TalentId } from '../../shared/talents';
 import { EVENINGS } from '../../shared/evenings';
+import { WEATHERS } from '../../shared/weather';
 import { GEAR, type GearId } from '../../shared/gear';
 import { TUTO_STAGES } from '../../shared/tutorial';
 import { TutoCoach } from './tutocoach';
@@ -288,7 +289,7 @@ export class HeistView {
     this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
     // Effets allégés : pas d'écran haute densité pour la scène.
     if (prefs.lowFx) this.stage.maxDpr = 1;
-    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR);
+    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR, info.weather === 'day');
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan ; avec les Repérages (marché noir), caméras et lasers aussi.
     this.scene.discovered.add(this.world.vault.id);
@@ -874,9 +875,10 @@ export class HeistView {
     const timer = h('div', { class: 'tt' }, fmtTime(this.info.duration));
     // La soirée du casse (pluie, panne de courant, garde zélé) se lit sous le chrono.
     const ev = this.info.evening ? EVENINGS[this.info.evening] : null;
+    const wt = this.info.weather ? WEATHERS[this.info.weather] : null;
     // Règles avancées : le palier d'alerte, sous le chrono.
     this.alertEl = this.info.level.rules?.tiers ? h('div', { class: 'tl-alert' }) : null;
-    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, this.alertEl);
+    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, wt ? h('div', { class: 'tl-evening', 'data-tip': wt.desc }, `${wt.icon} ${wt.name}`) : null, this.alertEl);
     const team = h('div', { class: 'hud hud-team panel' });
     const obj = h('div', { class: 'hud hud-obj panel' });
     const feed = h('div', { class: 'hud hud-feed' });

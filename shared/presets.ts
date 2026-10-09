@@ -5,6 +5,7 @@ import { NO_FEATURES, type Features } from './crew';
 import type { Post } from './roles';
 import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './types';
+import type { WeatherId } from './weather';
 
 /*
  Légende :
@@ -41,6 +42,8 @@ interface PresetSpec {
   intro?: string;
   /** règles avancées (shared/rules.ts) */
   rules?: LevelRules;
+  /** météo du casse (shared/weather.ts) ; absente : la nuit */
+  weather?: WeatherId;
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -647,7 +650,8 @@ PRESET_SPECS.initiation = {
 
 // ── Campagne, premiers bâtiments : un bâtiment, une mécanique ───────────────────────────────────────────
 // Chaque bâtiment ajoute une mécanique à celles d'avant et se résout de plusieurs façons : un chemin par poste,
-// des rondes qui se croisent (les fenêtres se lisent depuis le van), des recoins où attendre. Les rondes sont
+// des rondes qui se croisent (les fenêtres se lisent depuis le van), des recoins où attendre. Les quatre premiers se
+// cambriolent en plein jour (on voit tout autour de soi) ; l'Horlogerie est le premier casse de nuit, à la lampe torche. Les rondes sont
 // déterministes : les fenêtres indiquées dans les commentaires se vérifient avec les horloges du jeu.
 
 /**
@@ -659,6 +663,7 @@ PRESET_SPECS.initiation = {
  */
 PRESET_SPECS.boutique = {
   name: 'Boutique Souvenirs',
+  weather: 'day',
   intro: 'Les bases : un garde en ronde, une caméra, un laser, trois chemins vers le coffre',
   rows: [
     '                            ',
@@ -714,6 +719,7 @@ PRESET_SPECS.boutique = {
  */
 PRESET_SPECS.pharmacie = {
   name: 'Pharmacie du Port',
+  weather: 'day',
   intro: 'Nouveau : les vitres, et deux rondes qui se croisent dans le couloir',
   rows: [
     '                            ',
@@ -776,6 +782,7 @@ PRESET_SPECS.pharmacie = {
  */
 PRESET_SPECS.poste = {
   name: 'Bureau de Poste',
+  weather: 'day',
   intro: 'Nouveau : la plaque et la grille ▲ (les gardes aussi appuient sur les plaques)',
   rows: [
     '                            ',
@@ -835,6 +842,7 @@ PRESET_SPECS.poste = {
  */
 PRESET_SPECS.bijouterie = {
   name: 'Bijouterie Lumière',
+  weather: 'day',
   intro: 'Nouveau : le terminal ▲ et le levier ●, qui coupe un laser… et allume une caméra',
   rows: [
     '                            ',
@@ -899,7 +907,7 @@ PRESET_SPECS.bijouterie = {
  */
 PRESET_SPECS.horlogerie = {
   name: 'Horlogerie Kessler',
-  intro: 'Nouveau : les badges et les portes à badge (sur un bureau, ou dans une poche)',
+  intro: 'Nouveau : les badges et les portes à badge (sur un bureau, ou dans une poche), et le premier casse de nuit',
   rows: [
     '                            ',
     '                            ',
@@ -1442,5 +1450,5 @@ export function presetHints(key: string): [number, number, number, number, strin
 export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
-  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}) };
+  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}) };
 }

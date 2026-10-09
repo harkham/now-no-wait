@@ -19,6 +19,9 @@ export const FACADE_H = 0.8;
 export const CITY_EXT = 12;
 /** Pénombre de la rue hors de vue (et du quartier) : voile sombre posé dessus. */
 const NIGHT = 'rgba(4, 7, 13, 0.4)';
+/** Plein jour (météo) : léger voile sur la rue hors de vue, et brume claire vers les bords du quartier. */
+const DAY_HAZE = 'rgba(150, 168, 190, 0.12)';
+const DAY_FAR = 'rgba(150, 168, 190, 0.75)';
 
 // ── Bâtiments ───────────────────────────────────────────────
 
@@ -874,15 +877,15 @@ function flicker(t: number): number {
  * Dehors, sous le toit : l'enseigne au néon du bâtiment, les feux des antennes, et des chevrons qui défilent
  * vers la porte. `alpha` : fondu du toit ; `u` : pixels physiques par case (pour les halos).
  */
-export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: number, u: number) {
+export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: number, u: number, day = false) {
   const { e, theme } = en;
   ctx.save();
   ctx.globalAlpha = alpha;
   // Chevrons sur le trottoir, vers la porte d'entrée et vers les autres entrées (à leur couleur)
   drawChevrons(ctx, e.x, e.y, e.ox - e.x, e.oy - e.y, BP.entry, t);
   for (const o of en.others) drawChevrons(ctx, o.x, o.y, o.nx, o.ny, o.color, t + 0.4);
-  // Feux d'obstacle : un éclat rouge toutes les deux secondes
-  const on = (t % 2) < 0.35;
+  // Feux d'obstacle : un éclat rouge toutes les deux secondes (de jour, ils sont éteints)
+  const on = !day && (t % 2) < 0.35;
   for (const [bx, by] of en.blinks) {
     ctx.save();
     ctx.shadowColor = '#ff3040';
@@ -892,8 +895,8 @@ export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: numbe
     ctx.fill();
     ctx.restore();
   }
-  // Enseigne : caisson sombre sur le rebord du toit, pictogramme au néon
-  const f = flicker(t);
+  // Enseigne : caisson sombre sur le rebord du toit, pictogramme au néon (éteint de jour : tubes ternes, sans halo)
+  const f = day ? 0 : flicker(t);
   const { x, y } = en.sign;
   ctx.save();
   ctx.translate(x, y);
@@ -914,7 +917,7 @@ export function drawEntranceLive(ctx: Ctx, en: Entrance, t: number, alpha: numbe
   ctx.stroke();
   ctx.shadowColor = theme.neon;
   ctx.shadowBlur = 0.3 * u * f;
-  ctx.strokeStyle = ctx.fillStyle = hexA(theme.neon, 0.35 + 0.65 * f);
+  ctx.strokeStyle = ctx.fillStyle = hexA(theme.neon, (day ? 0.5 : 0.35) + 0.65 * f);
   ctx.lineWidth = 0.04;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -1112,7 +1115,7 @@ function drawPictogram(ctx: Ctx, kind: SignKind, f: number) {
  * La rue du plan hors de vue : la scène éclairée restreinte aux cases du dehors, dans la pénombre du quartier.
  * Rien n'y est caché (les rondes et les joueurs sont dessinés à part, dans le champ de vision seulement).
  */
-export function renderStreetDim(level: Level, lit: HTMLCanvasElement, s: number): HTMLCanvasElement {
+export function renderStreetDim(level: Level, lit: HTMLCanvasElement, s: number, day = false): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.drawImage(lit, 0, 0, cv.width, cv.height);
@@ -1122,7 +1125,8 @@ export function renderStreetDim(level: Level, lit: HTMLCanvasElement, s: number)
   for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) if (tileAt(level, x, y) === TILE.OUT) ctx.rect(x, y, 1.002, 1.002);
   ctx.fill();
   ctx.globalCompositeOperation = 'source-atop';
-  ctx.fillStyle = NIGHT;
+  // De jour, la rue hors de vue reste claire : à peine voilée.
+  ctx.fillStyle = day ? DAY_HAZE : NIGHT;
   ctx.fillRect(0, 0, GRID_W, GRID_H);
   return cv;
 }
@@ -1136,7 +1140,7 @@ const CAR_TONES = ['#3a4250', '#5a2a2a', '#2f4a3a', '#4a4a52', '#6a5a3a', '#2a3a
  * façades tournées vers la rue), des voitures garées, des arbres et des lampadaires ; il s'assombrit vers les bords.
  * Rendu sur un rectangle plus grand que le plan, à `rect` (en cases).
  */
-export function renderCity(level: Level, s: number): { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } } {
+export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } } {
   const X0 = -CITY_EXT,
     Y0 = -CITY_EXT,
     W = GRID_W + 2 * CITY_EXT,
@@ -1257,13 +1261,15 @@ export function renderCity(level: Level, s: number): { cv: HTMLCanvasElement; re
     ] as const)
       if (!crossing(y, GRID_H) && hash2(lx, Math.round(y * 10), 6) < 0.5) cars.push([lx + 0.5, y, a]);
   for (const [cx, cy, a] of cars) drawCar(ctx, cx, cy, a, CAR_TONES[Math.floor(hash2(Math.round(cx * 10), Math.round(cy * 10), 9) * CAR_TONES.length)]);
-  // Nuit : le quartier s'éteint vers les bords de l'écran
-  ctx.fillStyle = NIGHT;
-  ctx.fillRect(X0, Y0, W, H);
+  // Nuit : le quartier s'éteint vers les bords de l'écran ; jour : il se perd dans une brume claire
+  if (!day) {
+    ctx.fillStyle = NIGHT;
+    ctx.fillRect(X0, Y0, W, H);
+  }
   const fade = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
     const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, 'rgba(4, 7, 13, 0)');
-    g.addColorStop(1, 'rgba(4, 7, 13, 0.9)');
+    g.addColorStop(0, day ? 'rgba(150, 168, 190, 0)' : 'rgba(4, 7, 13, 0)');
+    g.addColorStop(1, day ? DAY_FAR : 'rgba(4, 7, 13, 0.9)');
     ctx.fillStyle = g;
     ctx.fillRect(rx, ry, rw, rh);
   };

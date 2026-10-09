@@ -13,6 +13,7 @@ import { crewXp, levelOf, levels, missing, reqText } from '../shared/talents';
 import { fmtMoney, scoreHeist, STAKES } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { eveningLevel, EVENINGS, pickEvening } from '../shared/evenings';
+import { DEFAULT_WEATHER, levelWeather, torchAllowed } from '../shared/weather';
 import { DEFAULT_PAINT, ownedPaints, PAINTS_VAN, type PaintId } from '../shared/cosmetics';
 import { packFor, unpack, type GearId } from '../shared/gear';
 import type { Level } from '../shared/types';
@@ -62,8 +63,8 @@ function freshPlan(): PlanState {
 /** Catalogue des niveaux jouables : la campagne dans l'ordre, les plans de l'Atelier, puis le casse d'initiation. */
 export function catalog(): CatalogEntry[] {
   return [
-    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key], intro: PRESET_SPECS[key].intro })),
-    ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
+    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key], intro: PRESET_SPECS[key].intro, weather: PRESET_SPECS[key].weather })),
+    ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author, weather: p.level.weather })),
     { key: `preset:${TESTBED}`, name: PRESET_SPECS[TESTBED].name, note: 'Banc d’essai · toutes les mécaniques', feats: levelFeats(presetLevel(TESTBED)) },
     { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name, note: 'Hors campagne · tuto à 4' },
   ];
@@ -638,6 +639,8 @@ export class Room {
     const preset = this.levelKey.startsWith('preset:') ? this.levelKey.slice(7) : '';
     const evening = !this.tutorial && preset !== INITIATION ? pickEvening(this.settings.evening) : undefined;
     lv.level = eveningLevel(lv.level, Math.floor(Math.random() * 1e9), evening);
+    // Météo du plan (l'entraînement se joue de nuit) : de jour, la lampe torche n'a pas lieu d'être.
+    const weather = this.tutorial ? DEFAULT_WEATHER : levelWeather(lv.level);
     const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
@@ -671,9 +674,10 @@ export class Room {
       swap: this.tutorial ? !!TUTO_STAGES[this.tutoStage].swap : all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       board: !this.tutorial && this.settings.board === 1,
-      torch: !this.tutorial && this.settings.torch === 1,
+      torch: !this.tutorial && this.settings.torch === 1 && torchAllowed(weather),
       van: PAINTS_VAN[this.vanPaint].color,
       evening,
+      weather,
       // Soirée « Relève de la garde » : une fois, à un moment imprévu du casse.
       rushAt: evening === 'shift' ? Math.round(duration * (EVENINGS.shift.v.from + Math.random() * (EVENINGS.shift.v.to - EVENINGS.shift.v.from))) : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),

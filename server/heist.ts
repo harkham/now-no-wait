@@ -74,6 +74,7 @@ import { ALL_LAYERS, deviceLayer, empCharges, LAYER, POSTS, POST_INFO, POWER_COO
 import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistResult, HeistSnap, PlayerStats, S2C, SceneCall, Stroke } from '../shared/protocol';
 import { hasTalent, TALENTS, type Skill, type TalentId } from '../shared/talents';
 import { EVENINGS, type EveningId } from '../shared/evenings';
+import { DEFAULT_WEATHER, type WeatherId } from '../shared/weather';
 import { GEAR, type GearId } from '../shared/gear';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level, type LevelRules } from '../shared/types';
@@ -173,6 +174,8 @@ export interface HeistOpts {
   torch?: boolean;
   /** soirée de ce casse (shared/evenings.ts) */
   evening?: EveningId;
+  /** météo de ce casse (shared/weather.ts) ; absente : la nuit */
+  weather?: WeatherId;
   /** couleur du van de l'équipe */
   van?: string;
   /** soirée « Relève de la garde » : elle arrive à cet instant du casse (s) */
@@ -305,6 +308,7 @@ export class HeistInstance {
   private boardOn: boolean;
   private torch: boolean;
   private evening?: EveningId;
+  private weather: WeatherId;
   private van?: string;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
@@ -370,6 +374,7 @@ export class HeistInstance {
     this.boardOn = !!o.board;
     this.torch = !!o.torch;
     this.evening = o.evening;
+    this.weather = o.weather ?? DEFAULT_WEATHER;
     this.van = o.van;
     // Panne de courant : les caméras sont coupées le temps que le groupe électrogène démarre.
     if (o.evening === 'blackout') for (const c of this.world.cams) this.powers[c.o.id] = EVENINGS.blackout.v.time;
@@ -557,6 +562,7 @@ export class HeistInstance {
       board: this.boardOn ? this.board : undefined,
       torch: this.torch || undefined,
       evening: this.evening,
+      weather: this.weather !== DEFAULT_WEATHER ? this.weather : undefined,
       van: this.van,
     };
   }

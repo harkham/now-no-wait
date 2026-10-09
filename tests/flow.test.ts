@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { COUNT_COOLDOWN, COUNT_TIME, TILE } from '../shared/constants';
+import { levelWeather } from '../shared/weather';
+import { presetLevel } from '../shared/presets';
 import type { C2S, S2C } from '../shared/protocol';
 import { LAYER, RUNNER } from '../shared/roles';
 import { TALENT_XP } from '../shared/talents';
@@ -241,6 +243,8 @@ test('lampe torche : réglée par l’hôte au salon, annoncée dans la fiche du
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
   assert.equal(room.settings.torch, 1, 'activée par défaut');
+  // (un bâtiment de nuit : de jour, la lampe torche est sans objet)
+  a.send({ t: 'pick', key: 'preset:horlogerie' });
   a.send({ t: 'start' });
   assert.equal(a.ws.last('heist')?.info.torch, true);
   assert.equal(b.ws.last('heist')?.info.torch, true);
@@ -250,8 +254,29 @@ test('lampe torche : réglée par l’hôte au salon, annoncée dans la fiche du
   d.send({ t: 'settings', settings: { torch: 0 } });
   assert.equal(off.settings.torch, 1, 'seul l’hôte la règle');
   c.send({ t: 'settings', settings: { torch: 0 } });
+  c.send({ t: 'pick', key: 'preset:horlogerie' });
   c.send({ t: 'start' });
   assert.equal(c.ws.last('heist')?.info.torch, undefined);
+});
+
+test('météo : fixée par le plan ; de jour, pas de lampe torche même activée, et la météo annoncée dans la fiche du casse', () => {
+  assert.equal(levelWeather(presetLevel('boutique')), 'day', 'le premier bâtiment se cambriole de jour');
+  assert.equal(levelWeather(presetLevel('horlogerie')), 'night');
+  const room = new Room('WTHR');
+  const a = join(room, 'Alice');
+  join(room, 'Bob');
+  assert.equal(room.settings.torch, 1, 'la lampe torche reste réglée');
+  a.send({ t: 'start' });
+  const info = a.ws.last('heist')?.info;
+  assert.equal(info?.weather, 'day');
+  assert.equal(info?.torch, undefined, 'sans objet de jour');
+  const night = new Room('NGHT');
+  const c = join(night, 'Chloé');
+  join(night, 'Dan');
+  c.send({ t: 'pick', key: 'preset:horlogerie' });
+  c.send({ t: 'start' });
+  assert.equal(c.ws.last('heist')?.info.weather, undefined, 'la nuit ne s’annonce pas');
+  assert.equal(c.ws.last('heist')?.info.torch, true);
 });
 
 test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâtiment suivant', () => {

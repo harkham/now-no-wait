@@ -4,6 +4,7 @@ import { levelCost, levelIssues } from '../../shared/level';
 import { PRESETS } from '../../shared/presets';
 import type { HeistInfo } from '../../shared/protocol';
 import { fmtMoney } from '../../shared/scoring';
+import { levelWeather, WEATHER_IDS, WEATHERS } from '../../shared/weather';
 import type { LObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { Editor, KIND_LABEL, TOOLS, type ToolId } from '../game/editor';
@@ -335,6 +336,7 @@ export class DesignScreen implements Screen {
   private renderFloat() {
     clear(this.floatR);
     const ed = this.editor;
+    const weather = levelWeather(ed.level);
     this.floatR.append(
       h(
         'button',
@@ -354,7 +356,7 @@ export class DesignScreen implements Screen {
         'button',
         {
           class: 'btn small' + (ed.preview ? ' primary' : ''),
-          'data-tip': 'Aperçu de nuit, tel que les cambrioleurs le verront <kbd>Espace</kbd>',
+          'data-tip': 'Aperçu tel que les cambrioleurs le verront <kbd>Espace</kbd>',
           onclick: () => {
             ed.preview = !ed.preview;
             sound.click();
@@ -365,6 +367,20 @@ export class DesignScreen implements Screen {
         icon('moon'),
         'Aperçu',
       ),
+      // Météo du plan : de nuit ou en plein jour (de jour, la lampe torche est sans objet)
+      h(
+        'button',
+        {
+          class: 'btn small',
+          'data-tip': `Météo du bâtiment · ${WEATHERS[weather].desc} Clic : ${WEATHERS[WEATHER_IDS[(WEATHER_IDS.indexOf(weather) + 1) % WEATHER_IDS.length]].name.toLowerCase()}.`,
+          onclick: () => {
+            const next = WEATHER_IDS[(WEATHER_IDS.indexOf(weather) + 1) % WEATHER_IDS.length];
+            ed.send({ t: 'weather', weather: next }, [{ t: 'weather', weather }]);
+            sound.click();
+          },
+        },
+        `${WEATHERS[weather].icon} ${WEATHERS[weather].name}`,
+      ),
       h('button', { class: 'btn small icon', 'data-tip': 'Annuler <kbd>Ctrl</kbd>+<kbd>Z</kbd>', onclick: () => ed.undo() }, icon('undo')),
     );
   }
@@ -374,7 +390,7 @@ export class DesignScreen implements Screen {
     clear(this.hint);
     const k = (s: string) => h('kbd', null, s);
     if (ed.preview) {
-      this.hint.append(h('span', null, h('b', null, 'Aperçu de nuit'), ' — sans le brouillard'), h('span', null, k('Espace'), ' revenir au plan'));
+      this.hint.append(h('span', null, h('b', null, `Aperçu de ${WEATHERS[levelWeather(ed.level)].name.toLowerCase()}`), ' — sans le brouillard'), h('span', null, k('Espace'), ' revenir au plan'));
       return;
     }
     if (ed.routeEdit) {

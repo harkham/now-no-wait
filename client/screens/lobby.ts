@@ -7,6 +7,7 @@ import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { missing, reqText } from '../../shared/talents';
 import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
+import { DEFAULT_WEATHER, torchAllowed, WEATHERS } from '../../shared/weather';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
@@ -22,6 +23,11 @@ import { FEAT_BONUS, FEATS, type FeatId } from '../../shared/rules';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
+
+/** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
+function weatherChip(c: { weather?: keyof typeof WEATHERS }): string {
+  return c.weather && c.weather !== DEFAULT_WEATHER ? `${WEATHERS[c.weather].icon} ${WEATHERS[c.weather].name}` : '';
+}
 
 /** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
 function reqChips(req: Partial<Record<Post, number>> | undefined): string {
@@ -51,7 +57,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
+        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, [weatherChip(c), c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(
@@ -319,6 +325,8 @@ export class LobbyScreen implements Screen {
     );
     const cur = room.catalog.find((e) => e.key === room.levelKey);
     const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
+    // Météo du bâtiment choisi (fixée par son plan) : de jour, la lampe torche est sans objet.
+    const weather = room.catalog.find((c) => c.key === room.levelKey)?.weather ?? DEFAULT_WEATHER;
     const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
       h(
@@ -367,11 +375,13 @@ export class LobbyScreen implements Screen {
                 host ? set('evening') : null,
               ),
             ),
-        setting(
-          'Lampe torche',
-          s.torch ? 'À l’intérieur, on ne voit bien que devant soi' : 'À l’intérieur, on voit tout autour de soi',
-          seg(SETTING_CHOICES.torch.map((v) => ({ v, label: v ? 'Activée' : 'Désactivée' })), s.torch, host ? set('torch') : null),
-        ),
+        torchAllowed(weather)
+          ? setting(
+              'Lampe torche',
+              s.torch ? 'À l’intérieur, on ne voit bien que devant soi' : 'À l’intérieur, on voit tout autour de soi',
+              seg(SETTING_CHOICES.torch.map((v) => ({ v, label: v ? 'Activée' : 'Désactivée' })), s.torch, host ? set('torch') : null),
+            )
+          : setting('Lampe torche', `Sans objet : ce bâtiment se cambriole ${WEATHERS[weather].icon} de ${WEATHERS[weather].name.toLowerCase()}, on voit tout autour de soi`, h('b', null, '—')),
       ),
       h(
         'div',

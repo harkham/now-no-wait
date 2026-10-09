@@ -1,5 +1,7 @@
 // Types du format de niveau (plan d'un bâtiment).
 
+import type { WeatherId } from './weather';
+
 export type Ch = -1 | 0 | 1 | 2;
 
 interface Base {
@@ -95,6 +97,8 @@ export interface Level {
   theme?: string;
   /** règles avancées de ce bâtiment (shared/rules.ts) ; absent : les règles de toujours */
   rules?: LevelRules;
+  /** météo du casse (shared/weather.ts) ; absente : la nuit */
+  weather?: WeatherId;
 }
 
 /** Règles avancées d'un bâtiment (voir shared/rules.ts). */

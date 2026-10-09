@@ -1,5 +1,6 @@
 // Opérations d'édition collaboratives. Le serveur applique les opérations (validation incluse)
 // et diffuse des « patchs » que les clients appliquent tels quels.
+import { isWeather, levelWeather, type WeatherId } from './weather';
 import { BX0, BX1, BY0, BY1, COSTS, TILE } from './constants';
 import {
   cloneLevel,
@@ -30,7 +31,8 @@ export type EditOp =
   | { t: 'route'; id: string; route: [number, number][] }
   | { t: 'remove'; id: string }
   | { t: 'erase'; cells: [number, number][] }
-  | { t: 'load'; level: Level };
+  | { t: 'load'; level: Level }
+  | { t: 'weather'; weather: WeatherId };
 
 export interface Patch {
   tiles?: [number, number, number][];
@@ -39,6 +41,8 @@ export interface Patch {
   del?: string[];
   nextId?: number;
   full?: Level;
+  /** météo du plan (shared/weather.ts) */
+  weather?: WeatherId;
 }
 
 export interface EditResult {
@@ -149,8 +153,10 @@ export function applyPatch(level: Level, p: Patch): void {
     level.paint = c.paint;
     level.objects = c.objects;
     level.nextId = c.nextId;
+    level.weather = c.weather;
     return;
   }
+  if (p.weather) level.weather = p.weather;
   if (p.tiles) for (const [x, y, t] of p.tiles) level.tiles[idx(x, y)] = t;
   if (p.paint) for (const [x, y, v] of p.paint) level.paint[idx(x, y)] = v;
   if (p.del) {
@@ -221,7 +227,14 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       level.paint = c.paint;
       level.objects = c.objects;
       level.nextId = c.nextId;
+      level.weather = c.weather;
       return { patch: { full: cloneLevel(c) } };
+    }
+    case 'weather': {
+      if (!isWeather(op.weather)) return { patch: null, error: 'Météo inconnue' };
+      if (levelWeather(level) === op.weather) return { patch: null };
+      level.weather = op.weather;
+      return { patch: { weather: op.weather } };
     }
   }
   return { patch: null };

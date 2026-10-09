@@ -38,6 +38,7 @@ import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
 import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
+import { DEFAULT_WEATHER, WEATHER_IDS, WEATHERS } from './weather';
 import {
   ALERT_CALL,
   ALERT_CAUSES,
@@ -196,7 +197,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           'La caméra **vous suit de près** : vous ne voyez plus tout le plan, seulement les alentours. Le plan d’ensemble, c’est l’affaire du van.',
           'Les coéquipiers et les signaux qui sortent du cadre sont indiqués par une **flèche au bord de l’écran**. Les tracés du tableau apparaissent au sol, à la craie.',
-          `Avec la **lampe torche** (réglage du salon), vous ne voyez bien que **devant vous**, plus ${fr(TORCH_NEAR)} cases tout autour. Les gardes dans votre dos, c’est l’équipe qui vous les annonce.`,
+          `Avec la **lampe torche** (réglage du salon, de nuit seulement), vous ne voyez bien que **devant vous**, plus ${fr(TORCH_NEAR)} cases tout autour. Les gardes dans votre dos, c’est l’équipe qui vous les annonce.`,
           'Branché à la console, le 📡 Hacker retrouve la vue d’ensemble : il regarde les écrans.',
         ],
       },
@@ -364,7 +365,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         wiki: true,
         items: [
           'Pas de chrono, et la police ne vient pas : prenez votre temps.',
-          'Pas de lampe torche : on voit tout autour de soi.',
+          'Toujours de nuit, sans lampe torche : on voit tout autour de soi.',
           'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
           'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
           'Un corps découvert ne fait pas rater : l’alarme sonne, et le corps retourne là où le garde est tombé.',
@@ -397,7 +398,8 @@ export const WIKI_CARDS: TutoCard[] = [
         items: CAMPAIGN.map((k, i) => {
           const spec = PRESET_SPECS[k];
           const req = reqText(k);
-          return `${i + 1}. **${spec.name}**${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
+          const wt = spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : '';
+          return `${i + 1}. **${spec.name}**${wt}${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
         }),
       },
       {
@@ -503,6 +505,24 @@ export const WIKI_CARDS: TutoCard[] = [
         title: '⚠ Attention',
         risk: true,
         items: ['L’entraînement et le Casse d’initiation se jouent toujours en soirée normale.'],
+      },
+    ],
+  },
+  {
+    title: 'La météo',
+    body: [
+      'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et sous le chrono quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan.',
+      'Dans la campagne, les quatre premiers bâtiments se cambriolent en plein jour ; l’Horlogerie Kessler est le premier casse de nuit, à la lampe torche.',
+    ],
+    sections: [
+      {
+        title: 'Les météos',
+        items: WEATHER_IDS.map((id) => `${WEATHERS[id].icon} **${WEATHERS[id].name}** : ${WEATHERS[id].desc}`),
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: ['De jour, le réglage « Lampe torche » du salon est sans objet : chacun voit tout autour de soi dans le bâtiment. Les gardes, les caméras et les lasers, eux, ne changent pas.', 'L’entraînement et le Casse d’initiation se jouent de nuit.'],
       },
     ],
   },

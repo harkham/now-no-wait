@@ -210,6 +210,8 @@ export class Scene {
     public stage: Stage,
     public level: Level,
     public vanColor: string,
+    /** en plein jour (météo) : rue et quartier éclairés, enseigne et lampadaires éteints */
+    public day = false,
   ) {
     this.world = new World(level);
     this.doorK = this.world.doors.map(() => 0);
@@ -226,16 +228,16 @@ export class Scene {
     const s = this.res || this.stage.texScale;
     // L'extérieur (toit, quartier) ne se voit que de loin : il garde la résolution de la vue d'ensemble.
     const se = Math.min(s, 96);
-    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0);
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0, this.day);
     this.fog = renderFog(this.level, s, this.stage.dpr);
     if (se !== this.extScale) {
       this.extScale = se;
       const ext = renderExterior(this.level, se);
       this.roof = ext.roof;
       this.entrance = ext.entrance;
-      this.city = renderCity(this.level, se);
+      this.city = renderCity(this.level, se, this.day);
     }
-    this.streetDim = renderStreetDim(this.level, this.litStatic, se);
+    this.streetDim = renderStreetDim(this.level, this.litStatic, se, this.day);
     this.roofCv = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.lit = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
     this.mask = makeCanvas(this.stage.canvas.width / 2, this.stage.canvas.height / 2);
@@ -453,7 +455,7 @@ export class Scene {
     stage.ox += shx;
     stage.oy += shy;
 
-    stage.clear('#04070d');
+    stage.clear(this.day ? '#141c28' : '#04070d');
     const polys = st.fullVision ? [] : st.viewers.map((v, i) => this.viewerPoly(i, v.x, v.y));
 
     // 0. Le quartier autour du plan (pas sur l'écran du scanner), et une voiture qui passe de temps en temps
@@ -574,7 +576,7 @@ export class Scene {
     if (this.roofK > 0) {
       this.drawRoof(ctx);
       stage.world(ctx);
-      if (!st.tactical) drawEntranceLive(ctx, this.entrance, st.now / 1000, Math.min(1, this.roofK * 1.6), stage.scale * stage.dpr);
+      if (!st.tactical) drawEntranceLive(ctx, this.entrance, st.now / 1000, Math.min(1, this.roofK * 1.6), stage.scale * stage.dpr, this.day);
     }
 
     // 3 bis. Écran du van : scanner et dispositifs sur tout le plan
@@ -587,6 +589,13 @@ export class Scene {
 
     // 5. Post-traitement (écran) ; la pluie, vue de dehors
     stage.screen(ctx);
+    // Plein jour : la lumière du ciel éclaircit tout ce qui est à l'écran (pas l'écran du scanner).
+    if (this.day && !st.tactical) {
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = 'rgba(150, 168, 190, 0.3)';
+      ctx.fillRect(0, 0, stage.w, stage.h);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (st.rain && this.roofK > 0 && !st.tactical) this.drawRain(ctx, st);
     if (st.postFx !== false) this.post(ctx, st);
     stage.ox -= shx;

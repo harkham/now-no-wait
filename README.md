@@ -8,7 +8,8 @@ Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui,
 - **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
-- Dans le bâtiment, la caméra suit de près (lampe torche en option) : le plan d'ensemble, c'est l'affaire du van
+- Dans le bâtiment, la caméra suit de près (lampe torche en option, la nuit) : le plan d'ensemble, c'est l'affaire du van
+- Chaque bâtiment a sa météo : casse de nuit ou en plein jour (réglée dans l'Atelier pour vos propres plans)
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
 
@@ -67,7 +68,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau, la lampe torche (dans le bâtiment, on ne voit bien que devant soi) et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier), la durée du casse, la difficulté (Normal ou Expert), le tableau, la lampe torche (dans le bâtiment, on ne voit bien que devant soi ; sans objet dans un bâtiment qui se cambriole de jour) et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur), un pointage manqué ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
 3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
@@ -117,7 +118,7 @@ La campagne compte 13 bâtiments, de la Boutique Souvenirs à la Forteresse Helv
 4. **Bijouterie Lumière** : le terminal ▲ (le Hacker ouvre la grille 12 s) et le levier ●, qui coupe le laser de l'atelier… et allume sa caméra.
 5. **Horlogerie Kessler** : les badges. Deux portes à badge ferment le coffre : le badge rouge est sur un bureau sous une caméra, le vert dans la poche du chef d'atelier.
 
-Dans ces bâtiments, une **consigne** s'affiche selon la pièce où se trouve le Coureur et selon son poste ; au salon, la liste des bâtiments dit ce que chacun apprend. Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
+Les quatre premiers se cambriolent en plein jour (on voit tout autour de soi) ; l'Horlogerie est le premier casse de nuit, à la lampe torche. Dans ces bâtiments, une **consigne** s'affiche selon la pièce où se trouve le Coureur et selon son poste ; au salon, la liste des bâtiments dit ce que chacun apprend. Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
 Toutes les dégaines sont disponibles dès le départ.
 
@@ -138,7 +139,7 @@ La progression est enregistrée sur le serveur dans `data/progress.json`, sans c
 
 ### L'Atelier
 
-Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono, en solo. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
+Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono, en solo. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. Le bouton « Météo » choisit si le bâtiment se cambriole de nuit ou en plein jour. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
 
 Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la variable d'environnement `CT_DATA`). Sur un hébergeur sans disque persistant, ils disparaissent au redémarrage.
 
@@ -225,6 +226,7 @@ shared/     règles communes au client et au serveur
   gear.ts        registre du matériel du marché noir
   cosmetics.ts   registre des peintures du van
   evenings.ts    registre des soirées
+  weather.ts     registre des météos (nuit, jour)
   rules.ts       règles avancées d'un bâtiment (rôles de gardes, binômes, alerte, coffre, défis)
 server/     Node + ws : salles, phases, arbitrage des casses
 client/     TypeScript + Canvas 2D, sans framework

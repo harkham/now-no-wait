@@ -30,7 +30,7 @@ function glassHoriz(l: Level, x: number, y: number) {
   return lr || !ud;
 }
 
-function drawOutside(ctx: Ctx, level: Level, u: number) {
+function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
   // Asphalte
   ctx.fillStyle = C.asphalt;
   ctx.fillRect(0, 0, GRID_W, GRID_H);
@@ -124,11 +124,14 @@ function drawOutside(ctx: Ctx, level: Level, u: number) {
     [(BX0 + BX1) / 2, BY0 - 0.6],
   ];
   for (const [lx, ly] of lamps) {
-    const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 2.4);
-    g.addColorStop(0, 'rgba(255, 196, 110, 0.32)');
-    g.addColorStop(1, 'rgba(255, 196, 110, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(lx - 2.4, ly - 2.4, 4.8, 4.8);
+    // (de jour, les lampadaires sont éteints : pas de halo)
+    if (!day) {
+      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 2.4);
+      g.addColorStop(0, 'rgba(255, 196, 110, 0.32)');
+      g.addColorStop(1, 'rgba(255, 196, 110, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(lx - 2.4, ly - 2.4, 4.8, 4.8);
+    }
     // Mât sur le trottoir, crosse tendue vers la chaussée
     const [hx, hy] = [lx < BX0 ? -0.35 : lx > BX1 ? 0.35 : 0, ly < BY0 ? -0.35 : ly > BY1 ? 0.35 : 0];
     ctx.strokeStyle = '#2a2d34';
@@ -140,9 +143,9 @@ function drawOutside(ctx: Ctx, level: Level, u: number) {
     ctx.fillStyle = '#1a1c21';
     circle(ctx, lx, ly, 0.11);
     ctx.fill();
-    ctx.fillStyle = '#ffe2b0';
+    ctx.fillStyle = day ? '#8a8f99' : '#ffe2b0';
     ctx.shadowColor = '#ffc46e';
-    ctx.shadowBlur = 0.25 * u;
+    ctx.shadowBlur = day ? 0 : 0.25 * u;
     circle(ctx, lx + hx, ly + hy, 0.07);
     ctx.fill();
     ctx.shadowBlur = 0;
@@ -151,11 +154,11 @@ function drawOutside(ctx: Ctx, level: Level, u: number) {
 }
 
 /** Scène éclairée statique : sols, murs ombrés, vitres, décor, rue et van. */
-export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true): HTMLCanvasElement {
+export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true, day = false): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
-  drawOutside(ctx, level, s);
+  drawOutside(ctx, level, s, day);
   // Sols
   for (let y = BY0; y <= BY1; y++)
     for (let x = BX0; x <= BX1; x++) {

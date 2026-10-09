@@ -1,6 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
 import type { EveningId } from './evenings';
+import type { WeatherId } from './weather';
 import type { GearId } from './gear';
 import type { AlertCause, AlertLevel, FeatId, VaultWay } from './rules';
 import type { EditOp, Patch } from './edit';
@@ -76,6 +77,8 @@ export interface CatalogEntry {
   note?: string;
   /** défis du bâtiment (shared/rules.ts) */
   feats?: FeatId[];
+  /** météo du bâtiment (shared/weather.ts) ; absente : la nuit */
+  weather?: WeatherId;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
   /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
@@ -154,8 +157,10 @@ export interface HeistInfo {
   expert?: boolean;
   /** tableau : tracés sur le plan, pour toute l'équipe (absent : pas de tableau dans cette partie) */
   board?: Stroke[];
-  /** lampe torche : à l'intérieur, chacun ne voit bien que devant lui */
+  /** lampe torche : à l'intérieur, chacun ne voit bien que devant lui (de nuit seulement) */
   torch?: boolean;
+  /** météo du casse, fixée par le plan (shared/weather.ts) ; absente : la nuit */
+  weather?: WeatherId;
   /** soirée de ce casse (pluie, panne de courant, garde zélé) */
   evening?: EveningId;
   /** couleur du van de l'équipe */

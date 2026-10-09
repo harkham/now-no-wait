@@ -1,4 +1,5 @@
 // Éditeur de plan collaboratif : outils, traits, poses, déplacements, rondes, annulation, rendu du plan.
+import { levelWeather } from '../../shared/weather';
 import { CAMERA_RANGE, COSTS, GRID_H, GRID_W, GUARD_RANGE, PLAYER_COLORS, TILE } from '../../shared/constants';
 import { cellAccepts, MANDATORY, type EditOp, type Patch } from '../../shared/edit';
 import { visibilityPolygon } from '../../shared/geometry';
@@ -823,9 +824,9 @@ export class Editor {
   }
 
   private renderPreview(t: number, dt: number) {
-    const key = `${this.levelKey}|${this.stage.texScale}`;
+    const key = `${this.levelKey}|${this.stage.texScale}|${levelWeather(this.level)}`;
     if (!this.scene || key !== this.sceneKey) {
-      this.scene = new Scene(this.stage, this.level, VAN_COLOR);
+      this.scene = new Scene(this.stage, this.level, VAN_COLOR, levelWeather(this.level) === 'day');
       this.sceneKey = key;
     }
     const w = this.scene.world;

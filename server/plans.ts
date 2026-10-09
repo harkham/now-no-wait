@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GRID_H, GRID_W } from '../shared/constants';
 import { cloneLevel, criticalIssue } from '../shared/level';
+import { isWeather } from '../shared/weather';
 import type { Level } from '../shared/types';
 
 export interface SavedPlan {
@@ -23,7 +24,7 @@ function file(): string {
 
 function isLevel(l: unknown): l is Level {
   const v = l as Level;
-  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number';
+  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number' && (v.weather === undefined || isWeather(v.weather));
 }
 
 let cache: SavedPlan[] | null = null;

@@ -9,6 +9,7 @@ import { patrolPose } from '../shared/patrol';
 import { PRESET_SPECS, presetLevel } from '../shared/presets';
 import { scoreHeist } from '../shared/scoring';
 import { emptyDyn } from '../shared/types';
+import { levelWeather } from '../shared/weather';
 import { World } from '../shared/world';
 
 test('niveau de base valide', () => {
@@ -69,6 +70,25 @@ test('édition : budget et pose', () => {
   assert.ok(r3.error);
   const r4 = applyEdit(l, { t: 'place', kind: 'lever', x: BX0, y: BY0 + 6 }, 100);
   assert.ok(r4.patch, 'levier sur le mur d’enceinte');
+});
+
+test('édition : la météo du plan, annulable et transmise par le patch', () => {
+  const l = createBaseLevel();
+  assert.equal(levelWeather(l), 'night');
+  const copy = cloneLevel(l);
+  const r = applyEdit(l, { t: 'weather', weather: 'day' }, 100);
+  assert.equal(r.patch?.weather, 'day');
+  assert.equal(l.weather, 'day');
+  applyPatch(copy, r.patch!);
+  assert.equal(copy.weather, 'day');
+  assert.equal(applyEdit(l, { t: 'weather', weather: 'day' }, 100).patch, null, 'déjà de jour : rien à faire');
+  assert.ok(applyEdit(l, { t: 'weather', weather: 'fog' as never }, 100).error, 'météo inconnue refusée');
+  assert.equal(applyEdit(l, { t: 'weather', weather: 'night' }, 100).patch?.weather, 'night');
+  // Chargement d'un plan : sa météo vient avec
+  const day = presetLevel('boutique');
+  const full = applyEdit(l, { t: 'load', level: day }, 100).patch!;
+  applyPatch(copy, full);
+  assert.equal(copy.weather, 'day');
 });
 
 test('visibilité et ligne de vue', () => {
