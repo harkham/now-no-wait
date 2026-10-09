@@ -232,7 +232,23 @@ class Sound {
         return { f, g };
       };
       const street = loop('lowpass', 260);
-      const rain = loop('highpass', 3200);
+      // Pluie : un souffle doux (passe-bande grave), pas un sifflement ; une houle lente pour qu'il vive
+      const rain = loop('lowpass', 1800);
+      const rainHp = c.createBiquadFilter();
+      rainHp.type = 'highpass';
+      rainHp.frequency.value = 350;
+      rain.f.disconnect();
+      rain.f.connect(rainHp);
+      const swell = c.createGain();
+      rainHp.connect(swell);
+      swell.connect(rain.g);
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.09;
+      const depth = c.createGain();
+      depth.gain.value = 0.3;
+      lfo.connect(depth);
+      depth.connect(swell.gain);
+      lfo.start();
       // Néons : 100 Hz et son harmonique, à peine audibles
       const hum = c.createGain();
       hum.gain.value = 0;
@@ -279,8 +295,8 @@ class Sound {
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, now, 0.4);
     set(a.street.gain, where === null ? 0 : out ? (o.day ? 0.06 : 0.05) : 0.018);
     set(a.streetLp.frequency, out ? (o.day ? 900 : 420) : 180);
-    set(a.rain.gain, where === null || !o.rain ? 0 : out ? 0.045 : 0.012);
-    set(a.rainLp.frequency, out ? 3200 : 900);
+    set(a.rain.gain, where === null || !o.rain ? 0 : out ? 0.022 : 0.007);
+    set(a.rainLp.frequency, out ? 1800 : 600);
     set(a.hum.gain, where === 'inside' && !o.dark ? 0.0035 : where === 'van' ? 0.002 : 0);
   }
 
