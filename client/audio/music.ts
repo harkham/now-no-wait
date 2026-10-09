@@ -1,6 +1,9 @@
 // Musique procédurale « jazz de cambriole » (Web Audio) : instruments synthétisés,
 // thèmes écrits, accompagnement généré (walking bass, comping, batterie) et réverb.
 // Aucun fichier audio : tout est calculé à la volée.
+// Pour ne pas tourner en boucle comme une musique d'ascenseur, chaque morceau a une forme : d'un tour (`pass`) à
+// l'autre, l'arrangement change (section rythmique seule, thème, solo, fin de nuit), le thème ne revient qu'un tour
+// sur trois ou quatre, et l'accompagnement laisse des silences (comping clairsemé, phrases espacées).
 
 export type Track = 'lobby' | 'design' | 'heist' | 'results';
 
@@ -84,15 +87,19 @@ const pcs = (c: Chord, set: number[]) => set.map((i) => (c.r + i) % 12);
 /** Note de classe pc la plus proche de ref. */
 const near = (pc: number, ref: number) => ref + ((((pc - ref) % 12) + 18) % 12) - 6;
 
-/** Voicing du piano, placé au plus près du précédent (conduite des voix). */
+/**
+ * Voicing du piano, placé au plus près du précédent (conduite des voix), dans la plage [lo, hi] ; si aucune octave n'y
+ * tient (plage étroite), la plus proche de la plage, jamais un accord vide.
+ */
 function voicing(c: Chord, prev: number[] | null, lo = 50, hi = 76): number[] {
-  const target = prev ? prev.reduce((a, b) => a + b, 0) / prev.length : 62;
+  const target = prev ? prev.reduce((a, b) => a + b, 0) / prev.length : (lo + hi) / 2;
   let best: number[] = [];
   let bestD = Infinity;
   for (let base = 24 + c.r; base < 84; base += 12) {
     const v = c.q.v.map((i) => base + i);
-    if (v[0] < lo || v[v.length - 1] > hi) continue;
-    const d = Math.abs(v.reduce((a, b) => a + b, 0) / v.length - target);
+    // Hors plage : pénalisé du dépassement, pour n'être retenu qu'à défaut.
+    const over = Math.max(0, lo - v[0]) + Math.max(0, v[v.length - 1] - hi);
+    const d = Math.abs(v.reduce((a, b) => a + b, 0) / v.length - target) + over * 100;
     if (d < bestD) {
       bestD = d;
       best = v;
@@ -185,13 +192,14 @@ const COMP4 = [
 ];
 const COMP2 = [[[0, 1.4]], [[0.5, 1.2]], [[0, 0.5], [1.5, 0.45]], [[1, 0.9]]];
 
-/** Comping (accompagnement du piano) avec des rythmes variés et une conduite des voix. */
-function comp(spans: Span[], r: Rnd, i: Inst, v: number, l = 0, lo = 50, hi = 76): Ev[] {
+/** Comping (accompagnement du piano) avec des rythmes variés et une conduite des voix ; `p` : part des accords joués (le reste : silence). */
+function comp(spans: Span[], r: Rnd, i: Inst, v: number, l = 0, lo = 50, hi = 76, p = 1): Ev[] {
   const out: Ev[] = [];
   let prev: number[] | null = null;
   for (const s of spans) {
     const vc = voicing(s.c, prev, lo, hi);
     prev = vc;
+    if (r() > p) continue;
     for (const [t, d] of pick(r, s.d === 4 ? COMP4 : COMP2)) out.push(ev(s.t + t, i, vc, d, v * (0.85 + 0.25 * r()), l));
   }
   return out;
@@ -207,8 +215,8 @@ function stepTo(n: number, pool: number[], dir: number, step: number): number {
   return m;
 }
 
-/** Improvisation : phrases de 2 à 5 temps, notes de l'accord sur les temps, gamme ailleurs. */
-function improv(spans: Span[], r: Rnd, i: Inst, lo: number, hi: number, dens: number, v: number, l = 0): Ev[] {
+/** Improvisation : phrases de 2 à 5 temps, notes de l'accord sur les temps, gamme ailleurs ; `gap` : espace entre les phrases (1 : serré, 3 : aéré). */
+function improv(spans: Span[], r: Rnd, i: Inst, lo: number, hi: number, dens: number, v: number, l = 0, gap = 1): Ev[] {
   const out: Ev[] = [];
   const last = spans[spans.length - 1];
   const end = last.t + last.d;
@@ -232,7 +240,7 @@ function improv(spans: Span[], r: Rnd, i: Inst, lo: number, hi: number, dens: nu
       out.push(ev(t, i, [n], d, v * (t % 1 === 0 ? 1 : 0.84) * (0.88 + 0.24 * r()), l));
       t += d;
     }
-    t = Math.ceil((t + 0.5 + r() * 2) * 2) / 2;
+    t = Math.ceil((t + gap * (0.5 + r() * 2)) * 2) / 2;
   }
   return out;
 }
@@ -272,7 +280,8 @@ interface Song {
   build: (pass: number, r: Rnd) => Ev[];
 }
 
-// Salon : thème AABA en ré mineur, vibraphone au thème puis en solo un tour sur deux.
+// Salon : thème AABA en ré mineur. Forme en quatre tours : section rythmique aux balais, thème au vibraphone, solo,
+// fin de nuit (piano clairsemé). Le thème ne revient qu'un tour sur quatre.
 const LOBBY_A = 'Dm9 | Dm9 | Gm9 | C13 | Fmaj9 | Bbmaj7#11 | Em7b5 | A7b9';
 const LOBBY_A2 = 'Dm9 | Dm9 | Gm9 | C13 | Fmaj9 | Bbmaj7#11 | Em7b5 A7b9 | Dm9';
 const LOBBY_B = 'Bbmaj9 | Bbmaj9 | Am7 | D7b9 | Gm9 | C13 | Em7b5 | A7alt';
@@ -281,11 +290,14 @@ const LOBBY_MEL_A = `${LOBBY_MEL_A6} | G5:.5 F5:.5 E5:.5 D5:.5 Bb4:1 G4:1 | C#5:
 const LOBBY_MEL_A2 = `${LOBBY_MEL_A6} | Bb4:.5 D5:.5 G5:.5 F5:.5 E5:.5 C#5:.5 Bb4:.5 A4:.5 | D5:3 r:1`;
 const LOBBY_MEL_B = 'F5:2 D5:.5 F5:.5 A5:1 | G5:1 F5:.5 D5:.5 C5:2 | r:.5 E5:.5 G5:.5 C6:.5 B5:1 A5:1 | F#5:1 Eb5:.5 D5:.5 C5:1 A4:1 | Bb4:.5 D5:.5 F5:.5 A5:.5 Bb5:2 | A5:.5 G5:.5 E5:.5 C5:.5 Bb4:2 | r:1 G4:.5 Bb4:.5 D5:1 E5:1 | F5:1 E5:.5 C#5:.5 Bb4:1 A4:1';
 
-// Conception : ballade en fa, trompette bouchée au thème puis solo au vibraphone ou au piano.
+// Conception : ballade en fa. Forme en trois tours : nappes et balais seuls, thème à la trompette bouchée (puis
+// silence de la mélodie), solo clairsemé au vibraphone ou au piano.
 const DESIGN_PROG = 'Fmaj9 | Ebmaj9 | Dm9 | Dbmaj7#11 | Gm9 | C7b9 | Am7 D7b9 | Gm9 C13';
 const DESIGN_MEL = 'C5:.5 E5:.5 G5:2 A5:1 | G5:2 F5:1 D5:1 | F5:.5 E5:2.5 r:1 | r:.5 F4:.5 Ab4:.5 C5:.5 G5:2 | F5:1.5 D5:.5 Bb4:1 A4:1 | G4:.5 Bb4:.5 Db5:.5 E5:.5 G5:2 | G5:1 E5:1 F#5:1 Eb5:1 | D5:2 C5:1 r:1';
 
-// Casse : ostinato d'espion en ré mineur, ligne chromatique ré–do#–do–si au piano.
+// Casse : ostinato d'espion en ré mineur, ligne chromatique ré–do#–do–si au piano. Forme en trois tours : tension
+// nue (sans mélodie), thème à la trompette bouchée, réponse improvisée et espacée. La base reste clairsemée (charleston
+// à contretemps, deux accords par mesure au plus) : ce sont les couches de tension et de poursuite qui densifient.
 const HEIST_PROG = 'Dm | DmM7 | Dm7 | Dm6 | Bbmaj7 | Bbmaj7#11 | Em7b5 | A7b9';
 const HEIST_MEL = 'D5:1.5 F5:.5 E5:1 D5:.5 A4:.5 | C#5:3 r:1 | D5:1.5 F5:.5 G5:1 F5:.5 D5:.5 | B4:3 r:1 | D5:.5 F5:.5 A5:1.5 G5:.5 F5:1 | E5:2 D5:1 F5:1 | G5:1.5 F5:.5 E5:1 D5:1 | C#5:1 E5:.5 G5:.5 Bb5:1.5 A5:.5';
 
@@ -300,11 +312,22 @@ const SONGS: Record<Track, Song> = {
     bars: 32,
     build: (pass, r) => {
       const spans = [...prog(LOBBY_A, 0), ...prog(LOBBY_A2, 32), ...prog(LOBBY_B, 64), ...prog(LOBBY_A, 96)];
+      const sec = pass % 4; // 0 : section rythmique seule, 1 : thème, 2 : solo, 3 : fin de nuit
       const lead =
-        pass % 2 === 0
-          ? [...melody(LOBBY_MEL_A, 'vibes', 0, 0.8), ...melody(LOBBY_MEL_A2, 'vibes', 32, 0.8), ...melody(LOBBY_MEL_B, 'vibes', 64, 0.8), ...melody(LOBBY_MEL_A, 'vibes', 96, 0.8)]
-          : improv(spans, r, 'vibes', 62, 86, 0.6, 0.72);
-      return [...lead, ...walking(spans, r), ...comp(spans, r, 'rhodes', pass % 2 ? 0.6 : 0.5), ...swingDrums(32, r, { snare: pass % 2 ? 0.2 : 0.1 })];
+        sec === 1
+          ? [...melody(LOBBY_MEL_A, 'vibes', 0, 0.7), ...melody(LOBBY_MEL_A2, 'vibes', 32, 0.7), ...melody(LOBBY_MEL_B, 'vibes', 64, 0.7), ...melody(LOBBY_MEL_A, 'vibes', 96, 0.7)]
+          : sec === 2
+            ? improv(spans, r, pass % 8 === 2 ? 'vibes' : 'rhodes', 62, 84, 0.5, 0.6, 0, 2)
+            : sec === 3
+              ? improv(spans, r, 'vibes', 60, 80, 0.3, 0.45, 0, 3.5)
+              : [];
+      const brush = sec === 0 || sec === 3;
+      return [
+        ...lead,
+        ...walking(spans, r, brush ? 0.75 : 0.85),
+        ...comp(spans, r, 'rhodes', sec === 1 ? 0.5 : 0.4, 0, 50, 76, sec === 0 ? 0.55 : 0.75),
+        ...swingDrums(32, r, { brush, snare: sec === 2 ? 0.2 : 0.08, v: brush ? 0.85 : 1 }),
+      ];
     },
   },
   design: {
@@ -315,9 +338,10 @@ const SONGS: Record<Track, Song> = {
       const a = prog(DESIGN_PROG, 0);
       const b = prog(DESIGN_PROG, 32);
       const spans = [...a, ...b];
-      const solo = pass % 2 === 0 ? improv(b, r, 'vibes', 62, 84, 0.45, 0.6) : improv(b, r, 'rhodes', 60, 80, 0.4, 0.75);
-      const pads = spans.map((s) => ev(s.t, 'pad', voicing(s.c, null, 48, 70), s.d, 0.8));
-      return [...melody(DESIGN_MEL, 'horn', 0, 0.85), ...solo, ...twoFeel(spans, r), ...comp(spans, r, 'rhodes', 0.45), ...pads, ...swingDrums(16, r, { brush: true, snare: 0.1, v: 0.9 })];
+      const sec = pass % 3; // 0 : nappes seules, 1 : thème, 2 : solo
+      const lead = sec === 1 ? melody(DESIGN_MEL, 'horn', 0, 0.8) : sec === 2 ? improv(spans, r, pass % 6 === 2 ? 'vibes' : 'rhodes', 60, 82, 0.4, 0.55, 0, 2.5) : [];
+      const pads = spans.map((s) => ev(s.t, 'pad', voicing(s.c, null, 48, 70), s.d, 0.6));
+      return [...lead, ...twoFeel(spans, r), ...comp(spans, r, 'rhodes', 0.42, 0, 50, 76, sec === 0 ? 0.5 : 0.8), ...pads, ...swingDrums(16, r, { brush: true, snare: 0.08, v: 0.85 })];
     },
   },
   heist: {
@@ -330,32 +354,34 @@ const SONGS: Record<Track, Song> = {
       const b = prog(HEIST_PROG, 32);
       const spans = [...a, ...b];
       const out: Ev[] = [];
-      // Thème : entrée au deuxième demi-tour, puis thème + improvisation ou thème grave au vibraphone.
-      if (pass === 0) out.push(...melody(HEIST_MEL, 'horn', 32, 0.8));
-      else {
-        out.push(...melody(HEIST_MEL, 'horn', 0, 0.8));
-        out.push(...(pass % 2 ? improv(b, r, 'horn', 60, 81, 0.55, 0.72) : melody(HEIST_MEL, 'vibes', 32, 0.75, 0, -12)));
-      }
+      // Mélodie : rien au premier tour (la tension s'installe), le thème au deuxième, une réponse improvisée au troisième.
+      const sec = pass % 3;
+      if (sec === 1) out.push(...melody(HEIST_MEL, 'horn', 0, 0.75));
+      if (sec === 2) out.push(...improv(b, r, 'horn', 60, 81, 0.45, 0.62, 0, 2.5));
       let prev: number[] | null = null;
       spans.forEach((s, k) => {
         const t = s.t;
         const last = k % 8 === 7;
-        // Ostinato de basse (croches), montée chromatique vers le ré en fin de phrase.
+        // Ostinato de basse clairsemé (quatre notes par mesure), montée chromatique vers le ré en fin de phrase.
         const root = (s.c.r >= 7 ? 24 : 36) + s.c.r;
-        const [, third, fifth] = pcs(s.c, s.c.q.ct).map((pc) => near(pc, root + 5));
-        const pat = last ? [0, null, 0, 12, 0, 1, 2, 4] : [0, null, 0, 12, null, 0, third - root, fifth - root];
+        const [, , fifth] = pcs(s.c, s.c.q.ct).map((pc) => near(pc, root + 5));
+        const pat = last ? [0, null, 0, 12, 0, 1, 2, 4] : [0, null, null, 12, null, 0, null, fifth - root];
         pat.forEach((iv, e) => iv !== null && out.push(ev(t + e / 2, 'bass', [root + iv], 0.45, e % 2 ? 0.7 : 0.85)));
-        // Piano : accords syncopés, ligne chromatique intérieure.
+        // Piano : un accord sur le temps, parfois un second syncopé ; ligne chromatique intérieure.
         const vc = voicing(s.c, prev, 52, 74);
         prev = vc;
-        for (const [o, d, v] of [[0, 0.75, 0.6], [1.5, 0.4, 0.45], [2.5, 1.2, 0.55]]) out.push(ev(t + o, 'rhodes', vc, d, v));
-        // Batterie de base : charleston en croches, cross-stick sur 2 et 4.
-        for (let e = 0; e < 8; e++) out.push(ev(t + e / 2, 'hat', [], 0.1, e % 2 ? 0.55 : 0.35));
-        for (const o of [1, 3]) out.push(ev(t + o, 'rim', [], 0.1, 0.6));
-        out.push(ev(t, 'kick', [], 0.1, 0.45));
-        // Tension : cordes, grosse caisse régulière, double-croches feutrées.
+        out.push(ev(t, 'rhodes', vc, 0.75, 0.5));
+        if (r() < 0.45) out.push(ev(t + 2.5, 'rhodes', vc, 1.2, 0.42));
+        // Nappe sourde, pour que la base ne soit pas qu'une mécanique.
+        out.push(ev(t, 'pad', voicing(s.c, null, 44, 66), 4, 0.45));
+        // Batterie de base : charleston à contretemps, cross-stick sur le 4.
+        for (const e of [1, 3, 5, 7]) out.push(ev(t + e / 2, 'hat', [], 0.1, 0.3));
+        out.push(ev(t + 3, 'rim', [], 0.1, 0.55));
+        out.push(ev(t, 'kick', [], 0.1, 0.4));
+        // Tension : cordes, grosse caisse régulière, cross-stick sur le 2, double-croches feutrées.
         out.push(ev(t, 'pad', voicing(s.c, null, 48, 69), 4, 0.9, 1));
         for (const o of [1, 2, 3]) out.push(ev(t + o, 'kick', [], 0.1, 0.55, 1));
+        out.push(ev(t + 1, 'rim', [], 0.1, 0.55, 1));
         for (let e = 0; e < 16; e++) if (e % 4 !== 0) out.push(ev(t + e / 4, 'hat', [], 0.05, e % 2 ? 0.2 : 0.3, 1));
         // Poursuite : caisse claire sur 2 et 4, cuivres anticipés, basse doublée à l'octave.
         for (const o of [1, 3]) out.push(ev(t + o, 'snare', [], 0.1, 0.6, 2));
@@ -377,8 +403,9 @@ const SONGS: Record<Track, Song> = {
       const b = prog(RESULTS_PROG, 32);
       const spans = [...a, ...b];
       const out: Ev[] = [...walking(spans, r, 0.9), ...comp(spans, r, 'rhodes', 0.5), ...swingDrums(16, r, { snare: 0.3 })];
-      if (pass % 2 === 0) out.push(...melody(RESULTS_MEL, 'tpt', 0, 0.85), ...melody(RESULTS_MEL, 'tpt', 32, 0.9));
-      else out.push(...improv(spans, r, 'tpt', 62, 84, 0.65, 0.8));
+      // Thème une fois, puis la trompette improvise en laissant de l'air.
+      if (pass % 2 === 0) out.push(...melody(RESULTS_MEL, 'tpt', 0, 0.85), ...improv(b, r, 'tpt', 62, 84, 0.55, 0.7, 0, 2));
+      else out.push(...improv(spans, r, 'tpt', 62, 84, 0.6, 0.75, 0, 1.5));
       // Section de cuivres : poussées sur le « et » du 4 et réponses au thème.
       spans.forEach((s) => {
         const bar = Math.floor(s.t / 4);
@@ -396,12 +423,12 @@ const SONGS: Record<Track, Song> = {
 // pan : position stéréo, rev : départ réverb, g : niveau.
 const MIX: Record<Inst, { pan: number; rev: number; g: number }> = {
   bass: { pan: 0, rev: 0.06, g: 1 },
-  rhodes: { pan: -0.22, rev: 0.25, g: 0.85 },
-  vibes: { pan: 0.3, rev: 0.35, g: 1 },
-  horn: { pan: 0.12, rev: 0.32, g: 1 },
-  tpt: { pan: 0.12, rev: 0.28, g: 0.9 },
-  brass: { pan: -0.08, rev: 0.3, g: 0.8 },
-  pad: { pan: 0, rev: 0.45, g: 0.7 },
+  rhodes: { pan: -0.22, rev: 0.16, g: 0.85 },
+  vibes: { pan: 0.3, rev: 0.22, g: 0.95 },
+  horn: { pan: 0.12, rev: 0.22, g: 1 },
+  tpt: { pan: 0.12, rev: 0.2, g: 0.9 },
+  brass: { pan: -0.08, rev: 0.2, g: 0.8 },
+  pad: { pan: 0, rev: 0.3, g: 0.7 },
   ride: { pan: 0.35, rev: 0.15, g: 0.8 },
   hat: { pan: -0.3, rev: 0.08, g: 0.7 },
   chick: { pan: -0.3, rev: 0.08, g: 0.8 },
@@ -655,11 +682,12 @@ class Player {
           pg.gain.setTargetAtTime(0, t, tau);
           this.osc('sine', f * k, t, t + tau * 8).connect(pg).connect(g);
         }
+        // Trémolo du moteur discret et lent : à fond, il fait « hall d'hôtel ».
         const trem = c.createGain();
-        trem.gain.value = 0.78;
-        const lfo = this.osc('sine', 5.2, t, stop);
+        trem.gain.value = 0.88;
+        const lfo = this.osc('sine', 4.1, t, stop);
         const lg = c.createGain();
-        lg.gain.value = 0.22;
+        lg.gain.value = 0.12;
         lfo.connect(lg).connect(trem.gain);
         g.connect(trem).connect(out);
         break;

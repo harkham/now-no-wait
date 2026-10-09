@@ -25,7 +25,7 @@ class Sound {
   private mus!: GainNode;
   private noiseBuf!: AudioBuffer;
   sfxVol = loadNum('ct.sfx', 0.8);
-  musicVol = loadNum('ct.music', 0.45);
+  musicVol = loadNum('ct.music', 0.38);
   private band!: Music;
   private track: Track | null = null;
   private seqTimer = 0;
