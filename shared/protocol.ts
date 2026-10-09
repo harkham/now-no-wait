@@ -49,6 +49,8 @@ export interface PlayerInfo {
   post: Post;
   /** niveau de chaque poste (d'après son XP) */
   talents: Record<Post, number>;
+  /** gadget emporté au prochain casse (un talent `gadget` de son poste) ; absent : le plus haut débloqué */
+  gadget?: TalentId;
 }
 
 /** Plan en cours d'édition dans l'Atelier. */
@@ -117,6 +119,8 @@ export interface HeistPlayerInfo {
   post?: Post;
   /** niveau du joueur à son poste (talents actifs) */
   lvl?: number;
+  /** gadget emporté (un seul par casse, voir shared/talents.ts) */
+  gadget?: TalentId;
   /** matériel du marché noir qu'il emporte (un de chaque) */
   gear?: GearId[];
 }
@@ -194,7 +198,8 @@ export interface PSnap {
   rt: number;
   on: boolean;
   /** fin du Sprint et du Fantôme (0 : pas encore utilisé) */
-  sk: [number, number];
+  /** fin du Sprint, du Fantôme et du Passe-muraille (0 : pas encore utilisé) */
+  sk: [number, number, number];
   /** Leurre : crédibilité du déguisement (0 à 1), -1 sans déguisement */
   dg: number;
   /** console du local technique à laquelle le joueur est branché ('' sinon) */
@@ -285,6 +290,10 @@ export interface HeistSnap {
   dco?: { x: number; y: number; at: number }[];
   /** talents à usage unique déjà utilisés dans ce casse */
   once?: TalentId[];
+  /** trous percés et vitres découpées (gadgets) */
+  holes?: [number, number][];
+  /** Boîte de dérivation : circuit inversé jusqu'à cette heure */
+  jct?: [number, number];
   /** porte de service verrouillée */
   sealed?: boolean;
   /**
@@ -356,6 +365,12 @@ export type HeistEvent =
   | { k: 'blackout'; id: string; until: number }
   | { k: 'short'; id: string; ch: number; until: number }
   | { k: 'sleep'; id: string; guard: string; until: number }
+  /** gadgets : faux appel radio (le garde envoyé, ou aucun), prise pirate, boîte de dérivation, badge cloné, trou percé ou vitre découpée */
+  | { k: 'dispatch'; id: string; x: number; y: number; guard: string | null }
+  | { k: 'tap'; id: string; target: string }
+  | { k: 'junction'; id: string; ch: number; until: number }
+  | { k: 'clone'; id: string; door: string }
+  | { k: 'hole'; id: string; x: number; y: number; glass: boolean; guards: string[] }
   /** matériel du marché noir : utilisé (là où est le joueur), le leurre qui sonne, l'effet du départ */
   | { k: 'gear'; id: string; g: GearId; x: number; y: number }
   | { k: 'decoy'; id: string; x: number; y: number; guards: string[] }
@@ -494,6 +509,12 @@ export type C2S =
   /** talents à usage unique, depuis le van : court-circuit (un dispositif et tout son circuit), somnifère (un garde) */
   | { t: 'short'; target: string }
   | { t: 'sleep'; target: string }
+  /** gadgets du van et de la console ; au salon, le gadget emporté (null : le plus haut débloqué) */
+  | { t: 'dispatch'; x: number; y: number }
+  | { t: 'tap'; target: string }
+  | { t: 'junction'; target: string }
+  | { t: 'clone'; target: string }
+  | { t: 'gadget'; id: TalentId | null }
   /** matériel du marché noir à déclencher (fumigène, leurre sonore) */
   | { t: 'gear'; id: GearId }
   | { t: 'act'; target: string | null }

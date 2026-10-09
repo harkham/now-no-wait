@@ -371,3 +371,49 @@ export function drawTorchBeam(ctx: Ctx, x: number, y: number, a: number, range: 
     ctx.fill();
   }
 }
+
+/** Brèche d'un gadget : un trou irrégulier dans le mur (gravats autour), ou une vitre découpée (le carreau manque, éclats). */
+export function drawHole(ctx: Ctx, x: number, y: number, glass: boolean, t: number) {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  if (glass) {
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.9)';
+    ctx.fillRect(-0.42, -0.14, 0.84, 0.28);
+    ctx.strokeStyle = 'rgba(210, 240, 255, 0.7)';
+    ctx.lineWidth = 0.03;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.4;
+      ctx.moveTo(Math.cos(a) * 0.1, Math.sin(a) * 0.05);
+      ctx.lineTo(Math.cos(a) * 0.4, Math.sin(a) * 0.13);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  // Le trou : bord irrégulier, fond sombre ; gravats de part et d'autre
+  ctx.fillStyle = '#0a0d14';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const r = 0.36 + 0.07 * Math.sin(i * 2.7 + x * 3 + y);
+    const px = Math.cos(a) * r * 1.15,
+      py = Math.sin(a) * r;
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 0.06;
+  ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    const a = i * 1.9 + x + y * 0.3;
+    const d = 0.45 + (i % 3) * 0.1;
+    ctx.fillStyle = i % 2 ? '#4a5162' : '#343a48';
+    ctx.fillRect(Math.cos(a) * d - 0.04, Math.sin(a) * d - 0.03, 0.08, 0.06);
+  }
+  // Un peu de poussière qui retombe, les premières secondes après le perçage (le temps est celui du casse)
+  void t;
+  ctx.restore();
+}

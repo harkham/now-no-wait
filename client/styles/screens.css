@@ -594,6 +594,67 @@
   gap: 8px;
 }
 
+/* Gadget emporté : un seul par casse, parmi ceux du poste */
+.gadget-pick {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 204, 77, 0.3);
+  border-radius: 12px;
+  background: rgba(255, 204, 77, 0.05);
+}
+
+.gadget-pick .gp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  margin-bottom: 8px;
+}
+
+.gadget-pick .gp-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gp-tile {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gp-tile.on {
+  border-color: var(--gold);
+  color: #fff;
+  background: rgba(255, 204, 77, 0.14);
+}
+
+.gp-tile.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gp-tile .gp-lvl {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  opacity: 0.8;
+}
+
+.gadget-pick .gp-note {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
 .post-tile {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,6 @@
 // Vue de casse : simulation locale du joueur, détection, interactions, interpolation des coéquipiers,
 // HUD et rendu. Sert au vrai casse, aux tests de plan et au mode spectateur.
+import { DIRS4, idx, isInterior } from '../../shared/level';
 import { moveCircle } from '../../shared/collision';
 import {
   BARATIN_COST,
@@ -33,6 +34,7 @@ import {
   NEUTRALIZE_TIME,
   PLAYER_R,
   PLAYER_SPEED,
+  TILE,
   RESTRICTED_RANGE,
   SCORE,
   SPEED_WITH_BODY,
@@ -73,7 +75,7 @@ import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PingKind, P
 import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
-import { crewHas, hasTalent, TALENTS, type Skill, type TalentId } from '../../shared/talents';
+import { hasTalent, SKILLS, TALENTS, type Skill, type TalentId } from '../../shared/talents';
 import { EVENINGS } from '../../shared/evenings';
 import { WEATHERS } from '../../shared/weather';
 import { GEAR, type GearId } from '../../shared/gear';
@@ -334,14 +336,19 @@ export class HeistView {
       canvasBox.addEventListener('pointermove', (e) => {
         if (!this.plugged) return (this.powerTarget = null);
         const w = this.stage.toWorld(e.clientX, e.clientY);
-        this.powerTarget = this.findPowerTarget(w.x, w.y, 'camera') ?? (this.talent('remote') ? this.findPowerTarget(w.x, w.y, 'terminal') : null);
+        this.powerTarget = this.findPowerTarget(w.x, w.y, 'camera') ?? (this.cloneReady() ? this.findPowerTarget(w.x, w.y, 'lockdoor') : null);
       });
       canvasBox.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         const w = this.stage.toWorld(e.clientX, e.clientY);
         if (this.plugged) {
-          const tg = this.findPowerTarget(w.x, w.y, 'camera') ?? (this.talent('remote') ? this.findPowerTarget(w.x, w.y, 'terminal') : null);
+          const tg = this.findPowerTarget(w.x, w.y, 'camera') ?? (this.cloneReady() ? this.findPowerTarget(w.x, w.y, 'lockdoor') : null);
           if (tg) {
+            // Badge cloné : une porte à badge, depuis la console, sans recharge.
+            if (this.world.lockdoors.some((d) => d.id === tg.id)) {
+              net.send({ t: 'clone', target: tg.id });
+              return;
+            }
             if (!this.powerReady) {
               toast('Console en recharge', 'warn');
               sound.error();
@@ -366,6 +373,13 @@ export class HeistView {
       canvasBox.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         const w = this.stage.toWorld(e.clientX, e.clientY);
+        // Faux appel radio : le point cliqué, où qu'il soit.
+        if (this.armed === 'dispatch') {
+          net.send({ t: 'dispatch', x: w.x, y: w.y });
+          this.armed = null;
+          this.updateAbilities();
+          return;
+        }
         const tg = this.findPowerTarget(w.x, w.y, this.armed ?? undefined);
         if (!tg) {
           // Pouvoir armé : un clic à côté l'annule (pas de signal).
@@ -374,7 +388,7 @@ export class HeistView {
           return;
         }
         // Talents à usage unique : pas de recharge.
-        if (this.armed === 'sleep' || this.armed === 'short') net.send({ t: this.armed, target: tg.id });
+        if (this.armed === 'sleep' || this.armed === 'short' || this.armed === 'tap' || this.armed === 'junction') net.send({ t: this.armed, target: tg.id });
         else if (!this.powerReady) {
           toast('Pouvoir en recharge', 'warn');
           sound.error();
@@ -513,9 +527,12 @@ export class HeistView {
     const t = Math.max(0, this.t);
     const out: { id: string; kind: string; x: number; y: number; d: (x: number, y: number) => number }[] = [];
     // Somnifère : les gardes ; Court-circuit : un dispositif relié à un circuit ▲ ● ■ ; Accès distant : les terminaux.
-    const want = (kind: string) => (only === 'sleep' ? kind === 'guard' : only === 'short' ? kind === 'laser' || kind === 'gate' : only === 'terminal' ? kind === 'terminal' : kind !== 'terminal' && (!only || kind === only));
-    const add = (id: string, kind: string, px: number, py: number, d?: (x: number, y: number) => number) => {
-      if ((kind !== 'terminal' && !(this.layers & deviceLayer(kind))) || !want(kind)) return;
+    // Somnifère : les gardes ; Court-circuit : un laser ou une grille ; Prise pirate : une caméra ; Boîte de dérivation : un
+    // dispositif relié à un circuit ; Badge cloné : une porte à badge.
+    const want = (kind: string, ch = -1) =>
+      only === 'sleep' ? kind === 'guard' : only === 'short' ? kind === 'laser' || kind === 'gate' : only === 'tap' ? kind === 'camera' : only === 'junction' ? ch >= 0 : only === 'lockdoor' ? kind === 'lockdoor' : kind !== 'lockdoor' && (!only || kind === only);
+    const add = (id: string, kind: string, px: number, py: number, d?: (x: number, y: number) => number, ch = -1) => {
+      if ((kind !== 'lockdoor' && !(this.layers & deviceLayer(kind))) || !want(kind, ch)) return;
       out.push({ id, kind, x: px, y: py, d: d ?? ((x, y) => Math.hypot(px - x, py - y)) });
     };
     for (const g of w.guards) {
@@ -524,10 +541,10 @@ export class HeistView {
       const p = this.tactical ? this.scene.blips.get(g.o.id) : w.guardPose(g, t, this.dyn);
       if (p) add(g.o.id, 'guard', p.x, p.y);
     }
-    for (const c of w.cams) add(c.o.id, 'camera', c.ox, c.oy);
-    for (const l of w.lasers) add(l.o.id, 'laser', l.o.x + 0.5, l.o.y + 0.5, (x, y) => distToSegment(x, y, l.x1, l.y1, l.x2, l.y2) + 0.3);
-    for (const g of w.gates) add(g.id, 'gate', g.x + 0.5, g.y + 0.5);
-    for (const tm of w.terminals) add(tm.id, 'terminal', tm.x + 0.5, tm.y + 0.5);
+    for (const c of w.cams) add(c.o.id, 'camera', c.ox, c.oy, undefined, c.o.channel);
+    for (const l of w.lasers) add(l.o.id, 'laser', l.o.x + 0.5, l.o.y + 0.5, (x, y) => distToSegment(x, y, l.x1, l.y1, l.x2, l.y2) + 0.3, l.o.channel);
+    for (const g of w.gates) add(g.id, 'gate', g.x + 0.5, g.y + 0.5, undefined, g.channel);
+    for (const d of w.lockdoors) if (!this.dyn.unlocked[d.id]) add(d.id, 'lockdoor', d.x + 0.5, d.y + 0.5);
     return out;
   }
 
@@ -1580,8 +1597,11 @@ export class HeistView {
         slots.push({ icon, name: TALENTS[id].name, key: 'Clic', tip: plain(TALENTS[id].desc), frac: used ? 0 : 1, text: used ? 'Utilisé' : '×1', state: used ? 'used' : 'ready', pick: used ? undefined : () => this.armPower(id), sel: this.armed === id });
       };
       if (ly & LAYER.GUARDS && w.guards.length) once('sleep', '💤');
+      if (ly & LAYER.GUARDS && w.guards.length) once('dispatch', '📻');
       if (ly & LAYER.LASERS && w.lasers.length + w.gates.length) once('short', '⚡');
-      if (ly & LAYER.CAMERAS && this.features.console) slots.push({ icon: '📷', name: 'Caméras', tip: 'Réseau vidéo isolé : elles se coupent depuis la console du local technique (Hacker seulement), pas depuis le van.', frac: 0, text: 'Console', state: 'off' });
+      if (ly & LAYER.LASERS && w.level.objects.some((o) => 'channel' in o && o.channel >= 0)) once('junction', '🔀');
+      if (ly & LAYER.CAMERAS && w.cams.length && this.features.console) once('tap', '🔌');
+      if (ly & LAYER.CAMERAS && this.features.console && !this.talent('tap')) slots.push({ icon: '📷', name: 'Caméras', tip: 'Réseau vidéo isolé : elles se coupent depuis la console du local technique (Hacker seulement), pas depuis le van.', frac: 0, text: 'Console', state: 'off' });
     } else if (this.me) {
       const mine = this.mine;
       if (this.plugged) {
@@ -1595,12 +1615,22 @@ export class HeistView {
         slots.push({ icon: '✂️', name: 'Pince', key: prefs.label('interact'), tip: `Près d’un bout de laser, maintenez ${prefs.label('interact')} : coupé pour tout le casse. ${n > 1 ? `Encore ${n} fois` : 'Encore une fois'} dans ce casse.`, frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.plugged && s.esc && (s.jam ?? 0) > 0) slots.push({ icon: '📵', name: 'Brouiller la police', tip: 'Bouton de la console : la police arrive 10 s plus tard.', frac: 1, text: `×${s.jam}`, state: 'ready' });
-      const skill = (i: 0 | 1, icon: string, name: string, key: string, dur: number, tip: string) => {
+      const skill = (i: 0 | 1 | 2, icon: string, name: string, key: string, dur: number, tip: string) => {
         const end = mine?.sk[i] ?? 0;
         slots.push(end === 0 ? { icon, name, key, tip, frac: 1, text: 'Prêt', state: 'ready' } : end > t ? { icon, name, key, tip, frac: (end - t) / dur, text: `${Math.ceil(end - t)} s`, state: 'on' } : { icon, name, key, tip, frac: 0, text: 'Utilisé', state: 'used' });
       };
       if (this.talent('sprint')) skill(0, '💨', TALENTS.sprint.name, prefs.label('sprint'), TALENTS.sprint.v.time, plain(TALENTS.sprint.desc));
       if (this.talent('ghost')) skill(1, '👻', TALENTS.ghost.name, prefs.label('ghost'), TALENTS.ghost.v.time, plain(TALENTS.ghost.desc));
+      if (this.talent('crawl')) skill(2, '🐍', TALENTS.crawl.name, prefs.label('crawl'), TALENTS.crawl.v.time, plain(TALENTS.crawl.desc));
+      // Gadgets du terrain qui s'emploient sur place (E) : coupe-verre, perceuse de poche, badge cloné (à la console)
+      const tool = (id: TalentId, icon: string, key: string, extra = '') => {
+        if (!this.talent(id)) return;
+        const used = !!s.once?.includes(id);
+        slots.push({ icon, name: TALENTS[id].name, key, tip: plain(TALENTS[id].desc) + extra, frac: used ? 0 : 1, text: used ? 'Utilisé' : '×1', state: used ? 'used' : 'ready' });
+      };
+      tool('glass', '🪟', prefs.label('interact'));
+      tool('drill', '🔩', prefs.label('interact'));
+      if (this.plugged) tool('clone', '🪪', 'Clic', ' Cliquez sur la porte à badge voulue.');
       if (this.canWhistle()) {
         const n = this.whistleMax() - (s.wh ?? 0);
         slots.push({ icon: '📣', name: 'Sifflet', key: prefs.label('whistle'), tip: 'Les gardes proches viennent voir d’où vient le bruit, fouillent un moment puis retournent à leur ronde.', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
@@ -1644,7 +1674,7 @@ export class HeistView {
   /** Opérateur : armer (ou désarmer) le pouvoir d'une sorte de dispositif ; ses cibles sont alors cerclées sur le plan. */
   private armPower(kind: string) {
     if (this.armed === kind) this.armed = null;
-    else if (kind !== 'sleep' && kind !== 'short' && !this.powerReady) {
+    else if (!ONCE_POWERS.has(kind) && !this.powerReady) {
       toast('Pouvoir en recharge', 'warn');
       sound.error();
       return;
@@ -1727,6 +1757,8 @@ export class HeistView {
     for (const id of s.unl) this.dyn.unlocked[id] = true;
     this.dyn.stops = s.stops ?? {};
     this.dyn.lures = s.lures ?? {};
+    this.dyn.holes = s.holes ?? [];
+    this.world.applyHoles(this.dyn.holes);
     if (s.dial) this.sigHist.push({ at: performance.now(), sig: s.dial.sig });
     this.dyn.ko = Object.fromEntries((s.ko ?? []).map((id) => [id, true as const]));
     this.dyn.sleep = s.zz ?? {};
@@ -2183,6 +2215,29 @@ export class HeistView {
         sound.whoosh();
         this.feed(`💤 ${this.who(ev.id)} ${isMe ? 'endormez' : 'endort'} un garde : il ne voit plus rien pendant ${TALENTS.sleep.v.time} s`, 'good');
         break;
+      case 'dispatch':
+        sound.whistle();
+        this.scene.fx.ring(ev.x, ev.y, '#ffd166', 1.6, 0.9);
+        this.feed(ev.guard ? `📻 ${this.who(ev.id)} ${isMe ? 'envoyez' : 'envoie'} un garde fouiller là-bas (${TALENTS.dispatch.v.wait} s)` : `📻 Faux appel radio : aucun garde assez près pour y aller`, ev.guard ? 'good' : 'other');
+        break;
+      case 'tap':
+        this.feed(`🔌 ${this.who(ev.id)} ${isMe ? 'piratez' : 'pirate'} le réseau vidéo : une caméra coupée malgré la console`, 'good');
+        break;
+      case 'junction':
+        sound.emp();
+        this.feed(`🔀 ${this.who(ev.id)} ${isMe ? 'inversez' : 'inverse'} le circuit ${['▲', '●', '■'][ev.ch]} pendant ${TALENTS.junction.v.time} s`, 'good');
+        break;
+      case 'clone':
+        this.feed(`🪪 ${this.who(ev.id)} ${isMe ? 'clonez' : 'clone'} un badge : une porte déverrouillée pour toute l’équipe`, 'good');
+        break;
+      case 'hole': {
+        if (ev.glass) sound.unlockDoor();
+        else sound.drill(true);
+        this.scene.fx.spark(ev.x + 0.5, ev.y + 0.5, 14, ev.glass ? '#bfe9ff' : '#c9b48a');
+        const n = ev.guards.length;
+        this.feed(ev.glass ? `🪟 ${this.who(ev.id)} ${isMe ? 'découpez' : 'découpe'} une vitre : le passage est ouvert` : `🔩 ${this.who(ev.id)} ${isMe ? 'percez' : 'perce'} un mur : passage ouvert${n ? `, ${n} garde${n > 1 ? 's viennent' : ' vient'} voir` : ''}`, n ? 'bad' : 'good');
+        break;
+      }
       case 'wake':
         this.feed('💫 Un garde assommé se relève et reprend sa ronde', 'info');
         break;
@@ -2297,6 +2352,7 @@ export class HeistView {
       if (me.carry) net.send({ t: 'drop' });
     } else if (this.plugged && (code === 'Digit1' || code === 'Digit2')) this.pickCamPower(code === 'Digit1' ? 'cut' : 'destroy');
     else if (prefs.is(code, 'sprint')) this.useSkill('sprint');
+    else if (prefs.is(code, 'crawl')) this.useSkill('crawl');
     else if (prefs.is(code, 'ghost')) {
       // Dans le dos d'un garde, R le neutralise ; ailleurs, c'est le Fantôme du Coureur.
       const c = this.target;
@@ -2342,8 +2398,8 @@ export class HeistView {
   private useSkill(skill: Skill) {
     const me = this.me!;
     if (me.st !== 0 || this.t < 0 || this.ended || !this.talent(skill)) return;
-    if (this.mySkills()[skill === 'sprint' ? 0 : 1]) {
-      toast(skill === 'sprint' ? 'Sprint déjà utilisé' : 'Fantôme déjà utilisé', 'warn');
+    if (this.mySkills()[SKILLS.indexOf(skill)]) {
+      toast(`${TALENTS[skill].name} : déjà utilisé`, 'warn');
       sound.error();
       return;
     }
@@ -2389,18 +2445,23 @@ export class HeistView {
 
   /** Coups de sifflet permis par casse (comme le serveur) : un de plus avec le talent du Coureur. */
   private whistleMax(): number {
-    return WHISTLE + (this.talent('whistle') ? TALENTS.whistle.v.extra : 0);
+    return WHISTLE;
   }
 
   /** Neutralisations permises par casse (comme le serveur) : Guetteur seulement, une de plus avec son talent. */
   private neutralizeMax(): number {
     if (!this.crew || this.myPost() !== 'guard') return 0;
-    return NEUTRALIZE + (this.talent('neutralize') ? TALENTS.neutralize.v.extra : 0);
+    return NEUTRALIZE;
   }
 
-  /** Fin du Sprint et du Fantôme du joueur local (0 : pas encore utilisé). */
-  private mySkills(): [number, number] {
-    return this.snap?.p.find((p) => p.id === store.me)?.sk ?? [0, 0];
+  /** Fin du Sprint, du Fantôme et du Passe-muraille du joueur local (0 : pas encore utilisé). */
+  private mySkills(): [number, number, number] {
+    return this.snap?.p.find((p) => p.id === store.me)?.sk ?? [0, 0, 0];
+  }
+
+  /** Badge cloné : branché à la console, le gadget encore inutilisé. */
+  private cloneReady(): boolean {
+    return this.talent('clone') && !this.snap?.once?.includes('clone');
   }
 
   private onRelease(code: string) {
@@ -2692,8 +2753,9 @@ export class HeistView {
     const item = me.carry ? this.snap?.items.find((i) => i.id === me.carry) : null;
     const sk = this.mySkills();
     const sprint = t < sk[0] ? TALENTS.sprint.v.mult : 1;
-    const valuable = this.talent('pockets') ? TALENTS.pockets.v.speed : SPEED_WITH_VALUABLE;
-    const speed = (item ? (item.k === 'diamond' ? SPEED_WITH_DIAMOND : item.k === 'body' ? SPEED_WITH_BODY : valuable) : PLAYER_SPEED) * sprint;
+    // Passe-muraille : à plat ventre, on avance au ralenti.
+    const crawl = t < sk[2] ? TALENTS.crawl.v.mult : 1;
+    const speed = (item ? (item.k === 'diamond' ? SPEED_WITH_DIAMOND : item.k === 'body' ? SPEED_WITH_BODY : SPEED_WITH_VALUABLE) : PLAYER_SPEED) * sprint * crawl;
     const px = me.x,
       py = me.y;
     me.moving = ax.x !== 0 || ax.y !== 0;
@@ -2802,8 +2864,9 @@ export class HeistView {
           }
         }
       }
+      const crawling = t < this.mySkills()[2];
       for (const l of w.lasers) {
-        if (!w.laserState(l, t, this.dyn).on) continue;
+        if (!w.laserState(l, t, this.dyn).on || crawling) continue;
         if (laserTouches(l, px, py, me.x, me.y, PLAYER_R)) {
           this.scene.fx.spark(me.x, me.y, 12, '#ff5a70');
           this.caught(l.o.id);
@@ -2877,6 +2940,30 @@ export class HeistView {
     me.susp = 1;
     this.releaseHold();
     net.send({ t: 'caught', by });
+  }
+
+  /** Mur intérieur (ou vitre) à percer tout près : bordé d'au moins deux cases praticables, pas encore percé. */
+  private holeCellNear(px: number, py: number, glass: boolean): [number, number] | null {
+    const w = this.world;
+    const cx = Math.floor(px),
+      cy = Math.floor(py);
+    let best: [number, number] | null = null,
+      bd = INTERACT_RANGE + 0.3;
+    for (let y = cy - 1; y <= cy + 1; y++)
+      for (let x = cx - 1; x <= cx + 1; x++) {
+        if (!isInterior(x, y)) continue;
+        const t = w.level.tiles[idx(x, y)];
+        if (t !== (glass ? TILE.GLASS : TILE.WALL) || this.dyn.holes.some(([hx, hy]) => hx === x && hy === y)) continue;
+        let open = 0;
+        for (const [dx, dy] of DIRS4) if (w.walk[idx(x + dx, y + dy)]) open++;
+        if (open < 2) continue;
+        const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+        if (d < bd) {
+          bd = d;
+          best = [x, y];
+        }
+      }
+    return best;
   }
 
   private findTarget(): Cand | null {
@@ -2976,6 +3063,16 @@ export class HeistView {
       }
     }
     for (const l of w.levers) cands.push({ id: l.o.id, x: l.ix, y: l.iy, r: INTERACT_RANGE, label: `Actionner le levier ${CHANNELS[l.o.channel].short}`, hold: false });
+    // Gadgets : la perceuse de poche (un mur intérieur) et le coupe-verre (une vitre), les mains vides, une fois par casse
+    if (this.crew && !me.carry)
+      for (const [id, glass] of [
+        ['drill', false],
+        ['glass', true],
+      ] as const) {
+        if (!this.talent(id) || s.once?.includes(id)) continue;
+        const c = this.holeCellNear(me.x, me.y, glass);
+        if (c) cands.push({ id: `@hole:${c[0]},${c[1]}`, x: c[0] + 0.5, y: c[1] + 0.5, r: INTERACT_RANGE + 0.3, label: glass ? `Découper la vitre (${TALENTS.glass.v.time} s, sans bruit)` : `Percer le mur (${TALENTS.drill.v.time} s, bruyant !)`, hold: true });
+      }
     // Verrière : par l'échelle de secours dehors, ou sous la verrière dedans (les mains vides).
     for (const sk of w.skylights) {
       const out = w.isOutside(me.x, me.y);
@@ -3132,10 +3229,6 @@ export class HeistView {
       // De près : ce qui sort du cadre (coéquipiers, signaux) est indiqué au bord de l'écran.
       edge: this.camK > 0.5,
       // Détecteur (un Technicien de ce niveau tient son poste) : le Coureur aperçoit les lasers tout proches.
-      detect:
-        this.me && this.myPost() === 'runner' && !(this.layers & LAYER.LASERS) && crewHas('detector', [...this.info.players, ...(this.info.operators ?? [])])
-          ? { x: this.me.x, y: this.me.y, r: TALENTS.detector.v.range }
-          : undefined,
       foresight: tactical && this.talent('foresight') ? TALENTS.foresight.v.time : undefined,
       rain: this.info.evening === 'rain',
       decoys: s?.dco,
@@ -3261,7 +3354,12 @@ const FAIL: Record<NonNullable<HeistResult['cause']>, [string, string]> = {
   unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu le Guetteur sous son déguisement : le casse est fichu.'],
 };
 const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };
+/** Gadgets du van : sans recharge, une fois par casse. */
+const ONCE_POWERS = new Set(['sleep', 'short', 'tap', 'junction', 'dispatch']);
 const ARM_HINT: Record<string, string> = {
+  dispatch: 'Faux appel radio prêt : cliquez l’endroit où envoyer le garde le plus proche',
+  tap: 'Prise pirate prête : cliquez sur une caméra',
+  junction: 'Boîte de dérivation prête : cliquez sur un dispositif relié à un circuit ▲ ● ■',
   guard: 'Pouvoir armé : cliquez sur l’écho d’un garde',
   camera: 'Pouvoir armé : cliquez sur une caméra',
   laser: 'Pouvoir armé : cliquez sur un laser',

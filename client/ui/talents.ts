@@ -51,7 +51,7 @@ export function showTalents() {
       h(
         'p',
         null,
-        `Chaque mission rapporte de l’XP au poste que vous avez tenu : à chaque palier, il monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un talent. Les talents ne servent qu’à leur poste.`,
+        `Chaque mission rapporte de l’XP au poste que vous avez tenu : à chaque palier, il monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un talent. Les talents ne servent qu’à leur poste. Les gadgets 🧰 sont des outils : un seul emporté par casse, choisi au salon.`,
       ),
       h(
         'div',
@@ -81,6 +81,7 @@ export function showTalents() {
                     'div',
                     { class: 'talent-title' },
                     h('b', null, tl?.name ?? 'Niveau supérieur'),
+                    tl?.gadget ? h('span', { class: 'mono muted', 'data-tip': 'Gadget : un seul emporté par casse, choisi au salon' }, '🧰 gadget') : null,
                     tl?.soon ? h('span', { class: 'mono muted' }, 'bientôt') : i >= lvl ? h('span', { class: 'mono muted' }, `${fmtNum(TALENT_XP[i])} XP`) : null,
                   ),
                   h('p', null, ...(tl ? rich(tl.desc) : ['Pas de nouveau talent à ce niveau.'])),

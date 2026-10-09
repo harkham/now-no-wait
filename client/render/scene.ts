@@ -11,7 +11,7 @@ import { World } from '../../shared/world';
 import { DOG_SMELL, GUARD_ROLES, nextRadio } from '../../shared/rules';
 import { drawBpDevice } from './bpicons';
 import { drawEntranceLive, renderCity, renderExterior, renderStreetDim, type Entrance } from './exterior';
-import { ceilingLights, drawBeacon, drawCeilingLights, drawDoorGlow, drawTorchBeam, type CeilLight } from './interior';
+import { ceilingLights, drawBeacon, drawCeilingLights, drawDoorGlow, drawHole, drawTorchBeam, type CeilLight } from './interior';
 import { FX } from './fx';
 import {
   circle,
@@ -195,6 +195,8 @@ export class Scene {
   private mask!: HTMLCanvasElement;
   private segs: number[] = [];
   private doorHash = '';
+  /** version des trous du monde déjà prise en compte (les polygones de vue sont à refaire quand elle change) */
+  private holeRev = -1;
   private polyCache: { key: string; poly: number[]; walls: number[] }[] = [];
   private camPolys = new Map<string, { key: string; poly: number[] }>();
   /** Fuite du van après un casse réussi (horodatage de départ, -1 avant) */
@@ -383,9 +385,13 @@ export class Scene {
       this.doorK[k] = target ? Math.min(1, k0 + st.dt * 7) : Math.max(0, k0 - st.dt * 3.5);
       open.push(this.doorK[k] > 0.35);
     }
-    const hash = open.map((o) => (o ? 1 : 0)).join('');
+    const hash = open.map((o) => (o ? 1 : 0)).join('') + '|' + w.holeRev;
     if (hash !== this.doorHash) {
       this.doorHash = hash;
+      if (w.holeRev !== this.holeRev) {
+        this.holeRev = w.holeRev;
+        this.polyCache = [];
+      }
       this.segs = w.segs.concat(w.doorSegments(open));
       w.updateBlock(open);
       this.camPolys.clear();
@@ -865,6 +871,8 @@ export class Scene {
     w.doors.forEach((d, k) => {
       drawDoor(l, d.x, d.y, d.horiz, this.doorK[k], d.lock ? { metal: true, color: keyColor(d.lock.color) } : {});
     });
+    // Trous percés et vitres découpées (gadgets) : la brèche par-dessus le mur ou la vitre
+    for (const [hx, hy] of st.dyn.holes) drawHole(l, hx, hy, w.level.tiles[hx + hy * GRID_W] === 3, t);
     for (const g of w.gates) {
       const horiz = w.doors.length >= 0 && gateHoriz(w, g.x, g.y);
       drawGate(l, g.x, g.y, horiz, this.gateK.get(g.id) ?? 0, chColor(g.channel), t);

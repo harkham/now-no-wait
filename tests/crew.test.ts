@@ -454,14 +454,12 @@ test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le tale
     h.onDrop('run');
     assert.equal(body.c, null);
     assert.ok(Math.abs(body.x - run.x) < 1e-9, 'déposé là où l’on est');
-    // Plus de neutralisation… sauf avec le talent du Guetteur.
+    // Plus de neutralisation : une seule par casse.
     behind('gu', g2);
     h.onAct('gu', 'kill:' + g2.o.id);
-    assert.ok(!h.dyn.ko[g2.o.id], 'plus de neutralisation');
-    gu.info.lvl = 3;
-    h.onAct('gu', 'kill:' + g2.o.id);
     advance(NEUTRALIZE_TIME + 0.1);
-    assert.ok(h.dyn.ko[g2.o.id], 'Coup double : une de plus');
+    assert.ok(!h.dyn.ko[g2.o.id], 'plus de neutralisation');
+    void gu;
   }));
 
 test('neutraliser un garde en ronde : maîtrisé sur place pendant le temps de la neutralisation', () =>
@@ -527,11 +525,10 @@ test('sifflet : le Coureur seulement, une fois par casse (deux avec le talent) ;
     assert.ok(Math.hypot(pose.x - run.x, pose.y - run.y) < 0.2, 'il est venu jusqu’au sifflet');
     assert.equal(pose.moving, false, 'il fouille sur place');
     h.onWhistle('run');
-    assert.equal(h.whistled, WHISTLE, 'plus de sifflet');
-    run.info.lvl = 5;
+    assert.equal(h.whistled, WHISTLE, 'plus de sifflet : un seul par casse');
     advance(0.1);
     h.onWhistle('run');
-    assert.equal(h.whistled, WHISTLE + 1, 'Double sifflet : un de plus');
+    assert.equal(h.whistled, WHISTLE, 'toujours un seul');
     // Le détour fini, il est revenu là où il avait quitté sa ronde, et la reprend sans à-coup.
     const end = h.dyn.lures[gid].at(-1)![1];
     const before = h.world.guardPose(g, end - 1e-6, h.dyn);

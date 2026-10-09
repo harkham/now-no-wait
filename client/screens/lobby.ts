@@ -5,7 +5,7 @@ import { INITIATION, PRESET_SPECS } from '../../shared/presets';
 import { START_LOOKS } from '../../shared/progress';
 import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
-import { missing, reqText } from '../../shared/talents';
+import { defaultGadget, gadgetsOf, missing, reqText, TALENTS, type TalentId } from '../../shared/talents';
 import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
 import { DEFAULT_WEATHER, torchAllowed, WEATHERS } from '../../shared/weather';
 import { sound } from '../audio/sound';
@@ -24,6 +24,9 @@ import { FEAT_BONUS, FEATS, type FeatId } from '../../shared/rules';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
+
+/** Icône de chaque gadget (shared/talents.ts). */
+export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
 
 /** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
 function weatherChip(c: { weather?: keyof typeof WEATHERS }): string {
@@ -331,6 +334,39 @@ export class LobbyScreen implements Screen {
         ),
       ),
     );
+    // Le gadget emporté : un seul par casse, parmi ceux du poste débloqués à son niveau (le plus haut faute de choix).
+    const post = me?.post ?? 'runner';
+    const lvl = me?.talents[post] ?? 0;
+    const chosen = me?.gadget ?? defaultGadget(post, lvl);
+    const gadgets = h(
+      'div',
+      { class: 'gadget-pick' },
+      h('div', { class: 'gp-head' }, h('span', { class: 'kicker' }, '🧰 Gadget emporté'), h('span', { class: 'muted' }, 'un seul par casse, une fois par casse')),
+      h(
+        'div',
+        { class: 'gp-row' },
+        ...gadgetsOf(post).map(([id, t]) => {
+          const own = lvl >= t.level;
+          return h(
+            'button',
+            {
+              class: 'gp-tile' + (id === chosen ? ' on' : '') + (own ? '' : ' locked'),
+              disabled: !own,
+              'data-tip': `<b>${t.name}</b> · niveau ${t.level}<br>${t.desc.replace(/\*\*/g, '')}`,
+              onclick: () => {
+                sound.click();
+                net.send({ t: 'gadget', id: id as TalentId });
+              },
+            },
+            h('span', { class: 'gp-icon' }, GADGET_ICON[id as TalentId] ?? '🧰'),
+            h('span', { class: 'gp-name' }, t.name),
+            own ? null : h('span', { class: 'gp-lvl' }, `niv. ${t.level}`),
+          );
+        }),
+        gadgetsOf(post).length ? null : h('span', { class: 'muted' }, 'Aucun gadget à ce poste'),
+      ),
+      lvl > 0 && !gadgetsOf(post).some(([, t]) => t.level <= lvl) ? h('div', { class: 'muted gp-note' }, `Premier gadget au niveau ${gadgetsOf(post)[0]?.[1].level ?? 2}.`) : null,
+    );
     const cur = room.catalog.find((e) => e.key === room.levelKey);
     const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
     // Météo du bâtiment choisi (fixée par son plan) : de jour, la lampe torche est sans objet.
@@ -351,6 +387,7 @@ export class LobbyScreen implements Screen {
           h('button', { class: 'btn small ghost', onclick: () => (sound.click(), showRoles(me?.post)) }, icon('help'), 'Détail des rôles'),
         ),
         posts,
+        gadgets,
         h('div', { class: 'divider' }),
         h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
         imposed

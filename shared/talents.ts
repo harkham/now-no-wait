@@ -1,6 +1,6 @@
 // Talents : chaque mission rapporte de l'expérience (XP) au poste tenu ; l'XP d'un poste le fait monter de niveau
 // (1 à 5), et chaque niveau débloque un talent. Certains bâtiments exigent des spécialistes d'un niveau minimum.
-import { ALARM_CUT, BARATIN_COST, BARATIN_TIME, CAM_DESTROY, GUARD_FEEL, LASER_CUTS, NEUTRALIZE, SPEED_WITH_VALUABLE, WHISTLE } from './constants';
+import { ALARM_CUT, BARATIN_COST, BARATIN_TIME, GUARD_FEEL } from './constants';
 import { POST_INFO, POSTS, POWER_TIME, type Post } from './roles';
 import type { Progress } from './progress';
 
@@ -17,13 +17,16 @@ export const XP = { win: 100, rank: 15, fail: 30, contract: 50, expert: 0.5 };
 // Tout est ici : pour chaque talent, son poste, le niveau qui le débloque, son nom, son effet (texte de l'arbre et du
 // wiki) et ses réglages (`v`). Le jeu ne les teste que par leur nom (hasTalent, crewHas) et lit leurs réglages ici :
 // modifier un talent se fait à un seul endroit, et en retirer un fait signaler par TypeScript chaque usage restant.
-// Un talent marqué `soon` reste affiché dans l'arbre, sans effet en jeu.
+// Un talent marqué `soon` reste affiché dans l'arbre, sans effet en jeu. Un talent marqué `gadget` est un outil : un seul
+// gadget par casse, choisi au salon (`canCarry`, `defaultGadget`).
 
 export interface TalentDef {
   post: Post;
   /** niveau du poste qui le débloque (1 à MAX_TALENT) */
   level: number;
   name: string;
+  /** gadget : un outil parmi lesquels on en choisit un seul par casse, au salon (sinon, toujours actif) */
+  gadget?: boolean;
   /** effet, pour l'arbre et le wiki ([touche], **gras**) */
   desc: string;
   /** réglages (durées, bonus, portées) */
@@ -37,37 +40,58 @@ const fr = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 // Réglages, à côté de chaque talent (ils servent aussi au texte de son effet)
 const soft = { feel: 0.7 };
 const sprint = { time: 3, mult: 1.6 };
+const glass = { time: 3 };
+const crawl = { time: 2, mult: 0.5 };
 const ghost = { time: 5 };
-const whistle = { extra: 1 };
-const pockets = { speed: 3.1 };
 const divert = { bonus: 2 };
 const gab = { time: 0.7, cost: 0.12 };
-const neutralize = { extra: 1 };
+const dispatch = { range: 14, wait: 4 };
 const foresight = { time: 4 };
 const sleep = { time: 25 };
 const loop = { bonus: 3 };
-const sabotage = { extra: 1 };
+const tap = { uses: 1 };
 const transfer = { speed: 1.6 };
+const clone = { uses: 1 };
 const blackout = { time: 8 };
 const bypass = { bonus: 2 };
-const spare = { extra: 1 };
+const drill = { time: 6, noise: 2 };
 const lockpick = { time: 6 };
-const detector = { range: 2.5 };
+const junction = { time: 10 };
 const short = { time: 6, range: 5 };
 
+/**
+ * Les talents : des savoir-faire toujours actifs (sans marque), et des **gadgets** (`gadget`) : des outils qui changent
+ * la carte, un seul emporté par casse, choisi au salon parmi ceux de son niveau. Chaque gadget sert une fois par casse
+ * et se paie sur place : du temps immobile, du bruit, ou une trace qui reste.
+ */
 export const TALENTS = {
   // 🏃 Coureur
   soft: { post: 'runner', level: 1, name: 'Pas feutré', v: soft, desc: `Un garde qui vous tourne le dos ne vous sent plus qu’à ${fr(soft.feel)} case (au lieu de ${fr(GUARD_FEEL)}).` },
-  sprint: { post: 'runner', level: 2, name: 'Sprint', v: sprint, desc: `[Maj] : vitesse ×${fr(sprint.mult)} pendant ${sprint.time} s, une fois par casse.` },
-  ghost: {
+  sprint: { post: 'runner', level: 2, name: 'Sprint', gadget: true, v: sprint, desc: `[Maj] : vitesse ×${fr(sprint.mult)} pendant ${sprint.time} s, une fois par casse.` },
+  glass: {
     post: 'runner',
     level: 3,
+    name: 'Coupe-verre',
+    gadget: true,
+    v: glass,
+    desc: `[E] maintenu ${glass.time} s contre une vitre : elle est découpée sans bruit, et le passage reste ouvert pour tout le monde. Une fois par casse. Derrière une vitre, on est vu de partout.`,
+  },
+  crawl: {
+    post: 'runner',
+    level: 4,
+    name: 'Passe-muraille',
+    gadget: true,
+    v: crawl,
+    desc: `[X] : vous rampez ${crawl.time} s, à vitesse ×${fr(crawl.mult)} : les lasers passent au-dessus de vous. Une fois par casse. Gardes et caméras, eux, vous voient toujours.`,
+  },
+  ghost: {
+    post: 'runner',
+    level: 5,
     name: 'Fantôme',
+    gadget: true,
     v: ghost,
     desc: `[R] : invisible pour les gardes et les caméras pendant ${ghost.time} s, une fois par casse. Les lasers et le contact d’un garde vous arrêtent toujours.`,
   },
-  whistle: { post: 'runner', level: 4, name: 'Double sifflet', v: whistle, desc: `[C] : ${WHISTLE + whistle.extra} coups de sifflet par casse au lieu de ${WHISTLE}.` },
-  pockets: { post: 'runner', level: 5, name: 'Poches profondes', v: pockets, desc: `Un objet de valeur ne vous ralentit presque plus (vitesse ${fr(pockets.speed)} au lieu de ${fr(SPEED_WITH_VALUABLE)}).` },
   // 👁 Guetteur
   divert: { post: 'guard', level: 1, name: 'Diversion longue', v: divert, desc: `Au van : un garde retourné le reste ${POWER_TIME.guard + divert.bonus} s au lieu de ${POWER_TIME.guard}.` },
   gab: {
@@ -77,30 +101,67 @@ export const TALENTS = {
     v: gab,
     desc: `Déguisé : le baratin dure ${fr(BARATIN_TIME * gab.time)} s au lieu de ${BARATIN_TIME} et ne coûte que ${Math.round(gab.cost * 100)} % de crédibilité (au lieu de ${Math.round(BARATIN_COST * 100)}).`,
   },
-  neutralize: { post: 'guard', level: 3, name: 'Coup double', v: neutralize, desc: `${NEUTRALIZE + neutralize.extra} neutralisations par casse au lieu de ${NEUTRALIZE}.` },
+  dispatch: {
+    post: 'guard',
+    level: 3,
+    name: 'Faux appel radio',
+    gadget: true,
+    v: dispatch,
+    desc: `Au van, une fois par casse : un clic sur le plan, et le garde le plus proche (à moins de ${dispatch.range} cases de marche) va fouiller ce point ${dispatch.wait} s avant de reprendre sa ronde.`,
+  },
   foresight: { post: 'guard', level: 4, name: 'Prévision', v: foresight, desc: `Au van : le scanner montre où va chaque garde dans les ${foresight.time} prochaines secondes.` },
   sleep: {
     post: 'guard',
     level: 5,
     name: 'Somnifère',
+    gadget: true,
     v: sleep,
     desc: `Une fois par casse, depuis le van : un clic sur un garde l’endort sur place ${sleep.time} s. Il ne voit plus rien, et ce n’est pas un corps : personne ne donne l’alerte.`,
   },
   // 📡 Hacker
   loop: { post: 'hacker', level: 1, name: 'Boucle vidéo', v: loop, desc: `Caméras coupées ${POWER_TIME.camera + loop.bonus} s au lieu de ${POWER_TIME.camera}, au van comme à la console.` },
-  sabotage: { post: 'hacker', level: 2, name: 'Sabotage', v: sabotage, desc: `Branché à la console : ${CAM_DESTROY + sabotage.extra} caméras à détruire par casse au lieu de ${CAM_DESTROY}.` },
+  tap: {
+    post: 'hacker',
+    level: 2,
+    name: 'Prise pirate',
+    gadget: true,
+    v: tap,
+    desc: `Au van, une fois par casse : une caméra coupée ${POWER_TIME.camera} s même quand le réseau vidéo est isolé par une console.`,
+  },
   transfer: { post: 'hacker', level: 3, name: 'Transfert rapide', v: transfer, desc: `Branché à la console : l’alarme du coffre se coupe en ${fr(ALARM_CUT / transfer.speed)} s au lieu de ${ALARM_CUT}.` },
-  remote: { post: 'hacker', level: 4, name: 'Accès distant', v: {}, desc: 'Branché à la console : un clic sur un terminal le pirate à distance.' },
-  blackout: { post: 'hacker', level: 5, name: 'Panne de secteur', v: blackout, desc: `Une fois par casse, depuis la console : toutes les caméras du bâtiment s’éteignent ${blackout.time} s.` },
+  clone: {
+    post: 'hacker',
+    level: 4,
+    name: 'Badge cloné',
+    gadget: true,
+    v: clone,
+    desc: 'Branché à la console, une fois par casse : un clic sur une porte à badge la déverrouille pour toute l’équipe, quelle que soit sa couleur.',
+  },
+  blackout: { post: 'hacker', level: 5, name: 'Panne de secteur', gadget: true, v: blackout, desc: `Une fois par casse, depuis la console : toutes les caméras du bâtiment s’éteignent ${blackout.time} s.` },
   // 🔧 Technicien
   bypass: { post: 'tech', level: 1, name: 'Dérivation', v: bypass, desc: `Au van : lasers coupés et grilles ouvertes ${POWER_TIME.laser + bypass.bonus} s au lieu de ${POWER_TIME.laser}.` },
-  spare: { post: 'tech', level: 2, name: 'Pince de rechange', v: spare, desc: `${LASER_CUTS + spare.extra} lasers à couper pour de bon à la pince par casse au lieu de ${LASER_CUTS}.` },
-  lockpick: { post: 'tech', level: 3, name: 'Crochetage', v: lockpick, desc: `[E] maintenu ${lockpick.time} s : ouvrir une porte à badge sans le badge.` },
-  detector: { post: 'tech', level: 4, name: 'Détecteur', v: detector, desc: `Tant que vous tenez le poste, le Coureur aperçoit les lasers à moins de ${fr(detector.range)} cases de lui.` },
+  drill: {
+    post: 'tech',
+    level: 2,
+    name: 'Perceuse de poche',
+    gadget: true,
+    v: drill,
+    desc: `[E] maintenu ${drill.time} s contre un mur intérieur : un trou, que tout le monde traverse… et par lequel tout le monde voit. Bruyant : toutes les ${drill.noise} s, les gardes alentour viennent voir. Une fois par casse.`,
+  },
+  lockpick: { post: 'tech', level: 3, name: 'Crochetage', gadget: true, v: lockpick, desc: `[E] maintenu ${lockpick.time} s : ouvrir une porte à badge sans le badge.` },
+  junction: {
+    post: 'tech',
+    level: 4,
+    name: 'Boîte de dérivation',
+    gadget: true,
+    v: junction,
+    desc: `Au van, une fois par casse : un clic sur un dispositif relié à un circuit ▲ ● ■, et tout le circuit s’inverse ${junction.time} s (grille ouverte, laser éteint… caméra inversée allumée).`,
+  },
   short: {
     post: 'tech',
     level: 5,
     name: 'Court-circuit',
+    gadget: true,
     v: short,
     desc: `Une fois par casse, depuis le van : un clic sur un laser ou une grille coupe tout son circuit ▲ ● ■ (lasers, caméras et grilles reliés) ${short.time} s. Hors circuit : tout ce qui est à moins de ${short.range} cases.`,
   },
@@ -108,18 +169,44 @@ export const TALENTS = {
 
 export type TalentId = keyof typeof TALENTS;
 /** Talents du Coureur à usage unique, déclenchés au clavier. */
-export type Skill = 'sprint' | 'ghost';
+export type Skill = 'sprint' | 'ghost' | 'crawl';
+export const SKILLS: Skill[] = ['sprint', 'ghost', 'crawl'];
 
-/** Qui peut avoir des talents : son poste et son niveau à ce poste. */
+/** Ce talent est-il un gadget (un seul emporté par casse) ? */
+export function isGadget(id: TalentId): boolean {
+  return !!(TALENTS[id] as TalentDef).gadget;
+}
+
+/** Gadgets d'un poste, dans l'ordre des niveaux. */
+export function gadgetsOf(post: Post): [TalentId, TalentDef][] {
+  return talentsOf(post).filter(([, t]) => t.gadget);
+}
+
+/** Gadget emporté faute de choix : le plus haut de ceux débloqués à ce niveau (aucun s'il n'y en a pas encore). */
+export function defaultGadget(post: Post, lvl: number): TalentId | undefined {
+  const own = gadgetsOf(post).filter(([, t]) => t.level <= lvl);
+  return own.length ? own[own.length - 1][0] : undefined;
+}
+
+/** Ce joueur peut-il emporter ce gadget (un gadget de son poste, à son niveau) ? */
+export function canCarry(id: TalentId, post: Post, lvl: number): boolean {
+  const t: TalentDef = TALENTS[id];
+  return !!t.gadget && t.post === post && lvl >= t.level;
+}
+
+/** Qui peut avoir des talents : son poste, son niveau à ce poste, et le gadget qu'il a emporté. */
 export interface TalentHolder {
   post?: Post;
   lvl?: number;
+  gadget?: TalentId;
 }
 
 /** Ce joueur a-t-il ce talent ? En équipe, il faut tenir son poste au niveau requis ; seul, on a ceux de son niveau. */
 export function hasTalent(id: TalentId, who: TalentHolder | undefined, crew = true): boolean {
   const t: TalentDef = TALENTS[id];
-  return !!who && !t.soon && (!crew || who.post === t.post) && (who.lvl ?? 0) >= t.level;
+  if (!who || t.soon || (crew && who.post !== t.post) || (who.lvl ?? 0) < t.level) return false;
+  // En équipe, un gadget ne sert que si c'est celui qu'on a emporté.
+  return !crew || !t.gadget || who.gadget === id;
 }
 
 /** Un membre de l'équipe a-t-il ce talent (à son poste) ? */

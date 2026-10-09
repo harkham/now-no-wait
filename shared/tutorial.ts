@@ -72,7 +72,10 @@ function talentSection(post: Post): { title: string; items: TutoText[]; wiki: bo
   return {
     title: 'Vos talents',
     wiki: true,
-    items: ['Gagnés avec l’XP du poste, ils ne servent qu’à ce poste (et pas à l’entraînement) :', ...talentsOf(post).map(([, t]) => `**${t.name}** (niveau ${t.level}) : ${t.desc}`)],
+    items: [
+      'Gagnés avec l’XP du poste, ils ne servent qu’à ce poste (et pas à l’entraînement). Les **gadgets** 🧰 sont des outils : un seul emporté par casse, choisi au salon parmi ceux de votre niveau.',
+      ...talentsOf(post).map(([, t]) => `${t.gadget ? '🧰 ' : ''}**${t.name}** (niveau ${t.level}) : ${t.desc}`),
+    ],
   };
 }
 
@@ -319,6 +322,7 @@ export const TUTO_WELCOME: TutoCard[] = [
     wiki: true,
     body: [
       `Chaque mission rapporte de l’**XP** au poste que vous avez tenu. À chaque palier, le poste monte d’un niveau (jusqu’au niveau ${MAX_TALENT}) et débloque un **talent** : l’arbre de talents se consulte depuis l’accueil.`,
+      'Deux sortes de talents : les **savoir-faire**, toujours actifs, et les **gadgets** 🧰, des outils qui changent la carte (un trou dans un mur, une vitre découpée, un faux appel radio…). **Un seul gadget par casse** : on le choisit au salon, sous son poste, parmi ceux de son niveau. Chaque gadget sert une fois par casse et se paie sur place : du temps immobile, du bruit, ou une trace qui reste.',
       'Certains bâtiments exigent des **spécialistes** : un joueur à tel poste, avec un niveau minimum.',
     ],
     sections: [
@@ -638,7 +642,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Sur le terrain',
           wiki: true,
           items: [
-            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse** (une de plus avec le talent ${TALENTS.spare.name}). Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
+            `**Pince** : [E] maintenu ${CUT_TIME} s au bout d’un laser, contre le mur : coupé pour tout le casse. **Une fois par casse**. Elle remplit aussi votre contrat (100 000 € pour l’équipe).`,
             `**Cale** : [E] maintenu ${WEDGE_TIME} s devant une grille ouverte : elle reste ouverte pour tout le casse. Pas de limite, mais il faut d’abord l’ouvrir (levier, plaque, terminal ou votre pouvoir).`,
             '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Ne touchez jamais un laser.',
           ],
@@ -934,7 +938,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Assommer puis neutraliser : pratique si vous avez assommé un garde là où son corps sera vu, pour pouvoir ensuite le déplacer.'),
         ],
         risk: [
-          `**Une seule neutralisation par casse** (deux avec le talent ${TALENTS.neutralize.name}).`,
+          '**Une seule neutralisation par casse.**',
           wiki('Le corps reste **pour tout le casse** : il faut le cacher, sinon un autre garde finira par le voir et le casse sera raté.'),
         ],
       },
@@ -1007,7 +1011,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `**Couper une caméra** : touche [1] puis clic sur la caméra, éteinte ${POWER_TIME.camera} s. Illimité, recharge ${CONSOLE_COOLDOWN} s.`,
-            `**Détruire une caméra** : touche [2] puis clic, éteinte pour tout le casse. ${CAM_DESTROY} fois par casse (une de plus avec le talent ${TALENTS.sabotage.name}) ; même recharge.`,
+            `**Détruire une caméra** : touche [2] puis clic, éteinte pour tout le casse. ${CAM_DESTROY} fois par casse ; même recharge.`,
             `**Couper l’alarme du coffre** : ${ALARM_CUT} s branché.`,
             `**Brouiller l’appel à la police** : une fois le coffre ouvert, +${JAM_TIME} s avant l’arrivée de la police. Une seule fois par casse.`,
             'On se débranche avec [E], ou en s’éloignant de la console.',
@@ -1300,7 +1304,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki('Un garde attiré marche face au sifflet : le 👁 Guetteur peut l’attendre sur son chemin pour l’assommer par derrière.'),
         ],
         risk: [
-          `En vrai casse, **un seul coup par casse** (deux avec le talent ${TALENTS.whistle.name}). Ici, il est illimité pour que vous puissiez réessayer.`,
+          'En vrai casse, **un seul coup par casse**. Ici, il est illimité pour que vous puissiez réessayer.',
           wiki('Les gardes viennent vers vous : ne restez pas là où vous avez sifflé.'),
         ],
       },

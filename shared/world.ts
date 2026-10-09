@@ -108,6 +108,10 @@ export class World {
   walk: Uint8Array;
   private gateAt = new Map<number, GateObj>();
   private lockAt = new Map<number, LockdoorObj>();
+  /** trous percés (gadgets) : cases devenues passage, et par lesquelles on voit (les rondes, elles, ne changent pas) */
+  private holeSet = new Set<number>();
+  /** change à chaque nouveau trou : la scène recalcule ses polygones de vue */
+  holeRev = 0;
 
   constructor(level: Level) {
     this.level = level;
@@ -255,10 +259,32 @@ export class World {
     return dyn.ovr[g.o.id] ? { ...p, a: p.a + Math.PI } : p;
   }
 
+  /**
+   * Trous percés et vitres découpées (dyn.holes) : la case se traverse et laisse passer la vue. À appeler quand la
+   * liste change ; vrai si quelque chose a changé.
+   */
+  applyHoles(holes: [number, number][]): boolean {
+    let changed = false;
+    for (const [x, y] of holes) {
+      const i = idx(x, y);
+      if (this.holeSet.has(i)) continue;
+      this.holeSet.add(i);
+      this.visBlock[i] = 0;
+      changed = true;
+    }
+    if (changed) {
+      this.segs = buildSegments(this.visBlock);
+      this.block.set(this.visBlock);
+      this.holeRev++;
+    }
+    return changed;
+  }
+
   /** Case solide pour un cambrioleur à l'instant présent. */
   solidAt(x: number, y: number, dyn: Dyn): boolean {
     if (!inGrid(x, y)) return true;
     const i = idx(x, y);
+    if (this.holeSet.has(i)) return false;
     if (this.solid[i]) return true;
     const g = this.gateAt.get(i);
     if (g && !this.gateOpen(g, dyn)) return true;

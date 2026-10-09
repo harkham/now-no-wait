@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, CAM_DESTROY, GUARD_FEEL, LASER_CUTS, TERMINAL_ACTIVE } from '../shared/constants';
+import { BARATIN_COST, BARATIN_TIME, GUARD_FEEL, TILE } from '../shared/constants';
+import { idx } from '../shared/level';
 import { presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, POSTS, POWER_TIME, RUNNER, type Post } from '../shared/roles';
-import { hasTalent, MAX_TALENT, TALENT_XP, TALENTS, talentsOf } from '../shared/talents';
+import { canCarry, defaultGadget, gadgetsOf, hasTalent, MAX_TALENT, TALENT_XP, TALENTS, talentsOf, type TalentId } from '../shared/talents';
 import { guardSeeRate } from '../shared/world';
 import { HeistInstance } from '../server/heist';
 import { Room, type SPlayer } from '../server/room';
@@ -18,7 +19,7 @@ process.env.CT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'ct-talents-'));
 let now = 1_700_000_000_000;
 const realNow = Date.now;
 
-function heist(lvl: number, post: 'runner' | 'tech' = 'runner') {
+function heist(lvl: number, post: 'runner' | 'tech' = 'runner', gadget: TalentId | undefined = defaultGadget(post, lvl)) {
   const events: HeistEvent[] = [];
   const h = new HeistInstance({
     id: 'h',
@@ -27,7 +28,7 @@ function heist(lvl: number, post: 'runner' | 'tech' = 'runner') {
     levelName: 'Labo',
     startAt: now,
     duration: 240,
-    players: [{ id: 'run', name: 'Run', look: 0, color: 0, post, lvl }],
+    players: [{ id: 'run', name: 'Run', look: 0, color: 0, post, lvl, gadget }],
     version: 0,
     send: (_ids: string[], m: S2C) => {
       if (m.t === 'hev') events.push(m.ev);
@@ -89,12 +90,12 @@ test('Crochetage : une porte à badge s’ouvre sans badge au niveau 3', () =>
     assert.ok(events.some((e) => e.k === 'unlock' && e.door === door));
   }));
 
-test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
+test('Sprint, Fantôme et Passe-muraille : une fois par manche, au bon niveau (seul, tous les gadgets de son niveau)', () =>
   withClock(() => {
     const low = heist(1);
     low.advance(0.1);
     low.h.onSkill('run', 'sprint');
-    assert.deepEqual(low.run.sk, [0, 0], 'niveau 1 : pas de Sprint');
+    assert.deepEqual(low.run.sk, [0, 0, 0], 'niveau 1 : pas de Sprint');
 
     const { h, run, advance, events } = heist(2);
     advance(0.1);
@@ -103,16 +104,18 @@ test('Sprint et Fantôme : une fois par manche, au bon niveau', () =>
     h.onSkill('run', 'sprint');
     const until = run.sk[0];
     assert.ok(Math.abs(until - h.t - TALENTS.sprint.v.time) < 0.01);
-    assert.deepEqual(h.snapshot().p[0].sk, [until, 0], 'transmis aux clients');
+    assert.deepEqual(h.snapshot().p[0].sk, [until, 0, 0], 'transmis aux clients');
     advance(TALENTS.sprint.v.time + 1);
     h.onSkill('run', 'sprint');
     assert.equal(run.sk[0], until, 'une seule fois par manche');
     assert.equal(events.filter((e) => e.k === 'skill').length, 1);
 
-    const top = heist(3);
+    const top = heist(TALENTS.ghost.level);
     top.advance(0.1);
     top.h.onSkill('run', 'ghost');
     assert.ok(Math.abs(top.run.sk[1] - top.h.t - TALENTS.ghost.v.time) < 0.01);
+    top.h.onSkill('run', 'crawl');
+    assert.ok(Math.abs(top.run.sk[2] - top.h.t - TALENTS.crawl.v.time) < 0.01, 'Passe-muraille');
   }));
 
 class FakeWS {
@@ -132,8 +135,11 @@ test('salle : le Coureur entre avec son niveau, et le talent passe par la salle'
     room.handle(a, { t: 'switch' }); // à deux, le Coureur part du van
     const hp = room.heist!.players.get(a.id)!;
     assert.equal(hp.info.lvl, 5);
+    assert.equal(hp.info.gadget, 'ghost', 'faute de choix, le plus haut gadget débloqué');
     room.handle(a, { t: 'skill', skill: 'ghost' });
     assert.ok(hp.sk[1] > 0, 'Fantôme déclenché');
+    room.handle(a, { t: 'skill', skill: 'sprint' });
+    assert.equal(hp.sk[0], 0, 'le Sprint n’a pas été emporté : un seul gadget par casse');
   }));
 
 test('en équipe, les talents du Coureur restent au Coureur', () =>
@@ -145,8 +151,8 @@ test('en équipe, les talents du Coureur restent au Coureur', () =>
       levelName: 'Labo',
       startAt: now,
       duration: 240,
-      players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 5 }],
-      operators: [{ id: 'te', name: 'Te', look: 1, color: 0, post: 'tech', lvl: 5 }],
+      players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 5, gadget: 'sprint' }],
+      operators: [{ id: 'te', name: 'Te', look: 1, color: 0, post: 'tech', lvl: 5, gadget: 'short' }],
       features: { dial: false, field: true, console: false, chain: false },
       version: 0,
       send: () => {},
@@ -169,8 +175,8 @@ test('en équipe, le Crochetage est réservé au Technicien', () =>
       levelName: 'Labo',
       startAt: now,
       duration: 240,
-      players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 5 }],
-      operators: [{ id: 'te', name: 'Te', look: 1, color: 0, post: 'tech', lvl: 3 }],
+      players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 5, gadget: 'ghost' }],
+      operators: [{ id: 'te', name: 'Te', look: 1, color: 0, post: 'tech', lvl: 3, gadget: 'lockpick' }],
       features: { dial: false, field: true, console: false, chain: false },
       version: 0,
       send: () => {},
@@ -205,15 +211,27 @@ test('registre des talents : un talent par niveau et par poste, réservé à son
       assert.ok(t.desc.length > 10, `${t.name} : effet décrit`);
     }
   }
-  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 2 }), true);
-  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 1 }), false, 'niveau trop bas');
-  assert.equal(hasTalent('sprint', { post: 'tech', lvl: 5 }), false, 'en équipe, pas à un autre poste');
+  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 2, gadget: 'sprint' }), true);
+  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 1, gadget: 'sprint' }), false, 'niveau trop bas');
+  assert.equal(hasTalent('sprint', { post: 'tech', lvl: 5, gadget: 'sprint' }), false, 'en équipe, pas à un autre poste');
   assert.equal(hasTalent('sprint', { post: 'tech', lvl: 5 }, false), true, 'seul, on a ceux de son niveau');
   assert.equal(hasTalent('sprint', undefined), false);
+  // Gadgets : en équipe, seulement celui qu'on a emporté ; seul, tous ceux de son niveau.
+  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 5, gadget: 'ghost' }), false, 'gadget non emporté');
+  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 5, gadget: 'sprint' }), true);
+  assert.equal(hasTalent('soft', { post: 'runner', lvl: 5, gadget: 'ghost' }), true, 'un savoir-faire sert toujours');
+  assert.equal(hasTalent('sprint', { post: 'runner', lvl: 5, gadget: 'ghost' }, false), true, 'seul : tous');
+  for (const post of POSTS) assert.ok(gadgetsOf(post).length >= 2, `${post} : au moins deux gadgets`);
+  assert.equal(defaultGadget('runner', 1), undefined);
+  assert.equal(defaultGadget('runner', 3), 'glass');
+  assert.equal(canCarry('drill', 'tech', 2), true);
+  assert.equal(canCarry('drill', 'tech', 1), false, 'niveau trop bas');
+  assert.equal(canCarry('drill', 'runner', 5), false, 'pas son poste');
+  assert.equal(canCarry('soft', 'runner', 5), false, 'pas un gadget');
 });
 
 /** Casse en équipe : un Coureur et des opérateurs au van, qui voient tout (pour viser leurs pouvoirs). */
-function crew(ops: { id: string; post: Post; lvl: number }[], level = 'initiation') {
+function crew(ops: { id: string; post: Post; lvl: number; gadget?: TalentId }[], level = 'initiation') {
   const events: HeistEvent[] = [];
   const h = new HeistInstance({
     id: 'h',
@@ -223,7 +241,7 @@ function crew(ops: { id: string; post: Post; lvl: number }[], level = 'initiatio
     startAt: now,
     duration: 240,
     players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 0 }],
-    operators: ops.map((o, i) => ({ ...o, name: o.id, look: i, color: i + 1 })),
+    operators: ops.map((o, i) => ({ ...o, gadget: o.gadget ?? defaultGadget(o.post, o.lvl), name: o.id, look: i, color: i + 1 })),
     layers: { run: RUNNER, ...Object.fromEntries(ops.map((o) => [o.id, ALL_LAYERS])) },
     features: { dial: false, field: true, console: false, chain: false },
     version: 0,
@@ -260,16 +278,7 @@ test('Diversion longue, Boucle vidéo, Dérivation : les pouvoirs du van durent 
     }
   }));
 
-test('Sabotage et Pince de rechange : une destruction et une coupure de plus par casse', () =>
-  withClock(() => {
-    assert.equal(crew([{ id: 'hk', post: 'hacker', lvl: 1 }]).h.killsLeft(), CAM_DESTROY);
-    assert.equal(crew([{ id: 'hk', post: 'hacker', lvl: 2 }]).h.killsLeft(), CAM_DESTROY + TALENTS.sabotage.v.extra);
-    assert.equal(crew([{ id: 'te', post: 'tech', lvl: 1 }]).h.cutsLeft(), LASER_CUTS);
-    assert.equal(crew([{ id: 'te', post: 'tech', lvl: 2 }]).h.cutsLeft(), LASER_CUTS + TALENTS.spare.v.extra);
-    assert.equal(crew([{ id: 'hk', post: 'guard', lvl: 5 }]).h.killsLeft(), CAM_DESTROY, 'pas à un autre poste');
-  }));
-
-test('Transfert rapide, Accès distant et Panne de secteur : à la console', () =>
+test('Transfert rapide et Panne de secteur : à la console', () =>
   withClock(() => {
     const plugged = (lvl: number) => {
       const c = crew([{ id: 'hk', post: 'hacker', lvl }]);
@@ -286,13 +295,7 @@ test('Transfert rapide, Accès distant et Panne de secteur : à la console', () 
     fast.p.job = { k: 'alarm', p: 0 };
     fast.advance(1);
     assert.ok(Math.abs(fast.p.job!.p / slow.p.job!.p - TALENTS.transfer.v.speed) < 0.05);
-    // Accès distant : un terminal piraté depuis la console
-    const term = slow.h.world.terminals[0].id;
-    slow.h.onPower('hk', term);
-    assert.ok(!((slow.h.terms[term] ?? 0) > slow.h.t), 'niveau 2 : non');
     const far = plugged(4);
-    far.h.onPower('hk', term);
-    assert.ok(Math.abs(far.h.terms[term] - far.h.t - TERMINAL_ACTIVE) < 0.01, 'niveau 4 : piraté');
     // Panne de secteur : toutes les caméras, une fois par casse
     const top = plugged(5);
     top.h.onConsole('hk', 'blackout');
@@ -363,4 +366,174 @@ test('Bagou : le baratin est plus court et coûte moins de crédibilité', () =>
       assert.ok(Math.abs(stop![1] - stop![0] - BARATIN_TIME * (gab ? TALENTS.gab.v.time : 1)) < 0.01);
       assert.ok(Math.abs(dg - p.dg - (gab ? TALENTS.gab.v.cost : BARATIN_COST)) < 0.001);
     }
+  }));
+
+test('Faux appel radio : le garde le plus proche du point cliqué va le fouiller, une fois par casse', () =>
+  withClock(() => {
+    const { h, advance, events } = crew([{ id: 'gu', post: 'guard', lvl: TALENTS.dispatch.level }]);
+    const g = h.world.guards[0];
+    const q = h.world.guardPose(g, h.t, h.dyn);
+    // Une case praticable à deux pas du garde
+    const target = { x: q.x + 2, y: q.y };
+    h.onDispatch('gu', target.x, target.y);
+    const ev = events.find((e) => e.k === 'dispatch');
+    assert.ok(ev && ev.k === 'dispatch' && ev.guard, 'un garde est envoyé');
+    assert.ok(h.dyn.lures[ev!.k === 'dispatch' ? ev.guard! : ''], 'détour en cours');
+    advance(TALENTS.dispatch.v.wait + 1);
+    h.onDispatch('gu', q.x, q.y);
+    assert.equal(events.filter((e) => e.k === 'dispatch').length, 1, 'une seule fois');
+    const low = crew([{ id: 'gu', post: 'guard', lvl: TALENTS.dispatch.level - 1 }]);
+    low.h.onDispatch('gu', target.x, target.y);
+    assert.ok(!low.events.some((e) => e.k === 'dispatch'), 'niveau trop bas : non');
+  }));
+
+test('Prise pirate : une caméra coupée depuis le van malgré la console, une fois par casse', () =>
+  withClock(() => {
+    const mk = (lvl: number) => {
+      const events: HeistEvent[] = [];
+      const h = new HeistInstance({
+        id: 'h',
+        mode: 'real',
+        level: presetLevel('initiation'),
+        levelName: 'Initiation',
+        startAt: now,
+        duration: 240,
+        players: [{ id: 'run', name: 'Run', look: 0, color: 0, post: 'runner', lvl: 0 }],
+        operators: [{ id: 'hk', name: 'Hk', look: 1, color: 1, post: 'hacker', lvl, gadget: defaultGadget('hacker', lvl) }],
+        layers: { run: RUNNER, hk: ALL_LAYERS },
+        features: { dial: false, field: true, console: true, chain: false },
+        version: 0,
+        send: (_ids: string[], m: S2C) => {
+          if (m.t === 'hev') events.push(m.ev);
+        },
+        onEnd: () => {},
+      });
+      now += 100;
+      h.tick();
+      return { h, events };
+    };
+    const { h, events } = mk(TALENTS.tap.level);
+    const cam = h.world.cams[0].o.id;
+    h.onPower('hk', cam);
+    assert.ok(!(h.powers[cam] > h.t), 'réseau isolé : le pouvoir du van ne marche pas');
+    h.onTap('hk', cam);
+    assert.ok(Math.abs(h.powers[cam] - h.t - POWER_TIME.camera - TALENTS.loop.v.bonus) < 0.01, 'prise pirate : coupée (Boucle vidéo comprise)');
+    assert.equal(events.filter((e) => e.k === 'tap').length, 1);
+    h.onTap('hk', h.world.cams[1].o.id);
+    assert.equal(events.filter((e) => e.k === 'tap').length, 1, 'une seule fois');
+    const low = mk(TALENTS.tap.level - 1);
+    low.h.onTap('hk', cam);
+    assert.ok(!low.events.some((e) => e.k === 'tap'), 'niveau trop bas : non');
+  }));
+
+test('Boîte de dérivation : le circuit du dispositif visé est inversé un moment, une fois par casse', () =>
+  withClock(() => {
+    const { h, advance, events } = crew([{ id: 'te', post: 'tech', lvl: TALENTS.junction.level }]);
+    const gate = h.world.gates.find((o) => o.channel === 0)!;
+    assert.equal(h.world.gateOpen(gate, h.dyn), false, 'grille fermée au départ');
+    h.onJunction('te', gate.id);
+    assert.equal(h.dyn.ch[0], true, 'circuit inversé');
+    assert.equal(h.world.gateOpen(gate, h.dyn), true, 'la grille s’ouvre');
+    assert.equal(events.filter((e) => e.k === 'junction').length, 1);
+    assert.deepEqual(h.snapshot().jct?.[0], 0, 'transmis aux clients');
+    advance(TALENTS.junction.v.time + 0.5);
+    assert.equal(h.dyn.ch[0], false, 'fini : le circuit retombe');
+    h.onJunction('te', gate.id);
+    assert.equal(events.filter((e) => e.k === 'junction').length, 1, 'une seule fois');
+    const off = crew([{ id: 'te', post: 'tech', lvl: TALENTS.junction.level }]);
+    const laser = off.h.level.objects.find((o) => o.kind === 'laser' && o.channel === -1)!;
+    off.h.onJunction('te', laser.id);
+    assert.ok(!off.events.some((e) => e.k === 'junction'), 'hors circuit : rien');
+    assert.ok(off.events.some((e) => e.k === 'deny'));
+  }));
+
+test('Badge cloné : à la console, une porte à badge déverrouillée, une fois par casse', () =>
+  withClock(() => {
+    const { h, events } = crew([{ id: 'hk', post: 'hacker', lvl: TALENTS.clone.level }], 'labo');
+    h.onSwitch('hk');
+    const p = h.players.get('hk')!;
+    const door = h.world.lockdoors[0].id;
+    h.onClone('hk', door);
+    assert.ok(!h.dyn.unlocked[door], 'pas branché : rien');
+    p.plug = h.world.consoles[0].id;
+    h.onClone('hk', door);
+    assert.equal(h.dyn.unlocked[door], true, 'porte déverrouillée');
+    assert.equal(events.filter((e) => e.k === 'clone').length, 1);
+    assert.ok(events.some((e) => e.k === 'unlock' && e.door === door));
+    assert.ok(h.snapshot().once?.includes('clone'));
+  }));
+
+test('Perceuse de poche : un trou dans un mur intérieur, bruyant, qui devient un passage pour tous', () =>
+  withClock(() => {
+    const { h, advance, events } = crew([{ id: 'te', post: 'tech', lvl: TALENTS.drill.level }], 'labo');
+    h.onSwitch('te');
+    const te = h.players.get('te')!;
+    // Un mur intérieur bordé de sol des deux côtés (le mur entre le couloir et l'accueil, plan du Labo)
+    const wall = (() => {
+      for (let y = 3; y < 17; y++)
+        for (let x = 3; x < 29; x++) {
+          if (h.level.tiles[idx(x, y)] !== TILE.WALL) continue;
+          if (h.world.walk[idx(x, y - 1)] && h.world.walk[idx(x, y + 1)]) return [x, y] as [number, number];
+        }
+      throw new Error('pas de mur');
+    })();
+    const target = `@hole:${wall[0]},${wall[1]}`;
+    te.x = wall[0] + 0.5;
+    te.y = wall[1] + 1.5;
+    assert.equal(h.world.solidAt(wall[0], wall[1], h.dyn), true, 'un mur, avant');
+    h.onAct('te', target);
+    assert.equal(te.act?.target, target, 'perçage en cours');
+    advance(TALENTS.drill.v.time / 2);
+    assert.ok(events.some((e) => e.k === 'noise'), 'ça fait du bruit');
+    advance(TALENTS.drill.v.time / 2 + 0.3);
+    assert.ok(events.some((e) => e.k === 'hole' && !e.glass), 'trou percé');
+    assert.equal(h.world.solidAt(wall[0], wall[1], h.dyn), false, 'on passe');
+    assert.deepEqual(h.snapshot().holes, [wall]);
+    // Le mur d'enceinte, jamais ; et une seule fois par casse
+    h.onAct('te', '@hole:2,8');
+    assert.equal(te.act, null, 'le mur d’enceinte ne se perce pas');
+    const other = `@hole:${wall[0] + 1},${wall[1]}`;
+    te.x = wall[0] + 1.5;
+    h.onAct('te', other);
+    assert.equal(te.act, null, 'une seule fois par casse');
+    const run = h.players.get('run')!;
+    run.x = wall[0] + 0.5;
+    run.y = wall[1] + 1.5;
+    h.onAct('run', `@hole:${wall[0] + 1},${wall[1]}`);
+    assert.equal(run.act, null, 'le Coureur n’a pas de perceuse');
+  }));
+
+test('Coupe-verre : une vitre découpée sans bruit, et le Passe-muraille sous les lasers', () =>
+  withClock(() => {
+    const { h, advance, events } = crew([{ id: 'gu', post: 'guard', lvl: 1 }], 'musee');
+    const run = h.players.get('run')!;
+    run.info = { ...run.info, lvl: TALENTS.glass.level, gadget: 'glass' };
+    // Une vitre bordée de sol des deux côtés (la rotonde du Musée)
+    const pane = (() => {
+      for (let y = 3; y < 17; y++)
+        for (let x = 3; x < 29; x++) {
+          if (h.level.tiles[idx(x, y)] !== TILE.GLASS) continue;
+          if (h.world.walk[idx(x - 1, y)] && h.world.walk[idx(x + 1, y)]) return [x, y] as [number, number];
+        }
+      throw new Error('pas de vitre');
+    })();
+    run.x = pane[0] - 0.5;
+    run.y = pane[1] + 0.5;
+    h.onAct('run', `@hole:${pane[0]},${pane[1]}`);
+    assert.ok(run.act, 'découpe en cours');
+    advance(TALENTS.glass.v.time + 0.3);
+    assert.ok(events.some((e) => e.k === 'hole' && e.glass), 'vitre découpée');
+    assert.ok(!events.some((e) => e.k === 'noise'), 'sans bruit');
+    assert.equal(h.world.solidAt(pane[0], pane[1], h.dyn), false, 'on passe');
+    // Passe-muraille : un laser ne vous arrête pas tant que vous rampez
+    run.info = { ...run.info, lvl: TALENTS.crawl.level, gadget: 'crawl' };
+    run.immuneUntil = 0;
+    const laser = h.world.lasers[0].o.id;
+    h.onSkill('run', 'crawl');
+    assert.ok(run.sk[2] > h.t, 'à plat ventre');
+    h.onCaught('run', laser);
+    assert.equal(run.st, 0, 'le laser passe au-dessus');
+    advance(TALENTS.crawl.v.time + 0.2);
+    h.onCaught('run', laser);
+    assert.equal(run.st, 1, 'debout, il vous arrête');
   }));

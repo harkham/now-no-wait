@@ -9,7 +9,7 @@ import { levelFeats } from '../shared/rules';
 import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
 import { PING_KINDS, type C2S, type CatalogEntry, type HeistResult, type Phase, type PingKind, type RoomKind, type RoomState, type RoundResult, type S2C, type Settings, type XpGain } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
-import { crewXp, levelOf, levels, missing, reqText } from '../shared/talents';
+import { TALENTS, type TalentId, canCarry, crewXp, defaultGadget, levelOf, levels, missing, reqText } from '../shared/talents';
 import { fmtMoney, scoreHeist, STAKES } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { eveningLevel, EVENINGS, pickEvening } from '../shared/evenings';
@@ -39,6 +39,8 @@ export interface SPlayer {
   progress: Progress;
   /** poste choisi au salon, gardé toute la partie */
   post: Post;
+  /** gadget choisi pour le prochain casse (un gadget du poste, à son niveau) ; absent : le plus haut débloqué */
+  gadget?: TalentId;
 }
 
 interface PlanState {
@@ -267,6 +269,7 @@ export class Room {
         dev: p.dev,
         post: p.post,
         talents: levels(p.progress.xp),
+        gadget: p.gadget,
       })),
       phaseEndsAt: this.phaseEndsAt,
       levelKey: this.levelKey,
@@ -317,8 +320,21 @@ export class Room {
         if (this.kind !== 'game' || this.phase !== 'lobby' || !POSTS.includes(m.post)) return;
         // Un seul Coureur : prendre sa place échange les postes.
         const runner = [...this.players.values()].find((q) => q.post === 'runner');
-        if (m.post === 'runner' && runner && runner !== p) runner.post = p.post;
+        if (m.post === 'runner' && runner && runner !== p) {
+          runner.post = p.post;
+          runner.gadget = undefined;
+        }
         p.post = m.post;
+        p.gadget = undefined;
+        this.broadcastRoom();
+        return;
+      }
+      case 'gadget': {
+        // Le gadget emporté au prochain casse : un gadget de son poste, à son niveau (null : le plus haut débloqué).
+        if (this.kind !== 'game' || this.phase !== 'lobby') return;
+        if (m.id === null) p.gadget = undefined;
+        else if (typeof m.id === 'string' && m.id in TALENTS && canCarry(m.id, p.post, levelOf(p.progress.xp[p.post]))) p.gadget = m.id;
+        else return;
         this.broadcastRoom();
         return;
       }
@@ -462,6 +478,18 @@ export class Room {
         return;
       case 'short':
         this.heist?.onShort(p.id, String(m.target ?? ''));
+        return;
+      case 'dispatch':
+        this.heist?.onDispatch(p.id, +m.x, +m.y);
+        return;
+      case 'tap':
+        this.heist?.onTap(p.id, String(m.target ?? ''));
+        return;
+      case 'junction':
+        this.heist?.onJunction(p.id, String(m.target ?? ''));
+        return;
+      case 'clone':
+        this.heist?.onClone(p.id, String(m.target ?? ''));
         return;
       case 'sleep':
         this.heist?.onSleep(p.id, String(m.target ?? ''));
@@ -654,7 +682,10 @@ export class Room {
     if (runner && (operators.length || this.tutorial)) layers[runner.id] = RUNNER;
     // L'entraînement apprend les règles de base : pas de talents (Sprint, Fantôme, Coup double…).
     // Chacun emporte un exemplaire de chaque objet de son sac (pas à l'entraînement).
-    const info = (p: SPlayer) => ({ id: p.id, name: p.name, look: p.look, color: p.color, post: p.post, lvl: this.tutorial ? 0 : levelOf(p.progress.xp[p.post]), gear: this.tutorial ? undefined : packFor(p.progress.bag) });
+    const info = (p: SPlayer) => {
+      const lvl = this.tutorial ? 0 : levelOf(p.progress.xp[p.post]);
+      return { id: p.id, name: p.name, look: p.look, color: p.color, post: p.post, lvl, gear: this.tutorial ? undefined : packFor(p.progress.bag), gadget: this.tutorial ? undefined : (p.gadget ?? defaultGadget(p.post, lvl)) };
+    };
     this.roundEndAt = 0;
     const h = new HeistInstance({
       id: `h${this.round}-${++this.hid}`,

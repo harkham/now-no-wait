@@ -166,8 +166,10 @@ export interface Dyn {
   smokes: { x: number; y: number; r: number; t0: number; t1: number }[];
   /** pot-de-vin (marché noir) : garde → heure où il regarde de nouveau */
   bribed: Record<string, number>;
+  /** trous percés dans les murs et vitres découpées (gadgets) : cases devenues passage, et à travers lesquelles on voit */
+  holes: [number, number][];
 }
 
 export function emptyDyn(): Dyn {
-  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false, sleep: {}, rush: [], smokes: [], bribed: {} };
+  return { ch: [false, false, false], unlocked: {}, emps: [], alarms: [], vaultOpen: false, ovr: {}, stops: {}, lures: {}, ko: {}, sealed: false, sleep: {}, rush: [], smokes: [], bribed: {}, holes: [] };
 }
