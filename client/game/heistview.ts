@@ -633,15 +633,14 @@ export class HeistView {
     return this.snap?.ly?.[id] ?? this.info.layers?.[id] ?? ALL_LAYERS;
   }
 
-  /** Opérateurs au van qui surveillent les lasers : eux seuls lisent le capteur du coffre. */
+  /** Opérateurs au van : tous lisent le capteur du coffre. */
   private sensorReaders(): string[] {
-    const van = this.snap?.van ?? (this.info.operators ?? []).map((o) => o.id);
-    return van.filter((id) => this.layersOf(id) & LAYER.LASERS);
+    return this.snap?.van ?? (this.info.operators ?? []).map((o) => o.id);
   }
 
   /**
-   * Qui lit le capteur du coffre : les opérateurs au van qui surveillent les lasers, sinon ceux du terrain.
-   * Quand on peut changer de poste, pas de repli : il faut qu'un opérateur passe Technicien au van.
+   * Qui lit le capteur du coffre : les opérateurs au van, sinon ceux du terrain.
+   * Quand on peut changer de poste, pas de repli : il faut que quelqu'un remonte au van.
    */
   private readsSensor(): boolean {
     const readers = this.sensorReaders();
@@ -977,7 +976,7 @@ export class HeistView {
   private buildFeatureCard(): HTMLElement | null {
     const f = this.features;
     const lines: string[] = [];
-    if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran, le Technicien voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
+    if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran ; au van, l’équipe voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
     if (this.crew) lines.push(`💫 Dans le dos d’un garde, E l’assomme : ${STUN_TIME} s sans bruit pour le Guetteur, ${STUN_TIME_ROUGH} s et bruyant pour les autres. Seul le Guetteur fouille un garde à terre (clé, badge) et le neutralise pour de bon (R maintenu ${NEUTRALIZE_TIME} s, ${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
     if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
@@ -1310,13 +1309,11 @@ export class HeistView {
     const dialOn = !!dl && dl.n < DIAL_STEPS && !s?.vo && !this.ended && !s?.todo?.some((st) => st !== 'service');
     const showDial = dialOn && this.dialing;
     // Entraînement : le capteur seulement quand le complice est installé au cadran.
-    // Personne au van ne surveille les lasers alors qu'on peut changer de poste : on invite à passer Technicien.
-    const needTech = !!this.info.swap && !this.sensorReaders().length;
-    const showSensor = dialOn && !this.dialing && this.isOperator && (this.readsSensor() || needTech) && (!this.tuto || !!s?.sc?.dial);
+    const showSensor = dialOn && !this.dialing && this.isOperator && this.readsSensor() && (!this.tuto || !!s?.sc?.dial);
     const selfSensor = showDial && this.readsSensor();
     // En scène : on guide le complice au cadran avec des boutons (et le clavier).
     const call = showSensor ? (s?.sc?.dial ?? '') : '';
-    const key = [showDial, showSensor, selfSensor, needTech, dl?.n, call].join('|');
+    const key = [showDial, showSensor, selfSensor, dl?.n, call].join('|');
     if (key !== this.panelKey) {
       this.panelKey = key;
       this.dialEl.classList.toggle('hidden', !showDial);
@@ -1337,24 +1334,11 @@ export class HeistView {
               : this.tuto
                 ? // Entraînement : c'est la complice, au van, qui lit les vibrations (et pas d'alarme sur un mauvais nombre).
                   `${this.who(this.sensorReaders()[0] ?? '')} lit les vibrations au van : tournez doucement, et validez à son « valide ! ».`
-                : 'Le Technicien voit les vibrations : laissez-le vous guider. Un mauvais nombre déclenche l’alarme !',
+                : 'Au van, l’équipe voit les vibrations : laissez-la vous guider. Un mauvais nombre déclenche l’alarme !',
           ),
         );
       }
-      if (showSensor && needTech) {
-        clear(this.sensorEl);
-        this.sensorEl.append(
-          h('div', { class: 'kicker' }, '🔐 Capteur de vibrations du coffre'),
-          dots(),
-          h(
-            'div',
-            { class: 'muted small' },
-            this.postState('tech') === 'off'
-              ? `Seul le Technicien lit les vibrations du coffre, au van : il doit y remonter pour guider ${this.runnerName()} jusqu’aux bons nombres.`
-              : `Seul le Technicien lit les vibrations du coffre : passez Technicien (Tab) pour guider ${this.runnerName()} jusqu’aux bons nombres.`,
-          ),
-        );
-      } else if (showSensor) {
+      if (showSensor) {
         clear(this.sensorEl);
         const btn = (k: SceneCall, label: string, kbd: string, primary = false) =>
           h('button', { class: 'btn small' + (primary ? ' primary' : ''), onclick: () => this.sceneCall(k) }, label, h('kbd', null, kbd));

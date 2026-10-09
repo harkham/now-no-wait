@@ -64,9 +64,9 @@ export class Scene {
     return this.h.operators.has(this.me);
   }
 
-  /** Le joueur lit le capteur du coffre : au van, à un poste qui voit les lasers (Technicien). */
+  /** Le joueur lit le capteur du coffre : au van, quel que soit son poste. */
   get reads(): boolean {
-    return this.inVan && !!((this.h.layers[this.me] ?? 0) & LAYER.LASERS);
+    return this.inVan;
   }
 
   tick(t: number) {
@@ -814,14 +814,14 @@ function* duoScene(s: Scene): Script {
   }
   yield* s.run([8.5, 4.5], [13, 4.5]);
 
-  // Le cadran : seul le Technicien lit les vibrations.
+  // Le cadran : au van, on lit les vibrations, quel que soit le poste.
   s.setGoal(
     2,
     'Guider Lulu au cadran',
-    'Restez Technicien : lui seul lit les vibrations. [E] « Stop ! », [←] [→] un cran, [E] « Valide ! »',
-    'Si le capteur a disparu, c’est que t’es plus Technicien : Tab. Au plafond de la courbe, stop.',
+    'Au van, lisez les vibrations sur le capteur. [E] « Stop ! », [←] [→] un cran, [E] « Valide ! »',
+    'Au plafond de la courbe, stop.',
   );
-  yield* s.say('Le cadran. Reste Technicien : c’est le seul qui voit les vibrations.');
+  yield* s.say('Le cadran. Au van, tu vois les vibrations : guide-moi.');
   yield* s.crack();
   h.onAct(NPC, 'diamond');
   yield* s.say('Ouvert ! Le caillou est à nous. Plus qu’à sortir.');

@@ -170,7 +170,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           `**1. Entrer** : le 🔧 Technicien crochète la porte de service, ${LOCK_PINS} goupilles. Il ne sent rien : **les autres écoutent la serrure** au stéthoscope et lui crient « Maintenant ! ». Avant, personne n’entre dans le bâtiment.`,
           '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse (n’importe qui le peut).',
           '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
-          '**4. Le coffre** : le 🏃 Coureur tourne le cadran, le 🔧 Technicien lit les vibrations au van et lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
+          '**4. Le coffre** : le 🏃 Coureur tourne le cadran ; au van, on lit les vibrations (c’est le travail du 🔧 Technicien, mais tout le van les voit) et on lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
           `**5. La fuite** : la police est appelée, elle arrive dans ${ESCAPE_TIME} s. Le diamant doit sortir du bâtiment avant, et toute l’équipe avec lui.`,
           wiki('Le casse n’a **pas de chrono** : prenez le temps qu’il faut pour repérer et préparer. Seule la fuite est comptée.'),
         ],
@@ -658,6 +658,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Votre tâche : le coffre',
           items: [
             'Le coffre s’ouvre au **cadran** : trois nombres à trouver. Le 🏃 Coureur tourne le cadran, mais il ne sent rien : c’est **vous, au van**, qui voyez les vibrations sur le capteur.',
+            wiki('Tous ceux qui sont au van voient le capteur, quel que soit leur poste : à plusieurs, on se partage la lecture.'),
             'Guidez-le à la voix : plus la courbe monte, plus il est proche ; au **pic**, c’est le bon nombre, il valide.',
             wiki(`Un mauvais nombre déclenche l’alarme ${DIAL_ALARM} s et remet toute la combinaison à zéro. Sur le terrain, vous ne voyez plus le capteur : soyez au van quand le Coureur arrive au coffre.`),
           ],
@@ -1217,7 +1218,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             '**La clé du coffre** : si l’équipe a un 👁 Guetteur, un des gardes la porte. Le Guetteur la fait tomber ; vous seul pouvez la ramasser ([E] dessus). Elle ne prend pas les mains.',
-            '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [E] pour valider. Le 🔧 Technicien lit les vibrations au van et vous dit quand valider.',
+            '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [E] pour valider. Au van, l’équipe lit les vibrations et vous dit quand valider.',
             `**La fuite** : dès que le coffre s’ouvre, la police est appelée et arrive dans ${ESCAPE_TIME} s. Prenez le diamant ([E]) et sortez : il est à l’abri dès que vous posez le pied dehors.`,
           ],
         },
@@ -1361,7 +1362,7 @@ export const TUTO_STAGES: TutoStage[] = [
           'Regardez les **vibrations** : au pic, c’est le bon nombre. Validez avec [E]. Il y a trois nombres ; au troisième, le coffre s’ouvre. [Échap] pour vous relever.',
         ],
         why: [
-          'En équipe, **vous ne voyez pas les vibrations** : c’est le 🔧 Technicien qui les lit au van et vous guide à la voix (« encore à droite… stop, valide ! »). Seul, vous les voyez vous-même.',
+          'En équipe, **vous ne voyez pas les vibrations** : c’est l’équipe au van qui les lit et vous guide à la voix (« encore à droite… stop, valide ! »). Seul, vous les voyez vous-même.',
           wiki('Le coffre ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker.'),
         ],
         risk: [
@@ -1440,7 +1441,7 @@ export const TUTO_STAGES: TutoStage[] = [
         ],
         why: [
           'À deux ou trois, c’est **la** compétence clé : le Hacker coupe une caméra, puis passe Technicien pour le laser suivant.',
-          wiki('Au cadran, quelqu’un doit être Technicien au van pour lire les vibrations : prévoyez-le avant que le Coureur n’y arrive.'),
+          wiki('Au cadran, quelqu’un doit être au van pour lire les vibrations, quel que soit son poste : prévoyez-le avant que le Coureur n’y arrive.'),
         ],
         risk: [
           `La recharge est **commune à tous vos postes** : ${POWER_COOLDOWN} s entre deux pouvoirs. Changer de poste ne la remet pas à zéro.`,

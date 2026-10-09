@@ -78,7 +78,7 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 
 Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
-- **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
+- **Coffre à cadran** : le Coureur tourne le cadran du coffre ; au van, tout le monde voit les vibrations du mécanisme (le Technicien en tête) et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
 - **Au van** : on regarde l'écran du scanner. Tout le monde y voit toute la sécurité : le faisceau capte les gardes à son passage, les caméras et les lasers sont tracés sur tout le plan. Chacun n'agit que sur la couche de son poste (son pouvoir), et il n'y a pas d'image en direct : les coéquipiers ne sont que des échos sur le radar.
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
