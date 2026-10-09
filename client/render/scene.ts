@@ -25,6 +25,7 @@ import {
   drawGate,
   drawGuard,
   drawKeycard,
+  drawVaultKey,
   drawLaserEmitter,
   drawLever,
   drawPlate,
@@ -924,7 +925,7 @@ export class Scene {
     for (const sk of w.skylights) drawSkylight(l, sk.x, sk.y, t);
     for (const it of st.items) {
       if (it.k === 'vaultkey') {
-        drawKeycard(l, it.x, it.y, '#ffcc4d', t);
+        drawVaultKey(l, it.x, it.y, t);
         continue;
       }
       if (it.k === 'card') {

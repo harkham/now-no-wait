@@ -926,6 +926,51 @@ export function drawKeycard(ctx: Ctx, x: number, y: number, color: string, t: nu
   ctx.restore();
 }
 
+/** Clé du coffre : une grosse clé en laiton (anneau, tige, panneton), pour ne pas la confondre avec un badge. */
+export function drawVaultKey(ctx: Ctx, x: number, y: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 2.5) * 0.03);
+  ctx.scale(1.25, 1.25);
+  ctx.rotate(-0.6);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.45);
+  g.addColorStop(0, 'rgba(255, 204, 77, 0.35)');
+  g.addColorStop(1, 'rgba(255, 204, 77, 0)');
+  ctx.fillStyle = g;
+  circle(ctx, 0, 0, 0.45);
+  ctx.fill();
+  const brass = ctx.createLinearGradient(0, -0.1, 0, 0.1);
+  brass.addColorStop(0, '#ffe08a');
+  brass.addColorStop(1, '#b8872a');
+  ctx.fillStyle = brass;
+  ctx.strokeStyle = '#6e4d12';
+  ctx.lineWidth = 0.02;
+  // Anneau
+  ctx.beginPath();
+  ctx.arc(-0.17, 0, 0.1, 0, Math.PI * 2);
+  ctx.arc(-0.17, 0, 0.045, 0, Math.PI * 2, true);
+  ctx.fill('evenodd');
+  ctx.stroke();
+  // Tige et panneton à dents
+  ctx.beginPath();
+  ctx.moveTo(-0.075, -0.025);
+  ctx.lineTo(0.25, -0.025);
+  ctx.lineTo(0.25, 0.1);
+  ctx.lineTo(0.21, 0.1);
+  ctx.lineTo(0.21, 0.06);
+  ctx.lineTo(0.17, 0.06);
+  ctx.lineTo(0.17, 0.11);
+  ctx.lineTo(0.12, 0.11);
+  ctx.lineTo(0.12, 0.025);
+  ctx.lineTo(-0.075, 0.025);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Reflet
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(-0.06, -0.018, 0.27, 0.012);
+  ctx.restore();
+}
+
 // ── Coffre ────────────────────────────────────────────────
 
 export function drawVault(ctx: Ctx, vx: number, vy: number, o: { progress: number; open: boolean; hasDiamond: boolean; t: number; drilling: boolean }) {
