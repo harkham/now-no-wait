@@ -80,11 +80,11 @@ Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
 - **Coffre à cadran** : le Coureur tourne le cadran du coffre ; le Technicien voit les vibrations du mécanisme et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
 - **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
-- **Au van** : on regarde l'écran du scanner. Le faisceau capte les gardes à son passage, les caméras et les lasers de son poste sont tracés sur tout le plan, et il n'y a pas d'image en direct : les coéquipiers ne sont que des échos sur le radar.
+- **Au van** : on regarde l'écran du scanner. Tout le monde y voit toute la sécurité : le faisceau capte les gardes à son passage, les caméras et les lasers sont tracés sur tout le plan. Chacun n'agit que sur la couche de son poste (son pouvoir), et il n'y a pas d'image en direct : les coéquipiers ne sont que des échos sur le radar.
 - **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
 - **Assommer** : dans le dos d'un garde, n'importe qui l'assomme ; le corps se porte et se cache, et si un autre garde le voit, le casse est raté. Le Guetteur frappe proprement (20 s, sans bruit) et lui seul fouille un garde à terre (clé du coffre, badge) et le neutralise pour de bon. Les autres postes assomment pour 12 s et le coup fait du bruit : les gardes tout près viennent voir. Un garde assommé à l'instant se neutralise en 2 s au lieu de 5 : un coéquipier frappe, le Guetteur finit.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
-- **Moins de 4 joueurs** : chacun peut changer de personnage en plein casse, au van comme sur le terrain, avec la touche `Tab` (personnage libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). Le personnage quitté sur le terrain reste sur place, immobile, avec ce qu'il porte : le serveur le surveille (gardes, caméras, lasers) et n'importe quel joueur peut le reprendre. Pour remonter au van, il faut être sur le trottoir, les mains vides. Chacun ne voit et ne neutralise que ce que surveille son poste, et toutes les étapes du casse en chaîne sont au programme.
+- **Moins de 4 joueurs** : chacun peut changer de personnage en plein casse, au van comme sur le terrain, avec la touche `Tab` (personnage libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). Le personnage quitté sur le terrain reste sur place, immobile, avec ce qu'il porte : le serveur le surveille (gardes, caméras, lasers) et n'importe quel joueur peut le reprendre. Pour remonter au van, il faut être sur le trottoir, les mains vides. Sur le terrain, chacun ne voit que ce que surveille son poste, et ne neutralise que cela, et toutes les étapes du casse en chaîne sont au programme.
 
 ### Le casse en chaîne
 
@@ -145,14 +145,14 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 
 ### Rôles « Oreillette »
 
-| Rôle | Où | Voit | Pouvoir (recharge 12 s) |
-|---|---|---|---|
-| 🏃 Coureur | dans le bâtiment | les gardes devant lui | — |
-| 👁 Guetteur | au van | les gardes, en échos du scanner | clic sur l'écho d'un garde : il se retourne 3 s |
-| 📡 Hacker | au van | les caméras, sur tout le plan | clic sur une caméra : coupée 5 s |
-| 🔧 Technicien | au van | les lasers, sur tout le plan | clic sur un laser ou une grille : coupé ou ouverte 5 s |
+| Rôle | Sur le terrain, voit | Pouvoir au van (recharge 12 s) |
+|---|---|---|
+| 🏃 Coureur | les gardes devant lui | — |
+| 👁 Guetteur | les gardes | clic sur l'écho d'un garde : il se retourne 3 s |
+| 📡 Hacker | les caméras | clic sur une caméra : coupée 5 s |
+| 🔧 Technicien | les lasers | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 
-À moins de 4, chaque opérateur ne voit que la couche de son poste : pour surveiller ce qui manque, il change de poste. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent seul et sans rôles : on y voit tout et on garde un brouilleur IEM.
+Au van, l'écran du scanner montre toute la sécurité à chacun (les gardes en échos, les caméras et les lasers sur tout le plan) ; seuls les pouvoirs et les talents restent ceux du poste. À moins de 4, pour agir sur ce qui manque, on change de poste. Le Coureur change à chaque manche. Les tests de plan de l'Atelier se jouent seul et sans rôles : on y voit tout et on garde un brouilleur IEM.
 
 ### Commandes
 

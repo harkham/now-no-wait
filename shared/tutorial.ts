@@ -136,7 +136,7 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Bienvenue dans l’équipe !',
     body: [
-      `${GAME_NAME} est un casse **en équipe et à la voix** : personne ne voit tout. Chacun ne voit qu’une partie de la sécurité et doit la décrire aux autres. Le but : ouvrir le coffre, prendre le **diamant** et le ramener au van sans se faire arrêter.`,
+      `${GAME_NAME} est un casse **en équipe et à la voix** : au van, l’écran du scanner montre toute la sécurité, mais sur le terrain, chacun n’en voit qu’une partie. Ceux du van la décrivent aux autres. Le but : ouvrir le coffre, prendre le **diamant** et le ramener au van sans se faire arrêter.`,
       'Cet entraînement se joue **seul**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
     ],
     sections: [
@@ -154,7 +154,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         wiki: true,
         items: [
           'Un vrai casse se joue **de 2 à 4 joueurs**, un par poste.',
-          'À moins de quatre, chacun ne voit que la couche de son poste, mais peut **en changer au van** pendant le casse ([Tab]) pour prendre celui qui manque au bon moment.',
+          'À moins de quatre, chacun n’a que les pouvoirs de son poste, mais peut **en changer** pendant le casse ([Tab]), au van comme sur le terrain, pour prendre celui qui manque au bon moment.',
         ],
       },
     ],
@@ -190,7 +190,7 @@ export const TUTO_WELCOME: TutoCard[] = [
     title: 'Le van et le terrain',
     wiki: true,
     body: [
-      'En vrai casse, **tout le monde part du van**. Au van, on regarde l’écran du scanner : on voit sa partie de la sécurité sur tout le plan, et on agit à distance d’un clic.',
+      'En vrai casse, **tout le monde part du van**. Au van, on regarde l’écran du scanner : on voit **toute la sécurité** (gardes, caméras, lasers) sur tout le plan, et on agit à distance d’un clic sur celle de son poste.',
       'Chacun peut aussi **descendre sur le terrain** pour les tâches que lui seul sait faire, puis remonter au van.',
     ],
     sections: [
@@ -237,7 +237,7 @@ export const TUTO_WELCOME: TutoCard[] = [
   {
     title: 'Se faire prendre',
     wiki: true,
-    body: ['Le danger vient de trois choses : **les gardes**, **les caméras** et **les lasers**. Chacun n’en voit qu’une partie : c’est pour ça qu’il faut se parler.'],
+    body: ['Le danger vient de trois choses : **les gardes**, **les caméras** et **les lasers**. Sur le terrain, chacun n’en voit qu’une partie : c’est pour ça qu’il faut se parler.'],
     sections: [
       {
         title: 'Comment on est repéré',
@@ -1400,7 +1400,7 @@ export const TUTO_STAGES: TutoStage[] = [
       title: 'Plusieurs postes à la fois',
       body: [
         'Un vrai casse se joue **de 2 à 4 joueurs**. À moins de quatre, il manque des postes : chacun **en change** pendant le casse, au van comme sur le terrain, pour prendre celui qu’il faut au bon moment.',
-        'Chaque poste ne voit que sa couche : en 🔧 Technicien, pas de caméra ; en 📡 Hacker, pas de laser. On change, on agit, on rechange.',
+        'Au van, on voit toute la sécurité, mais chaque poste n’agit que sur sa couche : en 🔧 Technicien, pas de pouvoir sur les caméras ; en 📡 Hacker, pas sur les lasers. On change, on agit, on rechange.',
       ],
       sections: [
         {
@@ -1436,7 +1436,7 @@ export const TUTO_STAGES: TutoStage[] = [
         text: 'Changer de poste au van',
         steps: [
           'Au van, appuyez sur [Tab] : vous passez au poste libre suivant. Ou cliquez sur le jeton du poste, en bas à gauche.',
-          'Votre écran change aussitôt : vous voyez la couche du nouveau poste, et vous avez son pouvoir.',
+          'Vous avez aussitôt le pouvoir du nouveau poste (et, sur le terrain, sa vue).',
         ],
         why: [
           'À deux ou trois, c’est **la** compétence clé : le Hacker coupe une caméra, puis passe Technicien pour le laser suivant.',

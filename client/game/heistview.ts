@@ -677,7 +677,9 @@ export class HeistView {
   /** Étiquette du rôle sous le chrono, d'après le poste et la place du moment. */
   private updateRoleChip() {
     const role = roleInfo(this.layers, this.isOperator, this.myPost());
-    const key = role ? `${role.emoji}|${role.name}|${role.sees}` : '';
+    // Au van, le scanner montre toute la sécurité.
+    const sees = this.tactical ? 'toute la sécurité' : role?.sees;
+    const key = role ? `${role.emoji}|${role.name}|${sees}` : '';
     // Le panneau du chrono prend la couleur du rôle.
     if (role) this.roleChip.parentElement?.style.setProperty('--role', role.color);
     if (role && key !== this.roleKey) {
@@ -689,7 +691,7 @@ export class HeistView {
       this.roleChip.append(
         h('span', { class: 'rc-ico' }, role.emoji),
         h('div', { class: 'rc-name' }, role.name),
-        h('div', { class: 'rc-sees' }, `Voit ${role.sees}`),
+        h('div', { class: 'rc-sees' }, `Voit ${sees}`),
       );
       if (changed) {
         this.roleChip.classList.remove('pop');
@@ -898,9 +900,9 @@ export class HeistView {
     const t = Math.max(0, this.t);
     const parts = [`VAN · ${this.info.levelName.toUpperCase()}`, 'SCAN 360°'];
     // Seulement ce que le bâtiment contient : pas de « 0/0 ».
-    if (this.layers & LAYER.GUARDS && w.guards.length) parts.push(`GARDES EN RONDE ${w.guards.filter((g) => !this.dyn.ko[g.o.id]).length}`);
-    if (this.layers & LAYER.CAMERAS && w.cams.length) parts.push(`CAMÉRAS ACTIVES ${w.cams.filter((c) => w.camState(c, t, this.dyn).on).length}/${w.cams.length}`);
-    if (this.layers & LAYER.LASERS && w.lasers.length) parts.push(`LASERS ACTIFS ${w.lasers.filter((la) => w.laserState(la, t, this.dyn).on).length}/${w.lasers.length}`);
+    if (w.guards.length) parts.push(`GARDES EN RONDE ${w.guards.filter((g) => !this.dyn.ko[g.o.id]).length}`);
+    if (w.cams.length) parts.push(`CAMÉRAS ACTIVES ${w.cams.filter((c) => w.camState(c, t, this.dyn).on).length}/${w.cams.length}`);
+    if (w.lasers.length) parts.push(`LASERS ACTIFS ${w.lasers.filter((la) => w.laserState(la, t, this.dyn).on).length}/${w.lasers.length}`);
     parts.push(`ÉQUIPE SUR LE TERRAIN ${this.snap?.p.length ?? 0}`, 'FRÉQ. 446,2 MHz', 'CANAL CHIFFRÉ');
     const text = parts.join('   ◆   ') + '   ◆   ';
     if (text === this.tickerKey) return;
@@ -1060,7 +1062,7 @@ export class HeistView {
       .filter((p) => p.id !== store.me)
       .map((p) => {
         const r = roleInfo(this.layersOf(p.id), true, p.post);
-        return r ? h('span', { class: 'rc-mate', style: { color: r.color } }, `${r.emoji} ${p.name} voit ${r.sees}`) : null;
+        return r ? h('span', { class: 'rc-mate', style: { color: r.color } }, `${r.emoji} ${p.name} est ${r.name}`) : null;
       });
     const runner = this.fieldRunner;
     const body = this.isOperator
@@ -1070,9 +1072,10 @@ export class HeistView {
                 'div',
                 { class: 'rc-sees' },
                 'Vous êtes au van, devant l’écran du scanner : vous voyez ',
+                h('b', null, 'toute la sécurité'),
+                ' sur tout le plan (les gardes en échos, à chaque passage du faisceau). Pas d’image en direct : vos coéquipiers ne sont que des échos sur le radar. Sur le terrain, vous ne verrez plus que ',
                 h('b', null, role.sees),
-                this.layers & LAYER.GUARDS ? ' (les gardes en échos, à chaque passage du faisceau)' : ' sur tout le plan',
-                '. Pas d’image en direct : vos coéquipiers ne sont que des échos sur le radar.',
+                '.',
               )
             : h('div', { class: 'rc-sees' }, 'Vous restez au van et voyez ', h('b', null, role.sees), ' sur tout le plan.'),
           runner
@@ -3284,6 +3287,8 @@ export class HeistView {
       : [];
     const tgt = this.target;
     const bubbles = this.bubbles(actors, t);
+    // Au van, l'écran du scanner montre toute la sécurité à chacun ; sur le terrain, seulement la couche de son poste.
+    this.scene.layers = tactical ? ALL_LAYERS : this.layers;
     const pat = s?.lock?.pat ?? 0;
     if (pat === 1 && this.patrolPh !== 1) this.patrolAt = t;
     this.patrolPh = pat;
