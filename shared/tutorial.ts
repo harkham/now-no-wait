@@ -31,7 +31,8 @@ import {
   WHISTLE_WAIT,
 } from './constants';
 import { LOCK_PINS, PATROL_WARN } from './crew';
-import { POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
+import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from './presets';
+import { POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { ARREST_FEE, fmtMoney, fmtNum, STAKE_BONUS, STAKES } from './scoring';
 import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
 import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
@@ -374,8 +375,45 @@ export const TUTO_WELCOME: TutoCard[] = [
   },
 ];
 
+/** « 🏃 2 · 📡 1 » : spécialistes exigés par un bâtiment de la campagne. */
+function reqText(key: string): string {
+  const req = REQUIREMENTS[key];
+  return POSTS.filter((p) => req?.[p])
+    .map((p) => `${POST_INFO[p].emoji} ${req![p]}`)
+    .join(' · ');
+}
+
 /** Wiki seulement : ce que l'entraînement ne montre pas. */
 export const WIKI_CARDS: TutoCard[] = [
+  {
+    title: 'La campagne',
+    body: [
+      `${CAMPAIGN.length} bâtiments, du plus simple au plus gardé. Au départ, seul le premier est ouvert : chaque casse réussi débloque le suivant, pour toute l’équipe (dans une partie, ce sont les bâtiments de l’hôte qui comptent).`,
+      'Chaque bâtiment ajoute une **mécanique** à celles d’avant, et se résout de plusieurs façons : un chemin par poste, des rondes qui se croisent, des recoins où attendre. Au salon, la liste des bâtiments dit ce que chacun apprend.',
+    ],
+    sections: [
+      {
+        title: 'Les bâtiments',
+        items: CAMPAIGN.map((k, i) => {
+          const spec = PRESET_SPECS[k];
+          const req = reqText(k);
+          return `${i + 1}. **${spec.name}**${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
+        }),
+      },
+      {
+        title: 'Les consignes',
+        items: [
+          'Dans un bâtiment de la campagne, une **consigne** s’affiche en haut de l’écran selon la pièce où se trouve le Coureur (ou vous-même, sur le terrain) et selon votre poste : ce qu’il y a à savoir dans cette pièce, et à qui revient le travail.',
+          'Les rondes, caméras et lasers sont les mêmes à chaque casse, à la seconde près : une fenêtre repérée au scanner se retrouve au casse suivant.',
+        ],
+      },
+      {
+        title: '⚠ Attention',
+        risk: true,
+        items: ['Les gardes aussi appuient sur les plaques, voient à travers les vitres et ouvrent les portes en passant.', 'Un bâtiment qui exige des spécialistes ne se lance pas sans eux (sauf en mode dev).'],
+      },
+    ],
+  },
   {
     title: 'Le banc d’essai : l’Hôtel des ventes Valmont',
     body: [

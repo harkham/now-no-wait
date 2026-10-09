@@ -227,7 +227,10 @@ export function levelIssues(level: Level, routeOk?: (id: string) => boolean): Le
   const occ = objectMap(level);
   const reach = reachability(level, occ);
   const keys = new Set<number>();
-  for (const o of level.objects) if (o.kind === 'keycard') keys.add(o.color);
+  for (const o of level.objects) {
+    if (o.kind === 'keycard') keys.add(o.color);
+    if (o.kind === 'guard' && o.card !== undefined) keys.add(o.card);
+  }
   const doorColors = new Set<number>();
   for (const o of level.objects) {
     if (o.kind === 'lockdoor') doorColors.add(o.color);

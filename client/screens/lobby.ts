@@ -51,7 +51,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
+        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(

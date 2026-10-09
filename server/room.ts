@@ -62,7 +62,7 @@ function freshPlan(): PlanState {
 /** Catalogue des niveaux jouables : la campagne dans l'ordre, les plans de l'Atelier, puis le casse d'initiation. */
 export function catalog(): CatalogEntry[] {
   return [
-    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key] })),
+    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key], intro: PRESET_SPECS[key].intro })),
     ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author })),
     { key: `preset:${TESTBED}`, name: PRESET_SPECS[TESTBED].name, note: 'Banc d’essai · toutes les mécaniques', feats: levelFeats(presetLevel(TESTBED)) },
     { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name, note: 'Hors campagne · tuto à 4' },

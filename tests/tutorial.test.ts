@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ALARM_CUT, BARATIN_TIME, BX0, BY0, CONSOLE_COOLDOWN, CUT_TIME, NEUTRALIZE_TIME, TERMINAL_HACK } from '../shared/constants';
-import { levelFeatures, presetLevel, PRESET_SPECS } from '../shared/presets';
+import { levelFeatures, presetLevel, PRESET_SPECS, TUTO_LEVELS } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
 import { ALL_LAYERS, LAYER, postLayers, RUNNER } from '../shared/roles';
 import { TALENT_XP } from '../shared/talents';
@@ -101,6 +101,7 @@ test('entraînement : les quatre rôles dans l’ordre, puis tous à la fois ; c
     assert.ok(PRESET_SPECS[st.level], st.level);
     assert.ok(st.missions.length > 0);
   }
+  assert.deepEqual([...TUTO_LEVELS].sort(), TUTO_STAGES.map((st) => st.level).sort(), 'les plans de l’entraînement (TUTO_LEVELS) sont ceux des rôles');
 });
 
 test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la clé, la sentinelle assommée puis neutralisée, le corps caché', () =>

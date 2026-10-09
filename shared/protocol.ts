@@ -70,6 +70,8 @@ export interface CatalogEntry {
   req?: Requirement;
   /** gros coup : mise de chaque cambrioleur */
   stake?: number;
+  /** campagne : ce que ce bâtiment apprend */
+  intro?: string;
   /** hors campagne : ce qu'est ce bâtiment (casse d'initiation, banc d'essai) */
   note?: string;
   /** défis du bâtiment (shared/rules.ts) */

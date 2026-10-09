@@ -109,7 +109,15 @@ L'**Entraînement** se lance depuis l'accueil et se joue seul, hors campagne : o
 
 Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur. Le casse y dure 7 minutes, quel que soit le réglage du salon.
 
-La campagne compte 13 bâtiments, de la Boutique Souvenirs (une caméra, un laser) à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
+La campagne compte 13 bâtiments, de la Boutique Souvenirs à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Les premiers ajoutent chacun une mécanique, et se résolvent de plusieurs façons (un chemin par poste, des rondes qui se croisent, des recoins où attendre) :
+
+1. **Boutique Souvenirs** : les bases. Un vigile fait le tour des rayonnages, une caméra, un laser, et trois portes vers le coffre : une par poste.
+2. **Pharmacie du Port** : les vitres (on voit à travers, les gardes aussi) et deux rondes qui se croisent dans le couloir.
+3. **Bureau de Poste** : la plaque et la grille ▲. Le facteur de nuit s'arrête sur la plaque à chaque tour, la grille du coffre s'ouvre dans son dos.
+4. **Bijouterie Lumière** : le terminal ▲ (le Hacker ouvre la grille 12 s) et le levier ●, qui coupe le laser de l'atelier… et allume sa caméra.
+5. **Horlogerie Kessler** : les badges. Deux portes à badge ferment le coffre : le badge rouge est sur un bureau sous une caméra, le vert dans la poche du chef d'atelier.
+
+Dans ces bâtiments, une **consigne** s'affiche selon la pièce où se trouve le Coureur et selon son poste ; au salon, la liste des bâtiments dit ce que chacun apprend. Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
 Toutes les dégaines sont disponibles dès le départ.
 
@@ -189,6 +197,7 @@ Quand le circuit est actif, une **grille** s'ouvre, un **laser** ou une **camér
 npm run dev         # serveur (port 3000, rechargement auto) + client Vite (http://localhost:5173)
 npm test            # tests : logique partagée + intégration serveur (horloge simulée)
 npm run typecheck   # vérification TypeScript
+npm run level -- poste   # level design : carte, rondes, exposition aux gardes et caméras, fenêtres sûres d'un plan tout prêt
 ```
 
 Tests de bout en bout dans un vrai navigateur (Chrome installé), avec captures d'écran :

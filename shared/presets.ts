@@ -4,7 +4,6 @@ import { createBaseLevel, idx, newId } from './level';
 import { NO_FEATURES, type Features } from './crew';
 import type { Post } from './roles';
 import type { Requirement } from './talents';
-import { TUTO_STAGES } from './tutorial';
 import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './types';
 
 /*
@@ -18,6 +17,8 @@ import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './t
   p plante  b bureau  s canapé  u statue  v vitrine  e étagère
   O  verrière (case intérieure)       H  échelle de secours (dehors, contre le mur ; la n-ième va avec la n-ième verrière)
   F  perceuse       B  charge explosive
+ Les gardes (G), caméras (C, c) et lasers (L) prennent leurs réglages dans `guards`, `cameras` et `lasers` dans l'ordre
+ de lecture du plan : ligne par ligne, de gauche à droite.
 */
 
 interface PresetSpec {
@@ -36,6 +37,8 @@ interface PresetSpec {
   hints?: [number, number, number, number, string, Post?][];
   /** durée du casse imposée (s), à la place du réglage du salon */
   time?: number;
+  /** campagne : ce que ce bâtiment apprend (une ligne, affichée au salon) */
+  intro?: string;
   /** règles avancées (shared/rules.ts) */
   rules?: LevelRules;
 }
@@ -642,231 +645,314 @@ PRESET_SPECS.initiation = {
   ],
 };
 
-// Premiers pas : trois petits bâtiments très peu gardés, avant la Bijouterie.
+// ── Campagne, premiers bâtiments : un bâtiment, une mécanique ───────────────────────────────────────────
+// Chaque bâtiment ajoute une mécanique à celles d'avant et se résout de plusieurs façons : un chemin par poste,
+// des rondes qui se croisent (les fenêtres se lisent depuis le van), des recoins où attendre. Les rondes sont
+// déterministes : les fenêtres indiquées dans les commentaires se vérifient avec les horloges du jeu.
+
+/**
+ * 1. Boutique Souvenirs : les bases. Trois pièces au nord (réserve, salle du coffre, bureau), le magasin au sud.
+ * Trois entrées dans la salle du coffre, une par poste : la porte de la réserve derrière un laser (Technicien),
+ * la porte du magasin sous une caméra (Hacker, depuis la console du local), la porte du bureau derrière le garde
+ * qui a la clé (Guetteur). Un vigile fait le tour des rayonnages du magasin : on se cache derrière, on passe de
+ * l'autre côté quand il arrive.
+ */
 PRESET_SPECS.boutique = {
   name: 'Boutique Souvenirs',
-  // Une petite boutique au milieu d'un parking : une caméra lente et un laser.
+  intro: 'Les bases : un garde en ronde, une caméra, un laser, trois chemins vers le coffre',
   rows: [
     '                            ',
     '                            ',
-    '                            ',
-    '                            ',
-    '        ############        ',
-    '        #1...VV...2#        ',
-    '        #....VV....#        ',
-    '        #G........S#        ',
-    '        ####D#######        ',
-    '        #..........#        ',
-    '        #.v......v.#        ',
-    '        #..........C        ',
-    '        #..L.......#        ',
-    '        #.......3..#        ',
-    '        #p........p#        ',
-    '        #####E######        ',
+    '    ####################    ',
+    '    #e....#.VV...#b..2.#    ',
+    '    #....L#.VV...#.....#    ',
+    '    #..1..D......D..G..#    ',
+    '    #.....#......#.....#    ',
+    '    #e...e#......#e...e#    ',
+    '    ###D####D#######D###    ',
+    '    #..................#    ',
+    '    #.v.###......###.v.#    ',
+    '    #...###.c....###...#    ',
+    '    #G.............#####    ',
+    '    #.v...3........#eS.#    ',
+    '    #p.............D...#    ',
+    '    #########E##########    ',
   ],
   paint: [
-    [9, 5, 18, 7, 1],
-    [9, 9, 18, 14, 0],
-  ],
-  guards: [{ route: [[17, 7]], loop: false, speed: 0, wait: 2 }],
-  cameras: [{ dir: 4, sweep: 1, speed: 0 }],
-  lasers: [{ mode: 1, phase: 0 }],
-};
-
-PRESET_SPECS.pharmacie = {
-  name: 'Pharmacie du Port',
-  // En escalier : l'officine, la réserve, puis le coffre tout en haut.
-  rows: [
-    '          ############      ',
-    '          #e.VV.....e#      ',
-    '          #..VV....3.#      ',
-    '          #..........#      ',
-    '          #.L........#      ',
-    '     ##########D######      ',
-    '     #...............#      ',
-    '     #...........G...#      ',
-    '     #...1...........#      ',
-    '     #..............e#      ',
-    '########D#############      ',
-    '#.................G..#      ',
-    '#...2.........b......C      ',
-    '#...................S#      ',
-    '#.p..................#      ',
-    '##########E###########      ',
-  ],
-  paint: [
-    [11, 1, 20, 4, 1],
-    [6, 6, 20, 9, 3],
-    [1, 11, 20, 14, 0],
+    [5, 3, 9, 7, 4],
+    [11, 3, 16, 7, 1],
+    [18, 3, 22, 7, 2],
+    [5, 9, 18, 14, 0],
+    [20, 13, 22, 14, 4],
   ],
   guards: [
-    { route: [[7, 7]], loop: false, speed: 0, wait: 2 },
-    { route: [[3, 11], [3, 13], [18, 13]], loop: true, speed: 0, wait: 1 },
+    // Le bureau : le gérant de nuit a la clé du coffre, face à la porte du magasin (on l'aborde de face… ou par la salle du coffre).
+    { dir: 2, route: [], key: true },
+    // Le vigile du magasin : le tour des rayonnages, lentement.
+    { route: [[5, 9], [18, 9], [18, 12]], loop: true, speed: 0, wait: 1 },
   ],
-  cameras: [{ dir: 4, sweep: 2, speed: 0 }],
-  lasers: [{ mode: 1, phase: 0 }],
+  // Caméra au plafond de l'allée centrale : elle regarde la porte de la salle du coffre.
+  cameras: [{ dir: 6, sweep: 1, speed: 0 }],
+  // Laser clignotant devant la porte de la réserve.
+  lasers: [{ vertical: true, mode: 1, phase: 0 }],
+  hints: [
+    [0, 16, 27, 17, '🏃 Trois portes mènent à la salle du coffre : par la réserve (un laser), par le magasin (une caméra), par le bureau (un garde). Choisissez avec l’équipe. Le vigile fait le tour des rayonnages : passez de l’autre côté.', 'runner'],
+    [0, 16, 27, 17, '👁 Le gérant du bureau (en haut à droite) a la clé du coffre 🔑. Déguisé, baratinez-le de face depuis le magasin, ou passez par la salle du coffre pour l’assommer dans le dos.', 'guard'],
+    [0, 16, 27, 17, '📡 La console est dans le local du magasin, en bas à droite : branchez-vous pour couper l’alarme du coffre et la caméra de l’allée centrale.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Après la porte : le laser de la réserve (à gauche) se coupe 5 s depuis le van, ou pour de bon à la pince. Puis revenez au van pour lire le cadran.', 'tech'],
+    [5, 9, 18, 14, '🏃 Les rayonnages cachent : quand le vigile est d’un côté, passez de l’autre. La porte du milieu est sous la caméra : attendez le signal du Hacker.', 'runner'],
+    [5, 3, 9, 7, '🏃 Le laser barre la porte de la salle du coffre : le Technicien le coupe quand vous êtes prêt. Le tableau est à vous.', 'runner'],
+    [18, 3, 22, 7, '🏃 Le gérant garde la clé 🔑 : seul le Guetteur peut la lui prendre. La porte de gauche donne sur le coffre.', 'runner'],
+  ],
 };
 
-PRESET_SPECS.poste = {
-  name: 'Bureau de Poste',
-  // En U ouvert sur un jardin : le coffre dans l'aile gauche, les colis dans l'aile droite.
+/**
+ * 2. Pharmacie du Port : vitres et croisement. Le laboratoire a une vitrine sur le couloir : on voit le garde de dos
+ * à travers, lui ne voit pas ce qui se passe derrière lui. Deux rondes se croisent dans le couloir : la vigile
+ * va et vient d'un bout à l'autre, le préparateur monte de l'officine à la réserve et redescend ; leurs fenêtres se
+ * lisent sur le scanner. Le coffre s'atteint par la réserve (laser) ou par le couloir (caméra au bout).
+ */
+PRESET_SPECS.pharmacie = {
+  name: 'Pharmacie du Port',
+  intro: 'Nouveau : les vitres, et deux rondes qui se croisent dans le couloir',
   rows: [
     '                            ',
     '                            ',
-    '  ########        ########  ',
-    '  #..VV.e#        #......#  ',
-    '  #..VV..#        #...2..#  ',
-    '  C......#        #......#  ',
-    '  #......#        #......#  ',
-    '  #..L...##########....L.#  ',
-    '  #.G....#Sb.1..b.#....G.#  ',
-    '  #......D........D......#  ',
-    '  ###D################D###  ',
+    '  ########################  ',
+    '  #eb...1#e......#..VV...#  ',
+    '  #.G....#.......#..VV...#  ',
+    '  #......#..e.L..D.......#  ',
+    '  #......#.......#.......#  ',
+    '  #e....e#e.....e#e.....e#  ',
+    '  #ggDggg##D########D#####  ',
     '  #......................#  ',
-    '  #..........G...........#  ',
-    '  #.................3....C  ',
-    '  #p....................p#  ',
+    '  #G.....................C  ',
+    '  #########D####C#####D###  ',
+    '  #S..#..v.......v..#....#  ',
+    '  #...D.............D.2..#  ',
+    '  #p..#....G......3.#e..e#  ',
+    '  ######E#################  ',
+  ],
+  paint: [
+    [3, 3, 8, 7, 3],
+    [10, 3, 16, 7, 4],
+    [18, 3, 24, 7, 1],
+    [3, 9, 24, 10, 3],
+    [3, 12, 5, 14, 4],
+    [7, 12, 19, 14, 0],
+    [21, 12, 24, 14, 4],
+  ],
+  guards: [
+    // Le pharmacien de garde, à sa paillasse, le dos à la vitrine : il a la clé du coffre.
+    { dir: 6, route: [], key: true },
+    // La vigile du couloir : d'un bout à l'autre, au pas.
+    { route: [[24, 10]], loop: false, speed: 1, wait: 2 },
+    // Le préparateur : de l'officine à la réserve et retour, en traversant le couloir.
+    { route: [[11, 5]], loop: false, speed: 0, wait: 2 },
+  ],
+  cameras: [
+    // Au bout du couloir, vers la porte sud de la salle du coffre.
+    { dir: 4, sweep: 1, speed: 0 },
+    // Au-dessus du comptoir de l'officine.
+    { dir: 2, sweep: 2, speed: 0 },
+  ],
+  // Laser clignotant au milieu de la réserve, entre ses deux portes.
+  lasers: [{ vertical: true, mode: 1, phase: 0 }],
+  hints: [
+    [0, 16, 27, 17, '🏃 Le pharmacien a la clé 🔑 : il travaille dos à la vitrine du laboratoire, en haut à gauche. Le coffre est en haut à droite : par la réserve (un laser) ou par le couloir (une caméra au bout).', 'runner'],
+    [0, 16, 27, 17, '👁 Deux rondes se croisent dans le couloir : la vigile va d’un bout à l’autre, le préparateur monte et descend par la porte du milieu. Annoncez les croisements : quand ils se tournent le dos, le couloir est libre.', 'guard'],
+    [0, 16, 27, 17, '📡 Le local technique est tout à gauche de l’officine. Deux caméras : celle du comptoir et celle du bout du couloir, qui garde la porte sud du coffre.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Le laser coupe la réserve en deux, entre sa porte sud et la porte du coffre. Depuis le van, 5 s ; à la pince, pour de bon.', 'tech'],
+    [3, 9, 24, 10, '🏃 Le laboratoire est vitré : vous voyez le pharmacien à travers, de dos. Lui ne voit que devant lui. Les vitres arrêtent les pas, pas les regards.', 'runner'],
+    [3, 9, 24, 10, '👁 Vitrine du laboratoire : le pharmacien tourne le dos au couloir. Entrez par sa porte et assommez-le, ou baratinez-le de face.', 'guard'],
+  ],
+};
+
+/**
+ * 3. Bureau de Poste : la plaque. En U autour d'un jardin vitré. La salle du coffre est fermée par une grille dont
+ * la plaque est au bout de la pièce voisine : le facteur de nuit s'y arrête à chaque tour pour regarder le jardin,
+ * la grille s'ouvre dans son dos. Un recoin derrière un pilier, barré d'un laser, permet d'attendre.
+ * Autres façons : le Technicien ouvre la grille depuis le van ou la cale, un coéquipier reste sur la plaque.
+ */
+PRESET_SPECS.poste = {
+  name: 'Bureau de Poste',
+  intro: 'Nouveau : la plaque et la grille ▲ (les gardes aussi appuient sur les plaques)',
+  rows: [
+    '                            ',
+    '                            ',
+    '  ########################  ',
+    '  #VV...3#         #e...2#  ',
+    '  #VV....#         #.....#  ',
+    '  #......#         #..G..#  ',
+    '  #X######         #.....#  ',
+    '  #.L....g         g.....#  ',
+    '  #.#....g         g.....#  ',
+    '  #.#..P.g         g.....#  ',
+    '  ###D####ggggggggg###D###  ',
+    '  #.....G................#  ',
+    '  #..b.......1.......b#S.#  ',
+    '  #...G...............D..#  ',
+    '  #p.........c.......p#.e#  ',
     '  ###########E############  ',
   ],
   paint: [
-    [3, 3, 8, 9, 2],
+    [3, 3, 8, 5, 1],
+    [3, 7, 8, 9, 2],
     [19, 3, 24, 9, 2],
-    [10, 8, 17, 9, 0],
-    [3, 11, 24, 14, 1],
+    [3, 11, 20, 14, 0],
+    [22, 12, 24, 14, 4],
   ],
   guards: [
-    { route: [[7, 5]], loop: false, speed: 0, wait: 2 },
-    { route: [[20, 4]], loop: false, speed: 0, wait: 2 },
-    {
-      route: [
-        [4, 12],
-        [23, 12],
-      ],
-      loop: false,
-      speed: 0,
-      wait: 2,
-    },
+    // Le colis : le réceptionnaire a la clé du coffre, il regarde le jardin.
+    { dir: 4, route: [], key: true },
+    // Le guichetier : d'un bout à l'autre du hall, le long des vitres du jardin ; il croise le facteur.
+    { route: [[19, 11]], loop: false, speed: 1, wait: 1 },
+    // Le facteur de nuit : du hall à la pièce voisine du coffre, où il s'arrête sur la plaque, face à la vitre du jardin.
+    { route: [[5, 8], [7, 9]], loop: true, speed: 0, wait: 3 },
   ],
   cameras: [
-    { dir: 0, sweep: 1, speed: 0 },
-    { dir: 4, sweep: 2, speed: 0 },
+    // Au bout du hall, vers l'entrée : la traverse du hall se fait le long du mur sud.
+    { dir: 6, sweep: 2, speed: 0 },
   ],
-  lasers: [
-    { mode: 1, phase: 0 },
-    { mode: 1, phase: 2 },
+  // Laser du recoin : il barre l'accès au pilier.
+  lasers: [{ vertical: true, mode: 1, phase: 0 }],
+  channel: { X: [0], P: [0] },
+  hints: [
+    [0, 16, 27, 17, '🏃 La salle du coffre (en haut à gauche) est fermée par une grille ▲. Sa plaque est dans la pièce d’à côté : le facteur de nuit s’y arrête à chaque tour, la grille s’ouvre dans son dos. Derrière le pilier, un recoin pour attendre.', 'runner'],
+    [0, 16, 27, 17, '👁 Le réceptionnaire du colis (aile droite) a la clé 🔑 : il regarde le jardin, dos à la porte. Le guichetier longe les vitres du hall ; le facteur de nuit fait le tour par l’aile gauche : annoncez ses arrêts sur la plaque.', 'guard'],
+    [0, 16, 27, 17, '📡 Local technique au bout du hall, à droite. La caméra du hall regarde vers le nord depuis l’entrée : longez le mur sud.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Vous aussi pouvez ouvrir la grille ▲ : 5 s depuis le van, ou calez-la (E) pendant qu’elle est ouverte. Le laser du recoin se coupe depuis le van.', 'tech'],
+    [3, 7, 8, 9, '🏃 La plaque ▲ est au bout, devant la vitre : quand le facteur s’y arrête, la grille s’ouvre 3 s. Attendez dans le recoin, derrière le pilier, hors de son regard.', 'runner'],
+    [3, 3, 8, 5, '🏃 Pour ressortir, il faut rouvrir la grille : le prochain tour du facteur, un coéquipier sur la plaque ou le Technicien depuis le van.', 'runner'],
   ],
 };
 
+/**
+ * 4. Bijouterie Lumière : levier et terminal. L'atelier de l'étage (au nord) abrite le coffre, qu'on atteint par la
+ * grille du magasin (terminal ▲ du bureau : le Hacker la pirate 12 s) ou par l'atelier et sa porte barrée d'un
+ * laser fixe (levier ● du couloir : il coupe le laser, mais allume la caméra de l'atelier). Le bijoutier fait le
+ * tour du comptoir avec la clé ; un vigile va et vient dans le couloir de service, étroit.
+ */
 PRESET_SPECS.bijouterie = {
   name: 'Bijouterie Lumière',
-  // En L : l'atelier et le coffre à l'étage de gauche, le magasin sur toute la largeur.
+  intro: 'Nouveau : le terminal ▲ et le levier ●, qui coupe un laser… et allume une caméra',
   rows: [
-    '################            ',
-    '#e....e#......e#            ',
-    '#.G....#.VV....#            ',
-    '#..1...#.VV....#            ',
-    '#......D...L...#            ',
-    '#e...c.#.......#            ',
-    '###D######C#D###############',
-    '#.........#.......#..G....S#',
-    '#.v...v...#.......#..2.....C',
-    '#.........D...u...DL.......#',
-    '#.v...v...#.......#e...b..e#',
-    '#.........#.......####D#####',
-    '#.........g..G....g........#',
-    '#.........g.......g....3...#',
-    '#p.......pg.p...p.g...c...p#',
-    '#############E##############',
+    '                            ',
+    '                            ',
+    '  ##################        ',
+    '  #VV...#.e..b..e#.#        ',
+    '  #VV..LD........D.#        ',
+    '  #..1..#..b..b..C.#        ',
+    '  ###X######D#####.#######  ',
+    '  #..........v..3#G#..T.2#  ',
+    '  #..............D.D.....#  ',
+    '  #.......####..v#.#..G..#  ',
+    '  #...G...####...#.#.....#  ',
+    '  #.......####...#.K######  ',
+    '  #.......####...C.#.....#  ',
+    '  #v......v......D.D..S..#  ',
+    '  #p............p#.#p...e#  ',
+    '  #########E##############  ',
   ],
   paint: [
-    [1, 1, 6, 5, 2],
-    [8, 1, 14, 5, 1],
-    [1, 7, 9, 14, 1],
-    [11, 7, 17, 14, 0],
-    [19, 7, 26, 10, 2],
-    [19, 12, 26, 14, 3],
+    [3, 3, 7, 5, 1],
+    [9, 3, 16, 5, 4],
+    [3, 7, 16, 14, 0],
+    [18, 3, 18, 14, 3],
+    [20, 7, 24, 10, 2],
+    [20, 12, 24, 14, 4],
   ],
   guards: [
-    { route: [[5, 2], [5, 4], [2, 4]], loop: true, speed: 0, wait: 1 },
-    { route: [[25, 7], [25, 9], [21, 9]], loop: true, speed: 0, wait: 1 },
-    {
-      route: [
-        [13, 8],
-        [4, 8],
-        [4, 13],
-      ],
-      loop: true,
-      speed: 1,
-      wait: 1,
-    },
+    // Le vigile du couloir de service : il va et vient dans le couloir étroit.
+    { route: [[18, 14]], loop: false, speed: 0, wait: 2 },
+    // Le comptable, à son bureau, dos à la porte.
+    { dir: 0, route: [] },
+    // Le bijoutier : le tour du comptoir, avec la clé du coffre.
+    { route: [[6, 8], [15, 8], [15, 13], [6, 13]], loop: true, speed: 0, wait: 1, key: true },
   ],
   cameras: [
-    { dir: 5, sweep: 2, speed: 0 },
-    { dir: 6, sweep: 2, speed: 1 },
-    { dir: 4, sweep: 2, speed: 0 },
-    { dir: 6, sweep: 3, speed: 0 },
+    // Atelier : éteinte… tant que le levier ● n'est pas tiré.
+    { dir: 4, sweep: 1, speed: 0, channel: 1, invert: true },
+    // Magasin : le côté est, où donnent les portes du couloir.
+    { dir: 4, sweep: 2, speed: 1 },
   ],
-  lasers: [
-    { mode: 2, phase: 0 },
-    { vertical: true, mode: 1, phase: 0 },
+  // Laser fixe de la porte de l'atelier vers le coffre : le levier ● le coupe.
+  lasers: [{ vertical: true, mode: 0, phase: 0, channel: 1 }],
+  channel: { X: [0], T: [0], K: [1] },
+  hints: [
+    [0, 16, 27, 17, '🏃 Le coffre est à l’étage, en haut à gauche : par la grille du magasin ▲ (le Hacker pirate le terminal du bureau : 12 s), ou par l’atelier et sa porte barrée d’un laser fixe. Le bijoutier tourne autour du comptoir avec la clé 🔑.', 'runner'],
+    [0, 16, 27, 17, '👁 Le bijoutier fait le tour du comptoir avec la clé 🔑 : baratinez-le dans le magasin, ou assommez-le quand il vous tourne le dos. Le comptable (bureau de droite) ne quitte pas sa chaise ; le vigile du couloir va et vient.', 'guard'],
+    [0, 16, 27, 17, '📡 Le terminal ▲ est dans le bureau, derrière le comptable (E maintenu 2,5 s) : la grille du coffre s’ouvre 12 s. Lancez le compte à rebours (T) pour que le Coureur soit prêt. La console est dans la pièce du bas du couloir.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Le levier ● du couloir de service coupe le laser fixe de l’atelier… et allume la caméra de l’atelier. Un coup pour passer, un coup pour éteindre. Ou la pince, directement sur le laser.', 'tech'],
+    [9, 3, 16, 5, '🏃 L’atelier : la porte du coffre, à gauche, est barrée d’un laser fixe. Tant que le levier ● est tiré, la caméra du mur de droite est allumée : restez hors de son champ, ou faites vite.', 'runner'],
+    [18, 3, 18, 14, '🏃 Couloir de service : un vigile va et vient, et on ne peut pas s’y croiser. Entrez derrière lui, sortez par une porte avant qu’il revienne.', 'runner'],
+    [20, 7, 24, 10, '📡 Le comptable regarde vers la droite : passez derrière lui par la gauche. Le terminal ▲ est dans l’angle en haut : E maintenu depuis la case à sa gauche.', 'hacker'],
+    [20, 7, 24, 10, '🏃 Le comptable regarde vers la droite : tout ce qui est devant lui est vu. Les bijoux du fond sont dans son champ : attendez que le Guetteur s’en occupe.', 'runner'],
   ],
 };
 
+/**
+ * 5. Horlogerie Kessler : les badges. En U autour d'une cour vitrée. La salle du coffre a deux portes à badge : la
+ * rouge côté bureau du directeur (le badge rouge est sur son bureau, sous une caméra), la verte côté atelier (le
+ * badge vert est dans la poche du chef d'atelier, qui fait sa ronde). Quatre gardes dont trois en ronde, qui se
+ * croisent dans le couloir ; les vitres de la cour laissent voir d'une aile à l'autre.
+ */
 PRESET_SPECS.horlogerie = {
   name: 'Horlogerie Kessler',
-  // En U autour d'une cour vitrée : un seul couloir relie les deux ailes.
+  intro: 'Nouveau : les badges et les portes à badge (sur un bureau, ou dans une poche)',
   rows: [
-    '############################',
-    '#e...e#........#...........#',
-    '#.G...#..VV....#..1........#',
-    '#..2..D..VV....D...........#',
-    '#.....#........#.G....c....#',
-    '#e...e#...L....#...........#',
-    '####D####C#D########D#######',
-    '#G.............L...........#',
-    '#......#ggggggggggggg#.....#',
-    '#......#             #.....#',
-    '#....s.g             g.....#',
-    '###D####             ##D####',
-    '#......#             #..3.S#',
-    '#......C             #G....#',
-    '#p....p#             #e..ce#',
-    '####E###             #######',
+    '                            ',
+    '                            ',
+    '  ######################C#  ',
+    '  #.b...#..VV...#.b.....k#  ',
+    '  #G....R..VV...R..G.....#  ',
+    '  #....1#.......#........#  ',
+    '  ###D##############D#####  ',
+    '  #..........3...........#  ',
+    '  #G.....................#  ',
+    '  ###D###gggggggggg###D###  ',
+    '  #.....g          g...2.#  ',
+    '  #..L..g          g.....#  ',
+    '  #.....g          g..G..#  ',
+    '  #S.#..g          g.....C  ',
+    '  #..#..g          g...p.#  ',
+    '  ####E##          #######  ',
   ],
   paint: [
-    [1, 1, 5, 5, 2],
-    [7, 1, 14, 5, 1],
-    [16, 1, 26, 5, 0],
-    [1, 7, 26, 7, 3],
-    [1, 8, 6, 10, 3],
-    [22, 8, 26, 10, 3],
-    [1, 12, 6, 14, 1],
-    [22, 12, 26, 14, 2],
+    [3, 3, 7, 5, 2],
+    [9, 3, 15, 5, 1],
+    [17, 3, 24, 5, 2],
+    [3, 7, 24, 8, 3],
+    [3, 10, 7, 14, 3],
+    [20, 10, 24, 14, 0],
   ],
   guards: [
-    { route: [[4, 4]], loop: false, speed: 0, wait: 2 },
-    {
-      route: [
-        [25, 4],
-        [25, 1],
-        [17, 1],
-      ],
-      loop: true,
-      speed: 1,
-      wait: 1,
-    },
-    { route: [[26, 7]], loop: false, speed: 0, wait: 1 },
-    { route: [[25, 13]], loop: false, speed: 0, wait: 2 },
+    // Le comptable : de son bureau (aile gauche) au couloir et retour ; il croise la ronde du couloir.
+    { route: [[5, 7]], loop: false, speed: 0, wait: 2 },
+    // Le gardien du bureau du directeur : il a la clé du coffre et regarde la pendule du mur nord.
+    { dir: 6, route: [], key: true },
+    // La ronde du couloir : d'un bout à l'autre.
+    { route: [[24, 8]], loop: false, speed: 1, wait: 1 },
+    // Le chef d'atelier (aile droite) : il a le badge vert sur lui ; il monte au couloir et redescend.
+    { route: [[22, 10], [22, 8], [17, 8]], loop: true, speed: 0, wait: 2, card: 1 },
   ],
   cameras: [
-    { dir: 4, sweep: 3, speed: 0 },
-    { dir: 6, sweep: 2, speed: 1 },
+    // Bureau du directeur : au-dessus du badge rouge, en large.
+    { dir: 2, sweep: 2, speed: 0 },
+    // Atelier : vers le mur ouest.
     { dir: 4, sweep: 2, speed: 0 },
-    { dir: 5, sweep: 2, speed: 0 },
   ],
-  lasers: [
-    { mode: 2, phase: 0 },
-    { vertical: true, mode: 1, phase: 0 },
+  // Laser de l'aile gauche, en travers du passage vers le couloir.
+  lasers: [{ mode: 2, phase: 0 }],
+  keyColor: [0, 1, 0],
+  hints: [
+    [0, 16, 27, 17, '🏃 Deux portes à badge ferment le coffre : la rouge à gauche (le badge est sur le bureau du directeur, en haut à droite, sous une caméra), la verte à droite (le badge est dans la poche du chef d’atelier). Un badge ramassé sert à toute l’équipe.', 'runner'],
+    [0, 16, 27, 17, '👁 Le chef d’atelier (aile droite) a le badge vert 🪪 sur lui : baratin complet ou assommé, il tombe. Le gardien du bureau du directeur a la clé 🔑, dos à la porte. Le comptable (aile gauche) descend au couloir et remonte.', 'guard'],
+    [0, 16, 27, 17, '📡 La console est dans l’aile gauche, près de l’entrée. Deux caméras : le coin du badge rouge dans le bureau du directeur, et l’atelier.', 'hacker'],
+    [0, 16, 27, 17, '🔧 Un laser rapide barre l’aile gauche vers le couloir. Avec le Crochetage (talent), une porte à badge s’ouvre sans badge en 6 s.', 'tech'],
+    [3, 7, 24, 8, '🏃 Le couloir : une ronde d’un bout à l’autre, et le chef d’atelier qui y monte. Les portes du coffre sont au milieu : rouge à gauche, verte à droite. Les vitres de la cour laissent voir d’une aile à l’autre.', 'runner'],
+    [17, 3, 24, 5, '🏃 Le badge rouge est sur le bureau, dans l’angle de la caméra : attendez que le Hacker la coupe, ou qu’elle regarde ailleurs. Le gardien a la clé 🔑 : lui, c’est l’affaire du Guetteur.', 'runner'],
+    [3, 3, 7, 5, '🏃 Le comptable va et vient entre son bureau et le couloir : entrez quand il est assis, passez dans son dos jusqu’à la porte rouge.', 'runner'],
   ],
 };
 
@@ -1306,6 +1392,9 @@ export const TUTORIAL = 'entrainement';
 /** Dernier rôle de l'entraînement : seul au van, on change de poste (voir server/scene.ts). */
 export const DUO = 'tuto_duo';
 
+/** Plans de l'entraînement (un par rôle, voir TUTO_STAGES dans shared/tutorial.ts). */
+export const TUTO_LEVELS = ['tuto_technicien', 'tuto_guetteur', 'tuto_hacker', TUTORIAL, DUO];
+
 /** Grand tuto à quatre : proposé en fin de liste, hors campagne. */
 export const INITIATION = 'initiation';
 /** Banc d'essai des mécaniques avancées : proposé en fin de liste, hors campagne, sans exigence. */
@@ -1335,7 +1424,7 @@ export function levelFeatures(key: string, level: Level): Features {
   const console = level.objects.some((o) => o.kind === 'console');
   const k = key.replace(/^preset:/, '');
   if (k === TUTORIAL || k === DUO) return { ...NO_FEATURES, dial: true };
-  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || k === TESTBED || TUTO_STAGES.some((s) => s.level === k))
+  if (key.startsWith('plan:') || CAMPAIGN.includes(k) || k === INITIATION || k === TESTBED || TUTO_LEVELS.includes(k))
     return { dial: true, field: true, console, chain: true };
   return { ...NO_FEATURES };
 }

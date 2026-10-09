@@ -9,6 +9,7 @@ Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir READM
 - `npm run typecheck` : vérification des types
 - `npm test` : tests (`tests/*.test.ts`)
 - `npm run dev` : serveur + client Vite (http://localhost:5173)
+- `npm run level -- <clé> [s]` : analyse d'un plan tout prêt (carte, rondes et périodes, exposition de chaque case aux gardes et caméras, plus longue fenêtre sûre, lasers) : à passer sur tout plan de la campagne modifié
 - `npm run smoke:atelier` : Atelier de bout en bout, en solo (plan construit, testé, sauvegardé puis supprimé)
 - `N=4 npm run smoke:team` : partie de bout en bout à 2, 3 ou 4 navigateurs (serveur lancé avec `CT_DEBUG=1 PORT=3100 npm start`)
 - Pas de partie en solo, même en mode dev (les mécaniques d'équipe n'y sont pas jouables) : au salon, « Lancer à deux (dev) » ouvre un second onglet qui rejoint la partie et lance le casse. Seuls l'entraînement et le test d'un plan de l'Atelier se jouent seul.
@@ -22,6 +23,7 @@ Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir READM
 - Marché noir : matériel `GEAR` (`shared/gear.ts`) et peintures du van `PAINTS_VAN` (`shared/cosmetics.ts`), sur le même principe : la boutique et le wiki se construisent depuis les registres. Mises des gros coups : `STAKES` (`shared/scoring.ts`).
 - Règles avancées d'un bâtiment (`Level.rules`) : `shared/rules.ts` (rôles de gardes, binômes, paliers d'alerte, verrière, façons d'ouvrir le coffre, défis `FEATS`). Seul le banc d'essai (`TESTBED`, l'Hôtel des ventes Valmont) s'en sert : les autres bâtiments se jouent comme toujours.
 - Soirées (réglage du salon) : `shared/evenings.ts`, sur le même principe. En soirée normale, un bâtiment n'est jamais modifié : les plans sont réglés au dixième de seconde près (rondes, caméras, lasers).
+- Campagne (`PRESET_SPECS`, `CAMPAIGN` dans `shared/presets.ts`) : chaque bâtiment ajoute une mécanique à celles d'avant (`intro`, affiché au salon et dans le wiki) et se résout de plusieurs façons (un chemin par poste, rondes qui se croisent, recoins). Les `hints` (consignes par pièce et par poste) présentent la mécanique du bâtiment. Gardes, caméras et lasers prennent leurs réglages dans l'ordre de lecture du plan.
 
 ## Règles
 
