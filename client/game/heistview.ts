@@ -253,6 +253,9 @@ export class HeistView {
   /** Serrure de la porte de service : les goupilles au stéthoscope pour l'équipe, leur seul nombre pour le Technicien. */
   private lockEl = h('div', { class: 'hud lock-panel panel hidden' });
   private lockKey = '';
+  /** ronde de police à la porte de service : phase vue au dernier instantané, instant de son annonce (-1 : aucune) */
+  private patrolPh = 0;
+  private patrolAt = -1;
   /** réception du dernier instantané : la goupille continue de monter entre deux instantanés */
   private lockAt = 0;
   /** habillage du poste de commande (opérateur en équipe) */
@@ -3281,6 +3284,9 @@ export class HeistView {
       : [];
     const tgt = this.target;
     const bubbles = this.bubbles(actors, t);
+    const pat = s?.lock?.pat ?? 0;
+    if (pat === 1 && this.patrolPh !== 1) this.patrolAt = t;
+    this.patrolPh = pat;
     this.scene.render({
       t: Math.max(0, t),
       dt,
@@ -3314,6 +3320,8 @@ export class HeistView {
       edge: this.camK > 0.5,
       // Détecteur (un Technicien de ce niveau tient son poste) : le Coureur aperçoit les lasers tout proches.
       foresight: tactical && this.talent('foresight') ? TALENTS.foresight.v.time : undefined,
+      // Ronde de police : seuls les coéquipiers du Technicien voient la rue, lui n'en sait rien.
+      patrol: this.patrolAt >= 0 && this.myPost() !== 'tech' ? t - this.patrolAt : undefined,
       rain: this.raining(),
       decoys: s?.dco,
       bomb: s?.bomb,

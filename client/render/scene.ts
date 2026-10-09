@@ -1,7 +1,7 @@
 // Scène du casse : calque éclairé masqué par le champ de vision, lumières (lampes, caméras, lasers),
 // cambrioleurs, effets et post-traitement.
 import { BX0, BX1, BY0, BY1, CAMERA_FOV, CAMERA_RANGE, CHANNELS, EMP_RADIUS, GRID_H, GRID_W, TORCH_FOV, TORCH_NEAR, GUARD_FOV, GUARD_RANGE, KEY_COLORS, PLAYER_COLORS, VISION_NEAR } from '../../shared/constants';
-import { DISGUISES } from '../../shared/crew';
+import { DISGUISES, PATROL_PASS, PATROL_WARN } from '../../shared/crew';
 import { distToSegment, hash2, losClear, visibilityPolygon } from '../../shared/geometry';
 import type { ISnap, PingKind, Stroke } from '../../shared/protocol';
 import { PINGS } from '../game/pings';
@@ -133,6 +133,8 @@ export interface SceneState {
   detect?: { x: number; y: number; r: number };
   /** talent Prévision : sur l'écran du scanner, la ronde de chaque garde pour les prochaines secondes */
   foresight?: number;
+  /** ronde de police devant la porte de service : secondes écoulées depuis son annonce */
+  patrol?: number;
   /** soirée pluvieuse : la pluie tombe dehors */
   rain?: boolean;
   /** panne de courant : plus de plafonniers dans le bâtiment */
@@ -375,6 +377,31 @@ export class Scene {
     const pt = tau - 2.6;
     const pd = -(v.x * hx + v.y * hy) - 1.5 + 16 * pt;
     if (pt > 0 && pd < 60) drawPoliceCar(ctx, v.x + hx * pd, v.y + hy * pd, v.angle, tau);
+  }
+
+  /**
+   * Ronde de police (porte de service) : la voiture arrive par la rue d'en face pendant l'annonce, passe au pas
+   * devant la porte, puis repart.
+   */
+  private drawPatrol(ctx: CanvasRenderingContext2D, st: SceneState) {
+    const tau = st.patrol;
+    if (tau === undefined || tau < 0) return;
+    const e = this.world.entry;
+    const horiz = e.side === 'N' || e.side === 'S';
+    const n = { S: [0, 1], N: [0, -1], W: [-1, 0], E: [1, 0] }[e.side];
+    // Voie de la rue d'en face, juste derrière le van ; s : abscisse le long de la rue, la porte en 0.
+    const lane = (horiz ? e.y : e.x) + n[horiz ? 1 : 0] * 3 + 0.5;
+    const door = (horiz ? e.x : e.y) + 0.5;
+    const far = (horiz ? GRID_W : GRID_H) + 4;
+    let s: number;
+    if (tau < PATROL_WARN) s = -2 - (far - 2) * (1 - tau / PATROL_WARN) ** 2;
+    else if (tau < PATROL_WARN + PATROL_PASS) s = -2 + (4 * (tau - PATROL_WARN)) / PATROL_PASS;
+    else {
+      const k = tau - PATROL_WARN - PATROL_PASS;
+      s = 2 + 1.2 * k + 6 * k * k;
+      if (s > far) return;
+    }
+    drawPoliceCar(ctx, horiz ? door + s : lane, horiz ? lane : door + s, horiz ? 0 : Math.PI / 2, st.now / 1000);
   }
 
   /** Met à jour l'animation des portes et renvoie les segments de vue courants. */
@@ -1295,6 +1322,7 @@ export class Scene {
     }
     this.drawArrival(ctx, st);
     this.drawGetaway(ctx, st);
+    this.drawPatrol(ctx, st);
     this.fx.draw(ctx);
     // Indicateurs de détection au-dessus des gardes/caméras qui voient le joueur local
     stage.screen(ctx);

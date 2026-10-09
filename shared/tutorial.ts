@@ -181,7 +181,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           'Ouvrez le coffre **en dernier** : une fois la police appelée, plus le temps de voler les objets de valeur.',
           'Un mauvais nombre au cadran déclenche l’alarme et remet la combinaison à zéro : on ne valide qu’au pic.',
-          'Pendant le crochetage, une **ronde** passe dans la rue : seuls les coéquipiers du 🔧 Technicien la voient venir. S’il touche la serrure pendant qu’elle passe, toutes les goupilles retombent.',
+          'Pendant le crochetage, une **ronde** de police passe dans la rue : seuls les coéquipiers du 🔧 Technicien voient sa voiture arriver, puis passer au pas devant la porte. S’il touche la serrure pendant qu’elle passe, toutes les goupilles retombent.',
         ],
       },
     ],

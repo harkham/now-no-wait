@@ -1268,6 +1268,10 @@ export function renderCity(level: Level, s: number, day = false, season: SeasonI
     }
   // (jamais dans un carrefour ni sur un passage piéton)
   const crossing = (v: number, max: number) => Math.abs(v - 0.5) < 3 || Math.abs(v - (max - 0.5)) < 3;
+  // (ni devant la porte d'entrée : la ronde de police y passe au pas, voir drawPatrol dans scene.ts)
+  const e = entryInfo(level);
+  const atDoor = (x: number, y: number) =>
+    e.side === 'N' || e.side === 'S' ? Math.abs(y - (e.y + (e.side === 'S' ? 3.5 : -2.5))) < 0.1 && Math.abs(x - e.x - 0.5) < 3.5 : Math.abs(x - (e.x + (e.side === 'E' ? 3.5 : -2.5))) < 0.1 && Math.abs(y - e.y - 0.5) < 3.5;
   const cars: [number, number, number][] = [];
   for (let x = X0 + 1; x < X0 + W - 1; x += 2.4)
     for (const [ly, a] of [
@@ -1281,7 +1285,7 @@ export function renderCity(level: Level, s: number, day = false, season: SeasonI
       [GRID_W, -Math.PI / 2],
     ] as const)
       if (!crossing(y, GRID_H) && hash2(lx, Math.round(y * 10), 6) < 0.5) cars.push([lx + 0.5, y, a]);
-  for (const [cx, cy, a] of cars) drawCar(ctx, cx, cy, a, CAR_TONES[Math.floor(hash2(Math.round(cx * 10), Math.round(cy * 10), 9) * CAR_TONES.length)]);
+  for (const [cx, cy, a] of cars) if (!atDoor(cx, cy)) drawCar(ctx, cx, cy, a, CAR_TONES[Math.floor(hash2(Math.round(cx * 10), Math.round(cy * 10), 9) * CAR_TONES.length)]);
   // La saison teinte légèrement le quartier
   const tint = seasonTint(season);
   if (tint) {
