@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { COUNT_COOLDOWN, COUNT_TIME, TILE } from '../shared/constants';
 import { levelWeather } from '../shared/weather';
-import { presetLevel } from '../shared/presets';
+import { CAMPAIGN, presetLevel } from '../shared/presets';
 import type { C2S, S2C } from '../shared/protocol';
 import { LAYER, RUNNER } from '../shared/roles';
 import { TALENT_XP } from '../shared/talents';
@@ -242,6 +242,7 @@ test('lampe torche : de nuit toujours, de jour jamais ; annoncée dans la fiche 
   const room = new Room('TRCH');
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
+  a.p.progress.cleared = CAMPAIGN.length; // l'hôte a fini la campagne : tout est ouvert
   a.send({ t: 'pick', key: 'preset:horlogerie' });
   a.send({ t: 'start' });
   assert.equal(a.ws.last('heist')?.info.torch, true);
@@ -279,6 +280,7 @@ test('météo : fixée par le plan ; de jour, pas de lampe torche même activée
   const night = new Room('NGHT');
   const c = join(night, 'Chloé');
   join(night, 'Dan');
+  c.p.progress.cleared = CAMPAIGN.length;
   c.send({ t: 'pick', key: 'preset:horlogerie' });
   c.send({ t: 'start' });
   assert.equal(c.ws.last('heist')?.info.weather, undefined, 'la nuit ne s’annonce pas');
@@ -352,7 +354,8 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   assert.equal(room.score, 0);
   assert.equal(r.heist.arrests, 1);
   assert.equal(a.ws.all('round').length, 1, 'un seul message de fin de manche');
-  // L'hôte choisit le Musée : il faut un Hacker niveau 1 (Chloé, au poste de Hacker)
+  // L'hôte choisit le Musée (débloqué) : il faut un Hacker niveau 1 (Chloé, au poste de Hacker)
+  a.p.progress.cleared = CAMPAIGN.indexOf('musee');
   a.send({ t: 'pick', key: 'preset:musee' });
   b.send({ t: 'pick', key: 'preset:labo' });
   assert.equal(room.levelKey, 'preset:musee', 'seul l’hôte choisit');

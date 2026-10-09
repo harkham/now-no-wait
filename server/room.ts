@@ -6,7 +6,7 @@ import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, presetSeason, REQUIREMENTS, TESTBED } from '../shared/presets';
 import { levelFeats } from '../shared/rules';
-import { afterHeist, looksUnlocked, type Progress } from '../shared/progress';
+import { afterHeist, campaignLocked, looksUnlocked, type Progress } from '../shared/progress';
 import { PING_KINDS, type C2S, type CatalogEntry, type HeistResult, type Phase, type PingKind, type RoomKind, type RoomState, type RoundResult, type S2C, type Settings, type XpGain } from '../shared/protocol';
 import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
 import { TALENTS, type TalentId, canCarry, crewXp, defaultGadget, levelOf, levels, missing, reqText } from '../shared/talents';
@@ -173,7 +173,7 @@ export class Room {
       if (look >= looksUnlocked(p.progress, dev)) p.look = 0;
       this.players.set(p.id, p);
     }
-    if (!this.hostId || !this.players.get(this.hostId)?.ws) this.hostId = p.id;
+    if (!this.hostId || !this.players.get(this.hostId)?.ws) this.setHost(p.id);
     this.emptySince = 0;
     this.instanceOf(p.id)?.playerOnline(p.id);
     this.send(p.id, { t: 'welcome', you: p.id, room: this.state() });
@@ -212,10 +212,16 @@ export class Room {
     }
     if (this.hostId === p.id) {
       const next = [...this.players.values()].find((q) => q.ws);
-      this.hostId = next?.id ?? '';
+      this.setHost(next?.id ?? '');
     }
     if (![...this.players.values()].some((q) => q.ws)) this.emptySince = Date.now();
     this.broadcastRoom();
+  }
+
+  /** Nouvel hôte : ce sont ses bâtiments qui comptent, un bâtiment de la campagne qu'il n'a pas atteint est abandonné. */
+  private setHost(id: string) {
+    this.hostId = id;
+    if ((this.phase === 'lobby' || this.phase === 'results') && this.closedFor(this.levelKey)) this.levelKey = DEFAULT_LEVEL;
   }
 
   /** Départ volontaire. L'hôte d'une partie qui s'en va la dissout (renvoie true). */
@@ -286,7 +292,8 @@ export class Room {
       override: Object.keys(this.override).length ? this.override : undefined,
       plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
       catalog: catalog().map((c) => {
-        const out = this.locked(c.key) ? { ...c, locked: true } : c;
+        let out = this.locked(c.key) ? { ...c, locked: true } : c;
+        if (this.closedFor(c.key)) out = { ...out, closed: true };
         // Atelier (un seul joueur) : ses plans, qu'il peut supprimer.
         const me = this.kind === 'atelier' ? [...this.players.values()][0] : undefined;
         const plan = me && c.key.startsWith('plan:') ? getPlan(c.key.slice(5)) : undefined;
@@ -358,7 +365,8 @@ export class Room {
       }
       case 'pick':
         if (this.kind !== 'game' || this.tutorial || p.id !== this.hostId || (this.phase !== 'lobby' && this.phase !== 'results')) return;
-        if (!resolveLevel(String(m.key ?? ''))) return;
+        // Un bâtiment de la campagne pas encore débloqué ne se choisit pas (un bâtiment aux exigences non remplies, si).
+        if (!resolveLevel(String(m.key ?? '')) || this.closedFor(String(m.key))) return;
         this.levelKey = String(m.key);
         this.broadcastRoom();
         return;
@@ -584,12 +592,19 @@ export class Room {
     return this.missingFor(key).length > 0;
   }
 
+  /** Bâtiment de la campagne pas encore débloqué : ce sont les bâtiments de l'hôte qui comptent (en mode développeur, tout est ouvert). */
+  private closedFor(key: string): boolean {
+    const host = this.players.get(this.hostId);
+    return !!host && campaignLocked(key, host.progress, host.dev);
+  }
+
   /** Raison qui empêche de lancer le casse choisi, ou null. */
   private blocker(): string | null {
     // L'entraînement se joue seul ; une partie, jamais (même en mode développeur : deux onglets font deux joueurs).
     if (!this.tutorial && this.players.size < MIN_PLAYERS) return `Il faut au moins ${MIN_PLAYERS} joueurs`;
     // À moins de quatre, les postes se changent pendant le casse : sans Coureur, l'hôte partira Coureur (voir startGame).
     if (this.players.size >= MAX_PLAYERS && ![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
+    if (this.closedFor(this.levelKey)) return 'Ce bâtiment n’est pas encore débloqué : réussissez le précédent';
     const miss = this.missingFor(this.levelKey);
     if (miss.length) return `Il manque : ${reqText(miss)}`;
     // Gros coup : chacun doit pouvoir payer sa mise (le mode développeur passe outre).
@@ -830,7 +845,8 @@ export class Room {
     const out: Record<string, XpGain[]> = {};
     // Deux onglets du même navigateur : une seule progression, qui empoche le butin une fois et l'XP de chacun.
     for (const profile of new Set(crew.map((c) => c.p.profile))) {
-      let prog = afterHeist(crew.find((c) => c.p.profile === profile)!.p.progress, loot, heist.success);
+      const before = crew.find((c) => c.p.profile === profile)!.p.progress;
+      let prog = afterHeist(before, loot, heist.success, {}, this.levelKey);
       for (const c of crew.filter((c) => c.p.profile === profile)) {
         out[c.id] = POSTS.filter((post) => gains[c.id][post]).map((post) => ({ post, xp: gains[c.id][post]!, before: prog.xp[post] }));
         prog = afterHeist(prog, 0, false, gains[c.id]);
@@ -841,6 +857,9 @@ export class Room {
       if (heist.feats?.length) prog = { ...prog, feats: { ...prog.feats, [this.levelKey]: [...new Set([...(prog.feats[this.levelKey] ?? []), ...heist.feats])] } };
       for (const q of this.players.values()) if (q.profile === profile) q.progress = prog;
       setProgress(profile, prog);
+      // Un bâtiment de la campagne de plus : le suivant est ouvert (pour tous ceux qui l'ont réussi, pas seulement l'hôte).
+      const next = prog.cleared > before.cleared ? CAMPAIGN[prog.cleared] : undefined;
+      if (next) for (const c of crew) if (c.p.profile === profile) this.send(c.id, { t: 'toast', msg: `Nouveau bâtiment débloqué : ${PRESET_SPECS[next].name}`, kind: 'good' });
     }
     return out;
   }

@@ -409,7 +409,7 @@ export const WIKI_CARDS: TutoCard[] = [
   {
     title: 'La campagne',
     body: [
-      `${CAMPAIGN.length} bâtiments, du plus simple au plus gardé. Au départ, seul le premier est ouvert : chaque casse réussi débloque le suivant, pour toute l’équipe (dans une partie, ce sont les bâtiments de l’hôte qui comptent).`,
+      `${CAMPAIGN.length} bâtiments, du plus simple au plus gardé. Au départ, seul le premier est ouvert : chaque casse réussi débloque le suivant, pour toute l’équipe (dans une partie, ce sont les bâtiments de l’hôte qui comptent : un bâtiment fermé ne se choisit pas au salon). En mode dev, tout est ouvert.`,
       'Chaque bâtiment ajoute une **mécanique** à celles d’avant, et se résout de plusieurs façons : un chemin par poste, des rondes qui se croisent, des recoins où attendre. Au salon, la liste des bâtiments montre le plan de chacun et dit ce qu’il apprend.',
       `La campagne traverse l’année : ${SEASON_SPAN} bâtiments par saison, ${CAMPAIGN_SEASONS.map((s) => `${SEASONS[s].icon} ${SEASONS[s].name.toLowerCase()}`).join(', ')}. Les derniers casses se font sous la neige.`,
     ],

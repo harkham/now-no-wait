@@ -41,27 +41,31 @@ function reqChips(req: Partial<Record<Post, number>> | undefined): string {
     .join(' · ');
 }
 
-/** Liste des niveaux jouables ; seul l'hôte peut choisir (même un bâtiment dont l'équipe ne remplit pas encore les exigences). */
+/**
+ * Liste des niveaux jouables ; seul l'hôte peut choisir (même un bâtiment dont l'équipe ne remplit pas encore les
+ * exigences). Un bâtiment de la campagne que l'hôte n'a pas encore débloqué reste fermé : réussir le précédent l'ouvre.
+ */
 export function levelList(): HTMLElement {
   const room = store.room!;
   const host = store.isHost;
   return h(
     'div',
     { class: 'level-list' },
-    ...room.catalog.map((c) =>
+    ...room.catalog.map((c, i) =>
       h(
         'button',
         {
-          class: 'level-card' + (c.key === room.levelKey ? ' on' : '') + (c.locked ? ' locked' : ''),
-          disabled: !host && c.key !== room.levelKey,
+          class: 'level-card' + (c.key === room.levelKey ? ' on' : '') + (c.locked ? ' locked' : '') + (c.closed ? ' closed' : ''),
+          disabled: c.closed || (!host && c.key !== room.levelKey),
+          'data-tip': c.closed ? `Pas encore débloqué : réussissez « ${room.catalog[i - 1]?.name ?? 'le précédent'} » d’abord${host ? '' : ' (les bâtiments de l’hôte comptent)'}` : undefined,
           onclick: () => {
-            if (!host) return;
+            if (!host || c.closed) return;
             sound.click();
             net.send({ t: 'pick', key: c.key });
           },
         },
-        // La vignette du plan ; un cadenas par-dessus si l'équipe ne remplit pas les exigences
-        h('span', { class: 'lc-ic' }, levelThumb(c.key), c.locked ? h('span', { class: 'lc-lock' }, icon('lock')) : null),
+        // La vignette du plan ; un cadenas par-dessus si le bâtiment est fermé ou si l'équipe ne remplit pas les exigences
+        h('span', { class: 'lc-ic' }, levelThumb(c.key), c.locked || c.closed ? h('span', { class: 'lc-lock' }, icon('lock')) : null),
         h('span', { class: 'lc-name' }, c.name),
         h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, [weatherChip(c), c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)

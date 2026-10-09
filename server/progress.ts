@@ -7,6 +7,7 @@ import { MAX_TALENT, TALENT_XP } from '../shared/talents';
 import { BAG_MAX, GEAR_IDS } from '../shared/gear';
 import { PAINT_IDS, VEHICLE_IDS } from '../shared/cosmetics';
 import { FEATS } from '../shared/rules';
+import { CAMPAIGN } from '../shared/presets';
 
 function file(): string {
   return path.join(process.env.CT_DATA || path.join(process.cwd(), 'data'), 'progress.json');
@@ -22,9 +23,10 @@ function all(): Record<string, Progress> {
     for (const [k, v] of Object.entries(raw ?? {})) {
       const p = v as Partial<Progress>;
       if (!Number.isInteger(p?.wins)) continue;
-      // Anciennes entrées (bâtiments débloqués) : on garde les casses réussis, sans argent ni talent.
+      // Anciennes entrées : on garde les bâtiments débloqués et les casses réussis, sans argent ni talent.
       const out = emptyProgress();
       out.wins = p.wins!;
+      if (Number.isInteger(p.cleared) && p.cleared! > 0) out.cleared = Math.min(CAMPAIGN.length, p.cleared!);
       if (Number.isInteger(p.money) && p.money! > 0) out.money = p.money!;
       // Talents achetés avec le butin (avant l'XP) : le poste garde son niveau, avec l'XP de ce niveau.
       const old = (v as { talents?: Partial<Record<Post, number>> }).talents;
@@ -62,7 +64,7 @@ export function getProgress(profile: string): Progress {
 
 export function setProgress(profile: string, p: Progress) {
   const data = all();
-  data[profile] = { money: p.money, wins: p.wins, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints], vehicles: [...p.vehicles], feats: p.feats };
+  data[profile] = { cleared: p.cleared, money: p.money, wins: p.wins, xp: { ...p.xp }, bag: { ...p.bag }, paints: [...p.paints], vehicles: [...p.vehicles], feats: p.feats };
   write(data);
 }
 

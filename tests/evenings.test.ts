@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { HEIST_PACE, SETTING_CHOICES } from '../shared/constants';
 import { eveningLevel, EVENING_IDS, EVENING_SETTING, EVENINGS, pickEvening } from '../shared/evenings';
-import { INITIATION, presetLevel } from '../shared/presets';
+import { CAMPAIGN, INITIATION, presetLevel } from '../shared/presets';
 import type { S2C } from '../shared/protocol';
 import { Room, type SPlayer } from '../server/room';
 
@@ -53,6 +53,7 @@ test('salle : la soirée et la variante partent avec le casse ; jamais à l’in
     const a = room.join('s-soir-a', 'Alice', 0, wa as never) as SPlayer;
     room.join('s-soir-b', 'Bob', 0, wb as never);
     room.handle(a, { t: 'settings', settings: { evening: 3 } });
+    a.progress.cleared = CAMPAIGN.length; // l'hôte a fini la campagne : tout est ouvert
     room.handle(a, { t: 'pick', key: 'preset:poste' });
     room.handle(a, { t: 'start' });
     const h = room.heist!;

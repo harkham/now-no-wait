@@ -1,7 +1,7 @@
 // Écran d'accueil : un casse joue en fond sur le plan de la banque, formulaire pour créer / rejoindre.
 import { BX0, BY0, GAME_NAME, MAX_PLAYERS, MIN_PLAYERS } from '../../shared/constants';
 import { buildPatrol, patrolPose } from '../../shared/patrol';
-import { presetLevel } from '../../shared/presets';
+import { CAMPAIGN, presetLevel } from '../../shared/presets';
 import { POST_INFO, POSTS } from '../../shared/roles';
 import { fmtMoney } from '../../shared/scoring';
 import { TUTO_STAGES } from '../../shared/tutorial';
@@ -97,9 +97,9 @@ export class HomeScreen implements Screen {
     const renderProgress = () => {
       // Dégaine devenue indisponible (mode développeur coupé) : retour à la première.
       if (store.look >= store.looks) store.setProfile(store.name, 0);
-      const { money, wins } = store.progress;
+      const { money, wins, cleared } = store.progress;
       progressLine.textContent =
-        (store.dev ? 'Mode développeur : tous les bâtiments · ' : '') + `${fmtMoney(money)} de butin · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
+        (store.dev ? 'Mode développeur : tous les bâtiments · ' : `Campagne : ${cleared}/${CAMPAIGN.length} · `) + `${fmtMoney(money)} de butin · ${wins} casse${wins > 1 ? 's' : ''} réussi${wins > 1 ? 's' : ''}`;
       devLabel.textContent = store.dev ? 'Mode dev : activé' : 'Mode dev';
       devBtn.classList.toggle('dev-on', store.dev);
       resetBtn.classList.toggle('hidden', !store.dev);

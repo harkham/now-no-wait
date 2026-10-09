@@ -86,6 +86,8 @@ export interface CatalogEntry {
   season?: SeasonId;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
+  /** campagne : pas encore débloqué par l'hôte (réussir le précédent l'ouvre) ; il ne se choisit pas */
+  closed?: boolean;
   /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
   mine?: boolean;
 }

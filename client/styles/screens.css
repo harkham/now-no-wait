@@ -2592,7 +2592,8 @@ input[type='range'] {
   font-size: 12.5px;
 }
 
-.level-card.locked .lc-ic {
+.level-card.locked .lc-ic,
+.level-card.closed .lc-ic {
   color: var(--muted);
 }
 

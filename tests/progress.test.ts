@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { CAMPAIGN, INITIATION, PRESET_SPECS, REQUIREMENTS, TESTBED } from '../shared/presets';
-import { afterHeist, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/progress';
+import { afterHeist, campaignLocked, emptyProgress, LOOK_COUNT, looksUnlocked } from '../shared/progress';
 import type { S2C } from '../shared/protocol';
 import { crewXp, devLevelUp, emptyTalents, levelOf, levels, MAX_TALENT, missing, missionXp, reqText, TALENT_XP, XP } from '../shared/talents';
 import { TUTO_STAGES } from '../shared/tutorial';
@@ -104,6 +104,7 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.deepEqual([a.post, b.post], ['runner', 'guard'], 'premier poste libre');
   room.handle(b, { t: 'post', post: 'runner' });
   assert.deepEqual([a.post, b.post], ['guard', 'runner'], 'prendre la place du Coureur échange les postes');
+  a.progress.cleared = CAMPAIGN.length; // la campagne finie, les exigences de spécialistes restent
   room.handle(a, { t: 'pick', key: 'preset:forteresse' });
   assert.equal(room.levelKey, 'preset:forteresse', 'l’hôte peut viser un bâtiment verrouillé');
   assert.equal(room.state().catalog.find((c) => c.key === 'preset:forteresse')?.locked, true);
@@ -166,7 +167,63 @@ test('fin de manche : chacun empoche le butin et l’XP de son poste, et c’est
     assert.equal(a.progress.xp.runner, XP.win);
     // Relu depuis le disque
     resetProgressCache();
-    assert.deepEqual(getProgress('s-win-b'), { ...emptyProgress(), money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } });
+    assert.deepEqual(getProgress('s-win-b'), { ...emptyProgress(), cleared: 1, money: loot, wins: 1, xp: { ...emptyTalents(), guard: XP.win } }, 'le premier bâtiment réussi ouvre le deuxième');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('campagne : les bâtiments s’ouvrent un à un, selon l’hôte ; le mode développeur ouvre tout', () => {
+  const [first, second, third] = CAMPAIGN.map((k) => `preset:${k}`);
+  const p0 = emptyProgress();
+  assert.deepEqual([first, second, 'plan:x', `preset:${INITIATION}`, `preset:${TESTBED}`].map((k) => campaignLocked(k, p0, false)), [false, true, false, false, false], 'seul le premier bâtiment est ouvert ; hors campagne, tout');
+  assert.equal(campaignLocked(second, p0, true), false, 'mode développeur');
+  const p1 = afterHeist(p0, 1000, true, {}, first);
+  assert.deepEqual([p1.cleared, campaignLocked(second, p1, false), campaignLocked(third, p1, false)], [1, false, true], 'réussir un bâtiment ouvre le suivant');
+  assert.equal(afterHeist(p0, 1000, false, {}, first).cleared, 0, 'pas un casse raté');
+  assert.equal(afterHeist(p1, 1000, true, {}, 'plan:x').cleared, 1, 'ni un plan de l’Atelier');
+  assert.equal(afterHeist(p0, 1000, true, {}, third).cleared, 3, 'un bâtiment réussi en mode dev ouvre tout jusqu’à lui');
+
+  Date.now = () => now;
+  try {
+    const room = new Room('OPEN');
+    const wa = new FakeWS();
+    const a = room.join('s-open-a', 'Alice', 0, wa as never) as SPlayer;
+    const b = room.join('s-open-b', 'Bob', 0, new FakeWS() as never) as SPlayer;
+    b.progress.cleared = CAMPAIGN.length;
+    const closed = () => room.state().catalog.filter((c) => c.closed).map((c) => c.key);
+    assert.deepEqual(closed(), CAMPAIGN.slice(1).map((k) => `preset:${k}`), 'tout sauf le premier bâtiment est fermé : la progression de Bob ne compte pas, il n’est pas l’hôte');
+    room.handle(a, { t: 'pick', key: second });
+    assert.equal(room.levelKey, first, 'un bâtiment fermé ne se choisit pas');
+    room.handle(a, { t: 'pick', key: `preset:${TESTBED}` });
+    assert.equal(room.levelKey, `preset:${TESTBED}`, 'hors campagne, tout se choisit');
+    room.handle(a, { t: 'pick', key: first });
+    room.handle(a, { t: 'start' });
+    advance(room, 10100);
+    room.heist!.items.find((i) => i.k === 'diamond')!.sec = true;
+    room.heist!.finish(true);
+    advance(room, 7000);
+    assert.equal(room.phase, 'results');
+    assert.equal(a.progress.cleared, 1);
+    assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes(PRESET_SPECS[CAMPAIGN[1]].name)), 'le bâtiment suivant est annoncé');
+    assert.deepEqual(closed(), CAMPAIGN.slice(2).map((k) => `preset:${k}`), 'le deuxième est ouvert');
+    room.handle(a, { t: 'pick', key: second });
+    assert.equal(room.levelKey, second);
+    // L'hôte s'en va : Bob, qui a tout fini, devient l'hôte ; puis Alice revient hôte avec le troisième bâtiment choisi
+    room.disconnect(a, wa as never);
+    assert.equal(room.hostId, b.id);
+    room.handle(b, { t: 'pick', key: third });
+    assert.equal(room.levelKey, third);
+    room.disconnect(b, b.ws as never);
+    room.join('s-open-a', 'Alice', 0, wa as never);
+    assert.equal(room.hostId, a.id);
+    assert.equal(room.levelKey, first, 'le troisième bâtiment est fermé pour Alice : retour au premier');
+    // Mode développeur : rien n'est fermé
+    const dev = new Room('ODEV');
+    const d = dev.join('s-open-d', 'Dev', 0, new FakeWS() as never, true) as SPlayer;
+    assert.equal(dev.state().catalog.some((c) => c.closed), false);
+    dev.handle(d, { t: 'pick', key: third });
+    assert.equal(dev.levelKey, third);
   } finally {
     Date.now = realNow;
   }
@@ -182,7 +239,7 @@ test('ancienne progression : on garde les casses réussis, et le niveau des tale
       JSON.stringify({ vieux: { cleared: 3, wins: 5 }, casse: { wins: 'x' }, achats: { money: 10, wins: 2, talents: { runner: 2, guard: 5, hacker: 0 } } }),
     );
     resetProgressCache();
-    assert.deepEqual(getProgress('vieux'), { ...emptyProgress(), wins: 5 });
+    assert.deepEqual(getProgress('vieux'), { ...emptyProgress(), cleared: 3, wins: 5 });
     assert.deepEqual(getProgress('achats').xp, { runner: TALENT_XP[1], guard: TALENT_XP[4], hacker: 0, tech: 0 });
     assert.deepEqual(levels(getProgress('achats').xp), { runner: 2, guard: 5, hacker: 0, tech: 0 });
     assert.deepEqual(getProgress('casse'), emptyProgress());
