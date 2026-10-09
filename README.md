@@ -70,7 +70,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier, chacun avec la vignette de son plan), la difficulté (Normal ou Expert) et le tableau. La **soirée** d'un bâtiment (panne de courant, garde zélé, relève de la garde) est fixée par son plan, dans l'Atelier, et s'affiche dans la liste des bâtiments ; sans soirée, le bâtiment se joue exactement tel qu'il a été conçu. L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur) ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
-3. **Le butin** : diamant 1 M€ (le casse n'a pas de chrono : seule la fuite, une fois le coffre ouvert, est comptée), objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
+3. **Le butin** : diamant 1 M€ (le casse n'a pas de chrono : seule la fuite, une fois le coffre ouvert, est comptée), objets de valeur 150 000 € chacun (tout le monde peut les voler, la clé du coffre et les badges aussi se ramassent par n'importe qui ; `G` lâche l'objet porté, puis pose la clé), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -92,7 +92,7 @@ Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe 
 
 1. **Porte de service** (🔧 Technicien) : l'entrée est verrouillée, il la crochète en 4 s.
 2. **Alarme du coffre** (📡 Hacker) : elle se coupe depuis la console du local technique (5 s).
-3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, le Coureur la ramasse.
+3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, n'importe qui la ramasse.
 4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
 
 Pendant ce temps, les autres couvrent. Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
@@ -161,7 +161,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | `ZQSD` / `WASD` / flèches | se déplacer |
 | `E` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
 | `Espace` | replier ou déplier la barre des pouvoirs, en bas de l'écran |
-| `G` | lâcher l'objet porté |
+| `G` | lâcher l'objet porté (les mains vides : poser la clé du coffre) |
 | `M` (maintenir) | plan du bâtiment, la vue d'ensemble (on reste sur place) |
 | `T` | compte à rebours pour toute l'équipe : « 3, 2, 1… maintenant ! » |
 | clic droit | roue des ordres : Stop, Fonce, Danger, Ici |

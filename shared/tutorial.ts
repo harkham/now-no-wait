@@ -168,7 +168,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: 'Dans l’ordre',
         items: [
           `**1. Entrer** : le 🔧 Technicien crochète la porte de service, ${LOCK_PINS} goupilles. Il ne sent rien : **les autres écoutent la serrure** au stéthoscope et lui crient « Maintenant ! ». Avant, personne n’entre dans le bâtiment.`,
-          '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse.',
+          '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse (n’importe qui le peut).',
           '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
           '**4. Le coffre** : le 🏃 Coureur tourne le cadran, le 🔧 Technicien lit les vibrations au van et lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
           `**5. La fuite** : la police est appelée, elle arrive dans ${ESCAPE_TIME} s. Le diamant doit sortir du bâtiment avant, et toute l’équipe avec lui.`,
@@ -461,7 +461,7 @@ export const WIKI_CARDS: TutoCard[] = [
         title: 'Quatre façons d’ouvrir le coffre',
         items: [
           '🔐 Le **cadran**, guidé par le Technicien : sans bruit.',
-          '🗝 La **clé du chef** : elle tombe quand on maîtrise le chef de la sécurité ; le Coureur la ramasse et ouvre le coffre d’un coup (E), sans bruit.',
+          '🗝 La **clé du chef** : elle tombe quand on maîtrise le chef de la sécurité ; qui la ramasse ouvre le coffre d’un coup (E), sans bruit.',
           `🔩 La **perceuse** (atelier) : portée jusqu’au coffre, E maintenu ${DRILL_TIME} s. Toutes les ${DRILL_NOISE} s, le bruit attire les gardes alentour.`,
           `🧨 La **charge explosive** (atelier) : posée contre le coffre (E maintenu ${CHARGE_PLANT} s), elle saute ${CHARGE_DELAY} s plus tard. Le coffre s’ouvre, c’est l’alerte, et qui est à moins de ${BLAST_RADIUS} cases est arrêté.`,
           `Perceuse et explosif déclenchent l’alarme du coffre : ${ESCAPE_TIME} s pour ramener le diamant au van.`,
@@ -948,7 +948,7 @@ export const TUTO_STAGES: TutoStage[] = [
         risk: [
           `**${BARATIN_MAX} baratins par casse**, et chacun coûte 20 % de crédibilité dès le début. Ici, ils sont illimités pour que vous puissiez réessayer.`,
           'Relâcher [E] ou vous éloigner interrompt le baratin, sans remboursement. Ensuite, le garde se méfie ' + `${BARATIN_COOLDOWN} s.`,
-          wiki('Impossible sur un garde attiré par un coup de sifflet. Et vous ne pouvez pas ramasser la clé : c’est le 🏃 Coureur qui la prend.'),
+          wiki('Impossible sur un garde attiré par un coup de sifflet.'),
         ],
       },
       {
@@ -1236,10 +1236,11 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Vos capacités',
           wiki: true,
           items: [
-            '**Voler les objets de valeur** : [E] devant eux, 150 000 € chacun. En équipe, vous seul le pouvez. Un seul objet à la fois ; il vous ralentit.',
+            '**Voler les objets de valeur** : [E] devant eux, 150 000 € chacun. Un seul objet à la fois ; il vous ralentit.',
             '**Ramasser les badges** : [E] dessus. Ils ouvrent les portes de leur couleur, pour toute l’équipe.',
             `**Siffler** : [C]. Les gardes à moins de ${WHISTLE_RANGE} cases de marche viennent voir, fouillent ${WHISTLE_WAIT} s, puis repartent. En équipe, vous seul sifflez, **une fois par casse**.`,
             '**Lâcher** ce que vous portez : [G].',
+            wiki('Tout le monde peut ramasser la clé du coffre, les badges et n’importe quel objet. La clé ne prend pas les mains : [G], les mains vides, la pose au sol pour un coéquipier.'),
           ],
         },
         {
@@ -1316,7 +1317,7 @@ export const TUTO_STAGES: TutoStage[] = [
       {
         text: 'Voler un objet de valeur',
         steps: ['Placez-vous devant l’**objet de valeur** (un tableau, des lingots, un vase) et appuyez sur [E].'],
-        why: ['En équipe, **vous seul** pouvez voler les objets de valeur : 150 000 € chacun, jusqu’à trois par bâtiment.'],
+        why: ['Les objets de valeur rapportent 150 000 € chacun, jusqu’à trois par bâtiment. C’est votre travail, mais n’importe qui peut les voler.'],
         risk: [
           `Vous ne portez **qu’un objet à la fois**, et il vous ralentit (${fr(SPEED_WITH_VALUABLE)} cases/s au lieu de ${fr(PLAYER_SPEED)}).`,
           wiki('Arrêté, vous lâchez l’objet sur place : il faudra revenir le chercher.'),
@@ -1443,8 +1444,7 @@ export const TUTO_STAGES: TutoStage[] = [
         ],
         risk: [
           `La recharge est **commune à tous vos postes** : ${POWER_COOLDOWN} s entre deux pouvoirs. Changer de poste ne la remet pas à zéro.`,
-          wiki('Personne n’est Coureur ? Lui seul ramasse la clé du coffre et vole les objets de valeur : prenez le poste au van.'),
-        ],
+                  ],
       },
     ],
   },

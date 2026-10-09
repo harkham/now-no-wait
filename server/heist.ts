@@ -1129,7 +1129,7 @@ export class HeistInstance {
     const key = gid === this.keyGuard && this.todo.has('key');
     const card = this.dropCard(gid, p.x, p.y);
     this.emit({ k: 'pocket', id: p.info.id, guard: gid, key, card });
-    // Le Leurre subtilise la clé et la laisse tomber discrètement : c'est au Coureur de la ramasser.
+    // Le Leurre subtilise la clé et la laisse tomber discrètement : à l'équipe de la ramasser.
     if (key) this.dropKey(p.x, p.y);
     this.bumpContract('guard');
   }
@@ -1197,7 +1197,6 @@ export class HeistInstance {
       }
       // La clé du coffre se ramasse sans occuper les mains.
       if (item.k === 'vaultkey') {
-        if (this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur peut prendre la clé : c’est lui qui va dans la salle du coffre');
         this.items = this.items.filter((i) => i !== item);
         this.keyHolder = id;
         this.clearStage('key', id);
@@ -1205,7 +1204,6 @@ export class HeistInstance {
       }
       if (item.k === 'diamond' && !this.dyn.vaultOpen) return;
       if (item.k === 'body' && this.stuns[item.id.slice(5)]) return this.deny(p, 'Il va bientôt se relever : filez plutôt !');
-      if (item.k === 'valuable' && this.crew && p.info.post !== 'runner') return this.deny(p, 'Seul le Coureur peut voler les objets de valeur');
       if (p.carry) return this.deny(p, 'Mains pleines — lâchez d’abord ce que vous portez (G)');
       item.c = id;
       p.carry = item.id;
@@ -1404,10 +1402,15 @@ export class HeistInstance {
     }
   }
 
+  /** G : lâcher ce qu'on porte ; les mains vides, poser la clé du coffre. */
   onDrop(id: string) {
     const p = this.players.get(id);
     if (!p || !this.running() || p.st !== 0) return;
-    this.dropCarry(p);
+    if (p.carry) return this.dropCarry(p);
+    if (this.keyHolder !== id) return;
+    this.keyHolder = '';
+    this.items.push({ id: 'vaultkey', k: 'vaultkey', type: 0, x: p.x, y: p.y, c: null, sec: false });
+    this.emit({ k: 'dropped', id, item: 'vaultkey', x: p.x, y: p.y });
   }
 
   /** Talent du Coureur à usage unique : Sprint ou Fantôme. */
@@ -2175,7 +2178,7 @@ export class HeistInstance {
     return card;
   }
 
-  /** Clé du coffre au sol, un peu à côté (pour qu'on la voie) : seul le Coureur peut la ramasser. */
+  /** Clé du coffre au sol, un peu à côté (pour qu'on la voie) : n'importe qui peut la ramasser. */
   private dropKey(x: number, y: number) {
     if (!this.items.some((i) => i.k === 'vaultkey')) this.items.push({ id: 'vaultkey', k: 'vaultkey', type: 0, x: x + 0.45, y: y + 0.35, c: null, sec: false });
   }

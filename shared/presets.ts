@@ -624,7 +624,7 @@ PRESET_SPECS.initiation = {
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Touche 1 puis clic sur une caméra : coupée. Touche 2 : détruite pour de bon (une seule fois). Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
     [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. Le Guetteur déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
-    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, le Coureur la ramasse. Assommé, il se relève 20 s plus tard.', 'guard'],
+    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, ramassez-la. Assommé, il se relève 20 s plus tard.', 'guard'],
     [20, 11, 26, 14, '📡 Réserve : coupez sa caméra depuis la console (clic), le temps de s’occuper du garde à la clé.', 'hacker'],
     // Bureau
     [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si le Guetteur le neutralise, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],

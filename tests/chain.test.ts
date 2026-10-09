@@ -230,18 +230,22 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     assert.equal(gu.act?.target, g.o.id);
     advance(7);
     assert.ok(h.pockets.has(g.o.id), 'poches faites');
-    // La clé est posée au sol : le Guetteur ne peut pas la prendre, le Coureur si.
+    // La clé est posée au sol : n'importe qui la prend, et la pose (G, les mains vides) pour un coéquipier.
     const key = h.items.find((i) => i.k === 'vaultkey')!;
     assert.ok(key, 'clé au sol');
     gu.x = key.x;
     gu.y = key.y;
     h.onAct('gu', key.id);
-    assert.ok(h.todo.has('key'), 'seul le Coureur prend la clé');
+    assert.ok(!h.todo.has('key'), 'le Guetteur prend la clé');
+    assert.equal(h.keyHolder, 'gu');
+    h.onDrop('gu');
+    const dropped = h.items.find((i) => i.k === 'vaultkey')!;
+    assert.ok(dropped && !h.keyHolder, 'clé reposée au sol');
     const run = h.players.get('run')!;
-    run.x = key.x;
-    run.y = key.y;
-    h.onAct('run', key.id);
-    assert.ok(!h.todo.has('key'));
+    run.x = dropped.x;
+    run.y = dropped.y;
+    h.onAct('run', dropped.id);
+    assert.equal(h.keyHolder, 'run');
     run.x = h.targetPoint('vault')!.x;
     run.y = h.targetPoint('vault')!.y;
     assert.equal(h.vaultBlock(), '');
@@ -432,15 +436,16 @@ test('le Coureur remonte au van depuis le trottoir ; il y surveille les gardes',
     assert.ok(h.players.has('run'), 'ressorti');
   }));
 
-test('objets de valeur : seul le Coureur les vole ; laissé sur place, il garde l’objet en main', () =>
+test('objets de valeur : tout le monde les vole ; laissé sur place, le Coureur garde l’objet en main', () =>
   withClock(() => {
-    const { h, at, enter, events } = heist(['guard'], true);
+    const { h, at, enter } = heist(['guard'], true);
     const v = h.items.find((i) => i.k === 'valuable')!;
     enter('gu');
     at('gu', v.id);
     h.onAct('gu', v.id);
-    assert.equal(v.c, null, 'le Guetteur ne peut pas');
-    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'gu'));
+    assert.equal(v.c, 'gu', 'le Guetteur le prend');
+    h.onDrop('gu');
+    assert.equal(v.c, null, 'et le lâche');
     at('run', v.id);
     h.onAct('run', v.id);
     assert.equal(v.c, 'run', 'le Coureur le prend');

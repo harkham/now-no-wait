@@ -1016,7 +1016,7 @@ export class HeistView {
     if (this.me) {
       keys.push(line([k('Z'), k('Q'), k('S'), k('D'), ' / flèches'], 'Se déplacer'));
       keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater…)'));
-      keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps)'));
+      keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps), puis la clé du coffre'));
       if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, E valider, Échap se relever'));
       if (this.canStrike()) {
         keys.push(line(['Dans le dos d’un garde, ', k('E')], `L’assommer (il se relève au bout de ${STUN_TIME} s)`));
@@ -1168,9 +1168,6 @@ export class HeistView {
     // Objectifs
     const obj = this.hud.obj;
     clear(obj);
-    // Changement de poste : sans Coureur, personne ne ramasse la clé du coffre ni les objets de valeur.
-    if (this.info.swap && ![...this.info.players, ...(this.info.operators ?? [])].some((p) => p.post === 'runner'))
-      obj.append(h('div', { class: 'obj-warn' }, '⚠ Personne n’est Coureur : lui seul ramasse la clé du coffre et vole les objets de valeur. Prenez le poste au van (Tab) !'));
     // Entraînement : les chapitres de la scène remplacent les objectifs du casse.
     if (this.tuto) this.appendTuto(obj, s);
     else {
@@ -1234,7 +1231,7 @@ export class HeistView {
       kb.append(
         ...(this.dialing ? [] : [h('span', null, h('kbd', null, (['up', 'left', 'down', 'right'] as const).map((a) => prefs.label(a)).join('')), h('kbd', null, 'Flèches'), 'Se déplacer')]),
         h('span', null, h('kbd', null, prefs.label('interact')), 'Interagir'),
-        h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, prefs.label('drop')), 'Lâcher'),
+        h('span', { class: this.me.carry || this.snap?.vk === store.me ? '' : 'off' }, h('kbd', null, prefs.label('drop')), 'Lâcher'),
         ...(this.dialing || this.plugged ? [] : [h('span', null, h('kbd', null, prefs.label('plan')), 'Plan')]),
         ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, prefs.label('interact')), 'Valider'), h('span', null, h('kbd', null, 'Échap'), 'Se relever')] : []),
         ...(this.plugged
@@ -1544,7 +1541,7 @@ export class HeistView {
     const how: Record<string, string> = {
       service: `${inside ? '' : 'Sortez du van (E). '}Devant la porte, maintenez E : relâchez au « Maintenant ! » de l’équipe, qui voit les goupilles.`,
       alarm: inside ? 'Branchez-vous à la console (E), puis « Couper l’alarme du coffre ».' : 'Entrez, rejoignez la console du local technique et branchez-vous (E).',
-      key: inside ? 'Un garde l’a, mais lequel ? Baratinez-les jusqu’au bout (poches) ou assommez-les : la clé tombe par terre, et seul le Coureur peut la ramasser.' : 'Entrez déguisé : un des gardes a la clé, à vous de trouver lequel.',
+      key: inside ? 'Un garde l’a, mais lequel ? Baratinez-les jusqu’au bout (poches) ou assommez-les : la clé tombe par terre, n’importe qui peut la ramasser.' : 'Entrez déguisé : un des gardes a la clé, à vous de trouver lequel.',
     };
     for (const st of this.info.stages ?? []) if (STAGE_OWNER[st] === post) items.push([!todo.includes(st), STAGE_TEXT[st], how[st]]);
     // Rôle permanent du poste
@@ -1977,7 +1974,7 @@ export class HeistView {
         break;
       }
       case 'dropped':
-        this.feed(`${this.who(ev.id)} ${isMe ? 'lâchez' : 'lâche'} ${ev.item === 'diamond' ? 'le diamant' : 'un objet'}`, 'info');
+        this.feed(`${this.who(ev.id)} ${isMe ? 'lâchez' : 'lâche'} ${ev.item === 'diamond' ? 'le diamant' : ev.item === 'vaultkey' ? 'la clé du coffre 🔑' : 'un objet'}`, 'info');
         break;
       case 'vault': {
         sound.vaultOpen();
@@ -2136,7 +2133,7 @@ export class HeistView {
           }
         }
         this.tookDown = true;
-        if (ev.key) this.feed('🔑 La clé du coffre tombe par terre : au Coureur de la ramasser !', 'good');
+        if (ev.key) this.feed('🔑 La clé du coffre tombe par terre : ramassez-la !', 'good');
         else if ((this.snap?.todo ?? []).includes('key')) this.feed('🔑 Pas de clé sur lui…', 'info');
         if (ev.card !== undefined) this.feed(`🪪 Il avait le badge ${KEY_COLORS[ev.card].name} : il est tombé par terre`, 'good');
         break;
@@ -2232,7 +2229,7 @@ export class HeistView {
         break;
       case 'pocket':
         sound.key();
-        this.feed(`👛 ${this.who(ev.id)} ${isMe ? 'faites' : 'fait'} les poches d’un garde${ev.key ? ' : la clé du coffre ! Posée au sol pour le Coureur 🔑' : ev.card !== undefined ? ` : le badge ${KEY_COLORS[ev.card].name}, posé au sol 🪪` : (this.snap?.todo ?? []).includes('key') ? ' : pas de clé sur lui…' : ''}`, 'good');
+        this.feed(`👛 ${this.who(ev.id)} ${isMe ? 'faites' : 'fait'} les poches d’un garde${ev.key ? ' : la clé du coffre ! Posée au sol 🔑' : ev.card !== undefined ? ` : le badge ${KEY_COLORS[ev.card].name}, posé au sol 🪪` : (this.snap?.todo ?? []).includes('key') ? ' : pas de clé sur lui…' : ''}`, 'good');
         break;
       case 'contract':
         sound.secure();
@@ -2408,7 +2405,7 @@ export class HeistView {
       net.send({ t: 'act', target: c.id });
       if (c.hold) this.hold = c.id;
     } else if (prefs.is(code, 'drop')) {
-      if (me.carry) net.send({ t: 'drop' });
+      if (me.carry || this.snap?.vk === store.me) net.send({ t: 'drop' });
     } else if (this.plugged && (code === 'Digit1' || code === 'Digit2')) this.pickCamPower(code === 'Digit1' ? 'cut' : 'destroy');
     else if (prefs.is(code, 'sprint')) this.useSkill('sprint');
     else if (prefs.is(code, 'crawl')) this.useSkill('crawl');
@@ -3055,8 +3052,7 @@ export class HeistView {
     for (const it of s.items) {
       if (it.c || it.sec) continue;
       if (it.k === 'vaultkey') {
-        const runner = !this.crew || this.myPost() === 'runner';
-        cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: runner ? 'Ramasser la clé du coffre 🔑' : 'Seul le Coureur peut prendre la clé du coffre', hold: false, deny: !runner });
+        cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Ramasser la clé du coffre 🔑', hold: false });
         continue;
       }
       if (it.k === 'body') {
@@ -3094,8 +3090,7 @@ export class HeistView {
         if (!s.vo) continue;
         const inVault = Math.abs(it.x - vx) < 0.01 && Math.abs(it.y - vy) < 0.01;
         cands.push({ id: it.id, x: it.x, y: it.y, r: inVault ? INTERACT_RANGE + 0.75 : INTERACT_RANGE, label: 'Prendre le diamant', hold: false, deny: !!me.carry });
-      } else if (this.crew && this.myPost() !== 'runner') cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Seul le Coureur peut voler les objets de valeur', hold: false, deny: true });
-      else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${valuableName(this.info.level, it.type)}`, hold: false, deny: !!me.carry });
+      } else cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Voler : ${valuableName(this.info.level, it.type)}`, hold: false, deny: !!me.carry });
     }
     // Règles avancées : la perceuse ou la charge en main, ou la clé du chef, ouvrent le coffre autrement qu'au cadran.
     const carried = me.carry ? s.items.find((i) => i.id === me.carry) : null;
