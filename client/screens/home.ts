@@ -54,7 +54,7 @@ const ART = {
 };
 
 const TALENTS_SUB = 'Vos postes montent avec l’XP';
-const SHOP_SUB = 'Matériel et peintures du van';
+const SHOP_SUB = 'Matériel, peintures et véhicules';
 
 // Tuile d'accès aux modes secondaires (atelier, talents).
 function modeTile(ic: Parameters<typeof icon>[0], pic: string, title: string, sub: string, onclick: () => void): HTMLElement {

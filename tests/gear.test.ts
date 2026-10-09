@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { RESPAWN_TIME, WHISTLE_RANGE } from '../shared/constants';
-import { buyPaint, DEFAULT_PAINT, ownedPaints, PAINTS_VAN } from '../shared/cosmetics';
+import { buyPaint, buyVehicle, DEFAULT_PAINT, DEFAULT_VEHICLE, ownedPaints, ownedVehicles, PAINTS_VAN, VEHICLES } from '../shared/cosmetics';
 import { LOCK_PINS } from '../shared/crew';
 import { BAG_MAX, buyGear, GEAR, GEAR_IDS, packFor, unpack, type GearId } from '../shared/gear';
 import { idx } from '../shared/level';
@@ -143,13 +143,25 @@ test('peintures du van : celle de départ offerte, les autres s’achètent une 
   assert.equal(buyPaint(out, 'or'), 'Pas assez d’argent');
 });
 
+test('véhicules : le fourgon offert, les autres s’achètent une fois', () => {
+  const p = { ...emptyProgress(), money: VEHICLES.pizza.price };
+  assert.deepEqual(ownedVehicles(p), [DEFAULT_VEHICLE]);
+  const out = buyVehicle(p, 'pizza');
+  assert.ok(typeof out !== 'string');
+  assert.equal(out.money, 0);
+  assert.deepEqual(ownedVehicles(out), [DEFAULT_VEHICLE, 'pizza']);
+  assert.equal(buyVehicle(out, 'pizza'), 'Vous l’avez déjà');
+  assert.equal(buyVehicle(out, 'limousine'), 'Pas assez d’argent');
+  assert.ok(typeof buyVehicle(out, 'limousine', true) !== 'string', 'gratuit en mode développeur');
+});
+
 test('mise : déduite quoi qu’il arrive ; réussi, le butin est majoré ; l’argent ne descend pas sous zéro', () => {
   const win = { success: true, diamond: true, time: 120, valuables: 0, arrests: 0, left: 0 } as never;
-  const base = scoreHeist(win, 240, true).total;
-  const big = scoreHeist(win, 240, true, 300_000);
+  const base = scoreHeist(win, true).total;
+  const big = scoreHeist(win, true, 300_000);
   assert.equal(big.total, Math.round(base * (1 + STAKE_BONUS)) - 300_000);
   assert.ok(big.lines.some((l) => l.label === 'Gros coup') && big.lines.some((l) => l.label === 'Mise' && l.amount === -300_000));
-  const lost = scoreHeist({ success: false, diamond: false, time: 0, valuables: 0, arrests: 1, left: 0 } as never, 240, true, 300_000);
+  const lost = scoreHeist({ success: false, diamond: false, time: 0, valuables: 0, arrests: 1, left: 0 } as never, true, 300_000);
   assert.equal(lost.total, -300_000);
   assert.equal(afterHeist({ ...emptyProgress(), money: 100_000 }, lost.total, false).money, 0);
 });
@@ -256,7 +268,7 @@ test('Bon avocat : la première arrestation sans frais, et l’on repart deux fo
     assert.ok(Math.abs(run.rt - h.t - RESPAWN_TIME) < 0.01, 'la deuxième, au tarif normal');
     const r = h.result();
     assert.equal(r.lawyered, 1);
-    const fee = scoreHeist(r, 240, true).lines.find((l) => l.label === 'Frais d’avocat');
+    const fee = scoreHeist(r, true).lines.find((l) => l.label === 'Frais d’avocat');
     assert.equal(fee?.amount, -(r.arrests - 1) * ARREST_FEE);
   }));
 
@@ -297,17 +309,21 @@ test('matériel d’équipe : un seul exemplaire sert, même si deux joueurs l�
     assert.equal(h.gearUsed('run').length + h.gearUsed('gu').length, 1);
   }));
 
-test('salle : chacun emporte son matériel, ce qui a servi quitte le sac ; l’hôte peint le van', () =>
+test('salle : chacun emporte son matériel, ce qui a servi quitte le sac ; l’hôte peint le van et choisit le véhicule', () =>
   withClock(() => {
     const room = new Room('GEAR');
     const wa = new FakeWS();
     const a = room.join('s-gear-a', 'Alice', 0, wa as never) as SPlayer;
     room.join('s-gear-b', 'Bob', 0, new FakeWS() as never);
-    a.progress = { ...a.progress, bag: { smoke: 2, lawyer: 1 }, paints: ['sapin'] };
+    a.progress = { ...a.progress, bag: { smoke: 2, lawyer: 1 }, paints: ['sapin'], vehicles: ['glace'] };
     room.handle(a, { t: 'van', id: 'or' });
     assert.equal(room.state().van, DEFAULT_PAINT, 'peinture qu’on n’a pas');
     room.handle(a, { t: 'van', id: 'sapin' });
     assert.equal(room.state().van, 'sapin');
+    room.handle(a, { t: 'vehicle', id: 'limousine' });
+    assert.equal(room.state().vehicle, DEFAULT_VEHICLE, 'véhicule qu’on n’a pas');
+    room.handle(a, { t: 'vehicle', id: 'glace' });
+    assert.equal(room.state().vehicle, 'glace');
     room.handle(a, { t: 'start' });
     for (let i = 0; i < 220; i++) {
       now += 50;
@@ -315,6 +331,7 @@ test('salle : chacun emporte son matériel, ce qui a servi quitte le sac ; l’h
     }
     const h = room.heist!;
     assert.equal(h.info('robber').van, PAINTS_VAN.sapin.color);
+    assert.equal(h.info('robber').vehicle, 'glace');
     const me = h.players.get(a.id) ?? h.operators.get(a.id);
     assert.deepEqual(me?.info.gear, ['smoke', 'lawyer']);
     if (h.players.has(a.id)) h.onGear(a.id, 'smoke');

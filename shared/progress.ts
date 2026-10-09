@@ -1,7 +1,7 @@
 // Progression d'un joueur : butin gagné dans les casses (il se dépense au marché noir, en peintures du van et en
-// mises), casses réussis, expérience de chaque poste (ses talents), sac de matériel et peintures achetées.
+// mises), casses réussis, expérience de chaque poste (ses talents), sac de matériel, peintures et véhicules achetés.
 // Le mode développeur débloque tous les bâtiments, sans rien effacer de la progression.
-import type { PaintId } from './cosmetics';
+import type { PaintId, VehicleId } from './cosmetics';
 import type { Bag } from './gear';
 import { POSTS, type Post } from './roles';
 import { emptyTalents } from './talents';
@@ -17,6 +17,8 @@ export interface Progress {
   bag: Bag;
   /** peintures du van achetées (shared/cosmetics.ts), celle de départ en plus */
   paints: PaintId[];
+  /** véhicules de l'équipe achetés (shared/cosmetics.ts), celui de départ en plus */
+  vehicles: VehicleId[];
   /** défis réussis, par bâtiment (« preset:<clé> » → défis de shared/rules.ts) */
   feats: Record<string, string[]>;
 }
@@ -26,7 +28,7 @@ export const LOOK_COUNT = 8;
 export const START_LOOKS = LOOK_COUNT;
 
 export function emptyProgress(): Progress {
-  return { money: 0, wins: 0, xp: emptyTalents(), bag: {}, paints: [], feats: {} };
+  return { money: 0, wins: 0, xp: emptyTalents(), bag: {}, paints: [], vehicles: [], feats: {} };
 }
 
 export function looksUnlocked(p: Progress, dev: boolean): number {

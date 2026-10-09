@@ -60,6 +60,7 @@ for (const g of guests) {
 await host.evaluate((k) => {
   const net = window.__ct.net;
   net.send({ t: 'pick', key: 'preset:' + k });
+  // Le casse n'a pas de chrono : en dev (CT_DEBUG), une durée imposée le termine pour arriver aux résultats.
   net.send({ t: 'settings', settings: { heistTime: 30, evening: 1 } });
   net.send({ t: 'crew', name: 'Les Testeurs' });
 }, LEVEL);

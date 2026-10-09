@@ -7,8 +7,8 @@ import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { defaultGadget, gadgetsOf, missing, reqText, TALENTS, type TalentId } from '../../shared/talents';
 import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
-import { DEFAULT_SEASON, SEASON_IDS, SEASONS, type SeasonId } from '../../shared/season';
-import { DEFAULT_WEATHER, torchAllowed, WEATHER_IDS, WEATHERS, type WeatherId } from '../../shared/weather';
+import { DEFAULT_SEASON, levelSeason, SEASON_IDS, SEASONS, type SeasonId } from '../../shared/season';
+import { DEFAULT_WEATHER, WEATHER_IDS, WEATHERS, type WeatherId } from '../../shared/weather';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
@@ -19,20 +19,19 @@ import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { showStats } from '../ui/stats';
 import { levelThumb } from '../ui/thumbs';
-import { savedPaint, showShop } from '../ui/shop';
+import { savedPaint, savedVehicle, showShop } from '../ui/shop';
 import { fmtMoney } from '../../shared/scoring';
 import { FEAT_BONUS, FEATS, type FeatId } from '../../shared/rules';
 import { logo } from './home';
-
-const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
 
 /** Icône de chaque gadget (shared/talents.ts). */
 export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', uniform: '👮', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
 
 /** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
 function weatherChip(c: { weather?: keyof typeof WEATHERS; season?: SeasonId }): string {
-  const parts = [c.weather && c.weather !== DEFAULT_WEATHER ? `${WEATHERS[c.weather].icon} ${WEATHERS[c.weather].name}` : '', c.season && c.season !== DEFAULT_SEASON ? `${SEASONS[c.season].icon} ${SEASONS[c.season].name}` : ''];
-  return parts.filter(Boolean).join(' · ');
+  const w = WEATHERS[c.weather ?? DEFAULT_WEATHER];
+  const s = SEASONS[c.season ?? DEFAULT_SEASON];
+  return `${w.icon} ${w.name} · ${s.icon} ${s.name}`;
 }
 
 /** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
@@ -165,6 +164,8 @@ export class LobbyScreen implements Screen {
     // La peinture du van que l'hôte a choisie au marché noir
     const paint = savedPaint();
     if (paint && store.isHost && store.room?.van !== paint) net.send({ t: 'van', id: paint });
+    const vehicle = savedVehicle();
+    if (vehicle && store.isHost && store.room?.vehicle !== vehicle) net.send({ t: 'vehicle', id: vehicle });
     this.crew = h('div', { class: 'team-col panel t0' });
     this.levels = h('div', { class: 'team-col panel t1' });
     this.center = h('div', { class: 'lobby-center panel' });
@@ -187,7 +188,7 @@ export class LobbyScreen implements Screen {
           'div',
           { class: 'row' },
           h('button', { class: 'btn small ghost', 'data-tip': 'Arbre de talents', onclick: () => (sound.click(), showTalents()) }, icon('sparkle')),
-          h('button', { class: 'btn small ghost', 'data-tip': 'Marché noir : matériel et peintures du van', onclick: () => (sound.click(), showShop()) }, icon('coins')),
+          h('button', { class: 'btn small ghost', 'data-tip': 'Marché noir : matériel, peintures et véhicules', onclick: () => (sound.click(), showShop()) }, icon('coins')),
           soundButton(),
           h('button', { class: 'btn small ghost', 'data-tip': 'Quitter la partie (Échap)', onclick: () => quitGame() }, icon('exit')),
         ),
@@ -278,6 +279,8 @@ export class LobbyScreen implements Screen {
     const room = store.room!;
     const c = this.center;
     const focused = document.activeElement === this.nameInput;
+    // On redessine tout : le défilement de la colonne reste où il était.
+    const scroll = (c.querySelector('.lc-body') as HTMLElement | null)?.scrollTop ?? 0;
     clear(c);
     const host = store.isHost;
     const set = (k: keyof Settings) => (v: number) => {
@@ -317,44 +320,57 @@ export class LobbyScreen implements Screen {
     const s = room.settings;
     const n = room.players.length;
     const me = store.player;
-    const posts = h(
-      'div',
-      { class: 'post-pick' },
-      ...POSTS.map((v) =>
-        h(
-          'button',
-          {
-            class: 'post-tile' + (v === (me?.post ?? 'runner') ? ' on' : ''),
-            onclick: () => {
-              sound.click();
-              net.send({ t: 'post', post: v });
-            },
-          },
-          h('span', { class: 'pt-emoji' }, POST_INFO[v].emoji),
-          h('span', { class: 'pt-name' }, POST_INFO[v].name),
-          h('span', { class: 'pt-lvl' }, `niv. ${me?.talents[v] ?? 0}`),
-        ),
-      ),
-    );
+    const full = n >= MAX_PLAYERS;
+    const posts = full
+      ? h(
+          'div',
+          { class: 'post-pick' },
+          ...POSTS.map((v) =>
+            h(
+              'button',
+              {
+                class: 'post-tile' + (v === (me?.post ?? 'runner') ? ' on' : ''),
+                onclick: () => {
+                  sound.click();
+                  net.send({ t: 'post', post: v });
+                },
+              },
+              h('span', { class: 'pt-emoji' }, POST_INFO[v].emoji),
+              h('span', { class: 'pt-name' }, POST_INFO[v].name),
+              h('span', { class: 'pt-lvl' }, `niv. ${me?.talents[v] ?? 0}`),
+            ),
+          ),
+        )
+      : h(
+          'div',
+          { class: 'post-note' },
+          `À moins de quatre, pas de poste à choisir : chacun change de poste au van pendant le casse (Tab). Vous partez ${POST_INFO[me?.post ?? 'runner'].emoji} ${POST_INFO[me?.post ?? 'runner'].name}.`,
+        );
     // Le gadget emporté : un seul par casse, parmi ceux du poste débloqués à son niveau (le plus haut faute de choix).
     const post = me?.post ?? 'runner';
     const lvl = me?.talents[post] ?? 0;
     const chosen = me?.gadget ?? defaultGadget(post, lvl);
+    const chosenDef = chosen ? TALENTS[chosen] : null;
     const gadgets = h(
       'div',
       { class: 'gadget-pick' },
-      h('div', { class: 'gp-head' }, h('span', { class: 'kicker' }, '🧰 Gadget emporté'), h('span', { class: 'muted' }, 'un seul par casse, une fois par casse')),
       h(
         'div',
-        { class: 'gp-row' },
+        { class: 'row lc-head' },
+        h('div', { class: 'kicker' }, `🧰 Gadget emporté · ${POST_INFO[post].emoji} ${POST_INFO[post].name}`),
+        h('span', { class: 'muted small' }, 'un seul par casse'),
+      ),
+      h(
+        'div',
+        { class: 'gp-grid' },
         ...gadgetsOf(post).map(([id, t]) => {
           const own = lvl >= t.level;
+          const on = id === chosen;
           return h(
             'button',
             {
-              class: 'gp-tile' + (id === chosen ? ' on' : '') + (own ? '' : ' locked'),
+              class: 'gp-card' + (on ? ' on' : '') + (own ? '' : ' locked'),
               disabled: !own,
-              'data-tip': `<b>${t.name}</b> · niveau ${t.level}<br>${t.desc.replace(/\*\*/g, '')}`,
               onclick: () => {
                 sound.click();
                 net.send({ t: 'gadget', id: id as TalentId });
@@ -362,17 +378,17 @@ export class LobbyScreen implements Screen {
             },
             h('span', { class: 'gp-icon' }, GADGET_ICON[id as TalentId] ?? '🧰'),
             h('span', { class: 'gp-name' }, t.name),
-            own ? null : h('span', { class: 'gp-lvl' }, `niv. ${t.level}`),
+            h('span', { class: 'gp-lvl mono' }, own ? (on ? '✔ emporté' : `niv. ${t.level}`) : `🔒 niv. ${t.level}`),
           );
         }),
-        gadgetsOf(post).length ? null : h('span', { class: 'muted' }, 'Aucun gadget à ce poste'),
       ),
-      lvl > 0 && !gadgetsOf(post).some(([, t]) => t.level <= lvl) ? h('div', { class: 'muted gp-note' }, `Premier gadget au niveau ${gadgetsOf(post)[0]?.[1].level ?? 2}.`) : null,
+      h(
+        'div',
+        { class: 'gp-desc' },
+        chosenDef ? chosenDef.desc.replace(/\*\*/g, '').replace(/\[(\w+)\]/g, '$1') : `Premier gadget au niveau ${gadgetsOf(post)[0]?.[1].level ?? 2} : il se gagne avec l’XP du poste.`,
+      ),
     );
     const cur = room.catalog.find((e) => e.key === room.levelKey);
-    const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
-    // Météo du bâtiment choisi (fixée par son plan) : de jour, la lampe torche est sans objet.
-    const weather = room.override?.weather ?? room.catalog.find((c) => c.key === room.levelKey)?.weather ?? DEFAULT_WEATHER;
     const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
       h(
@@ -392,9 +408,6 @@ export class LobbyScreen implements Screen {
         gadgets,
         h('div', { class: 'divider' }),
         h('div', { class: 'row' }, h('div', { class: 'kicker' }, 'Réglages'), host ? null : h('span', { class: 'muted', style: { fontSize: '12px' } }, '— choisis par l’hôte')),
-        imposed
-          ? setting('Casse', 'Temps imposé par ce bâtiment', h('b', null, fmtMin(imposed)))
-          : setting('Casse', 'Temps pour cambrioler', seg(SETTING_CHOICES.heistTime.map((v) => ({ v, label: fmtMin(v) })), s.heistTime, host ? set('heistTime') : null)),
         room.levelKey === `preset:${INITIATION}`
           ? setting('Difficulté', 'Toujours en Normal pour l’initiation', h('b', null, 'Normal'))
           : setting(
@@ -445,13 +458,6 @@ export class LobbyScreen implements Screen {
               ),
             ]
           : []),
-        torchAllowed(weather)
-          ? setting(
-              'Lampe torche',
-              s.torch ? 'À l’intérieur, on ne voit bien que devant soi' : 'À l’intérieur, on voit tout autour de soi',
-              seg(SETTING_CHOICES.torch.map((v) => ({ v, label: v ? 'Activée' : 'Désactivée' })), s.torch, host ? set('torch') : null),
-            )
-          : setting('Lampe torche', `Sans objet : ce bâtiment se cambriole ${WEATHERS[weather].icon} de ${WEATHERS[weather].name.toLowerCase()}, on voit tout autour de soi`, h('b', null, '—')),
       ),
       h(
         'div',
@@ -491,6 +497,8 @@ export class LobbyScreen implements Screen {
       ),
     );
     if (focused) this.nameInput.focus();
+    const body = c.querySelector('.lc-body') as HTMLElement | null;
+    if (body) body.scrollTop = scroll;
   }
 
   /** Mode dev : ouvrir le second onglet (il rejoint la salle tout seul) et lancer dès qu'il est là. */

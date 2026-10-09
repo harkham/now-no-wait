@@ -81,6 +81,7 @@ import type { ConsoleJob, DrawOp, HeistEvent, HeistInfo, HeistPlayerInfo, HeistR
 import { defaultGadget, hasTalent, SKILLS, TALENTS, type Skill, type TalentId } from '../shared/talents';
 import { EVENINGS, type EveningId } from '../shared/evenings';
 import { DEFAULT_WEATHER, type WeatherId } from '../shared/weather';
+import type { VehicleId } from '../shared/cosmetics';
 import { GEAR, type GearId } from '../shared/gear';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level, type LevelRules } from '../shared/types';
@@ -160,6 +161,7 @@ export interface HeistOpts {
   level: Level;
   levelName: string;
   startAt: number;
+  /** durée imposée (s) ; 0 : sans chrono */
   duration: number;
   players: HeistPlayerInfo[];
   /** opérateurs restés au van (ils guident et utilisent leurs pouvoirs) */
@@ -188,6 +190,8 @@ export interface HeistOpts {
   showers?: [number, number][];
   /** couleur du van de l'équipe */
   van?: string;
+  /** véhicule de l'équipe (shared/cosmetics.ts) */
+  vehicle?: VehicleId;
   /** soirée « Relève de la garde » : elle arrive à cet instant du casse (s) */
   rushAt?: number;
   send: (ids: string[], msg: S2C) => void;
@@ -329,6 +333,7 @@ export class HeistInstance {
   private weather: WeatherId;
   private showers: [number, number][];
   private van?: string;
+  private vehicle?: VehicleId;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
   private strokeN = 0;
@@ -396,6 +401,7 @@ export class HeistInstance {
     this.weather = o.weather ?? DEFAULT_WEATHER;
     this.showers = o.showers ?? [];
     this.van = o.van;
+    this.vehicle = o.vehicle;
     // Panne de courant : les caméras sont coupées le temps que le groupe électrogène démarre.
     if (o.evening === 'blackout') for (const c of this.world.cams) this.powers[c.o.id] = EVENINGS.blackout.v.time;
     if (o.rushAt !== undefined) this.dyn.rush = [[o.rushAt, o.rushAt + EVENINGS.shift.v.time]];
@@ -586,6 +592,7 @@ export class HeistInstance {
       weather: this.weather !== DEFAULT_WEATHER ? this.weather : undefined,
       showers: this.showers.length ? this.showers : undefined,
       van: this.van,
+      vehicle: this.vehicle,
     };
   }
 
@@ -2055,8 +2062,8 @@ export class HeistInstance {
         this.finish(false);
       }
       this.scene?.tick(t);
-      // Entraînement : pas de chrono.
-      if (t >= this.duration && this.tuto < 0) this.finish(false);
+      // Pas de chrono : seule une durée imposée en dev termine le casse (jamais à l'entraînement).
+      if (this.duration > 0 && t >= this.duration && this.tuto < 0) this.finish(false);
     }
     // Enregistrement de la rediffusion.
     if (t >= 0 && !this.ended && t >= this.nextFrameT) {
@@ -2265,7 +2272,7 @@ export class HeistInstance {
   finish(success: boolean) {
     if (this.done) return;
     this.done = success ? 1 : 2;
-    this.endT = Math.min(this.duration, Math.max(0, this.t));
+    this.endT = this.duration > 0 ? Math.min(this.duration, Math.max(0, this.t)) : Math.max(0, this.t);
     // Le van démarre : ceux qui sont encore dans le bâtiment (libres) y restent.
     if (success && this.features.chain && this.crew)
       this.left = [...this.players.values()].filter((p) => p.st !== 1 && !this.offline.has(p.info.id) && !this.world.isOutside(p.x, p.y)).length;
@@ -2383,7 +2390,7 @@ export class HeistInstance {
   private featsWon(stats: Record<string, PlayerStats>) {
     return featsWon(this.level, {
       success: this.done === 1,
-      time: this.done ? this.endT : this.duration,
+      time: this.done ? this.endT : Math.max(0, this.t),
       arrests: Object.values(stats).reduce((a, s) => a + s.arrests, 0),
       alert: this.maxAlert,
       takedowns: this.takedowns,
@@ -2399,7 +2406,7 @@ export class HeistInstance {
     for (const [id, o] of this.operators) stats[id] = o.stats;
     return {
       success: this.done === 1,
-      time: this.done ? this.endT : this.duration,
+      time: this.done ? this.endT : Math.max(0, this.t),
       diamond: this.items.some((i) => i.k === 'diamond' && i.sec),
       valuables: this.items.filter((i) => i.k === 'valuable' && i.sec).length,
       vaultOpened: this.vaultOpened,

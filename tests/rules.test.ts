@@ -193,7 +193,7 @@ test('chef de la sécurité : pas de baratin, il voit à travers le déguisement
     const r = h.result();
     assert.ok(r.feats?.includes('key'));
     assert.ok(!r.feats?.includes('pacifist'));
-    const line = scoreHeist(r, 240, true).lines.find((l) => l.label.includes(FEATS.key.name));
+    const line = scoreHeist(r, true).lines.find((l) => l.label.includes(FEATS.key.name));
     assert.equal(line?.amount, FEAT_BONUS);
   }));
 

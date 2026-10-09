@@ -32,17 +32,15 @@ export function fmtMoney(n: number): string {
 }
 
 /** Butin d'une manche, ligne par ligne ; `stake` : la mise du bâtiment (gros coup), le total peut alors être négatif. */
-export function scoreHeist(h: HeistResult | null, duration: number, targetValidated: boolean, stake = 0): { lines: ScoreLine[]; total: number } {
+export function scoreHeist(h: HeistResult | null, targetValidated: boolean, stake = 0): { lines: ScoreLine[]; total: number } {
   const lines: ScoreLine[] = [];
   if (!h) return { lines, total: 0 };
   if (h.diamond) {
     lines.push({ label: 'Le diamant', amount: SCORE.diamond, detail: 'dans le van' });
-    const rem = Math.max(0, Math.floor(duration - h.time));
-    if (rem > 0) lines.push({ label: 'Bonus de rapidité', amount: rem * SCORE.perSecond, detail: `${fmtTime(rem)} d’avance` });
   } else if (!targetValidated) {
-    // Plan adverse jamais réussi : la compensation remplace les crédits partiels,
+    // Plan adverse jamais réussi : la compensation (la moitié du diamant) remplace les crédits partiels,
     // pour que ramener le diamant reste toujours plus rentable.
-    lines.push({ label: 'Plan adverse non validé', amount: SCORE.diamond, detail: 'compensation' });
+    lines.push({ label: 'Plan adverse non validé', amount: SCORE.diamond / 2, detail: 'compensation' });
   } else {
     if (h.vaultOpened) lines.push({ label: 'Coffre percé', amount: SCORE.vaultOpened });
     if (h.diamondTouched) lines.push({ label: 'Diamant effleuré', amount: SCORE.diamondTouched });

@@ -1,5 +1,7 @@
 // Sons synthétisés (Web Audio) : effets et musique procédurale « jazz de cambriole ».
 
+import type { Horn, VehicleId } from '../../shared/cosmetics';
+import { VEHICLES } from '../../shared/cosmetics';
 import { Music, type Track } from './music';
 
 const mtof = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -37,6 +39,7 @@ class Sound {
   private nextBeat = 0;
   private nextZap = 0;
   private nextChirp = 0;
+  private nextHoot = 0;
 
   /** À appeler lors d'un geste utilisateur. */
   unlock() {
@@ -208,6 +211,7 @@ class Sound {
    * dans le bâtiment, le bourdonnement des néons (sauf panne de courant). `null` : silence.
    */
   ambience(where: 'street' | 'inside' | 'van' | null, o: { rain?: boolean; dark?: boolean; day?: boolean } = {}) {
+    // (la nuit : une chouette, de loin en loin, dehors)
     const c = this.ctx;
     if (!c) return;
     const key = `${where}|${o.rain}|${o.dark}|${o.day}`;
@@ -255,6 +259,13 @@ class Sound {
       const base = 2600 + Math.random() * 1400;
       const n = 2 + Math.floor(Math.random() * 3);
       for (let i = 0; i < n; i++) this.tone(base * (1 + (Math.random() - 0.5) * 0.2), 0.07 + Math.random() * 0.05, { type: 'sine', gain: 0.018, to: base * 1.35, when: now + i * 0.11 });
+    }
+    if (!o.day && where === 'street' && !o.rain && now > this.nextHoot) {
+      // Hou-hou lointain, étouffé : deux notes douces, rarement
+      this.nextHoot = now + 28 + Math.random() * 45;
+      const f = 300 + Math.random() * 60;
+      this.tone(f, 0.32, { type: 'sine', gain: 0.012, attack: 0.08, lp: 700, to: f * 0.94 });
+      this.tone(f * 0.9, 0.42, { type: 'sine', gain: 0.011, attack: 0.1, lp: 700, to: f * 0.84, when: now + 0.5 });
     }
     if (where === 'inside' && !o.dark && now > this.nextZap) {
       this.nextZap = now + 4 + Math.random() * 7;
@@ -416,11 +427,13 @@ class Sound {
     seq.forEach((n, i) => this.tone(mtof(n), 0.35, { type: 'sawtooth', gain: 0.05, lp: 2400, when: t + i * 0.07 }));
     [60, 64, 67, 72].forEach((n) => this.tone(mtof(n), 1.4, { type: 'triangle', gain: 0.07, when: t + 0.55 }));
   }
-  /** Le van démarre en trombe (moteur, pneus) ; deux secondes plus tard, la sirène de police passe. */
-  getaway() {
+  /** Le van démarre en trombe (moteur, pneus, un coup de klaxon selon le véhicule) ; deux secondes plus tard, la sirène de police passe. */
+  getaway(vehicle: VehicleId = 'van') {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime;
+    const horn = VEHICLES[vehicle]?.horn ?? 'none';
+    if (horn !== 'reverse') this.horn(horn, t + 0.4);
     this.tone(45, 0.4, { type: 'sawtooth', gain: 0.1, lp: 300, to: 60 });
     this.tone(60, 2.2, { type: 'sawtooth', gain: 0.14, lp: 700, to: 190, when: t + 0.3, attack: 0.08 });
     this.tone(90, 2.2, { type: 'square', gain: 0.04, lp: 500, to: 260, when: t + 0.3, attack: 0.08 });
@@ -429,11 +442,14 @@ class Sound {
     this.siren(t + 2.2, t + 3.7, t + 5.6);
   }
 
-  /** Le van arrive : moteur qui approche et rétrograde, coup de frein, moteur coupé, portières. */
-  arrival() {
+  /** Le van arrive : moteur qui approche et rétrograde, coup de frein, moteur coupé, portières. Et le klaxon du véhicule. */
+  arrival(vehicle: VehicleId = 'van') {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime;
+    const horn = VEHICLES[vehicle]?.horn ?? 'none';
+    // Le carillon joue pendant toute l'approche, le bip de recul pendant la manœuvre, les autres une fois à l'arrêt.
+    this.horn(horn, horn === 'chime' ? t + 0.1 : horn === 'reverse' ? t + 0.8 : t + 2.3);
     this.tone(170, 2.3, { type: 'sawtooth', gain: 0.13, lp: 650, to: 55, attack: 1.1 });
     this.tone(260, 2.3, { type: 'square', gain: 0.035, lp: 480, to: 80, attack: 1.1 });
     this.noise(0.55, { type: 'bandpass', freq: 3300, q: 7, gain: 0.09, when: t + 1.55, to: 2500, attack: 0.05 });
@@ -442,6 +458,63 @@ class Sound {
     this.noise(0.35, { type: 'lowpass', freq: 900, gain: 0.08, when: t + 2.45, attack: 0.03 });
     this.noise(0.08, { type: 'lowpass', freq: 500, gain: 0.3, when: t + 2.85 });
     this.tone(90, 0.18, { type: 'sine', gain: 0.18, when: t + 2.85, to: 50 });
+  }
+
+  /** Le klaxon du véhicule de l'équipe (shared/cosmetics.ts), à l'instant `t`. */
+  private horn(kind: Horn, t: number) {
+    switch (kind) {
+      case 'horn':
+        // Deux coups de klaxon ordinaire, un accord de deux notes
+        for (const at of [t, t + 0.3]) for (const f of [392, 494]) this.tone(f, 0.2, { type: 'sawtooth', gain: 0.06, lp: 1400, when: at, attack: 0.01 });
+        return;
+      case 'dixie': {
+        // Klaxon musical à cinq trompes : les premières notes de « Dixie »
+        const seq = [79, 76, 72, 72, 72, 74, 76, 77, 79, 79, 79, 76];
+        seq.forEach((n, i) => this.tone(mtof(n), 0.16, { type: 'sawtooth', gain: 0.07, lp: 1800, when: t + i * 0.13, attack: 0.01 }));
+        return;
+      }
+      case 'chime': {
+        // Carillon de camion de glaces : « Frère Jacques », boîte à musique
+        const seq = [72, 74, 76, 72, 72, 74, 76, 72, 76, 77, 79, 0, 76, 77, 79];
+        seq.forEach((n, i) => {
+          if (!n) return;
+          this.tone(mtof(n + 12), 0.9, { type: 'triangle', gain: 0.05, when: t + i * 0.22, attack: 0.004 });
+          this.tone(mtof(n + 24), 0.5, { type: 'sine', gain: 0.02, when: t + i * 0.22, attack: 0.004 });
+        });
+        return;
+      }
+      case 'bell':
+        // Cloche de comptoir, deux coups
+        for (const at of [t, t + 0.35]) {
+          this.tone(2200, 1.1, { type: 'sine', gain: 0.07, when: at, attack: 0.003 });
+          this.tone(3300, 0.5, { type: 'sine', gain: 0.03, when: at, attack: 0.003 });
+        }
+        return;
+      case 'reverse':
+        // Bip de recul, trois fois
+        for (let i = 0; i < 3; i++) this.tone(1000, 0.22, { type: 'square', gain: 0.035, lp: 2500, when: t + i * 0.55, attack: 0.01 });
+        return;
+      case 'airhorn':
+        // Trompe à air, deux notes graves qui se frottent
+        this.tone(110, 0.9, { type: 'sawtooth', gain: 0.11, lp: 900, when: t, attack: 0.03 });
+        this.tone(165, 0.9, { type: 'sawtooth', gain: 0.07, lp: 900, when: t, attack: 0.03 });
+        this.tone(220, 0.9, { type: 'square', gain: 0.025, lp: 700, when: t, attack: 0.03 });
+        return;
+      case 'toll':
+        // Un seul coup de glas, long
+        this.tone(196, 2.6, { type: 'sine', gain: 0.12, when: t, attack: 0.004 });
+        this.tone(392 * 1.01, 2.0, { type: 'sine', gain: 0.05, when: t, attack: 0.004 });
+        this.tone(523, 1.2, { type: 'triangle', gain: 0.03, when: t, attack: 0.004 });
+        this.tone(1175, 0.4, { type: 'sine', gain: 0.03, when: t, attack: 0.002 });
+        return;
+      case 'jazz':
+        // Un accord de neuvième majeure, feutré
+        [60, 64, 67, 71, 74].forEach((n, i) => this.tone(mtof(n), 0.9, { type: 'triangle', gain: 0.05, lp: 1800, when: t + i * 0.03, attack: 0.02 }));
+        this.tone(mtof(48), 0.9, { type: 'sine', gain: 0.07, when: t, attack: 0.02 });
+        return;
+      default:
+        return;
+    }
   }
 
   /**

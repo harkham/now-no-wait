@@ -594,65 +594,94 @@
   gap: 8px;
 }
 
-/* Gadget emporté : un seul par casse, parmi ceux du poste */
+/* Gadget emporté : des cartes comme les postes, et la description de celui qu'on emporte */
 .gadget-pick {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 204, 77, 0.3);
-  border-radius: 12px;
-  background: rgba(255, 204, 77, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.gadget-pick .gp-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+.gp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 8px;
-  font-size: 11.5px;
-  margin-bottom: 8px;
 }
 
-.gadget-pick .gp-row {
+.gp-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gp-tile {
-  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 3px;
+  padding: 10px 6px 8px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: rgba(0, 0, 0, 0.3);
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
 }
 
-.gp-tile.on {
+.gp-card:hover:not(:disabled) {
+  border-color: rgba(255, 204, 77, 0.5);
+  color: #fff;
+}
+
+.gp-card.on {
   border-color: var(--gold);
   color: #fff;
-  background: rgba(255, 204, 77, 0.14);
+  background: rgba(255, 204, 77, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 204, 77, 0.35) inset;
 }
 
-.gp-tile.locked {
+.gp-card.locked {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.gp-tile .gp-lvl {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  opacity: 0.8;
+.gp-card .gp-icon {
+  font-size: 24px;
+  line-height: 1.1;
 }
 
-.gadget-pick .gp-note {
-  margin-top: 6px;
-  font-size: 11.5px;
+.gp-card .gp-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.gp-card .gp-lvl {
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.gp-card.on .gp-lvl {
+  color: var(--gold);
+}
+
+.gp-desc {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 204, 77, 0.06);
+  border: 1px solid rgba(255, 204, 77, 0.25);
+}
+
+/* À moins de quatre : pas de poste à choisir */
+.post-note {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
 }
 
 .post-tile {
@@ -4889,6 +4918,39 @@ input[type='range'] {
   height: 16px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.vehicle {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.vehicle.on {
+  border-color: var(--gold);
+}
+
+.vehicle p {
+  margin: 0;
+  flex: 1;
+}
+
+.vehicle-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 80;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2a2d33, #1d1f24);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 /* ── Règles avancées : palier d'alerte sous le chrono, défis du bâtiment ── */

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { SETTING_CHOICES } from '../shared/constants';
+import { HEIST_PACE, SETTING_CHOICES } from '../shared/constants';
 import { eveningLevel, EVENING_IDS, EVENING_SETTING, EVENINGS, pickEvening } from '../shared/evenings';
 import { INITIATION, presetLevel } from '../shared/presets';
 import type { S2C } from '../shared/protocol';
@@ -75,7 +75,7 @@ test('salle : la soirée et la variante partent avec le casse ; jamais à l’in
     const hs = shift.heist!;
     const v = EVENINGS.shift.v;
     const [r0, r1] = hs.dyn.rush[0];
-    assert.ok(r0 >= hs.duration * v.from - 1 && r0 <= hs.duration * v.to + 1 && r1 - r0 === v.time);
+    assert.ok(r0 >= HEIST_PACE * v.from - 1 && r0 <= HEIST_PACE * v.to + 1 && r1 - r0 === v.time);
     // Initiation : ni soirée, ni variante, ni relève
     const ini = new Room('INIT');
     const wc = new FakeWS();

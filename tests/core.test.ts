@@ -166,8 +166,7 @@ test('score', () => {
       stats: {},
       replay: { dt: 0.25, ids: [], frames: [], events: [] },
     },
-    240,
     true,
   );
-  assert.equal(s.total, 1_000_000 + 140 * 4000 + 300_000 - 50_000);
+  assert.equal(s.total, 1_000_000 + 300_000 - 50_000);
 });

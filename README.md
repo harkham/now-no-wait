@@ -8,7 +8,7 @@ Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui,
 - **Entraînement** en solo depuis l'accueil, puis une **campagne** de 13 bâtiments de difficulté croissante : chaque casse réussi débloque le suivant
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
-- Dans le bâtiment, la caméra suit de près (lampe torche en option, la nuit) : le plan d'ensemble, c'est l'affaire du van
+- Dans le bâtiment, la caméra suit de près (à la lampe torche, la nuit) : le plan d'ensemble, c'est l'affaire du van
 - Chaque bâtiment a sa météo (casse de nuit, ou en plein jour) et sa saison (été, automne aux feuilles mortes, hiver sous la neige, printemps en fleurs), réglées dans l'Atelier pour vos propres plans ; selon la saison, des averses tombent par moments et couvrent les pas
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
@@ -68,9 +68,9 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 
 ## Comment jouer
 
-1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier, chacun avec la vignette de son plan), la durée du casse, la difficulté (Normal ou Expert), le tableau, la lampe torche (dans le bâtiment, on ne voit bien que devant soi ; sans objet dans un bâtiment qui se cambriole de jour) et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
+1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier, chacun avec la vignette de son plan), la difficulté (Normal ou Expert), le tableau, et la **soirée** (normale, pluie, panne de courant, garde zélé, relève de la garde, ou une surprise à chaque casse ; en soirée normale, le bâtiment se joue exactement tel qu'il a été conçu). L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
 2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur) ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
-3. **Le butin** : diamant 1 M€ plus un bonus de 4 000 € par seconde d'avance, objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
+3. **Le butin** : diamant 1 M€ (le casse n'a pas de chrono : seule la fuite, une fois le coffre ouvert, est comptée), objets de valeur 150 000 € chacun (seul le Coureur les vole), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
 
@@ -108,7 +108,7 @@ L'**Entraînement** se lance depuis l'accueil et se joue seul, hors campagne : o
 3. **🔧 Technicien** : couper un laser et ouvrir une grille depuis le van, entrer, crocheter la porte de service, couper le laser à la pince, tirer le levier et caler la grille.
 4. **🏃 Coureur** : le couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne à l'approche de chacun, le cadran, le coffre et le diamant à ramener au van.
 
-Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur. Le casse y dure 7 minutes, quel que soit le réglage du salon.
+Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur.
 
 La campagne compte 13 bâtiments, de la Boutique Souvenirs à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Les premiers ajoutent chacun une mécanique, et se résolvent de plusieurs façons (un chemin par poste, des rondes qui se croisent, des recoins où attendre) :
 
@@ -131,7 +131,7 @@ Toutes les dégaines sont disponibles dès le départ.
 - Trois entrées (porte de service, entrée du personnel, verrière par l'échelle de secours) et quatre façons d'ouvrir le coffre : le cadran ou la clé du chef sans bruit, la perceuse ou la charge explosive bruyamment.
 - Des **défis** (Fantômes, Sans violence, Par le toit, La clé du chef, Feu d'artifice, Éclair, Rafle) : 50 000 € chacun à chaque casse réussi ainsi, et ils restent acquis.
 
-**Marché noir** (accueil, salon, résultats) : l'argent ne débloque pas les talents, il se dépense. Du **matériel** pour le casse suivant (fumigène, leurre sonore, passe-partout, faux badge, brouilleur portable, repérages, pot-de-vin, bon avocat), à usage unique : chacun en emporte un de chaque, ce qui n'a pas servi revient dans le sac. Des **peintures du van**, sans effet sur le jeu : l'hôte choisit celle du van de l'équipe.
+**Marché noir** (accueil, salon, résultats) : l'argent ne débloque pas les talents, il se dépense. Du **matériel** pour le casse suivant (fumigène, leurre sonore, passe-partout, faux badge, brouilleur portable, repérages, pot-de-vin, bon avocat), à usage unique : chacun en emporte un de chaque, ce qui n'a pas servi revient dans le sac. Des **peintures du van** et des **véhicules** (camion de glaces, camion à pizzas, corbillard, limousine…), sans effet sur le jeu : l'hôte choisit ceux du van de l'équipe.
 
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
@@ -231,10 +231,10 @@ shared/     règles communes au client et au serveur
   patrol.ts      rondes des gardes (A*, lissage, chronologie déterministe)
   geometry.ts    polygones de visibilité, ligne de vue
   presets.ts     plans prêts à jouer et ordre de la campagne
-  progress.ts    règles de progression (butin, XP, sac, peintures)
+  progress.ts    règles de progression (butin, XP, sac, peintures, véhicules)
   talents.ts     registre des talents (un par niveau et par poste)
   gear.ts        registre du matériel du marché noir
-  cosmetics.ts   registre des peintures du van
+  cosmetics.ts   registre des peintures et des véhicules du van
   evenings.ts    registre des soirées
   weather.ts     registre des météos (nuit, jour)
   season.ts      registre des saisons (été, automne, hiver, printemps : le décor)

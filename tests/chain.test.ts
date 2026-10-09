@@ -323,7 +323,7 @@ test('contrats : poches du Guetteur, lasers du Technicien ; payés au butin', ()
     assert.deepEqual(h.snapshot().ct, { guard: [0, 2], tech: [1, 1] });
     const res = h.result();
     assert.deepEqual(res.contracts, ['tech']);
-    const { lines } = scoreHeist(res, 240, true);
+    const { lines } = scoreHeist(res, true);
     assert.equal(lines.filter((l) => l.label.startsWith('Contrat')).reduce((a, l) => a + l.amount, 0), SCORE.contract);
   }));
 
@@ -336,7 +336,7 @@ test('départ du van : les complices restés dans le bâtiment coûtent des frai
     gu.y = v.y + 1;
     h.finish(true);
     assert.equal(h.result().left, 1);
-    const { lines } = scoreHeist(h.result(), 240, true);
+    const { lines } = scoreHeist(h.result(), true);
     assert.ok(lines.some((l) => l.label === 'Complices abandonnés' && l.amount === -ARREST_FEE));
   }));
 
@@ -470,11 +470,11 @@ test('mode Expert : butin majoré, rien quand il n’y a rien', () =>
   withClock(() => {
     const { h } = heist(undefined, false, true);
     const r = h.result();
-    assert.equal(scoreHeist(r, 240, true).total, 0, 'rien volé : pas de bonus');
+    assert.equal(scoreHeist(r, true).total, 0, 'rien volé : pas de bonus');
     r.diamond = true;
     r.time = 240;
-    const normal = scoreHeist({ ...r, expert: false }, 240, true).total;
-    const { lines, total } = scoreHeist(r, 240, true);
+    const normal = scoreHeist({ ...r, expert: false }, true).total;
+    const { lines, total } = scoreHeist(r, true);
     assert.equal(total, Math.round(normal * (1 + EXPERT_BONUS)));
     assert.ok(lines.some((l) => l.label === 'Mode Expert'));
   }));

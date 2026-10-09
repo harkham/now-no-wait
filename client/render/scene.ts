@@ -46,6 +46,7 @@ import { hexA, sec } from './theme';
 import { prefs } from '../prefs';
 import { drawSeasonFx } from './season';
 import type { SeasonId } from '../../shared/season';
+import type { VehicleId } from '../../shared/cosmetics';
 
 export interface Actor {
   id: string;
@@ -220,6 +221,8 @@ export class Scene {
     public day = false,
     /** saison du décor (shared/season.ts) */
     public season: SeasonId = 'summer',
+    /** véhicule de l'équipe (shared/cosmetics.ts) */
+    public vehicle: VehicleId = 'van',
   ) {
     this.world = new World(level);
     this.doorK = this.world.doors.map(() => 0);
@@ -236,7 +239,7 @@ export class Scene {
     const s = this.res || this.stage.texScale;
     // L'extérieur (toit, quartier) ne se voit que de loin : il garde la résolution de la vue d'ensemble.
     const se = Math.min(s, 96);
-    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0, this.day, this.season);
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0, this.day, this.season, this.vehicle);
     this.fog = renderFog(this.level, s, this.stage.dpr);
     if (se !== this.extScale) {
       this.extScale = se;
@@ -348,7 +351,7 @@ export class Scene {
     const u = Math.min(1, tau / ARRIVAL_DRIVE);
     const d = dist * (1 - u) * (1 - u);
     const shake = u >= 1 ? (Math.random() - 0.5) * 0.03 : 0;
-    drawVan(ctx, v.x - hx * d + shake, v.y - hy * d, v.angle, this.vanColor, true);
+    drawVan(ctx, v.x - hx * d + shake, v.y - hy * d, v.angle, this.vanColor, true, this.vehicle);
     if (u > 0.7 && u < 1 && Math.random() < 0.7) this.fx.dust(v.x - hx * (d + 1.15), v.y - hy * (d + 1.15));
   }
 
@@ -365,7 +368,7 @@ export class Scene {
     const vx = v.x + hx * d + shake,
       vy = v.y + hy * d;
     if (d < 60) {
-      drawVan(ctx, vx, vy, v.angle, this.vanColor, true);
+      drawVan(ctx, vx, vy, v.angle, this.vanColor, true, this.vehicle);
       if (u > 0 && u < 2 && Math.random() < 0.6) this.fx.dust(vx - hx * 1.15, vy - hy * 1.15);
     }
     // Le van déjà loin, la police entre par le début de la rue, sirène hurlante, et file à sa poursuite.

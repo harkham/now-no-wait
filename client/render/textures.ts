@@ -1,4 +1,5 @@
 // Calques statiques pré-rendus : scène éclairée, brouillard (plan sombre), plan d'architecte (éditeur).
+import type { VehicleId } from '../../shared/cosmetics';
 import { BX0, BX1, BY0, BY1, GRID_H, GRID_W, PAINTS, TILE } from '../../shared/constants';
 import { hash2, rng } from '../../shared/geometry';
 import { doorHorizontal, idx, isInterior, tileAt } from '../../shared/level';
@@ -165,7 +166,7 @@ function drawOutside(ctx: Ctx, level: Level, u: number, day = false, season: Sea
 }
 
 /** Scène éclairée statique : sols, murs ombrés, vitres, décor, rue et van. */
-export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true, day = false, season: SeasonId = 'summer'): HTMLCanvasElement {
+export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true, day = false, season: SeasonId = 'summer', vehicle: VehicleId = 'van'): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
@@ -278,7 +279,7 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
   ctx.lineWidth = 0.02;
   ctx.stroke();
   ctx.restore();
-  if (van) drawVan(ctx, e.van.x, e.van.y, e.van.angle, vanColor, false);
+  if (van) drawVan(ctx, e.van.x, e.van.y, e.van.angle, vanColor, false, vehicle);
   return cv;
 }
 

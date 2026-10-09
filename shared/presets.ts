@@ -37,8 +37,6 @@ interface PresetSpec {
    * réservées à un poste si indiqué ; la première qui convient l'emporte
    */
   hints?: [number, number, number, number, string, Post?][];
-  /** durée du casse imposée (s), à la place du réglage du salon */
-  time?: number;
   /** campagne : ce que ce bâtiment apprend (une ligne, affichée au salon) */
   intro?: string;
   /** règles avancées (shared/rules.ts) */
@@ -375,7 +373,6 @@ PRESET_SPECS.labo = {
  */
 PRESET_SPECS.entrainement = {
   name: 'Entraînement · Coureur',
-  time: 900,
   rows: [
     '############################',
     '#..........................#',
@@ -418,7 +415,6 @@ PRESET_SPECS.entrainement = {
  */
 PRESET_SPECS.tuto_duo = {
   name: 'Entraînement · Chef d’orchestre',
-  time: 900,
   rows: [
     '############################',
     '#..........................#',
@@ -454,7 +450,6 @@ PRESET_SPECS.tuto_duo = {
  */
 PRESET_SPECS.tuto_guetteur = {
   name: 'Entraînement · Guetteur',
-  time: 900,
   rows: [
     '############################',
     '#.......#.........#........#',
@@ -497,7 +492,6 @@ PRESET_SPECS.tuto_guetteur = {
  */
 PRESET_SPECS.tuto_hacker = {
   name: 'Entraînement · Hacker',
-  time: 900,
   rows: [
     '############################',
     '#..........................#',
@@ -530,7 +524,6 @@ PRESET_SPECS.tuto_hacker = {
 /** Technicien : un laser qui barre le hall, une grille sans levier (elle s'ouvre depuis le van) devant la salle du coffre, un second laser devant le coffre. */
 PRESET_SPECS.tuto_technicien = {
   name: 'Entraînement · Technicien',
-  time: 900,
   rows: [
     '############################',
     '#..........................#',
@@ -566,7 +559,6 @@ PRESET_SPECS.tuto_technicien = {
  */
 PRESET_SPECS.initiation = {
   name: 'Casse d’initiation',
-  time: 420,
   rows: [
     '############################',
     '#1.....e#p......p#....VV...#',

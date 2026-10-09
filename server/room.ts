@@ -1,7 +1,7 @@
 // Salle : soit une partie (salon → casse → résultats, toute l'équipe contre un niveau tout prêt),
 // soit un Atelier (édition collaborative d'un plan, tests, sauvegarde sur le serveur).
 import type { WebSocket } from 'ws';
-import { COUNT_COOLDOWN, COUNT_TIME, CREW_NAME_MAX, DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, VAN_ARRIVAL } from '../shared/constants';
+import { COUNT_COOLDOWN, COUNT_TIME, CREW_NAME_MAX, DEFAULT_SETTINGS, HEIST_PACE, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_CHOICES, SHOWER_HORIZON, VAN_ARRIVAL } from '../shared/constants';
 import { applyEdit, type EditOp } from '../shared/edit';
 import { cloneLevel, createBaseLevel } from '../shared/level';
 import { CAMPAIGN, INITIATION, levelFeatures, presetHints, presetLevel, PRESET_SPECS, presetSeason, REQUIREMENTS, TESTBED } from '../shared/presets';
@@ -15,7 +15,7 @@ import { TUTO_STAGES } from '../shared/tutorial';
 import { eveningLevel, EVENINGS, pickEvening } from '../shared/evenings';
 import { DEFAULT_WEATHER, isWeather, levelWeather, torchAllowed, type WeatherId } from '../shared/weather';
 import { isSeason, levelSeason, showerWindows, type SeasonId } from '../shared/season';
-import { DEFAULT_PAINT, ownedPaints, PAINTS_VAN, type PaintId } from '../shared/cosmetics';
+import { DEFAULT_PAINT, DEFAULT_VEHICLE, ownedPaints, ownedVehicles, PAINTS_VAN, type PaintId, type VehicleId } from '../shared/cosmetics';
 import { packFor, unpack, type GearId } from '../shared/gear';
 import type { Level } from '../shared/types';
 import { HeistInstance } from './heist';
@@ -111,6 +111,8 @@ export class Room {
   crewName = '';
   /** peinture du van (l'hôte, parmi les siennes) */
   vanPaint: PaintId = DEFAULT_PAINT;
+  /** véhicule de l'équipe (l'hôte, parmi les siens) */
+  vehicle: VehicleId = DEFAULT_VEHICLE;
   /** mode développeur : météo et saison forcées par l'hôte pour essayer un bâtiment autrement */
   override: { weather?: WeatherId; season?: SeasonId } = {};
   emptySince = 0;
@@ -280,6 +282,7 @@ export class Room {
       score: this.score,
       crew: this.crewName,
       van: this.vanPaint,
+      vehicle: this.vehicle,
       override: Object.keys(this.override).length ? this.override : undefined,
       plan: { name: this.plan.name, validated: this.plan.validated, version: this.plan.version, testers: this.test ? [...this.test.players.keys()] : [] },
       catalog: catalog().map((c) => {
@@ -426,6 +429,13 @@ export class Room {
         const id = String(m.id ?? '') as PaintId;
         if (p.id !== this.hostId || !ownedPaints(p.progress).includes(id)) return;
         this.vanPaint = id;
+        this.broadcastRoom();
+        return;
+      }
+      case 'vehicle': {
+        const id = String(m.id ?? '') as VehicleId;
+        if (p.id !== this.hostId || !ownedVehicles(p.progress).includes(id)) return;
+        this.vehicle = id;
         this.broadcastRoom();
         return;
       }
@@ -578,7 +588,8 @@ export class Room {
   private blocker(): string | null {
     // L'entraînement se joue seul ; une partie, jamais (même en mode développeur : deux onglets font deux joueurs).
     if (!this.tutorial && this.players.size < MIN_PLAYERS) return `Il faut au moins ${MIN_PLAYERS} joueurs`;
-    if (![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
+    // À moins de quatre, les postes se changent pendant le casse : sans Coureur, l'hôte partira Coureur (voir startGame).
+    if (this.players.size >= MAX_PLAYERS && ![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
     const miss = this.missingFor(this.levelKey);
     if (miss.length) return `Il manque : ${reqText(miss)}`;
     // Gros coup : chacun doit pouvoir payer sa mise (le mode développeur passe outre).
@@ -673,6 +684,12 @@ export class Room {
       this.levelKey = `preset:${st.level}`;
       for (const p of all) p.post = st.post;
     }
+    // Sans Coureur (à moins de quatre, personne n'a eu à choisir) : l'hôte part Coureur.
+    const host = this.players.get(this.hostId);
+    if (!this.tutorial && host && !all.some((p) => p.post === 'runner')) {
+      host.post = 'runner';
+      host.gadget = undefined;
+    }
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
     // Soirée choisie au salon (jamais à l'entraînement ni à l'initiation) ; en soirée normale, le bâtiment est joué
     // tel qu'il a été conçu.
@@ -687,9 +704,10 @@ export class Room {
     // Météo du plan (l'entraînement se joue de nuit) : de jour, la lampe torche n'a pas lieu d'être.
     const weather = this.tutorial ? DEFAULT_WEATHER : levelWeather(lv.level);
     const startAt = Date.now() + START_DELAY_MS;
-    const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
+    // Pas de chrono (0) ; en dev, une durée imposée termine le casse (tests de bout en bout).
+    const duration = this.settings.heistTime;
     // Averses de la saison, à une heure tirée au sort (jamais à l'entraînement ; en soirée pluvieuse, il pleut tout le temps).
-    const showers = this.tutorial || evening === 'rain' ? [] : showerWindows(levelSeason(lv.level), duration, Math.floor(Math.random() * 1e9));
+    const showers = this.tutorial || evening === 'rain' ? [] : showerWindows(levelSeason(lv.level), duration > 0 ? duration : SHOWER_HORIZON, Math.floor(Math.random() * 1e9));
     // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
     // (ou à l'entraînement), le Coureur entre d'office (à l'entraînement, on peut être seul au van).
     // À l'entraînement, même sans opérateur, le Coureur a sa vue du vrai casse.
@@ -724,13 +742,14 @@ export class Room {
       swap: this.tutorial ? !!TUTO_STAGES[this.tutoStage].swap : all.length < 4,
       expert: !this.tutorial && this.levelKey !== `preset:${INITIATION}` && this.settings.expert === 1,
       board: !this.tutorial && this.settings.board === 1,
-      torch: !this.tutorial && this.settings.torch === 1 && torchAllowed(weather),
+      torch: !this.tutorial && torchAllowed(weather),
       van: PAINTS_VAN[this.vanPaint].color,
+      vehicle: this.vehicle,
       evening,
       weather,
       showers,
       // Soirée « Relève de la garde » : une fois, à un moment imprévu du casse.
-      rushAt: evening === 'shift' ? Math.round(duration * (EVENINGS.shift.v.from + Math.random() * (EVENINGS.shift.v.to - EVENINGS.shift.v.from))) : undefined,
+      rushAt: evening === 'shift' ? Math.round(HEIST_PACE * (EVENINGS.shift.v.from + Math.random() * (EVENINGS.shift.v.to - EVENINGS.shift.v.from))) : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });
@@ -739,7 +758,7 @@ export class Room {
     this.phase = 'heist';
     if (runner) this.send(runner.id, { t: 'heist', info: h.info('robber') });
     for (const p of operators) this.send(p.id, { t: 'heist', info: h.info('operator') });
-    this.phaseEndsAt = startAt + duration * 1000;
+    this.phaseEndsAt = duration > 0 ? startAt + duration * 1000 : 0;
     for (const p of this.players.values()) p.ready = false;
     this.broadcastRoom();
   }
@@ -782,7 +801,7 @@ export class Room {
     const names: RoundResult['names'] = {};
     for (const p of this.players.values()) names[p.id] = { name: p.name, look: p.look, color: p.color, post: p.post };
     const heist = h.result();
-    const { lines, total } = scoreHeist(heist, h.duration, true, this.tutorial ? 0 : this.stake());
+    const { lines, total } = scoreHeist(heist, true, this.tutorial ? 0 : this.stake());
     // L'entraînement ne rapporte rien : ni butin, ni XP, ni casse réussi au compteur.
     let xp: RoundResult['xp'];
     if (!this.tutorial) {
@@ -910,7 +929,7 @@ export class Room {
     this.heist?.tick();
     this.test?.tick();
     if (this.phase === 'heist' && this.heist) {
-      if (!this.tutorial && now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
+      if (!this.tutorial && this.phaseEndsAt > 0 && now >= this.phaseEndsAt + 3000 && !this.heist.done) this.heist.finish(false);
       if (this.roundEndAt && now >= this.roundEndAt) {
         if (this.tutorial) this.nextTutoStage();
         else this.computeResults();

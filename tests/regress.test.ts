@@ -71,8 +71,8 @@ test('barème : ramener le diamant rapporte toujours plus que s’arrêter au co
     replay: { dt: 0.25, ids: [], frames: [], events: [] },
   };
   for (const validated of [true, false]) {
-    const stop = scoreHeist(base, 240, validated).total;
-    const late = scoreHeist({ ...base, success: true, diamond: true, time: 239 }, 240, validated).total;
+    const stop = scoreHeist(base, validated).total;
+    const late = scoreHeist({ ...base, success: true, diamond: true, time: 239 }, validated).total;
     assert.ok(late > stop, `validé=${validated} : ${late} > ${stop}`);
   }
 });
@@ -101,7 +101,6 @@ test('reconnexion après la fin de son casse : le serveur renvoie la fin', () =>
       wb = new FakeWS();
     const a = room.join('sa', 'Alice', 0, wa as never) as SPlayer;
     const b = room.join('sb', 'Bob', 0, wb as never) as SPlayer;
-    room.handle(a, { t: 'settings', settings: { heistTime: 150 } });
     room.handle(a, { t: 'start' });
     advance(room, 10100);
     const hA = room.heist!;

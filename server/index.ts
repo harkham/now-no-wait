@@ -13,7 +13,7 @@ import { devLevelUp } from '../shared/talents';
 import { deleteProgress, getProgress, setProgress } from './progress';
 import { getStats } from './stats';
 import { buyGear, GEAR_IDS, type GearId } from '../shared/gear';
-import { buyPaint, PAINT_IDS, type PaintId } from '../shared/cosmetics';
+import { buyPaint, buyVehicle, isVehicle, PAINT_IDS, type PaintId } from '../shared/cosmetics';
 import { cleanName, Room, type SPlayer } from './room';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -118,7 +118,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  // Marché noir et peintures du van : { profile, kind: 'gear' | 'paint', id, dev } → progression à jour, ou { error }.
+  // Marché noir, peintures et véhicules du van : { profile, kind: 'gear' | 'paint' | 'vehicle', id, dev } → progression à jour, ou { error }.
   if (pathname === '/api/buy' && req.method === 'POST') {
     let body = '';
     req.on('data', (c) => {
@@ -139,7 +139,9 @@ const server = http.createServer((req, res) => {
           ? buyGear(getProgress(profile), id as GearId, free)
           : msg.kind === 'paint' && PAINT_IDS.includes(id as PaintId)
             ? buyPaint(getProgress(profile), id as PaintId, free)
-            : 'Requête invalide';
+            : msg.kind === 'vehicle' && isVehicle(id)
+              ? buyVehicle(getProgress(profile), id, free)
+              : 'Requête invalide';
       res.writeHead(typeof out === 'string' ? 400 : 200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       if (typeof out === 'string') return res.end(JSON.stringify({ error: out }));
       setProgress(profile, out);

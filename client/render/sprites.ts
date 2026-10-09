@@ -1,5 +1,6 @@
 // Sprites procéduraux (style « scène éclairée »). Toutes les coordonnées sont en cases.
 import { hash2, rng } from '../../shared/geometry';
+import type { VehicleId } from '../../shared/cosmetics';
 import type { GuardRole } from '../../shared/types';
 import { C, hexA, LOOKS, shade, type Look } from './theme';
 
@@ -1464,55 +1465,379 @@ export function drawPoliceCar(ctx: Ctx, x: number, y: number, angle: number, t: 
   ctx.restore();
 }
 
-export function drawVan(ctx: Ctx, x: number, y: number, angle: number, teamColor: string, lights: boolean) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  rrect(ctx, -1.08, -0.44, 2.2, 0.98, 0.18);
-  ctx.fill();
-  const g = ctx.createLinearGradient(0, -0.45, 0, 0.45);
-  g.addColorStop(0, '#2b2f38');
-  g.addColorStop(0.5, '#1a1d23');
-  g.addColorStop(1, '#101216');
+/** Encombrement d'un véhicule (demi-longueur, demi-largeur, en cases) : le fourgon fait 2,2 × 0,92. */
+export const VEHICLE_SIZE: Record<VehicleId, [number, number]> = {
+  van: [1.1, 0.46],
+  plombier: [1.1, 0.46],
+  pizza: [1.1, 0.46],
+  glace: [1.15, 0.47],
+  foodtruck: [1.2, 0.47],
+  camping: [1.3, 0.47],
+  demenagement: [1.35, 0.5],
+  bus: [1.4, 0.47],
+  corbillard: [1.3, 0.42],
+  limousine: [1.45, 0.4],
+};
+
+/** Carrosserie vue de dessus (avant = +x) : dégradé du flanc gauche au flanc droit, pour donner le volume. */
+function vehicleBody(ctx: Ctx, x0: number, x1: number, hw: number, light: string, mid: string, dark: string, r = 0.18) {
+  const g = ctx.createLinearGradient(0, -hw, 0, hw);
+  g.addColorStop(0, light);
+  g.addColorStop(0.5, mid);
+  g.addColorStop(1, dark);
   ctx.fillStyle = g;
-  rrect(ctx, -1.1, -0.46, 2.2, 0.92, 0.18);
+  rrect(ctx, x0, -hw, x1 - x0, 2 * hw, r);
   ctx.fill();
-  // Pare-brise (avant = +x)
-  ctx.fillStyle = '#3c5a78';
-  rrect(ctx, 0.62, -0.38, 0.26, 0.76, 0.08);
+}
+
+/** Pare-brise (avant = +x), avec son reflet. */
+function windshield(ctx: Ctx, x: number, w: number, hw: number, color = '#3c5a78') {
+  ctx.fillStyle = color;
+  rrect(ctx, x, -hw, w, 2 * hw, 0.08);
   ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.fillRect(0.66, -0.34, 0.06, 0.3);
-  // Toit
-  ctx.fillStyle = '#23262e';
-  rrect(ctx, -0.98, -0.36, 1.52, 0.72, 0.1);
-  ctx.fill();
-  ctx.fillStyle = teamColor;
-  ctx.fillRect(-0.98, -0.05, 1.52, 0.1);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  for (let i = 0; i < 4; i++) ctx.fillRect(-0.9 + i * 0.36, -0.3, 0.02, 0.6);
-  // Phares
+  ctx.fillRect(x + 0.04, -hw + 0.04, Math.min(0.06, w * 0.25), hw * 0.8);
+}
+
+/** Phares à l'avant (x1), feux rouges à l'arrière (x0), et le halo des phares allumés. */
+function lamps(ctx: Ctx, x0: number, x1: number, hw: number, lights: boolean) {
   if (lights) {
-    const gl = ctx.createRadialGradient(1.1, 0, 0, 1.1, 0, 1.6);
+    const gl = ctx.createRadialGradient(x1, 0, 0, x1, 0, 1.6);
     gl.addColorStop(0, 'rgba(255, 240, 200, 0.25)');
     gl.addColorStop(1, 'rgba(255, 240, 200, 0)');
     ctx.fillStyle = gl;
     ctx.beginPath();
-    ctx.moveTo(1.1, -0.3);
-    ctx.lineTo(2.6, -0.9);
-    ctx.lineTo(2.6, 0.9);
-    ctx.lineTo(1.1, 0.3);
+    ctx.moveTo(x1, -0.3);
+    ctx.lineTo(x1 + 1.5, -0.9);
+    ctx.lineTo(x1 + 1.5, 0.9);
+    ctx.lineTo(x1, 0.3);
     ctx.fill();
   }
   ctx.fillStyle = '#fff3cc';
-  rrect(ctx, 1.02, -0.36, 0.07, 0.14, 0.03);
+  rrect(ctx, x1 - 0.08, -hw + 0.08, 0.07, 0.14, 0.03);
   ctx.fill();
-  rrect(ctx, 1.02, 0.22, 0.07, 0.14, 0.03);
+  rrect(ctx, x1 - 0.08, hw - 0.22, 0.07, 0.14, 0.03);
   ctx.fill();
   ctx.fillStyle = '#c0283a';
-  ctx.fillRect(-1.11, -0.36, 0.05, 0.12);
-  ctx.fillRect(-1.11, 0.24, 0.05, 0.12);
+  ctx.fillRect(x0 - 0.01, -hw + 0.08, 0.05, 0.12);
+  ctx.fillRect(x0 - 0.01, hw - 0.2, 0.05, 0.12);
+}
+
+/**
+ * Le véhicule de l'équipe, vu de dessus (avant = +x) : le fourgon de toujours ou l'un des véhicules du marché noir
+ * (shared/cosmetics.ts). Chacun garde quelque part la bande à la couleur de la peinture (`teamColor`).
+ */
+export function drawVan(ctx: Ctx, x: number, y: number, angle: number, teamColor: string, lights: boolean, vehicle: VehicleId = 'van') {
+  const [hl, hw] = VEHICLE_SIZE[vehicle] ?? VEHICLE_SIZE.van;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  // Ombre portée
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  rrect(ctx, -hl + 0.02, -hw + 0.02, 2 * hl, 2 * hw + 0.06, 0.18);
+  ctx.fill();
+  switch (vehicle) {
+    case 'plombier': {
+      // Camionnette blanche, deux filets de couleur sur les flancs, échelle en aluminium sur le toit
+      vehicleBody(ctx, -hl, hl, hw, '#eeece6', '#d9d6cd', '#b9b6ad');
+      windshield(ctx, 0.62, 0.26, hw - 0.08);
+      ctx.fillStyle = '#e2e0d9';
+      rrect(ctx, -0.98, -0.36, 1.52, 0.72, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-1.0, -hw + 0.04, 1.56, 0.06);
+      ctx.fillRect(-1.0, hw - 0.1, 1.56, 0.06);
+      // Échelle : deux montants, des barreaux
+      ctx.strokeStyle = '#9ea4ad';
+      ctx.lineWidth = 0.035;
+      ctx.beginPath();
+      ctx.moveTo(-1.0, -0.16);
+      ctx.lineTo(0.75, -0.16);
+      ctx.moveTo(-1.0, 0.16);
+      ctx.lineTo(0.75, 0.16);
+      for (let i = 0; i < 7; i++) {
+        ctx.moveTo(-0.9 + i * 0.27, -0.16);
+        ctx.lineTo(-0.9 + i * 0.27, 0.16);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 0.012;
+      ctx.beginPath();
+      ctx.moveTo(-1.0, -0.175);
+      ctx.lineTo(0.75, -0.175);
+      ctx.stroke();
+      break;
+    }
+    case 'pizza': {
+      // Camion rouge, toit blanc, une pizza géante dessus
+      vehicleBody(ctx, -hl, hl, hw, '#e0503f', '#c8382c', '#8f2419');
+      windshield(ctx, 0.62, 0.26, hw - 0.08);
+      ctx.fillStyle = '#f1ede4';
+      rrect(ctx, -0.98, -0.36, 1.52, 0.72, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-0.98, -0.36, 1.52, 0.07);
+      ctx.fillRect(-0.98, 0.29, 1.52, 0.07);
+      // Pizza : pâte, sauce, fromage, pepperoni, parts
+      const px = -0.22;
+      ctx.fillStyle = '#d8a356';
+      circle(ctx, px, 0, 0.3);
+      ctx.fill();
+      ctx.fillStyle = '#c0392b';
+      circle(ctx, px, 0, 0.25);
+      ctx.fill();
+      ctx.fillStyle = '#f4d35e';
+      circle(ctx, px, 0, 0.22);
+      ctx.fill();
+      ctx.fillStyle = '#a12a1e';
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.4;
+        circle(ctx, px + Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.035);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(120, 60, 20, 0.5)';
+      ctx.lineWidth = 0.012;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI;
+        ctx.moveTo(px - Math.cos(a) * 0.22, -Math.sin(a) * 0.22);
+        ctx.lineTo(px + Math.cos(a) * 0.22, Math.sin(a) * 0.22);
+      }
+      ctx.stroke();
+      break;
+    }
+    case 'glace': {
+      // Camion crème, bande pastel, guichet sur le flanc, cornet géant sur le toit
+      vehicleBody(ctx, -hl, hl, hw, '#fbf8f0', '#f0ece2', '#cfcabd');
+      windshield(ctx, 0.66, 0.26, hw - 0.08);
+      ctx.fillStyle = '#f7f4ea';
+      rrect(ctx, -1.03, -0.37, 1.56, 0.74, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-1.03, -0.37, 1.56, 0.08);
+      ctx.fillRect(-1.03, 0.29, 1.56, 0.08);
+      // Guichet (flanc droit, +y) : un auvent rayé
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = i % 2 ? '#ffffff' : '#ff7fa8';
+        ctx.fillRect(-0.8 + i * 0.14, 0.3, 0.14, 0.16);
+      }
+      // Cornet : gaufrette, boule de glace, cerise
+      ctx.fillStyle = '#d9a066';
+      ctx.beginPath();
+      ctx.moveTo(-0.72, 0);
+      ctx.lineTo(-0.2, -0.17);
+      ctx.lineTo(-0.2, 0.17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 70, 20, 0.45)';
+      ctx.lineWidth = 0.012;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        ctx.moveTo(-0.62 + i * 0.14, -0.14 + i * 0.045);
+        ctx.lineTo(-0.3 + i * 0.03, 0.17 - i * 0.14);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#ffb3c6';
+      circle(ctx, -0.14, 0, 0.21);
+      ctx.fill();
+      ctx.fillStyle = '#fff4f7';
+      circle(ctx, -0.2, -0.07, 0.07);
+      ctx.fill();
+      ctx.fillStyle = '#c62839';
+      circle(ctx, 0.0, -0.04, 0.05);
+      ctx.fill();
+      break;
+    }
+    case 'foodtruck': {
+      // Camion vert-bleu, auvent déplié sur le flanc, guirlande d'ampoules sur le toit
+      vehicleBody(ctx, -hl, hl, hw, '#3f8d86', '#2b6f6a', '#1b4a47');
+      windshield(ctx, 0.7, 0.26, hw - 0.08);
+      ctx.fillStyle = '#245f5b';
+      rrect(ctx, -1.08, -0.37, 1.64, 0.74, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-1.08, -0.05, 1.64, 0.1);
+      // Auvent rayé, qui déborde côté trottoir (+y)
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = i % 2 ? '#f3efe4' : teamColor;
+        ctx.fillRect(-0.95 + i * 0.16, 0.2, 0.16, 0.36);
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 0.02;
+      ctx.strokeRect(-0.95, 0.2, 1.12, 0.36);
+      // Guirlande
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = lights || i % 2 ? '#ffe28a' : '#d9b85a';
+        circle(ctx, -0.9 + i * 0.3, -0.22, 0.04);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      rrect(ctx, 0.12, -0.3, 0.3, 0.2, 0.03);
+      ctx.fill();
+      break;
+    }
+    case 'camping': {
+      // Camping-car blanc, bande de couleur sur les flancs, lanterneau, panneau solaire, aérateur
+      vehicleBody(ctx, -hl, hl, hw, '#f4f2ea', '#e6e3d8', '#c3c0b4');
+      windshield(ctx, 0.84, 0.3, hw - 0.06);
+      ctx.fillStyle = '#eeeceb';
+      rrect(ctx, -1.2, -0.37, 1.95, 0.74, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.beginPath();
+      ctx.moveTo(-1.2, -hw + 0.04);
+      ctx.lineTo(0.75, -hw + 0.04);
+      ctx.lineTo(0.3, -hw + 0.12);
+      ctx.lineTo(-1.2, -hw + 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-1.2, hw - 0.04);
+      ctx.lineTo(0.75, hw - 0.04);
+      ctx.lineTo(0.3, hw - 0.12);
+      ctx.lineTo(-1.2, hw - 0.12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#2a3b6b';
+      rrect(ctx, -1.05, -0.26, 0.6, 0.52, 0.03);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 0.012;
+      ctx.strokeRect(-1.05, -0.26, 0.6, 0.52);
+      ctx.beginPath();
+      ctx.moveTo(-0.75, -0.26);
+      ctx.lineTo(-0.75, 0.26);
+      ctx.stroke();
+      ctx.fillStyle = '#d4d7dd';
+      rrect(ctx, -0.25, -0.22, 0.44, 0.44, 0.05);
+      ctx.fill();
+      ctx.fillStyle = '#8fb4d8';
+      rrect(ctx, -0.2, -0.17, 0.34, 0.34, 0.04);
+      ctx.fill();
+      ctx.fillStyle = '#b6b9bf';
+      circle(ctx, 0.45, 0.1, 0.09);
+      ctx.fill();
+      break;
+    }
+    case 'demenagement': {
+      // Cabine sombre à l'avant, grande caisse claire à l'arrière, bande de couleur et nervures
+      vehicleBody(ctx, 0.55, hl, hw - 0.04, '#3b414d', '#262a33', '#15181e', 0.12);
+      windshield(ctx, 1.08, 0.2, hw - 0.12);
+      vehicleBody(ctx, -hl, 0.6, hw, '#e4e1d6', '#cfcbc0', '#aaa69b', 0.08);
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-hl + 0.02, -hw + 0.06, 1.9, 0.09);
+      ctx.fillRect(-hl + 0.02, hw - 0.15, 1.9, 0.09);
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+      ctx.lineWidth = 0.015;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        ctx.moveTo(-hl + 0.2 + i * 0.24, -hw + 0.16);
+        ctx.lineTo(-hl + 0.2 + i * 0.24, hw - 0.16);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(-hl - 0.02, -hw + 0.06, 0.06, 2 * hw - 0.12);
+      break;
+    }
+    case 'bus': {
+      // Bus jaune, bande noire et bande de couleur sur les flancs, trappes sur le toit, capot
+      vehicleBody(ctx, -hl, hl, hw, '#f8c943', '#f2b826', '#b7851a', 0.14);
+      ctx.fillStyle = '#e5a81d';
+      rrect(ctx, 0.95, -hw + 0.04, 0.4, 2 * hw - 0.08, 0.08);
+      ctx.fill();
+      windshield(ctx, 0.72, 0.22, hw - 0.08);
+      ctx.fillStyle = '#1b1b1b';
+      ctx.fillRect(-hl + 0.04, -hw + 0.05, 1.72, 0.05);
+      ctx.fillRect(-hl + 0.04, hw - 0.1, 1.72, 0.05);
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-hl + 0.04, -hw + 0.12, 1.72, 0.05);
+      ctx.fillRect(-hl + 0.04, hw - 0.17, 1.72, 0.05);
+      ctx.fillStyle = '#d9a21c';
+      for (const tx of [-0.95, -0.15, 0.4]) {
+        rrect(ctx, tx, -0.2, 0.36, 0.4, 0.04);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fbe08a';
+      for (const tx of [-0.95, -0.15, 0.4]) {
+        rrect(ctx, tx + 0.04, -0.16, 0.28, 0.32, 0.03);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#c0283a';
+      circle(ctx, -hl + 0.12, -hw + 0.12, 0.05);
+      ctx.fill();
+      circle(ctx, -hl + 0.12, hw - 0.12, 0.05);
+      ctx.fill();
+      break;
+    }
+    case 'corbillard': {
+      // Long, noir et laqué : chrome fin, grande vitre arrière, couronne de fleurs derrière
+      vehicleBody(ctx, -hl, hl, hw, '#30323a', '#15161a', '#08090b', 0.16);
+      windshield(ctx, 0.5, 0.26, hw - 0.07, '#2c3d52');
+      ctx.fillStyle = '#1e2733';
+      rrect(ctx, -hl + 0.1, -hw + 0.08, 1.3, 2 * hw - 0.16, 0.08);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(-hl + 0.14, -hw + 0.1, 1.2, 0.08);
+      ctx.strokeStyle = teamColor;
+      ctx.lineWidth = 0.03;
+      ctx.beginPath();
+      ctx.moveTo(-hl + 0.06, -hw + 0.03);
+      ctx.lineTo(hl - 0.3, -hw + 0.03);
+      ctx.moveTo(-hl + 0.06, hw - 0.03);
+      ctx.lineTo(hl - 0.3, hw - 0.03);
+      ctx.stroke();
+      ctx.fillStyle = '#f4f1ea';
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        circle(ctx, -0.55 + Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.04);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#4b7d3e';
+      circle(ctx, -0.55, 0, 0.05);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      rrect(ctx, hl - 0.5, -hw + 0.06, 0.1, 2 * hw - 0.12, 0.03);
+      ctx.fill();
+      break;
+    }
+    case 'limousine': {
+      // Très longue, laquée, filet de couleur sur le toit, rangée de vitres teintées, toit ouvrant
+      vehicleBody(ctx, -hl, hl, hw, '#2c2f38', '#1c1e24', '#0c0d10', 0.16);
+      windshield(ctx, hl - 0.5, 0.22, hw - 0.07, '#2a3a4d');
+      ctx.fillStyle = '#2a3a4d';
+      rrect(ctx, -hl + 0.2, -hw + 0.07, 0.2, 2 * hw - 0.14, 0.06);
+      ctx.fill();
+      ctx.fillStyle = '#20252e';
+      rrect(ctx, -hl + 0.45, -hw + 0.08, 1.9, 2 * hw - 0.16, 0.08);
+      ctx.fill();
+      ctx.fillStyle = '#4a6a8c';
+      for (let i = 0; i < 5; i++) {
+        ctx.fillRect(-hl + 0.55 + i * 0.37, -hw + 0.1, 0.3, 0.07);
+        ctx.fillRect(-hl + 0.55 + i * 0.37, hw - 0.17, 0.3, 0.07);
+      }
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-hl + 0.45, -0.025, 1.9, 0.05);
+      ctx.fillStyle = '#3a4a60';
+      rrect(ctx, 0.1, -0.16, 0.36, 0.32, 0.04);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(-hl + 0.5, -hw + 0.09, 1.8, 0.02);
+      break;
+    }
+    default: {
+      // Le fourgon : caisse sombre, toit, bande de couleur, nervures
+      vehicleBody(ctx, -hl, hl, hw, '#2b2f38', '#1a1d23', '#101216');
+      windshield(ctx, 0.62, 0.26, hw - 0.08);
+      ctx.fillStyle = '#23262e';
+      rrect(ctx, -0.98, -0.36, 1.52, 0.72, 0.1);
+      ctx.fill();
+      ctx.fillStyle = teamColor;
+      ctx.fillRect(-0.98, -0.05, 1.52, 0.1);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let i = 0; i < 4; i++) ctx.fillRect(-0.9 + i * 0.36, -0.3, 0.02, 0.6);
+    }
+  }
+  lamps(ctx, -hl, hl, hw, lights);
   ctx.restore();
 }
 

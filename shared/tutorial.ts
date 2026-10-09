@@ -40,7 +40,7 @@ import { CAMPAIGN, CAMPAIGN_SEASONS, PRESET_SPECS, presetSeason, REQUIREMENTS, S
 import { POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { ARREST_FEE, fmtMoney, fmtNum, STAKE_BONUS, STAKES } from './scoring';
 import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
-import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
+import { PAINT_IDS, PAINTS_VAN, VEHICLE_IDS, VEHICLES } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
 import { SEASON_IDS, SEASONS } from './season';
@@ -135,7 +135,7 @@ export const TUTO_WELCOME: TutoCard[] = [
     title: 'Bienvenue dans l’équipe !',
     body: [
       `${GAME_NAME} est un casse **en équipe et à la voix** : personne ne voit tout. Chacun ne voit qu’une partie de la sécurité et doit la décrire aux autres. Le but : ouvrir le coffre, prendre le **diamant** et le ramener au van sans se faire arrêter.`,
-      'Cet entraînement se joue **seul et sans chrono**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
+      'Cet entraînement se joue **seul**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
     ],
     sections: [
       {
@@ -170,6 +170,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
           '**4. Le coffre** : le 🏃 Coureur tourne le cadran, le 🔧 Technicien lit les vibrations au van et lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
           `**5. La fuite** : la police est appelée, elle arrive dans ${ESCAPE_TIME} s. Le diamant doit sortir du bâtiment avant, et toute l’équipe avec lui.`,
+          wiki('Le casse n’a **pas de chrono** : prenez le temps qu’il faut pour repérer et préparer. Seule la fuite est comptée.'),
         ],
       },
       {
@@ -208,7 +209,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           'La caméra **vous suit de près** : vous ne voyez plus tout le plan, seulement les alentours. Le plan d’ensemble, c’est l’affaire du van.',
           'Les coéquipiers et les signaux qui sortent du cadre sont indiqués par une **flèche au bord de l’écran**. Les tracés du tableau apparaissent au sol, à la craie.',
-          `Avec la **lampe torche** (réglage du salon, de nuit seulement), vous ne voyez bien que **devant vous**, plus ${fr(TORCH_NEAR)} cases tout autour. Les gardes dans votre dos, c’est l’équipe qui vous les annonce.`,
+          `De nuit, avec la **lampe torche**, vous ne voyez bien que **devant vous**, plus ${fr(TORCH_NEAR)} cases tout autour. Les gardes dans votre dos, c’est l’équipe qui vous les annonce. De jour, on voit tout autour de soi.`,
           'Branché à la console, le 📡 Hacker retrouve la vue d’ensemble : il regarde les écrans.',
         ],
       },
@@ -274,7 +275,7 @@ export const TUTO_WELCOME: TutoCard[] = [
       {
         title: 'Ce qui rapporte',
         items: [
-          '💎 Le diamant : **1 000 000 €**, plus **4 000 €** par seconde d’avance sur le chrono.',
+          '💎 Le diamant : **1 000 000 €**.',
           '🖼 Chaque objet de valeur sorti du bâtiment : **150 000 €**.',
           '📜 Chaque contrat rempli (faire les poches de gardes, couper un laser à la pince…) : **100 000 €**.',
           `Casse raté : le coffre percé rapporte quand même **${fmtMoney(SCORE.vaultOpened)}**, et le diamant pris en main **${fmtMoney(SCORE.diamondTouched)}** de plus.`,
@@ -312,6 +313,13 @@ export const TUTO_WELCOME: TutoCard[] = [
           PAINT_IDS.filter((id) => PAINTS_VAN[id].price > 0)
             .map((id) => `${PAINTS_VAN[id].name} (${fmtMoney(PAINTS_VAN[id].price)})`)
             .join(' · '),
+        ],
+      },
+      {
+        title: 'Les véhicules',
+        items: [
+          'Sans effet sur le jeu non plus : une autre carrosserie pour le van de l’équipe, qui garde la bande de la peinture et fait entendre son klaxon à l’arrivée et à la fuite. L’hôte choisit le véhicule de l’équipe parmi les siens.',
+          ...VEHICLE_IDS.filter((id) => VEHICLES[id].price > 0).map((id) => `**${VEHICLES[id].name}** (${fmtMoney(VEHICLES[id].price)}) : ${VEHICLES[id].desc}`),
         ],
       },
       {
@@ -367,7 +375,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           wiki('Les chapitres de la scène sont listés à droite de l’écran, et un repère signale sur le plan où aller.'),
           'Le **carnet** ([H]) garde la fiche de chaque rôle joué : relisez-la quand vous voulez, le jeu se met en pause.',
-          wiki('Le bouton « ⓘ Mon rôle et mes actions », sous le chrono, affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
+          wiki('Le bouton « ⓘ Mon rôle et mes actions », en haut de l’écran, affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
           'Arrêté ? Pas grave : vous repartez quelques secondes plus tard, un peu avant l’endroit où vous avez été pris.',
           'Ces fiches vont à l’essentiel : tout est détaillé dans le **Wiki**, depuis l’accueil ou le menu pause ([Échap]).',
         ],
@@ -376,7 +384,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: 'Différences avec un vrai casse',
         wiki: true,
         items: [
-          'Pas de chrono, et la police ne vient pas : prenez votre temps.',
+          'La police ne vient pas : prenez votre temps.',
           'Toujours de nuit, sans lampe torche : on voit tout autour de soi.',
           'Vous jouez seul, avec Lulu, jouée par l’ordinateur : là où une vraie équipe se parle à la voix, c’est elle qui vous guide.',
           'Au cadran, un mauvais nombre ne déclenche pas d’alarme : Lulu vous reprend, sans tout remettre à zéro.',
@@ -482,9 +490,7 @@ export const WIKI_CARDS: TutoCard[] = [
   },
   {
     title: 'Méfiance et alerte',
-    body: [
-      `Dans le banc d’essai, une faute ne fait pas rater le casse sur-le-champ : le bâtiment passe en **méfiance**, puis en **alerte**. Le palier s’affiche sous le chrono.`,
-    ],
+    body: [`Dans le banc d’essai, une faute ne fait pas rater le casse sur-le-champ : le bâtiment passe en **méfiance**, puis en **alerte**. Le palier s’affiche en haut de l’écran.`],
     sections: [
       {
         title: 'Les paliers',
@@ -512,7 +518,7 @@ export const WIKI_CARDS: TutoCard[] = [
         title: 'La soirée (réglage du salon)',
         items: [
           ...EVENING_IDS.map((id) => `${EVENINGS[id].icon} **${EVENINGS[id].name}** : ${EVENINGS[id].desc}`),
-          '🎲 **Surprise** : une de ces soirées au hasard, à chaque casse. Elle s’affiche sous le chrono.',
+          '🎲 **Surprise** : une de ces soirées au hasard, à chaque casse. Elle s’affiche en haut de l’écran.',
         ],
       },
       {
@@ -525,7 +531,7 @@ export const WIKI_CARDS: TutoCard[] = [
   {
     title: 'La météo et la saison',
     body: [
-      'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et sous le chrono quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan.',
+      'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et en haut de l’écran quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan.',
       'Dans la campagne, les quatre premiers bâtiments se cambriolent en plein jour ; l’Horlogerie Kessler est le premier casse de nuit, à la lampe torche.',
     ],
     sections: [
@@ -543,7 +549,7 @@ export const WIKI_CARDS: TutoCard[] = [
             .map((id) => `**${SEASONS[id].name.toLowerCase()}** ${fr(SEASONS[id].rain.for / 60)} min toutes les ${fr(SEASONS[id].rain.every / 60)} min`)
             .join(', ')}, jamais en ${SEASON_IDS.filter((id) => SEASONS[id].rain.for <= 0)
             .map((id) => SEASONS[id].name.toLowerCase())
-            .join(' ni en ')}. L’heure de la première averse est tirée au sort à chaque casse ; elle s’affiche sous le chrono.`,
+            .join(' ni en ')}. L’heure de la première averse est tirée au sort à chaque casse ; elle s’affiche en haut de l’écran.`,
           `Pendant une averse, c’est comme en soirée pluvieuse : la pluie couvre vos pas, un garde qui vous tourne le dos ne vous sent plus qu’à ${fr(EVENINGS.rain.v.feel * 100)} % de la distance habituelle.`,
         ],
       },
@@ -554,7 +560,10 @@ export const WIKI_CARDS: TutoCard[] = [
       {
         title: '⚠ Attention',
         risk: true,
-        items: ['De jour, le réglage « Lampe torche » du salon est sans objet : chacun voit tout autour de soi dans le bâtiment. Les gardes, les caméras et les lasers, eux, ne changent pas.', 'L’entraînement et le Casse d’initiation se jouent de nuit.'],
+        items: [
+          'De nuit, la lampe torche est de rigueur : dans le bâtiment, chacun ne voit bien que devant soi. De jour, on voit tout autour de soi. Les gardes, les caméras et les lasers, eux, ne changent pas.',
+          'L’entraînement et le Casse d’initiation se jouent de nuit.',
+        ],
       },
     ],
   },
@@ -1368,8 +1377,11 @@ export const TUTO_STAGES: TutoStage[] = [
           'Ressortez par un chemin sûr : dans le dos des gardes, et au feu vert de vos opérateurs pour les caméras et les lasers. Une sentinelle revenue à son poste ? Cherchez une autre sortie (une grille, un levier).',
           'Dès que vous êtes dehors, le diamant est à l’abri.',
         ],
-        why: ['En vrai casse, préparez la fuite **avant** d’ouvrir le coffre : grilles calées, lasers coupés, chemin connu de tous.', wiki('Plus vous sortez vite, plus le butin est gros : 4 000 € par seconde d’avance.')],
-        risk: [`Pas plus de ${ESCAPE_TIME} s avant la police : si elle arrive, le casse est raté.`, wiki('Que tout le monde soit **sorti** quand le diamant quitte le bâtiment : 50 000 € par complice abandonné.')],
+        why: ['En vrai casse, préparez la fuite **avant** d’ouvrir le coffre : grilles calées, lasers coupés, chemin connu de tous.'],
+        risk: [
+          `Pas plus de ${ESCAPE_TIME} s avant la police : si elle arrive, le casse est raté.`,
+          wiki('Que tout le monde soit **sorti** quand le diamant quitte le bâtiment : 50 000 € par complice abandonné.'),
+        ],
       },
     ],
   },

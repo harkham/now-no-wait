@@ -27,7 +27,7 @@ export const SPEED_WITH_DIAMOND = 3.0;
 export const SPEED_WITH_VALUABLE = 2.5;
 export const INTERACT_RANGE = 1.25;
 export const VISION_NEAR = 7.5;
-/** Lampe torche (réglage du salon) : dans le bâtiment, on voit au loin dans ce faisceau (rad), et tout près autour de soi (cases). */
+/** Lampe torche (de nuit) : dans le bâtiment, on voit au loin dans ce faisceau (rad), et tout près autour de soi (cases). */
 export const TORCH_FOV = 1.9;
 export const TORCH_NEAR = 2.3;
 export const EMP_RADIUS = 3.5;
@@ -158,7 +158,6 @@ export const COSTS: Record<string, number> = {
 export const SCORE = {
   diamond: 1_000_000,
   valuable: 150_000,
-  perSecond: 4_000,
   vaultOpened: 200_000,
   diamondTouched: 100_000,
   contract: 100_000,
@@ -200,23 +199,27 @@ export const PLAYER_COLORS = [
 export const DECOR_TYPES = ['Plante', 'Bureau', 'Canapé', 'Statue', 'Vitrine', 'Étagère'];
 export const VALUABLE_TYPES = ['Tableau', 'Lingots', 'Vase Ming'];
 
+/** Durée typique d'un casse (s) : sert à placer les événements d'une soirée (relève de la garde) ; le casse lui-même n'a pas de chrono. */
+export const HEIST_PACE = 240;
+/** Horizon des averses (s) : au-delà, plus d'averse tirée au sort (aucun casse ne dure autant). */
+export const SHOWER_HORIZON = 3600;
+
 export const DEFAULT_SETTINGS = {
   designTime: 300,
-  heistTime: 240,
+  /** 0 : pas de chrono, le casse dure tant qu'il faut ; en dev (CT_DEBUG), une durée en secondes peut être imposée pour les tests de bout en bout */
+  heistTime: 0,
   budget: 100,
   expert: 0,
   board: 1,
-  torch: 1,
   evening: 0,
 };
 
 export const SETTING_CHOICES = {
   designTime: [180, 300, 420, 600],
-  heistTime: [150, 240, 330, 420],
+  heistTime: [0],
   budget: [60, 100, 150],
   expert: [0, 1],
   board: [0, 1],
-  torch: [0, 1],
   /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts (EVENING_SETTING) */
   evening: [0, 1, 2, 3, 4, 5],
 };

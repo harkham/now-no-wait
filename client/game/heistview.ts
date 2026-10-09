@@ -302,7 +302,7 @@ export class HeistView {
     this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
     // Effets allégés : pas d'écran haute densité pour la scène.
     if (prefs.lowFx) this.stage.maxDpr = 1;
-    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR, info.weather === 'day', levelSeason(info.level));
+    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR, info.weather === 'day', levelSeason(info.level), info.vehicle);
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan ; avec les Repérages (marché noir), caméras et lasers aussi.
     this.scene.discovered.add(this.world.vault.id);
@@ -908,7 +908,7 @@ export class HeistView {
   // ── HUD ─────────────────────────────────────────────────
   private buildHud() {
     const title = this.opts.title ?? (this.info.mode === 'test' ? 'Test du plan' : this.isRobberInfo() ? 'Le casse' : this.isOperator ? 'Au van' : 'En direct');
-    const timer = h('div', { class: 'tt' }, fmtTime(this.info.duration));
+    const timer = h('div', { class: 'tt' + (this.info.duration > 0 ? '' : ' hidden') }, fmtTime(this.info.duration));
     // La soirée du casse (pluie, panne de courant, garde zélé) se lit sous le chrono.
     const ev = this.info.evening ? EVENINGS[this.info.evening] : null;
     const wt = this.info.weather ? WEATHERS[this.info.weather] : null;
@@ -1111,11 +1111,12 @@ export class HeistView {
     this.updateAlert(t);
     this.updateHint(s);
     this.updateBoard();
-    // Minuteur (pas de chrono à l'entraînement)
+    // Minuteur : seulement quand une durée est imposée (dev), jamais à l'entraînement.
     const remain = t < 0 ? this.info.duration : Math.max(0, this.info.duration - t);
     this.hud.timer.textContent = fmtTime(remain);
-    this.hud.timer.classList.toggle('hidden', !!this.tuto);
-    this.hud.timerBox.classList.toggle('urgent', t >= 0 && remain <= 30 && !this.ended && !this.tuto);
+    const timed = this.info.duration > 0 && !this.tuto;
+    this.hud.timer.classList.toggle('hidden', !timed);
+    this.hud.timerBox.classList.toggle('urgent', timed && t >= 0 && remain <= 30 && !this.ended);
     // Équipe
     const team = this.hud.team;
     clear(team);
@@ -1893,7 +1894,7 @@ export class HeistView {
       this.releaseHold();
       sound.drill(false);
       sound.suspicion(0);
-      this.banner(s.done === 1 ? 'CASSE TERMINÉ' : 'TEMPS ÉCOULÉ', s.done === 1 ? 'Le diamant est à l’abri.' : '', s.done === 1 ? '#ffcc4d' : '#ff8a95', 0);
+      this.banner(s.done === 1 ? 'CASSE TERMINÉ' : 'CASSE RATÉ', s.done === 1 ? 'Le diamant est à l’abri.' : '', s.done === 1 ? '#ffcc4d' : '#ff8a95', 0);
     }
   }
 
@@ -2341,7 +2342,7 @@ export class HeistView {
     if (r.success) {
       // La musique se coupe : on n'entend plus que le van qui démarre… puis la police.
       sound.music(null);
-      sound.getaway();
+      sound.getaway(this.info.vehicle);
       this.scene.startGetaway(Date.now());
       const v = this.world.entry.van;
       this.scene.fx.confetti(v.x, v.y, 90);
@@ -2362,7 +2363,7 @@ export class HeistView {
       this.banner('LA POLICE EST LÀ', 'Le diamant n’a pas quitté le bâtiment à temps…', '#ff4d5e', 0);
     } else {
       sound.fail();
-      this.banner(isTest ? 'TEST TERMINÉ' : 'TEMPS ÉCOULÉ', isTest ? 'Le plan n’est pas validé.' : 'Le diamant vous a échappé…', '#ff8a95', 0);
+      this.banner(isTest ? 'TEST TERMINÉ' : 'CASSE RATÉ', isTest ? 'Le plan n’est pas validé.' : 'Le diamant vous a échappé…', '#ff8a95', 0);
     }
     this.opts.onEnded?.(r, validated);
   }
@@ -2573,7 +2574,7 @@ export class HeistView {
       if (this.arrival && t >= -VAN_ARRIVAL && !this.arrivalHeard) {
         this.arrivalHeard = true;
         sound.music(null);
-        sound.arrival();
+        sound.arrival(this.info.vehicle);
       }
     } else if (!this.went) {
       this.went = true;

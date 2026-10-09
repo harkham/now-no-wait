@@ -238,25 +238,32 @@ test('statistiques : chaque casse est compté par bâtiment, avec ses arrestatio
   assert.deepEqual(s.arrests.at(-1)?.slice(0, 3), [5.5, 6.5, h.world.guards.length ? 'guard' : 'other']);
 });
 
-test('lampe torche : réglée par l’hôte au salon, annoncée dans la fiche du casse', () => {
+test('lampe torche : de nuit toujours, de jour jamais ; annoncée dans la fiche du casse', () => {
   const room = new Room('TRCH');
   const a = join(room, 'Alice');
   const b = join(room, 'Bob');
-  assert.equal(room.settings.torch, 1, 'activée par défaut');
-  // (un bâtiment de nuit : de jour, la lampe torche est sans objet)
   a.send({ t: 'pick', key: 'preset:horlogerie' });
   a.send({ t: 'start' });
   assert.equal(a.ws.last('heist')?.info.torch, true);
   assert.equal(b.ws.last('heist')?.info.torch, true);
-  const off = new Room('NOTR');
-  const c = join(off, 'Chloé');
-  const d = join(off, 'Dan');
-  d.send({ t: 'settings', settings: { torch: 0 } });
-  assert.equal(off.settings.torch, 1, 'seul l’hôte la règle');
-  c.send({ t: 'settings', settings: { torch: 0 } });
-  c.send({ t: 'pick', key: 'preset:horlogerie' });
+  const day = new Room('NOTR');
+  const c = join(day, 'Chloé');
+  join(day, 'Dan');
   c.send({ t: 'start' });
-  assert.equal(c.ws.last('heist')?.info.torch, undefined);
+  assert.equal(c.ws.last('heist')?.info.torch, undefined, 'la Boutique se cambriole de jour');
+});
+
+test('à moins de quatre, personne n’a besoin de choisir son poste : sans Coureur, l’hôte part Coureur', () => {
+  const room = new Room('AUTO');
+  const a = join(room, 'Alice');
+  const b = join(room, 'Bob');
+  b.send({ t: 'post', post: 'runner' }); // Bob prend le Coureur, Alice récupère son poste
+  a.send({ t: 'post', post: 'hacker' });
+  b.send({ t: 'post', post: 'tech' });
+  assert.ok(![...room.players.values()].some((p) => p.post === 'runner'), 'plus de Coureur');
+  a.send({ t: 'start' });
+  assert.equal(room.phase, 'heist', 'le casse part quand même');
+  assert.equal(a.p.post, 'runner', 'l’hôte est parti Coureur');
 });
 
 test('météo : fixée par le plan ; de jour, pas de lampe torche même activée, et la météo annoncée dans la fiche du casse', () => {
@@ -265,7 +272,6 @@ test('météo : fixée par le plan ; de jour, pas de lampe torche même activée
   const room = new Room('WTHR');
   const a = join(room, 'Alice');
   join(room, 'Bob');
-  assert.equal(room.settings.torch, 1, 'la lampe torche reste réglée');
   a.send({ t: 'start' });
   const info = a.ws.last('heist')?.info;
   assert.equal(info?.weather, 'day');
@@ -335,8 +341,9 @@ test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâ
   // Un opérateur ne peut pas bouger dans le bâtiment
   op.send({ t: 'pos', x: 15.5, y: 16, a: 0, m: 1, s: 0 });
   assert.equal(hA.players.has(op.p.id), false);
-  // Fin du temps : un seul calcul des résultats
-  advance(room, room.settings.heistTime * 1000 + 8000);
+  // Fin du casse : un seul calcul des résultats
+  hA.finish(false);
+  advance(room, 8000);
   assert.equal(room.phase, 'results');
   assert.equal(room.history.length, 1, 'résultats calculés une seule fois');
   const r = room.history[0];
@@ -396,7 +403,9 @@ test('fin de mission : on enchaîne sur un autre bâtiment tant que l’hôte ne
   for (let round = 1; round <= 3; round++) {
     assert.equal(room.phase, 'heist');
     assert.equal(room.round, round);
-    advance(room, 13100 + room.settings.heistTime * 1000 + 8000);
+    advance(room, 13100);
+    room.heist!.finish(false);
+    advance(room, 8000);
     assert.equal(room.phase, 'results');
     if (round < 3) a.send({ t: 'next' });
   }

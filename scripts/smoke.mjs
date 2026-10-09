@@ -94,6 +94,7 @@ await sleep(1200);
 await shot(A, '02-lobby');
 
 const designTime = Number(process.env.DESIGN || 90);
+// Le casse n'a pas de chrono : en dev (CT_DEBUG), une durée imposée le termine pour arriver aux résultats.
 const heistTime = Number(process.env.HEIST || 45);
 await A.evaluate((d, hh) => window.__ct.net.send({ t: 'settings', settings: { designTime: d, heistTime: hh } }), designTime, heistTime);
 await sleep(300);

@@ -118,8 +118,8 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   b.progress.xp.guard = TALENT_XP[4];
   room.handle(b, { t: 'post', post: 'guard' });
   room.handle(a, { t: 'start' });
-  assert.equal(room.phase, 'lobby', 'plus de Coureur');
-  assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Il faut un Coureur')));
+  assert.equal(room.phase, 'lobby', 'pas de quoi miser');
+  assert.ok(!wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Il faut un Coureur')), 'à deux, pas besoin de désigner un Coureur : l’hôte partira Coureur');
   const c = room.join('s-lock-c', 'Chloé', 0, new FakeWS() as never) as SPlayer;
   assert.equal(c.post, 'runner');
   // Gros coup : chacun doit avoir la mise

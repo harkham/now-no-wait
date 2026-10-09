@@ -66,7 +66,7 @@ test('coffre percé : alarme jusqu’à la police, puis casse raté', () =>
     const r = h.result();
     assert.equal(r.police, true);
     assert.equal(r.success, false);
-    assert.ok(scoreHeist(r, 240, true).lines.some((l) => l.label === 'Coffre percé'), 'le bonus partiel reste');
+    assert.ok(scoreHeist(r, true).lines.some((l) => l.label === 'Coffre percé'), 'le bonus partiel reste');
   }));
 
 test('diamant au van avant la police : casse réussi', () =>

@@ -144,8 +144,8 @@ class Store {
     }
   }
 
-  /** Achat au marché noir ou d'une peinture du van ; renvoie la raison d'un refus. */
-  async buy(kind: 'gear' | 'paint', id: string): Promise<string | null> {
+  /** Achat au marché noir, d'une peinture ou d'un véhicule ; renvoie la raison d'un refus. */
+  async buy(kind: 'gear' | 'paint' | 'vehicle', id: string): Promise<string | null> {
     try {
       const r = await fetch('/api/buy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profile: this.profile, kind, id, dev: this.dev }) });
       const data = await r.json();

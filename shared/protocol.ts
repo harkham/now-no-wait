@@ -1,5 +1,6 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
+import type { VehicleId } from './cosmetics';
 import type { EveningId } from './evenings';
 import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
@@ -21,14 +22,13 @@ export type RoomKind = 'game' | 'atelier';
 
 export interface Settings {
   designTime: number;
+  /** durée du casse en secondes ; 0 : sans chrono (seule valeur hors dev) */
   heistTime: number;
   budget: number;
   /** 1 : mode Expert (toute faute fait rater le casse), 0 : Normal */
   expert: number;
   /** 1 : tableau (tracés sur le plan pendant le casse), 0 : sans tableau */
   board: number;
-  /** 1 : lampe torche (à l'intérieur, on ne voit bien que devant soi), 0 : vision tout autour */
-  torch: number;
   /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts */
   evening: number;
 }
@@ -109,6 +109,8 @@ export interface RoomState {
   crew: string;
   /** peinture du van de l'équipe (shared/cosmetics.ts) */
   van: string;
+  /** véhicule de l'équipe (shared/cosmetics.ts) */
+  vehicle: VehicleId;
   /** mode développeur : météo et saison forcées par l'hôte pour le prochain casse (absentes : celles du plan) */
   override?: { weather?: WeatherId; season?: SeasonId };
   plan: PlanPub;
@@ -166,7 +168,7 @@ export interface HeistInfo {
   expert?: boolean;
   /** tableau : tracés sur le plan, pour toute l'équipe (absent : pas de tableau dans cette partie) */
   board?: Stroke[];
-  /** lampe torche : à l'intérieur, chacun ne voit bien que devant lui (de nuit seulement) */
+  /** lampe torche (de nuit) : à l'intérieur, chacun ne voit bien que devant lui */
   torch?: boolean;
   /** météo du casse, fixée par le plan (shared/weather.ts) ; absente : la nuit */
   weather?: WeatherId;
@@ -176,6 +178,8 @@ export interface HeistInfo {
   showers?: [number, number][];
   /** couleur du van de l'équipe */
   van?: string;
+  /** véhicule de l'équipe (shared/cosmetics.ts) ; absent : le fourgon */
+  vehicle?: VehicleId;
 }
 
 /** Tableau : un tracé sur le plan (coordonnées en cases, à plat : x0, y0, x1, y1…). */
@@ -501,6 +505,8 @@ export type C2S =
   | { t: 'crew'; name: string }
   /** l'hôte choisit la peinture du van (parmi les siennes) */
   | { t: 'van'; id: string }
+  /** l'hôte choisit le véhicule de l'équipe (parmi les siens) */
+  | { t: 'vehicle'; id: string }
   | { t: 'look'; look: number }
   | { t: 'color'; color: number }
   | { t: 'post'; post: Post }
