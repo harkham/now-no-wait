@@ -21,7 +21,7 @@ export const NO_FEATURES: Features = { dial: false, field: false, console: false
 
 /**
  * Étapes qui verrouillent le casse, chacune confiée à un poste : la porte de service (Technicien),
- * l'alarme du coffre coupée depuis la console (Hacker), la clé du coffre dans la poche d'un garde (Guetteur).
+ * l'alarme du coffre coupée depuis la console (Hacker), la clé du coffre dans la poche d'un garde (Assassin).
  */
 export type StageKey = 'service' | 'alarm' | 'key';
 export const STAGE_OWNER: Record<StageKey, Post> = { service: 'tech', alarm: 'hacker', key: 'guard' };
@@ -55,7 +55,7 @@ export const CONTRACT_TEXT: Record<ContractPost, (need: number) => string> = {
   tech: (n) => `Couper ${n} laser${n > 1 ? 's' : ''} à la pince`,
 };
 
-export const CONTRACT_LABEL: Record<ContractPost, string> = { guard: 'du Guetteur', tech: 'du Technicien' };
+export const CONTRACT_LABEL: Record<ContractPost, string> = { guard: 'de l’Assassin', tech: 'du Technicien' };
 
 /** Contrats de l'équipe et objectif de chacun, d'après les postes présents et le bâtiment. */
 export function crewContracts(posts: (Post | undefined)[], level: { guards: number; consoles: number; lasers: number }): Partial<Record<ContractPost, number>> {

@@ -78,7 +78,7 @@ test('pouvoirs : seulement sur sa couche, effet temporaire, puis recharge', () =
   const lookout = Object.keys(h.layers).find((id) => h.layers[id] === LAYER.GUARDS)!;
   const cam = h.world.cams[0];
   const guard = h.world.guards[0];
-  // Le Guetteur ne peut pas couper une caméra
+  // L'Assassin ne peut pas couper une caméra
   h.onPower(lookout, cam.o.id);
   assert.equal(h.world.camState(cam, h.t, h.dyn).on, true);
   // Le Hacker, si

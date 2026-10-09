@@ -93,7 +93,7 @@ test('exigences : le bon poste, au bon niveau', () => {
     ]),
     [],
   );
-  assert.equal(reqText([['runner', 3], ['guard', 4]]), 'Coureur niv. 3, Guetteur niv. 4');
+  assert.equal(reqText([['runner', 3], ['guard', 4]]), 'Coureur niv. 3, Assassin niv. 4');
 });
 
 test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en mode développeur', () => {
@@ -111,7 +111,7 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   room.handle(a, { t: 'start' });
   assert.equal(room.phase, 'lobby', 'lancement refusé');
   assert.ok(wa.msgs.some((m) => m.t === 'toast' && m.msg.includes('Hacker niv. 5')));
-  // Les niveaux arrivent : Alice passe Hacker 5, mais il manque encore le Guetteur.
+  // Les niveaux arrivent : Alice passe Hacker 5, mais il manque encore l'Assassin.
   a.progress.xp.hacker = TALENT_XP[4];
   room.handle(a, { t: 'post', post: 'hacker' });
   room.handle(a, { t: 'start' });

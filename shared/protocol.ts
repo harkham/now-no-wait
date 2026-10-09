@@ -285,13 +285,13 @@ export interface HeistSnap {
   ko: string[];
   /** gardes assommés : garde → heure du réveil */
   stun: Record<string, number>;
-  /** gardes dont les poches sont vides (fouillés, baratinés jusqu'au bout, ou assommés par le Guetteur) */
+  /** gardes dont les poches sont vides (fouillés, baratinés jusqu'au bout, ou assommés par l'Assassin) */
   pk?: string[];
   /** heure du dernier assommage de chaque garde à terre (le coup à deux : neutraliser vite) */
   sa?: Record<string, number>;
-  /** gardes neutralisés pour de bon par le Guetteur */
+  /** gardes neutralisés pour de bon par l'Assassin */
   nz: number;
-  /** baratins lancés par le Guetteur */
+  /** baratins lancés par l'Assassin */
   bz?: number;
   /** coups de sifflet donnés par le Coureur */
   wh?: number;
@@ -362,7 +362,7 @@ export type HeistEvent =
   /** le Technicien a été vu à la serrure par la ronde : toutes les goupilles retombent */
   | { k: 'spotted'; id: string }
   | { k: 'pocket'; id: string; guard: string; key: boolean; card?: number }
-  /** fouille d'un garde à terre par le Guetteur (même forme que les poches faites au baratin) */
+  /** fouille d'un garde à terre par l'Assassin (même forme que les poches faites au baratin) */
   /** règles avancées : palier d'alerte franchi (0 : retour au calme) et sa cause */
   | { k: 'alert'; lvl: AlertLevel; cause?: AlertCause }
   /** un garde du binôme ne répond plus à la radio : son partenaire part voir */

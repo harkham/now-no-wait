@@ -1,7 +1,7 @@
 # 🦊 Now! No WAIT! 🦉
 
 **Jeu de braquage coopératif dans le navigateur, à jouer en vocal.**
-Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van, devant l'écran du scanner : chacun y voit une partie de la sécurité (le Guetteur les gardes, en échos, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
+Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui, mais **ni les caméras ni les lasers**. Les autres commencent au van, devant l'écran du scanner : chacun y voit une partie de la sécurité (l’Assassin les gardes, en échos, le Hacker les caméras, le Technicien les lasers), guide le Coureur à la voix et peut neutraliser un dispositif quelques secondes.
 
 - 2 à 4 joueurs dans une seule équipe
 - Le Coureur change à chaque manche, l'hôte choisit le bâtiment
@@ -69,7 +69,7 @@ Le projet contient un `Dockerfile`. Il fonctionne tel quel sur Render, Railway, 
 ## Comment jouer
 
 1. **Salon** : choisissez votre nom de code et votre dégaine. L'hôte choisit le bâtiment (bâtiments de la campagne qu'il a débloqués ou plans de l'Atelier, chacun avec la vignette de son plan), la difficulté (Normal ou Expert) et le tableau. La **soirée** d'un bâtiment (panne de courant, garde zélé, relève de la garde) est fixée par son plan, dans l'Atelier, et s'affiche dans la liste des bâtiments ; sans soirée, le bâtiment se joue exactement tel qu'il a été conçu. L'hôte peut aussi nommer l'équipe : le nom est retenu d'une partie à l'autre.
-2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur) ou un Guetteur démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
+2. **Le casse** : le Coureur ouvre le coffre au cadran, prend le diamant et le ramène au van, guidé par les opérateurs. Détecté, il est arrêté et repart du van quelques secondes plus tard. En mode **Expert** (réglage du salon), aucune erreur n'est permise : une arrestation (de n'importe quel joueur) ou un Assassin démasqué, et le casse est raté ; en échange, le butin est majoré de 50 %. L'Entraînement et le Casse d'initiation se jouent toujours en Normal.
 3. **Le butin** : diamant 1 M€ (le casse n'a pas de chrono : seule la fuite, une fois le coffre ouvert, est comptée), objets de valeur 150 000 € chacun (tout le monde peut les voler, la clé du coffre et les badges aussi se ramassent par n'importe qui ; `G` lâche l'objet porté, puis pose la clé), frais d'avocat −50 000 € par arrestation. Les trois derniers bâtiments sont des **gros coups** : chacun doit miser 300 000 €, 500 000 € ou 800 000 € pour partir ; réussi, le butin est majoré de 50 % avant de rendre la mise, raté, la mise est perdue. Après chaque mission, l'hôte choisit le prochain bâtiment et on enchaîne, jusqu'à ce qu'il termine la partie (bilan, avec une carte de la soirée à partager : butin, moments forts, distinctions).
 
 Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), elle est annulée : tout le monde revient à l'accueil. Une simple déconnexion (page rechargée, réseau coupé) ne l'annule pas.
@@ -79,10 +79,10 @@ Si l'hôte quitte la partie (bouton « Quitter » ou `Échap` dans le salon), el
 Sur tous les bâtiments, les opérateurs ne se contentent pas de guider :
 
 - **Coffre à cadran** : le Coureur tourne le cadran du coffre ; au van, tout le monde voit les vibrations du mécanisme (le Technicien en tête) et le guide jusqu'aux 3 bons nombres. Au 3e, le coffre s'ouvre : pas de perçage. Un mauvais nombre déclenche l'alarme.
-- **Radio** : repéré par un garde, le Coureur lit son insigne ; le Guetteur a quelques secondes pour bluffer la centrale avec le bon code.
+- **Radio** : repéré par un garde, le Coureur lit son insigne ; l’Assassin a quelques secondes pour bluffer la centrale avec le bon code.
 - **Au van** : on regarde l'écran du scanner. Tout le monde y voit toute la sécurité : le faisceau capte les gardes à son passage, les caméras et les lasers sont tracés sur tout le plan. Chacun n'agit que sur la couche de son poste (son pouvoir), et il n'y a pas d'image en direct : les coéquipiers ne sont que des échos sur le radar.
-- **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. Le Guetteur entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
-- **Assommer** : dans le dos d'un garde, n'importe qui l'assomme ; le corps se porte et se cache, et si un autre garde le voit, le casse est raté. Le Guetteur frappe proprement (20 s, sans bruit) et lui seul fouille un garde à terre (clé du coffre, badge) et le neutralise pour de bon. Les autres postes assomment pour 12 s et le coup fait du bruit : les gardes tout près viennent voir. Un garde assommé à l'instant se neutralise en 2 s au lieu de 5 : un coéquipier frappe, le Guetteur finit.
+- **Van ou terrain** : un opérateur peut entrer dans le bâtiment, mais il perd la vue du van. L’Assassin entre déguisé (mamie, femme de ménage, touriste, livreur) et baratine les gardes ; le Technicien coupe les lasers à la pince. Le Coureur aussi peut remonter au van depuis le trottoir : il y surveille les gardes et peut les retourner.
+- **Assommer** : dans le dos d'un garde, n'importe qui l'assomme ; le corps se porte et se cache, et si un autre garde le voit, le casse est raté. L’Assassin frappe proprement (20 s, sans bruit) et lui seul fouille un garde à terre (clé du coffre, badge) et le neutralise pour de bon. Les autres postes assomment pour 12 s et le coup fait du bruit : les gardes tout près viennent voir. Un garde assommé à l'instant se neutralise en 2 s au lieu de 5 : un coéquipier frappe, l’Assassin finit.
 - **Local technique** : les caméras ne se coupent et ne s'orientent que depuis la console, et seul le Hacker peut s'y brancher.
 - **Moins de 4 joueurs** : chacun peut changer de personnage en plein casse, au van comme sur le terrain, avec la touche `Tab` (personnage libre suivant) ou les boutons en bas à gauche (un poste tenu par un autre joueur n'est pas disponible). Le personnage quitté sur le terrain reste sur place, immobile, avec ce qu'il porte : le serveur le surveille (gardes, caméras, lasers) et n'importe quel joueur peut le reprendre. Pour remonter au van, il faut être sur le trottoir, les mains vides. Sur le terrain, chacun ne voit que ce que surveille son poste, et ne neutralise que cela, et toutes les étapes du casse en chaîne sont au programme.
 
@@ -92,23 +92,23 @@ Chaque étape a son responsable, et lui seul peut la faire. Une étape n'existe 
 
 1. **Porte de service** (🔧 Technicien) : l'entrée est verrouillée, il la crochète en 4 s.
 2. **Alarme du coffre** (📡 Hacker) : elle se coupe depuis la console du local technique (5 s).
-3. **Clé du coffre** (👁 Guetteur) : un garde l'a sur lui 🔑. Le Guetteur déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, n'importe qui la ramasse.
+3. **Clé du coffre** (🗡 Assassin) : un garde l'a sur lui 🔑. L’Assassin déguisé le baratine jusqu'au bout pour lui faire les poches… ou l'assomme : la clé tombe, n'importe qui la ramasse.
 4. **Cadran** (🏃 Coureur et 🔧 Technicien), puis la **fuite** : branché à la console, le Hacker peut brouiller une fois l'appel à la police (+10 s).
 
 Pendant ce temps, les autres couvrent. Au départ du van, tout le monde doit être dehors : chaque complice abandonné coûte 50 000 €.
 
-**Contrats** : le Guetteur et le Technicien ont chacun un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Guetteur), couper 2 lasers à la pince (Technicien).
+**Contrats** : l'Assassin et le Technicien ont chacun un objectif personnel payé 100 000 € : faire les poches de 2 gardes (Assassin), couper 2 lasers à la pince (Technicien).
 
 ### Progression
 
 L'**Entraînement** se lance depuis l'accueil et se joue seul, hors campagne : on y essaie chaque rôle à tour de rôle, sur un tout petit plan, avec une liste de missions et une consigne pour la mission en cours. Toutes les missions faites, on passe au rôle suivant ; un rôle raté se recommence.
 
-1. **👁 Guetteur** (au van) : retourner un garde, descendre déguisé, baratiner un garde jusqu'à ses poches, en assommer un autre, cacher le corps, remonter au van.
+1. **🗡 Assassin** (au van) : retourner un garde, descendre déguisé, baratiner un garde jusqu'à ses poches, en assommer un autre, cacher le corps, remonter au van.
 2. **📡 Hacker** : entrer, se brancher à la console du local technique, couper l'alarme du coffre, couper et orienter une caméra, pirater un terminal.
 3. **🔧 Technicien** : couper un laser et ouvrir une grille depuis le van, entrer, crocheter la porte de service, couper le laser à la pince, tirer le levier et caler la grille.
 4. **🏃 Coureur** : le couloir avec un piège de chaque sorte (caméra, laser, garde, badge, terminal, plaques piégées, levier), une consigne à l'approche de chacun, le cadran, le coffre et le diamant à ramener au van.
 
-Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur.
+Le **Casse d’initiation**, en fin de liste dans le salon, est un grand tuto à quatre (Coureur, Assassin, Hacker, Technicien), hors campagne : toutes les mécaniques d’équipe, peu gardées, et une consigne propre à chaque poste selon l’avancée du Coureur.
 
 La campagne compte 13 bâtiments, de la Boutique Souvenirs à la Forteresse Helvétique (5 gardes, badges, levier, terminal), chacun avec sa propre silhouette (en L, en U, en croix, en H, octogone, fort à bastions…). Les premiers ajoutent chacun une mécanique, et se résolvent de plusieurs façons (un chemin par poste, des rondes qui se croisent, des recoins où attendre) :
 
@@ -148,7 +148,7 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | Rôle | Sur le terrain, voit | Pouvoir au van (recharge 12 s) |
 |---|---|---|
 | 🏃 Coureur | les gardes devant lui | — |
-| 👁 Guetteur | les gardes | clic sur l'écho d'un garde : il se retourne 3 s |
+| 🗡 Assassin | les gardes | clic sur l'écho d'un garde : il se retourne 3 s |
 | 📡 Hacker | les caméras | clic sur une caméra : coupée 5 s |
 | 🔧 Technicien | les lasers | clic sur un laser ou une grille : coupé ou ouverte 5 s |
 

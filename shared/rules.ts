@@ -17,7 +17,7 @@ export const GUARD_ROLES: Record<GuardRole, RoleDef> = {
   chief: {
     icon: '⭐',
     name: 'Chef de la sécurité',
-    desc: 'Il voit à travers les déguisements et ne se laisse pas baratiner. Trop costaud pour un seul : le Guetteur ne le maîtrise qu’avec un coéquipier dans son dos. Il a la clé du coffre sur lui.',
+    desc: 'Il voit à travers les déguisements et ne se laisse pas baratiner. Trop costaud pour un seul : l’Assassin ne le maîtrise qu’avec un coéquipier dans son dos. Il a la clé du coffre sur lui.',
   },
   dog: {
     icon: '🐕',
@@ -93,7 +93,7 @@ export const ALERT_CALL = 12;
 export const ALERT_CAUSES = {
   arrest: { lvl: 1, text: 'un cambrioleur arrêté' },
   dial: { lvl: 1, text: 'un mauvais nombre au cadran' },
-  unmask: { lvl: 1, text: 'le Guetteur démasqué' },
+  unmask: { lvl: 1, text: 'l’Assassin démasqué' },
   bark: { lvl: 1, text: 'le chien aboie' },
   drill: { lvl: 1, text: 'le bruit de la perceuse' },
   body: { lvl: 2, text: 'un corps découvert' },
@@ -195,7 +195,7 @@ export const FEATS = {
     icon: '🗝',
     name: 'La clé du chef',
     desc: 'Réussir en ouvrant le coffre avec la clé du chef',
-    how: 'Le chef de la sécurité ⭐ a la clé du coffre. Le Guetteur le maîtrise par derrière, un coéquipier dans son dos ; la clé tombe, on la ramasse et on ouvre le coffre avec, sans bruit. (On ne réussit pas en même temps « Sans violence ».)',
+    how: 'Le chef de la sécurité ⭐ a la clé du coffre. L’Assassin le maîtrise par derrière, un coéquipier dans son dos ; la clé tombe, on la ramasse et on ouvre le coffre avec, sans bruit. (On ne réussit pas en même temps « Sans violence ».)',
     lose: 'Le coffre ouvert autrement : au cadran, à la perceuse ou à l’explosif.',
     test: (f) => f.success && f.vault === 'key',
   },

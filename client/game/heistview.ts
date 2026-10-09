@@ -977,14 +977,14 @@ export class HeistView {
     const f = this.features;
     const lines: string[] = [];
     if (f.dial) lines.push('🔐 Coffre à cadran : le Coureur tourne le cadran ; au van, l’équipe voit les vibrations du mécanisme et le guide jusqu’aux 3 bons nombres.');
-    if (this.crew) lines.push(`💫 Dans le dos d’un garde, E l’assomme : ${STUN_TIME} s sans bruit pour le Guetteur, ${STUN_TIME_ROUGH} s et bruyant pour les autres. Seul le Guetteur fouille un garde à terre (clé, badge) et le neutralise pour de bon (R maintenu ${NEUTRALIZE_TIME} s, ${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
-    if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : le Guetteur déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
+    if (this.crew) lines.push(`💫 Dans le dos d’un garde, E l’assomme : ${STUN_TIME} s sans bruit pour l’Assassin, ${STUN_TIME_ROUGH} s et bruyant pour les autres. Seul l’Assassin fouille un garde à terre (clé, badge) et le neutralise pour de bon (R maintenu ${NEUTRALIZE_TIME} s, ${NEUTRALIZE} fois par casse ; cachez le corps). Un garde qui voit un corps à terre : casse raté.`);
+    if (f.field && this.crew) lines.push('🚪 Les opérateurs peuvent entrer : l’Assassin déguisé baratine les gardes, le Technicien coupe un laser à la pince… mais au van, plus personne ne voit.');
     if (f.console && this.crew) lines.push('🖥 Réseau vidéo isolé : les caméras se coupent et se détruisent depuis la console du local technique, où seul le Hacker peut se brancher.');
     if (f.chain && this.crew) {
       const st = this.info.stages ?? [];
       if (st.includes('service')) lines.push('🔧 Porte de service verrouillée : le Technicien la crochète à l’aveugle ; les autres voient les goupilles et la ronde, et lui disent quand relâcher.');
       if (st.includes('alarm')) lines.push('📡 Coffre sous alarme : le Hacker la coupe à la console (et brouille la police pendant la fuite).');
-      if (st.includes('key')) lines.push('👁 Clé du coffre sur un garde 🔑, mais lequel ? Le Guetteur déguisé fait les poches… ou l’assomme : la clé tombe par terre.');
+      if (st.includes('key')) lines.push('🗡 Clé du coffre sur un garde 🔑, mais lequel ? L’Assassin déguisé fait les poches… ou l’assomme : la clé tombe par terre.');
       lines.push(`🚐 Tout le monde dehors avant le départ du van : ${fmtMoney(ARREST_FEE)} par complice abandonné.`);
     }
     if (!lines.length) return null;
@@ -1660,12 +1660,12 @@ export class HeistView {
         slots.push({ icon: '📣', name: 'Sifflet', key: prefs.label('whistle'), tip: 'Les gardes proches viennent voir d’où vient le bruit, fouillent un moment puis retournent à leur ronde.', frac: n > 0 ? 1 : 0, text: n > 0 ? `×${n}` : 'Utilisé', state: n > 0 ? 'ready' : 'used' });
       }
       if (this.crew) {
-        // Tout le monde assomme dans le dos d'un garde : le Guetteur proprement (et il fouille), les autres avec du bruit.
+        // Tout le monde assomme dans le dos d'un garde : l'Assassin proprement (et il fouille), les autres avec du bruit.
         const pro = this.myPost() === 'guard';
-        slots.push({ icon: '💫', name: 'Assommer', key: prefs.label('interact'), tip: pro ? `Dans le dos d’un garde, appuyez sur ${prefs.label('interact')} : il tombe sans bruit et se relève ${STUN_TIME} s plus tard. Fouillez-le (${prefs.label('interact')}, ${SEARCH_TIME} s) : clé du coffre, badge. Qu’aucun autre garde ne voie le corps !` : `Dans le dos d’un garde, appuyez sur ${prefs.label('interact')} : il tombe et se relève ${STUN_TIME_ROUGH} s plus tard. Le coup fait du bruit : les gardes à moins de ${KO_NOISE_RANGE} cases viennent voir. Seul le Guetteur fouille ses poches.`, frac: 1, text: 'Illimité', state: 'ready' });
+        slots.push({ icon: '💫', name: 'Assommer', key: prefs.label('interact'), tip: pro ? `Dans le dos d’un garde, appuyez sur ${prefs.label('interact')} : il tombe sans bruit et se relève ${STUN_TIME} s plus tard. Fouillez-le (${prefs.label('interact')}, ${SEARCH_TIME} s) : clé du coffre, badge. Qu’aucun autre garde ne voie le corps !` : `Dans le dos d’un garde, appuyez sur ${prefs.label('interact')} : il tombe et se relève ${STUN_TIME_ROUGH} s plus tard. Le coup fait du bruit : les gardes à moins de ${KO_NOISE_RANGE} cases viennent voir. Seul l’Assassin fouille ses poches.`, frac: 1, text: 'Illimité', state: 'ready' });
       }
       if (this.neutralizeMax()) {
-        // Guetteur : de face, le baratin (tant qu'il reste de la crédibilité) ; de dos, neutraliser.
+        // Assassin : de face, le baratin (tant qu'il reste de la crédibilité) ; de dos, neutraliser.
         const dg = mine?.dg ?? 0;
         const cost = BARATIN_COST;
         const left = Math.min(BARATIN_MAX - (s.bz ?? 0), Math.ceil(dg / cost - 1e-9));
@@ -2485,7 +2485,7 @@ export class HeistView {
     return POWER_TIME[kind] + bonus;
   }
 
-  /** Assommer : tout le monde sur le terrain, en équipe (jamais en solo) ; neutraliser et fouiller, le Guetteur seulement. */
+  /** Assommer : tout le monde sur le terrain, en équipe (jamais en solo) ; neutraliser et fouiller, l'Assassin seulement. */
   private canStrike(): boolean {
     return this.crew && !!this.me;
   }
@@ -2500,7 +2500,7 @@ export class HeistView {
     return WHISTLE;
   }
 
-  /** Neutralisations permises par casse (comme le serveur) : Guetteur seulement, une de plus avec son talent. */
+  /** Neutralisations permises par casse (comme le serveur) : Assassin seulement, une de plus avec son talent. */
   private neutralizeMax(): number {
     if (!this.crew || this.myPost() !== 'guard') return 0;
     return NEUTRALIZE;
@@ -3048,12 +3048,12 @@ export class HeistView {
       if (it.k === 'body') {
         const gid = it.id.slice(5);
         const guardPost = this.crew && this.myPost() === 'guard';
-        // Le Guetteur fouille un garde à terre (clé du coffre, badge) : c'est ce que propose d'abord le corps.
+        // L'Assassin fouille un garde à terre (clé du coffre, badge) : c'est ce que propose d'abord le corps.
         if (guardPost && !s.pk?.includes(gid) && !me.carry) {
           cands.push({ id: '@search:' + gid, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Fouiller ses poches (${SEARCH_TIME} s)`, hold: true });
           continue;
         }
-        // Garde assommé : le Guetteur peut encore le neutraliser (R), sans passer dans son dos ; vite, s'il vient de tomber.
+        // Garde assommé : l'Assassin peut encore le neutraliser (R), sans passer dans son dos ; vite, s'il vient de tomber.
         if (s.stun[gid] && guardPost) {
           const left = this.neutralizeMax() > (s.nz ?? 0);
           const fresh = s.t - (s.sa?.[gid] ?? -1e9) < NEUTRALIZE_FRESH;
@@ -3180,7 +3180,7 @@ export class HeistView {
       });
     }
     for (const p of s.p) if (p.id !== store.me && p.st === 1) cands.push({ id: p.id, x: p.x, y: p.y, r: INTERACT_RANGE, label: `Libérer ${this.who(p.id)}`, hold: true });
-    // Assommer un garde : seulement dans son dos. Le Guetteur frappe proprement (et peut neutraliser) ; les autres, pour moins longtemps et avec du bruit.
+    // Assommer un garde : seulement dans son dos. L'Assassin frappe proprement (et peut neutraliser) ; les autres, pour moins longtemps et avec du bruit.
     if (this.canStrike()) {
       const pro = this.myPost() === 'guard';
       const label = !pro ? `Assommer le garde (${STUN_TIME_ROUGH} s, bruyant)` : this.neutralizeMax() > (s.nz ?? 0) ? `Assommer le garde (R maintenu ${NEUTRALIZE_TIME} s : le neutraliser)` : 'Assommer le garde';
@@ -3432,7 +3432,7 @@ const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra
 /** Mode Expert : faute qui a fait rater le casse, titre et sous-titre de la bannière de fin. */
 const FAIL: Record<NonNullable<HeistResult['cause']>, [string, string]> = {
   arrest: ['ARRÊTÉ', 'Une seule arrestation suffit : le casse est fichu.'],
-  unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu le Guetteur sous son déguisement : le casse est fichu.'],
+  unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu l’Assassin sous son déguisement : le casse est fichu.'],
 };
 const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };
 /** Gadgets du van : sans recharge, une fois par casse. */

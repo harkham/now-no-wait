@@ -23,7 +23,7 @@ function withClock(fn: () => void) {
 }
 
 /**
- * Musée : toutes les mécaniques (console comprise). Coureur + Guetteur, Hacker, Technicien au van.
+ * Musée : toutes les mécaniques (console comprise). Coureur + Assassin, Hacker, Technicien au van.
  * Le casse en chaîne n'est actif que si on le demande (il verrouille l'entrée et le coffre).
  */
 function heist(chain = false) {
@@ -220,7 +220,7 @@ test('Leurre : déguisé, les gardes ne l’arrêtent pas ; baratin = garde arr�
   withClock(() => {
     const { h, at, advance, enter, events } = heist();
     const gu = enter('gu');
-    assert.equal(gu.dg, 1, 'le Guetteur entre déguisé');
+    assert.equal(gu.dg, 1, 'l’Assassin entre déguisé');
     const g = h.world.guards[0];
     h.onCaught('gu', g.o.id);
     assert.equal(gu.st, 0, 'déguisé : pas d’arrestation par un garde');
@@ -358,7 +358,7 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, un
     assert.equal(te.act, null, 'plus de pince');
   }));
 
-test('assommer : tout le monde par derrière ; le Guetteur proprement, les autres pour moins longtemps et avec du bruit', () =>
+test('assommer : tout le monde par derrière ; l’Assassin proprement, les autres pour moins longtemps et avec du bruit', () =>
   withClock(() => {
     const { h, advance, enter, events } = heist();
     const run = h.players.get('run')!;
@@ -389,7 +389,7 @@ test('assommer : tout le monde par derrière ; le Guetteur proprement, les autre
     assert.ok(Array.isArray((rough as { guards?: string[] }).guards) || true, 'le bruit est annoncé (s’il y a un garde à portée)');
     advance(STUN_TIME_ROUGH + 0.2);
     assert.ok(!h.dyn.ko[g.o.id], 'relevé plus vite');
-    // Le Guetteur frappe proprement : vingt secondes, sans bruit
+    // L'Assassin frappe proprement : vingt secondes, sans bruit
     (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 60, 0, 0]);
     advance(0.1);
     const pose2 = h.world.guardPose(g, h.t, h.dyn);
@@ -399,7 +399,7 @@ test('assommer : tout le monde par derrière ; le Guetteur proprement, les autre
     run.x = gu.x;
     run.y = gu.y;
     h.onAct('gu', g.o.id);
-    assert.ok(h.dyn.ko[g.o.id], 'par derrière : le Guetteur l’assomme, sur-le-champ');
+    assert.ok(h.dyn.ko[g.o.id], 'par derrière : l’Assassin l’assomme, sur-le-champ');
     const clean = events.filter((e) => e.k === 'takedown').at(-1)!;
     assert.ok(clean.k === 'takedown' && clean.id === 'gu' && !clean.guards, 'sans bruit');
     assert.ok(Math.abs(h.snapshot().stun[g.o.id] - h.t - STUN_TIME) < 0.01, `assommé ${STUN_TIME} s`);
@@ -419,7 +419,7 @@ test('assommer : tout le monde par derrière ; le Guetteur proprement, les autre
     assert.ok(Math.hypot(up.x - fell.x, up.y - fell.y) < 0.5, 'il reprend sa ronde là où il est tombé');
   }));
 
-test('neutraliser : le Guetteur seulement, une fois par casse (deux avec le talent) ; le corps se porte et se dépose', () =>
+test('neutraliser : l’Assassin seulement, une fois par casse (deux avec le talent) ; le corps se porte et se dépose', () =>
   withClock(() => {
     const { h, advance, enter, events } = heist();
     const run = h.players.get('run')!;
@@ -523,7 +523,7 @@ test('sifflet : le Coureur seulement, une fois par casse (deux avec le talent) ;
     const gu = enter('gu');
     [gu.x, gu.y] = [run.x, run.y];
     h.onWhistle('gu');
-    assert.equal(h.whistled, 0, 'le Guetteur n’a pas de sifflet');
+    assert.equal(h.whistled, 0, 'l’Assassin n’a pas de sifflet');
     h.onWhistle('run');
     assert.equal(h.whistled, WHISTLE);
     const ev = events.find((e) => e.k === 'whistle');
@@ -566,7 +566,7 @@ test('sifflet puis assommé : le garde se relève où il est tombé, puis retour
     assert.ok(Math.hypot(back.x - q.x, back.y - q.y) < 1e-3, 'retourné à sa ronde');
   }));
 
-test('garde assommé : le Guetteur peut encore le neutraliser à terre ; il ne se relève plus et son corps se porte', () =>
+test('garde assommé : l’Assassin peut encore le neutraliser à terre ; il ne se relève plus et son corps se porte', () =>
   withClock(() => {
     const { h, advance, enter } = heist();
     advance(1);
@@ -617,7 +617,7 @@ test('corps découvert par un autre garde : casse raté ; hors de sa vue, rien',
     assert.ok(events.some((e) => e.k === 'body'));
   }));
 
-test('en solo (pas de Guetteur) : ni neutraliser, ni assommer', () =>
+test('en solo (pas d’Assassin) : ni neutraliser, ni assommer', () =>
   withClock(() => {
     const level = presetLevel('musee');
     const h = new HeistInstance({
@@ -648,7 +648,7 @@ test('en solo (pas de Guetteur) : ni neutraliser, ni assommer', () =>
     assert.equal(h.players.get('run')!.act, null, 'pas d’assommage en solo');
   }));
 
-test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé Coureur, il assomme encore mais ne neutralise plus', () =>
+test('seul à l’Assassin (changement de poste) : il assomme et neutralise ; passé Coureur, il assomme encore mais ne neutralise plus', () =>
   withClock(() => {
     const level = presetLevel('musee');
     const h = new HeistInstance({
@@ -678,13 +678,13 @@ test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé
     me.x = pose.x - Math.cos(pose.a) * 0.9;
     me.y = pose.y - Math.sin(pose.a) * 0.9;
     h.onAct('me', g.o.id);
-    assert.ok(h.dyn.ko[g.o.id], 'le Guetteur assomme');
+    assert.ok(h.dyn.ko[g.o.id], 'l’Assassin assomme');
     h.onAct('me', 'kill:' + g.o.id);
     for (let i = 0; i < (NEUTRALIZE_TIME + 0.2) * 20; i++) {
       now += 50;
       h.tick();
     }
-    assert.equal(h.neutralized, 1, 'le Guetteur neutralise');
+    assert.equal(h.neutralized, 1, 'l’Assassin neutralise');
     const g2 = h.world.guards[1];
     (h.dyn.stops[g2.o.id] ??= []).push([h.t, h.t + 30, 0, 0]);
     const pose2 = h.world.guardPose(g2, h.t, h.dyn);
@@ -697,7 +697,7 @@ test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé
     assert.equal(me.act, null, 'Coureur : pas de neutralisation');
   }));
 
-test('fouiller : seul le Guetteur vide les poches d’un garde assommé par un autre (clé, badge) ; le coup à deux neutralise vite', () =>
+test('fouiller : seul l’Assassin vide les poches d’un garde assommé par un autre (clé, badge) ; le coup à deux neutralise vite', () =>
   withClock(() => {
     const { h, advance, enter, events } = heist(true);
     const run = h.players.get('run')!;
@@ -721,7 +721,7 @@ test('fouiller : seul le Guetteur vide les poches d’un garde assommé par un a
     gu.x = body.x;
     gu.y = body.y;
     h.onAct('gu', '@search:' + g.o.id);
-    assert.equal(gu.act?.target, '@search:' + g.o.id, 'le Guetteur fouille');
+    assert.equal(gu.act?.target, '@search:' + g.o.id, 'l’Assassin fouille');
     advance(SEARCH_TIME + 0.2);
     assert.ok(h.items.some((i) => i.k === 'vaultkey'), 'la clé tombe par terre');
     assert.ok(events.some((e) => e.k === 'pocket' && e.guard === g.o.id && e.key), 'annoncé');

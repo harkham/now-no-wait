@@ -34,7 +34,7 @@ function weatherChip(c: { weather?: keyof typeof WEATHERS; season?: SeasonId; ev
   return [`${w.icon} ${w.name}`, `${s.icon} ${s.name}`, c.evening ? `${EVENINGS[c.evening].icon} ${EVENINGS[c.evening].name}` : ''].filter(Boolean).join(' · ');
 }
 
-/** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
+/** « 🏃 3 · 🗡 4 » : spécialistes exigés par un bâtiment. */
 function reqChips(req: Partial<Record<Post, number>> | undefined): string {
   return POSTS.filter((p) => req?.[p])
     .map((p) => `${POST_INFO[p].emoji} ${req![p]}`)

@@ -449,12 +449,12 @@ PRESET_SPECS.tuto_duo = {
 
 // ── Entraînement des opérateurs (voir shared/tutorial.ts) : un tout petit plan par rôle ──
 /**
- * Guetteur : un garde qui regarde l'entrée, celui qui a la clé du coffre face à la porte de la salle de gauche,
+ * Assassin : un garde qui regarde l'entrée, celui qui a la clé du coffre face à la porte de la salle de gauche,
  * une sentinelle dos à la porte de la salle du coffre (à droite), et un recoin où cacher un corps.
  * Tous immobiles, et aucun ne voit le chemin de la salle du coffre au recoin.
  */
 PRESET_SPECS.tuto_guetteur = {
-  name: 'Entraînement · Guetteur',
+  name: 'Entraînement · Assassin',
   rows: [
     '############################',
     '#.......#.........#........#',
@@ -478,7 +478,7 @@ PRESET_SPECS.tuto_guetteur = {
     [9, 1, 17, 5, 2],
     [19, 1, 26, 5, 2],
     [1, 7, 26, 14, 1],
-    // Recoin où cacher le corps (voir la scène du Guetteur, server/scene.ts).
+    // Recoin où cacher le corps (voir la scène de l'Assassin, server/scene.ts).
     [24, 12, 26, 14, 4],
   ],
   guards: [
@@ -556,7 +556,7 @@ PRESET_SPECS.tuto_technicien = {
 };
 
 /**
- * Casse d'initiation : un grand tuto à quatre (Coureur, Guetteur, Hacker, Technicien), hors campagne.
+ * Casse d'initiation : un grand tuto à quatre (Coureur, Assassin, Hacker, Technicien), hors campagne.
  * Toutes les mécaniques y sont, peu gardées : porte de service, local technique, badge, terminal, plaque,
  * grille, levier, deux lasers, deux caméras lentes, trois gardes lents (deux de dos, dont le porteur de la clé
  * du coffre, dans la réserve), coffre à cadran.
@@ -611,24 +611,24 @@ PRESET_SPECS.initiation = {
   hints: [
     // Dehors, devant le van
     [0, 16, 27, 17, '🏃 Porte verrouillée : le Technicien la crochète à l’aveugle. Vous voyez les goupilles : criez « Maintenant ! » dans la zone verte, « Stop ! » si une ronde arrive. Ensuite, ni caméras ni lasers pour vous : écoutez l’équipe.', 'runner'],
-    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes au passage du faisceau. Celui de la réserve (à droite du hall) a la clé 🔑 : sortez du van déguisé et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez guider le Coureur.', 'guard'],
+    [0, 16, 27, 17, '🗡 Au van, le scanner capte les gardes au passage du faisceau. Celui de la réserve (à droite du hall) a la clé 🔑 : sortez du van déguisé et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez guider le Coureur.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
     [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte. Vous ne sentez rien : relâchez au « Maintenant ! » de l’équipe, et lâchez tout à leur « Stop ! ».', 'tech'],
     // Hall d'entrée
     [8, 11, 19, 15, '🏃 Le garde de la réserve (à droite) a la clé du coffre 🔑. Le couloir est au nord : le badge rouge est dans le bureau (au milieu), le coffre au nord-est derrière une grille.', 'runner'],
-    [8, 11, 19, 15, '👁 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, c’est l’arrestation : guidez bien le Coureur.', 'guard'],
+    [8, 11, 19, 15, '🗡 Au van, clic sur l’écho d’un garde : il se retourne 3 s. Si un garde repère quelqu’un, c’est l’arrestation : guidez bien le Coureur.', 'guard'],
     [8, 11, 19, 15, '📡 Local technique à gauche : branchez-vous à la console (E), coupez l’alarme du coffre, puis copiez les fichiers (votre contrat).', 'hacker'],
     [8, 11, 19, 15, '🔧 Deux lasers barrent le couloir : coupez-en un à la pince (E, une seule fois par casse : votre contrat) ; l’autre, depuis le van. Puis revenez au van : le capteur du cadran ne se lit que là-bas.', 'tech'],
     // Local technique
     [1, 11, 7, 14, '🏃 Rien à voler ici : c’est le poste du Hacker.', 'runner'],
     [1, 11, 7, 14, '📡 Branché : coupez l’alarme, copiez les fichiers. Touche 1 puis clic sur une caméra : coupée. Touche 2 : détruite pour de bon (une seule fois). Pendant la fuite, « Brouiller » retarde la police de 10 s.', 'hacker'],
     // Réserve
-    [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. Le Guetteur déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
-    [20, 11, 26, 14, '👁 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, ramassez-la. Assommé, il se relève 20 s plus tard.', 'guard'],
+    [20, 11, 26, 14, '🏃 Ce garde a la clé du coffre 🔑. L’Assassin déguisé la lui subtilise… ou l’assomme par derrière : la clé tombe, et c’est à vous de la ramasser. Une caméra veille : attendez que le Hacker la coupe.', 'runner'],
+    [20, 11, 26, 14, '🗡 Voici le porteur de la clé 🔑 : baratinez-le (E) jusqu’au bout, ou assommez-le par derrière (E dans son dos) : la clé tombe, ramassez-la. Assommé, il se relève 20 s plus tard.', 'guard'],
     [20, 11, 26, 14, '📡 Réserve : coupez sa caméra depuis la console (clic), le temps de s’occuper du garde à la clé.', 'hacker'],
     // Bureau
-    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si le Guetteur le neutralise, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
-    [9, 1, 16, 6, '👁 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches, ou assommez-le (vous seul le pouvez) : il se relève 20 s plus tard.', 'guard'],
+    [9, 1, 16, 6, '🏃 Le garde vous tourne le dos : ramassez le badge en silence. Si l’Assassin le neutralise, cachez le corps (E pour le porter, G pour le lâcher) : un garde qui le voit fait tout rater.', 'runner'],
+    [9, 1, 16, 6, '🗡 Garde du bureau : baratinez-le jusqu’au bout pour lui faire les poches, ou assommez-le (vous seul le pouvez) : il se relève 20 s plus tard.', 'guard'],
     // Archives
     [1, 1, 7, 6, '🏃 Les archives : un objet de valeur (bonus). Portez-le jusqu’au van, puis revenez chercher le diamant.', 'runner'],
     // Couloir ouest : terminal et premier laser
@@ -637,12 +637,12 @@ PRESET_SPECS.initiation = {
     [1, 7, 12, 9, '🔧 Clic sur un laser : coupé 5 s. Dites au Coureur quand passer ; sur le terrain, la pince le coupe pour de bon.', 'tech'],
     // Couloir est : ronde, caméra, plaque et grille du coffre
     [13, 7, 26, 10, '🏃 Un garde fait sa ronde et une caméra veille. La grille du coffre s’ouvre tant que quelqu’un se tient sur la plaque… ou quand le Technicien la déclenche.', 'runner'],
-    [13, 7, 26, 10, '👁 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic sur son écho pour le retourner au bon moment.', 'guard'],
+    [13, 7, 26, 10, '🗡 Le garde du couloir fait des allers-retours : prévenez le Coureur, et clic sur son écho pour le retourner au bon moment.', 'guard'],
     [13, 7, 26, 10, '📡 La caméra du couloir couvre la grille du coffre : coupez-la depuis la console, ou détruisez-la pour de bon.', 'hacker'],
     [13, 7, 26, 10, '🔧 Clic sur la grille du coffre : ouverte 5 s. Ou bien un coéquipier se tient sur la plaque.', 'tech'],
     // Salle du coffre
     [18, 1, 26, 6, `🏃 Une fois l’alarme coupée et la clé trouvée : E au cadran, ← → pour tourner, Espace au bon nombre (le Technicien vous guide). Percez, prenez le diamant : ${ESCAPE_TIME} s avant la police ! Le levier (mur est) ouvre la grille de droite.`, 'runner'],
-    [18, 1, 26, 6, '👁 Pendant le cadran, surveillez le garde du couloir : c’est lui qui menace la sortie.', 'guard'],
+    [18, 1, 26, 6, '🗡 Pendant le cadran, surveillez le garde du couloir : c’est lui qui menace la sortie.', 'guard'],
     [18, 1, 26, 6, '📡 Coffre percé : bouton « Brouiller » à la console pour gagner 10 s. Puis sortez : au départ du van, tout le monde doit être dehors.', 'hacker'],
     [18, 1, 26, 6, '🔧 Au van : lisez le capteur du cadran et guidez le Coureur jusqu’au pic, trois fois. Un mauvais nombre déclenche l’alarme.', 'tech'],
   ],
@@ -660,7 +660,7 @@ PRESET_SPECS.initiation = {
  * 1. Boutique Souvenirs : les bases. Trois pièces au nord (réserve, salle du coffre, bureau), le magasin au sud.
  * Trois entrées dans la salle du coffre, une par poste : la porte de la réserve derrière un laser (Technicien),
  * la porte du magasin sous une caméra (Hacker, depuis la console du local), la porte du bureau derrière le garde
- * qui a la clé (Guetteur). Un vigile fait le tour des rayonnages du magasin : on se cache derrière, on passe de
+ * qui a la clé (Assassin). Un vigile fait le tour des rayonnages du magasin : on se cache derrière, on passe de
  * l'autre côté quand il arrive.
  */
 PRESET_SPECS.boutique = {
@@ -707,12 +707,12 @@ PRESET_SPECS.boutique = {
   lasers: [{ vertical: true, mode: 1, phase: 0 }],
   hints: [
     [0, 16, 27, 17, '🏃 Trois portes mènent à la salle du coffre : par la réserve (un laser), par le magasin (une caméra), par le bureau (un garde). Choisissez avec l’équipe. Le vigile fait le tour des rayonnages : passez de l’autre côté.', 'runner'],
-    [0, 16, 27, 17, '👁 Le gérant du bureau (en haut à droite) a la clé du coffre 🔑. Déguisé, baratinez-le de face depuis le magasin, ou passez par la salle du coffre pour l’assommer dans le dos.', 'guard'],
+    [0, 16, 27, 17, '🗡 Le gérant du bureau (en haut à droite) a la clé du coffre 🔑. Déguisé, baratinez-le de face depuis le magasin, ou passez par la salle du coffre pour l’assommer dans le dos.', 'guard'],
     [0, 16, 27, 17, '📡 La console est dans le local du magasin, en bas à droite : branchez-vous pour couper l’alarme du coffre et la caméra de l’allée centrale.', 'hacker'],
     [0, 16, 27, 17, '🔧 Après la porte : le laser de la réserve (à gauche) se coupe 5 s depuis le van, ou pour de bon à la pince. Puis revenez au van pour lire le cadran.', 'tech'],
     [5, 9, 18, 14, '🏃 Les rayonnages cachent : quand le vigile est d’un côté, passez de l’autre. La porte du milieu est sous la caméra : attendez le signal du Hacker.', 'runner'],
     [5, 3, 9, 7, '🏃 Le laser barre la porte de la salle du coffre : le Technicien le coupe quand vous êtes prêt. Le tableau est à vous.', 'runner'],
-    [18, 3, 22, 7, '🏃 Le gérant garde la clé 🔑 : seul le Guetteur peut la lui prendre. La porte de gauche donne sur le coffre.', 'runner'],
+    [18, 3, 22, 7, '🏃 Le gérant garde la clé 🔑 : seul l’Assassin peut la lui prendre. La porte de gauche donne sur le coffre.', 'runner'],
   ],
 };
 
@@ -775,11 +775,11 @@ PRESET_SPECS.pharmacie = {
   lasers: [{ vertical: true, mode: 1, phase: 0 }],
   hints: [
     [0, 16, 27, 17, '🏃 Le pharmacien a la clé 🔑 : il travaille dos à la vitrine du laboratoire, en haut à gauche. Le coffre est en haut à droite : par la réserve (un laser) ou par le couloir (une caméra au bout).', 'runner'],
-    [0, 16, 27, 17, '👁 Deux rondes se croisent dans le couloir : la vigile va d’un bout à l’autre, le préparateur monte et descend par la porte du milieu. Annoncez les croisements : quand ils se tournent le dos, le couloir est libre.', 'guard'],
+    [0, 16, 27, 17, '🗡 Deux rondes se croisent dans le couloir : la vigile va d’un bout à l’autre, le préparateur monte et descend par la porte du milieu. Annoncez les croisements : quand ils se tournent le dos, le couloir est libre.', 'guard'],
     [0, 16, 27, 17, '📡 Le local technique est tout à gauche de l’officine. Deux caméras : celle du comptoir et celle du bout du couloir, qui garde la porte sud du coffre.', 'hacker'],
     [0, 16, 27, 17, '🔧 Le laser coupe la réserve en deux, entre sa porte sud et la porte du coffre. Depuis le van, 5 s ; à la pince, pour de bon.', 'tech'],
     [3, 9, 24, 10, '🏃 Le laboratoire est vitré : vous voyez le pharmacien à travers, de dos. Lui ne voit que devant lui. Les vitres arrêtent les pas, pas les regards.', 'runner'],
-    [3, 9, 24, 10, '👁 Vitrine du laboratoire : le pharmacien tourne le dos au couloir. Entrez par sa porte et assommez-le, ou baratinez-le de face.', 'guard'],
+    [3, 9, 24, 10, '🗡 Vitrine du laboratoire : le pharmacien tourne le dos au couloir. Entrez par sa porte et assommez-le, ou baratinez-le de face.', 'guard'],
   ],
 };
 
@@ -838,7 +838,7 @@ PRESET_SPECS.poste = {
   channel: { X: [0], P: [0] },
   hints: [
     [0, 16, 27, 17, '🏃 La salle du coffre (en haut à gauche) est fermée par une grille ▲. Sa plaque est dans la pièce d’à côté : le facteur de nuit s’y arrête à chaque tour, la grille s’ouvre dans son dos. Derrière le pilier, un recoin pour attendre.', 'runner'],
-    [0, 16, 27, 17, '👁 Le réceptionnaire du colis (aile droite) a la clé 🔑 : il regarde le jardin, dos à la porte. Le guichetier longe les vitres du hall ; le facteur de nuit fait le tour par l’aile gauche : annoncez ses arrêts sur la plaque.', 'guard'],
+    [0, 16, 27, 17, '🗡 Le réceptionnaire du colis (aile droite) a la clé 🔑 : il regarde le jardin, dos à la porte. Le guichetier longe les vitres du hall ; le facteur de nuit fait le tour par l’aile gauche : annoncez ses arrêts sur la plaque.', 'guard'],
     [0, 16, 27, 17, '📡 Local technique au bout du hall, à droite. La caméra du hall regarde vers le nord depuis l’entrée : longez le mur sud.', 'hacker'],
     [0, 16, 27, 17, '🔧 Vous aussi pouvez ouvrir la grille ▲ : 5 s depuis le van, ou calez-la (E) pendant qu’elle est ouverte. Le laser du recoin se coupe depuis le van.', 'tech'],
     [3, 7, 8, 9, '🏃 La plaque ▲ est au bout, devant la vitre : quand le facteur s’y arrête, la grille s’ouvre 3 s. Attendez dans le recoin, derrière le pilier, hors de son regard.', 'runner'],
@@ -904,13 +904,13 @@ PRESET_SPECS.bijouterie = {
   channel: { X: [0], T: [0], K: [1] },
   hints: [
     [0, 16, 27, 17, '🏃 Le coffre est à l’étage, en haut à gauche : par la grille du magasin ▲ (le Hacker pirate le terminal du bureau : 12 s), ou par l’atelier et sa porte barrée d’un laser fixe. Le bijoutier tourne autour du comptoir avec la clé 🔑.', 'runner'],
-    [0, 16, 27, 17, '👁 Le bijoutier fait le tour du comptoir avec la clé 🔑 : baratinez-le dans le magasin, ou assommez-le quand il vous tourne le dos. Le comptable (bureau de droite) ne quitte pas sa chaise ; le vigile du couloir va et vient.', 'guard'],
+    [0, 16, 27, 17, '🗡 Le bijoutier fait le tour du comptoir avec la clé 🔑 : baratinez-le dans le magasin, ou assommez-le quand il vous tourne le dos. Le comptable (bureau de droite) ne quitte pas sa chaise ; le vigile du couloir va et vient.', 'guard'],
     [0, 16, 27, 17, '📡 Le terminal ▲ est dans le bureau, derrière le comptable (E maintenu 2,5 s) : la grille du coffre s’ouvre 12 s. Lancez le compte à rebours (T) pour que le Coureur soit prêt. La console est dans la pièce du bas du couloir.', 'hacker'],
     [0, 16, 27, 17, '🔧 Le levier ● du couloir de service coupe le laser fixe de l’atelier… et allume la caméra de l’atelier. Un coup pour passer, un coup pour éteindre. Ou la pince, directement sur le laser.', 'tech'],
     [9, 3, 16, 5, '🏃 L’atelier : la porte du coffre, à gauche, est barrée d’un laser fixe. Tant que le levier ● est tiré, la caméra du mur de droite est allumée : restez hors de son champ, ou faites vite.', 'runner'],
     [18, 3, 18, 14, '🏃 Couloir de service : un vigile va et vient, et on ne peut pas s’y croiser. Entrez derrière lui, sortez par une porte avant qu’il revienne.', 'runner'],
     [20, 7, 24, 10, '📡 Le comptable regarde vers la droite : passez derrière lui par la gauche. Le terminal ▲ est dans l’angle en haut : E maintenu depuis la case à sa gauche.', 'hacker'],
-    [20, 7, 24, 10, '🏃 Le comptable regarde vers la droite : tout ce qui est devant lui est vu. Les bijoux du fond sont dans son champ : attendez que le Guetteur s’en occupe.', 'runner'],
+    [20, 7, 24, 10, '🏃 Le comptable regarde vers la droite : tout ce qui est devant lui est vu. Les bijoux du fond sont dans son champ : attendez que l’Assassin s’en occupe.', 'runner'],
   ],
 };
 
@@ -975,11 +975,11 @@ PRESET_SPECS.horlogerie = {
   keyColor: [0, 1, 0],
   hints: [
     [0, 16, 27, 17, '🏃 Deux portes à badge ferment le coffre : la rouge à gauche (badge sur le bureau du directeur, en haut à droite, sous une caméra), la verte à droite (badge dans la poche du chef d’atelier). Un badge ramassé sert à toute l’équipe.', 'runner'],
-    [0, 16, 27, 17, '👁 Le chef d’atelier (aile droite) a le badge vert 🪪 sur lui : baratin complet ou assommé, il tombe. Le gardien du bureau du directeur a la clé 🔑, dos à la porte. Le comptable (aile gauche) descend au couloir et remonte.', 'guard'],
+    [0, 16, 27, 17, '🗡 Le chef d’atelier (aile droite) a le badge vert 🪪 sur lui : baratin complet ou assommé, il tombe. Le gardien du bureau du directeur a la clé 🔑, dos à la porte. Le comptable (aile gauche) descend au couloir et remonte.', 'guard'],
     [0, 16, 27, 17, '📡 La console est dans l’aile gauche, près de l’entrée. Deux caméras : le coin du badge rouge dans le bureau du directeur, et l’atelier.', 'hacker'],
     [0, 16, 27, 17, '🔧 Un laser rapide barre l’aile gauche vers le couloir. Avec le Crochetage (talent), une porte à badge s’ouvre sans badge en 6 s.', 'tech'],
     [3, 7, 24, 8, '🏃 Le couloir : une ronde d’un bout à l’autre, et le chef d’atelier qui y monte. Les portes du coffre sont au milieu : rouge à gauche, verte à droite. Les vitres de la cour laissent voir d’une aile à l’autre.', 'runner'],
-    [17, 3, 24, 5, '🏃 Le badge rouge est sur le bureau, dans l’angle de la caméra : attendez que le Hacker la coupe, ou qu’elle regarde ailleurs. Le gardien a la clé 🔑 : lui, c’est l’affaire du Guetteur.', 'runner'],
+    [17, 3, 24, 5, '🏃 Le badge rouge est sur le bureau, dans l’angle de la caméra : attendez que le Hacker la coupe, ou qu’elle regarde ailleurs. Le gardien a la clé 🔑 : lui, c’est l’affaire de l’Assassin.', 'runner'],
     [3, 3, 7, 5, '🏃 Le comptable va et vient entre son bureau et le couloir : entrez quand il est assis, passez dans son dos jusqu’à la porte rouge.', 'runner'],
   ],
 };
@@ -1394,7 +1394,7 @@ PRESET_SPECS.valmont = {
   rules: { tiers: true, stages: ['service'], vaultWays: true, feats: ['ghost', 'pacifist', 'roof', 'key', 'boom', 'fast', 'sweep'] },
   hints: [
     // Dehors
-    [0, 16, 27, 17, '👁 Salle des ventes : deux gardes en binôme s’appellent à la radio toutes les 15 s (📻). Si l’un ne répond plus, l’autre donne l’alerte : prenez-les entre deux appels. Le chef ⭐ du couloir voit à travers votre déguisement.', 'guard'],
+    [0, 16, 27, 17, '🗡 Salle des ventes : deux gardes en binôme s’appellent à la radio toutes les 15 s (📻). Si l’un ne répond plus, l’autre donne l’alerte : prenez-les entre deux appels. Le chef ⭐ du couloir voit à travers votre déguisement.', 'guard'],
     [0, 16, 27, 17, '📡 L’opérateur vidéo 📺 regarde les caméras depuis le poste de sécurité (en haut à droite). Tant qu’il est à son bureau, une caméra qui vous filme donne l’alerte ; assommé, endormi ou attiré ailleurs, les caméras ne servent plus à rien.', 'hacker'],
     [0, 16, 27, 17, '🔧 Au coffre, quatre façons : le cadran ou la clé du chef (sans bruit), la perceuse ou la charge explosive de l’atelier (bruyantes). Le laser du couloir garde l’atelier et la réserve.', 'tech'],
     // Réserve
@@ -1412,7 +1412,7 @@ PRESET_SPECS.valmont = {
     // Salle des ventes
     [9, 10, 18, 14, '📻 Binôme : prenez les deux gardes entre deux appels radio, ou passez sans les toucher. Le garde de face surveille l’entrée.'],
     // Couloir
-    [1, 6, 26, 8, '⭐ Le chef de la sécurité a la clé du coffre. Pour le maîtriser, il faut être deux dans son dos : le Guetteur, et un coéquipier tout près.'],
+    [1, 6, 26, 8, '⭐ Le chef de la sécurité a la clé du coffre. Pour le maîtriser, il faut être deux dans son dos : l’Assassin, et un coéquipier tout près.'],
   ],
 };
 

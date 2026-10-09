@@ -92,7 +92,7 @@ export const TALENTS = {
     v: ghost,
     desc: `[R] : invisible pour les gardes et les caméras pendant ${ghost.time} s, une fois par casse. Les lasers et le contact d’un garde vous arrêtent toujours.`,
   },
-  // 👁 Guetteur
+  // 🗡 Assassin
   divert: { post: 'guard', level: 1, name: 'Diversion longue', v: divert, desc: `Au van : un garde retourné le reste ${POWER_TIME.guard + divert.bonus} s au lieu de ${POWER_TIME.guard}.` },
   uniform: {
     post: 'guard',
@@ -292,7 +292,7 @@ export function missing(req: Requirement | undefined, crew: { post: Post; talent
   return out;
 }
 
-/** « Coureur niv. 3, Guetteur niv. 4 ». */
+/** « Coureur niv. 3, Assassin niv. 4 ». */
 export function reqText(req: [Post, number][]): string {
   return req.map(([post, n]) => `${POST_INFO[post].name} niv. ${n}`).join(', ');
 }

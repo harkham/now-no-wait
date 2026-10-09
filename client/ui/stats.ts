@@ -20,7 +20,7 @@ const CAUSE: Record<string, [string, string]> = {
   laser: ['#ff4d6d', 'Laser'],
   other: ['#a0aec0', 'Autre'],
 };
-const FAILS: Record<string, string> = { police: 'Police arrivée', body: 'Corps découvert', arrest: 'Arrestation (Expert)', unmask: 'Guetteur démasqué (Expert)', time: 'Temps écoulé' };
+const FAILS: Record<string, string> = { police: 'Police arrivée', body: 'Corps découvert', arrest: 'Arrestation (Expert)', unmask: 'Assassin démasqué (Expert)', time: 'Temps écoulé' };
 
 export async function showStats(key: string, name: string) {
   const body = h('div', { class: 'col stats' }, h('h2', null, `Statistiques · ${name}`), h('div', { class: 'muted' }, 'Chargement…'));

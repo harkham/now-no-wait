@@ -202,7 +202,7 @@ test('porte de service sans Technicien : la chaîne s’adapte, l’entrée est 
     assert.deepEqual([...h.todo], ['alarm', 'key']);
   }));
 
-test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée au garde (Guetteur)', () =>
+test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée au garde (Assassin)', () =>
   withClock(() => {
     const { h, advance, at, enter, plug, events } = heist();
     at('run', 'vault');
@@ -219,7 +219,7 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     advance(1);
     assert.ok(!h.todo.has('alarm'));
     assert.ok(events.some((e) => e.k === 'stage' && e.stage === 'alarm' && e.id === 'ha'));
-    // Clé : le Guetteur déguisé baratine son porteur jusqu'au bout.
+    // Clé : l'Assassin déguisé baratine son porteur jusqu'au bout.
     const g = h.world.guards.find((x) => x.o.id === h.keyGuard)!;
     const gu = enter('gu');
     advance(0.5);
@@ -236,7 +236,7 @@ test('coffre verrouillé : alarme coupée à la console (Hacker) et clé volée 
     gu.x = key.x;
     gu.y = key.y;
     h.onAct('gu', key.id);
-    assert.ok(!h.todo.has('key'), 'le Guetteur prend la clé');
+    assert.ok(!h.todo.has('key'), 'l’Assassin prend la clé');
     assert.equal(h.keyHolder, 'gu');
     h.onDrop('gu');
     const dropped = h.items.find((i) => i.k === 'vaultkey')!;
@@ -311,7 +311,7 @@ test('fuite : le Hacker branché brouille une fois l’appel à la police', () =
     assert.ok(h.escapeUntil - h.t > ESCAPE_TIME - 8, 'du temps en plus');
   }));
 
-test('contrats : poches du Guetteur, lasers du Technicien ; payés au butin', () =>
+test('contrats : poches de l’Assassin, lasers du Technicien ; payés au butin', () =>
   withClock(() => {
     const { h, advance, at, enter, knockOut, events } = heist();
     const te = enter('te');
@@ -361,7 +361,7 @@ test('changement de poste (moins de 4) : tous les postes ont leur étape, on pre
     const { h, at, advance, events } = heist(['guard'], true);
     assert.deepEqual([...h.todo], ['service', 'alarm', 'key'], 'étapes de tous les postes, même non tenus');
     assert.ok(h.info('operator').swap);
-    // Au van : le Guetteur devient Hacker et voit les caméras.
+    // Au van : l'Assassin devient Hacker et voit les caméras.
     h.onPost('gu', 'hacker', 0);
     assert.equal(h.operators.get('gu')!.info.post, 'hacker');
     assert.ok(h.layers.gu & LAYER.CAMERAS);
@@ -396,7 +396,7 @@ test('changement de poste (moins de 4) : tous les postes ont leur étape, on pre
     assert.equal(h.players.get('park:tech')!.info.post, 'tech');
   }));
 
-test('changement de poste : le Guetteur laissé sur place garde son déguisement ; à 4, impossible', () =>
+test('changement de poste : l’Assassin laissé sur place garde son déguisement ; à 4, impossible', () =>
   withClock(() => {
     const { h, enter } = heist(['guard'], true);
     const gu = enter('gu');
@@ -404,10 +404,10 @@ test('changement de poste : le Guetteur laissé sur place garde son déguisement
     h.onPost('gu', 'hacker', 0);
     assert.equal(h.operators.get('gu')!.info.post, 'hacker', 'dans le bâtiment : Hacker au van');
     assert.equal(h.players.get('park:guard'), gu);
-    assert.ok(gu.dg > 0, 'le Guetteur laissé reste déguisé');
+    assert.ok(gu.dg > 0, 'l’Assassin laissé reste déguisé');
     assert.equal(enter('gu').dg, -1, 'Hacker : pas de déguisement');
     h.onPost('gu', 'guard', 0);
-    assert.equal(h.players.get('gu'), gu, 'le Guetteur repris');
+    assert.equal(h.players.get('gu'), gu, 'l’Assassin repris');
     assert.ok(gu.dg > 0, 'toujours déguisé');
     const four = heist().h;
     four.onPost('gu', 'hacker', 0);
@@ -417,7 +417,7 @@ test('changement de poste : le Guetteur laissé sur place garde son déguisement
 test('changement de poste : on ne voit que la couche de son poste (pas celles des postes non tenus)', () =>
   withClock(() => {
     const { h } = heist(['guard'], true);
-    assert.equal(h.layers.gu, LAYER.GUARDS, 'Guetteur seul au van : seulement les gardes');
+    assert.equal(h.layers.gu, LAYER.GUARDS, 'Assassin seul au van : seulement les gardes');
     h.onPost('gu', 'hacker', 0);
     assert.equal(h.layers.gu, LAYER.CAMERAS);
     h.onPost('gu', 'tech', 0);
@@ -443,7 +443,7 @@ test('objets de valeur : tout le monde les vole ; laissé sur place, le Coureur 
     enter('gu');
     at('gu', v.id);
     h.onAct('gu', v.id);
-    assert.equal(v.c, 'gu', 'le Guetteur le prend');
+    assert.equal(v.c, 'gu', 'l’Assassin le prend');
     h.onDrop('gu');
     assert.equal(v.c, null, 'et le lâche');
     at('run', v.id);
@@ -461,7 +461,7 @@ test('changement de poste : un corps laissé sur place se fait arrêter (le serv
   withClock(() => {
     const { h, advance, events } = heist(['guard'], true);
     h.onPost('run', 'guard', 0);
-    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'), 'Guetteur tenu par un autre joueur');
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'), 'Assassin tenu par un autre joueur');
     h.onPost('run', 'tech', 0);
     const body = h.players.get('park:runner')!;
     advance(1);

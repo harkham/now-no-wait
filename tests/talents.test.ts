@@ -518,7 +518,7 @@ test('Coupe-verre : une vitre découpée sans bruit, et le Passe-muraille sous l
     assert.equal(run.st, 1, 'debout, il vous arrête');
   }));
 
-test('Uniforme volé : pris sur un garde à terre, le Guetteur passe même près du coffre ; perdu à l’arrestation', () =>
+test('Uniforme volé : pris sur un garde à terre, l’Assassin passe même près du coffre ; perdu à l’arrestation', () =>
   withClock(() => {
     const mk = (gadget: TalentId) => {
       const c = crew([{ id: 'gu', post: 'guard', lvl: TALENTS.uniform.level, gadget }], 'musee');

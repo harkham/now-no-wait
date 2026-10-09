@@ -106,7 +106,7 @@ test('entraînement : les quatre rôles dans l’ordre, puis tous à la fois ; c
   for (const [k, spec] of Object.entries(PRESET_SPECS)) for (const hint of spec.hints ?? []) assert.ok(hint[4].length <= 240, `${k} : consigne de ${hint[4].length} caractères (240 au plus) : ${hint[4].slice(0, 40)}…`);
 });
 
-test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la clé, la sentinelle assommée puis neutralisée, le corps caché', () =>
+test('entraînement de l’Assassin en scène : Lulu passe le garde retourné, la clé, la sentinelle assommée puis neutralisée, le corps caché', () =>
   withClock(() => {
     const { h, advance, at, facing, outside, events } = stage(GUARD);
     const npc = h.players.get('npc:lulu')!;
@@ -545,13 +545,13 @@ test('salle d’entraînement : rôle réussi, on passe au suivant ; raté, on l
     room.handle(p, { t: 'next' });
     h = room.heist!;
     assert.equal(room.phase, 'heist');
-    assert.equal(h.tuto, 1, 'au tour du Guetteur');
+    assert.equal(h.tuto, 1, 'au tour de l’Assassin');
     assert.equal(p.post, 'guard');
     assert.ok(ws.msgs.some((m) => m.t === 'heist' && m.info.id === h.id && m.info.role === 'operator'));
     h.finish(false);
     tick(8);
     assert.notEqual(room.heist, h);
-    assert.equal(room.heist!.tuto, 1, 'raté : on recommence le Guetteur');
+    assert.equal(room.heist!.tuto, 1, 'raté : on recommence l’Assassin');
     // Le Coureur entre, Lulu est au van ; ensuite, le dernier rôle.
     room.tutoStage = TUTO_STAGES.findIndex((st) => st.post === 'runner');
     room.heist!.finish(false);

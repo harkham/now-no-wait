@@ -13,7 +13,7 @@ export interface LevelStats {
   wins: number;
   /** temps cumulé des casses réussis (s) */
   winTime: number;
-  /** pourquoi les casses ont raté : police, corps vu, arrestation ou Guetteur démasqué (Expert), temps écoulé */
+  /** pourquoi les casses ont raté : police, corps vu, arrestation ou Assassin démasqué (Expert), temps écoulé */
   fails: Record<string, number>;
   /** arrestations : x, y (cases), par quoi (garde, caméra, laser, autre), instant du casse (s) */
   arrests: [number, number, string, number][];

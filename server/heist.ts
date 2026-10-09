@@ -316,15 +316,15 @@ export class HeistInstance {
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
   pockets = new Set<string>();
-  /** gardes dont les poches sont vides : fouillés, baratinés jusqu'au bout, ou assommés par le Guetteur (qui sait chercher) */
+  /** gardes dont les poches sont vides : fouillés, baratinés jusqu'au bout, ou assommés par l'Assassin (qui sait chercher) */
   private searched = new Set<string>();
   /** heure du dernier assommage de chaque garde (le coup à deux : neutraliser vite après) */
   private stunAt: Record<string, number> = {};
   techCuts = 0;
-  /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par le Guetteur */
+  /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par l'Assassin */
   private stuns: Record<string, number> = {};
   neutralized = 0;
-  /** baratins lancés par le Guetteur (l'entraînement ne les compte pas) */
+  /** baratins lancés par l'Assassin (l'entraînement ne les compte pas) */
   baratined = 0;
   /** coups de sifflet donnés par le Coureur */
   whistled = 0;
@@ -355,7 +355,7 @@ export class HeistInstance {
   private opCd: Record<string, number> = {};
   /** baratins en cours (garde → joueur) et méfiance des gardes déjà baratinés (garde → fin) */
   private baratins: Record<string, string> = {};
-  /** gardes debout en train d'être neutralisés : Guetteur qui le maîtrise, et l'arrêt de ronde posé pour l'occasion */
+  /** gardes debout en train d'être neutralisés : Assassin qui le maîtrise, et l'arrêt de ronde posé pour l'occasion */
   private grips: Record<string, { by: string; stop: [number, number, number, number] | null }> = {};
   private baratinCd: Record<string, number> = {};
   private send: HeistOpts['send'];
@@ -703,7 +703,7 @@ export class HeistInstance {
       const p = this.players.get(id)!;
       p.emp = 0;
       p.immuneUntil = t + IMMUNITY_TIME;
-      // Le Guetteur entre déguisé ; démasqué, il le reste jusqu'à la fin du casse.
+      // L'Assassin entre déguisé ; démasqué, il le reste jusqu'à la fin du casse.
       const cred = this.cred[id] ?? 1;
       p.dg = op.info.post === 'guard' && cred > 0 ? cred : -1;
     } else {
@@ -1211,19 +1211,19 @@ export class HeistInstance {
       this.emit({ k: 'pick', id, item: item.id, kind: item.k });
       return;
     }
-    // Fouiller un garde à terre (Guetteur) : la clé du coffre ou son badge tombent par terre.
+    // Fouiller un garde à terre (Assassin) : la clé du coffre ou son badge tombent par terre.
     if (target.startsWith('@search:')) {
       const gid = target.slice(8);
-      if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur sait faire les poches d’un garde');
+      if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul l’Assassin sait faire les poches d’un garde');
       if (!this.dyn.ko[gid]) return;
       if (this.searched.has(gid)) return this.deny(p, 'Ses poches sont déjà vides');
       p.act = { target, p: 0 };
       return;
     }
-    // Uniforme volé (Guetteur, déguisé) : sur un garde à terre, les mains vides.
+    // Uniforme volé (Assassin, déguisé) : sur un garde à terre, les mains vides.
     if (target.startsWith('@uniform:')) {
       const gid = target.slice(9);
-      if (!this.crew || !this.talent(p, 'uniform')) return this.deny(p, 'Il faut l’Uniforme volé du Guetteur');
+      if (!this.crew || !this.talent(p, 'uniform')) return this.deny(p, 'Il faut l’Uniforme volé de l’Assassin');
       if (this.once.has('uniform')) return this.deny(p, 'Uniforme volé : déjà pris dans ce casse');
       if (!this.dyn.ko[gid]) return;
       if (p.carry) return this.deny(p, 'Il faut les mains vides');
@@ -1277,13 +1277,13 @@ export class HeistInstance {
       return;
     }
     // Actions maintenues
-    // Neutraliser (R dans le dos, ou sur un garde assommé) : le garde ne se relèvera pas. Seul le Guetteur le peut, un nombre limité de fois.
+    // Neutraliser (R dans le dos, ou sur un garde assommé) : le garde ne se relèvera pas. Seul l'Assassin le peut, un nombre limité de fois.
     if (target.startsWith('kill:')) {
       const gid = target.slice(5);
       const g = this.world.guards.find((x) => x.o.id === gid);
       const down = !!this.stuns[gid];
       if (!g || (this.dyn.ko[gid] && !down)) return;
-      if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur peut neutraliser un garde');
+      if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul l’Assassin peut neutraliser un garde');
       if (!strikable(g.o)) return this.deny(p, DOG_DENY);
       if (this.neutralized >= this.neutralizeMax(p)) return this.deny(p, 'Plus de neutralisation pour ce casse');
       const pose = this.world.guardPose(g, t, this.dyn);
@@ -1304,8 +1304,8 @@ export class HeistInstance {
     if (guard) {
       if (this.dyn.ko[target]) return;
       if (this.asleep(target) && !behindGuard(this.world.guardPose(guard, t, this.dyn), p.x, p.y) && p.dg > 0) return this.deny(p, 'Il dort : inutile de le baratiner');
-      // Par derrière : on l'assomme (tout le monde en équipe, jamais en solo ; le Guetteur proprement, les autres pour moins
-      // longtemps et avec du bruit). De face : seul le Guetteur déguisé peut l'approcher… pour le baratiner.
+      // Par derrière : on l'assomme (tout le monde en équipe, jamais en solo ; l'Assassin proprement, les autres pour moins
+      // longtemps et avec du bruit). De face : seul l'Assassin déguisé peut l'approcher… pour le baratiner.
       const pose = this.world.guardPose(guard, t, this.dyn);
       const striker = this.crew;
       // Endormi, on l'approche de tous côtés.
@@ -1542,7 +1542,7 @@ export class HeistInstance {
     return open >= 2 ? [x, y] : null;
   }
 
-  /** Faux appel radio (Guetteur, au van, une fois par casse) : le garde le plus proche du point va le fouiller. */
+  /** Faux appel radio (Assassin, au van, une fois par casse) : le garde le plus proche du point va le fouiller. */
   onDispatch(id: string, x: number, y: number) {
     const op = this.operators.get(id);
     if (!op || !this.running() || !this.talent(op, 'dispatch') || this.once.has('dispatch') || !Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -1637,7 +1637,7 @@ export class HeistInstance {
     this.emit({ k: 'short', id, ch, until });
   }
 
-  /** Somnifère (Guetteur, au van, une fois par casse) : le garde s'endort sur place ; il ne voit plus rien. */
+  /** Somnifère (Assassin, au van, une fois par casse) : le garde s'endort sur place ; il ne voit plus rien. */
   onSleep(id: string, target: string) {
     const op = this.operators.get(id);
     const g = this.world.guards.find((x) => x.o.id === target);
@@ -1956,7 +1956,7 @@ export class HeistInstance {
           }
           continue;
         }
-        // Uniforme volé : au bout, le Guetteur est déguisé en garde.
+        // Uniforme volé : au bout, l'Assassin est déguisé en garde.
         if (tg.startsWith('@uniform:')) {
           const gid = tg.slice(9);
           if (p.carry || !this.dyn.ko[gid] || this.once.has('uniform') || !(p.dg > 0)) {
@@ -2191,8 +2191,8 @@ export class HeistInstance {
     delete this.stuns[gid];
     this.dyn.ko[gid] = true;
     delete this.baratins[gid];
-    // Le Guetteur frappe proprement et sait chercher : le porteur de la clé du coffre la laisse tomber (règles avancées :
-    // la clé du chef), le badge aussi. Un autre poste assomme moins longtemps, avec du bruit, et laisse les poches au Guetteur.
+    // L'Assassin frappe proprement et sait chercher : le porteur de la clé du coffre la laisse tomber (règles avancées :
+    // la clé du chef), le badge aussi. Un autre poste assomme moins longtemps, avec du bruit, et laisse les poches à l'Assassin.
     const who = this.players.get(by)?.info ?? this.operators.get(by)?.info;
     const pro = kill || !who || who.post === 'guard';
     const g0 = this.world.guards.find((x) => x.o.id === gid)!;
@@ -2231,7 +2231,7 @@ export class HeistInstance {
     this.emit({ k: 'takedown', id: by, guard: gid, key, kill, card, guards: guards.length ? guards : undefined });
   }
 
-  /** Le Guetteur fouille un garde à terre : la clé du coffre ou son badge tombent par terre (pas de contrat pour ça). */
+  /** L'Assassin fouille un garde à terre : la clé du coffre ou son badge tombent par terre (pas de contrat pour ça). */
   private searchBody(p: HP, gid: string) {
     if (this.searched.has(gid)) return;
     this.searched.add(gid);
@@ -2274,7 +2274,7 @@ export class HeistInstance {
     return WHISTLE;
   }
 
-  /** Neutralisations permises par casse (Guetteur seulement) : une de plus avec son talent. */
+  /** Neutralisations permises par casse (Assassin seulement) : une de plus avec son talent. */
   private neutralizeMax(p: HP): number {
     void p;
     return NEUTRALIZE;

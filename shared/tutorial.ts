@@ -137,14 +137,14 @@ export const TUTO_WELCOME: TutoCard[] = [
     title: 'Bienvenue dans l’équipe !',
     body: [
       `${GAME_NAME} est un casse **en équipe et à la voix** : au van, l’écran du scanner montre toute la sécurité, mais sur le terrain, chacun n’en voit qu’une partie. Ceux du van la décrivent aux autres. Le but : ouvrir le coffre, prendre le **diamant** et le ramener au van sans se faire arrêter.`,
-      'Cet entraînement se joue **seul**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 👁 Guetteur, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
+      'Cet entraînement se joue **seul**. Vous allez tenir les quatre postes l’un après l’autre, chacun sur un tout petit plan : 🔧 Technicien (c’est lui qui ouvre la porte), 🗡 Assassin, 📡 Hacker, puis 🏃 Coureur. Et pour finir, plusieurs à la fois, comme dans une partie à deux.',
     ],
     sections: [
       {
         title: 'Les quatre postes',
         items: [
           '🏃 **Coureur** : il vole le butin et ouvre le coffre. Il ne voit **ni les caméras ni les lasers** : il avance à la voix des autres.',
-          '👁 **Guetteur** : il voit les gardes et s’en occupe. Il trouve **la clé du coffre**.',
+          '🗡 **Assassin** : il voit les gardes et s’en occupe. Il trouve **la clé du coffre**.',
           '📡 **Hacker** : il voit les caméras et les coupe. Il coupe **l’alarme du coffre**.',
           '🔧 **Technicien** : il voit les lasers et les grilles. Il **ouvre la porte de service** et **guide le Coureur au coffre**.',
         ],
@@ -168,7 +168,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: 'Dans l’ordre',
         items: [
           `**1. Entrer** : le 🔧 Technicien crochète la porte de service, ${LOCK_PINS} goupilles. Il ne sent rien : **les autres écoutent la serrure** au stéthoscope et lui crient « Maintenant ! ». Avant, personne n’entre dans le bâtiment.`,
-          '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; le 👁 Guetteur fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse (n’importe qui le peut).',
+          '**2. Préparer le coffre** : le 📡 Hacker coupe l’alarme du coffre à la console ; l’🗡 Assassin fait tomber la clé du garde qui la porte, et le 🏃 Coureur la ramasse (n’importe qui le peut).',
           '**3. Le butin** : pendant ce temps, le 🏃 Coureur vole les objets de valeur et les sort du bâtiment, un par un.',
           '**4. Le coffre** : le 🏃 Coureur tourne le cadran ; au van, on lit les vibrations (c’est le travail du 🔧 Technicien, mais tout le van les voit) et on lui dit quand valider. Trois nombres, et le coffre s’ouvre.',
           `**5. La fuite** : la police est appelée, elle arrive dans ${ESCAPE_TIME} s. Le diamant doit sortir du bâtiment avant, et toute l’équipe avec lui.`,
@@ -202,7 +202,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
           '[M] maintenu : le **plan du bâtiment** déplié (la vue d’ensemble). Vous restez sur place le temps de le lire.',
           'La **barre des pouvoirs**, en bas de l’écran, montre vos pouvoirs, gadgets et matériel avec leur touche et leur état. [Espace] la replie (les icônes seules) pour dégager la vue.',
-          `Dans le dos d’un garde, [E] l’**assomme** : ${STUN_TIME} s et sans bruit pour le 👁 Guetteur, ${STUN_TIME_ROUGH} s et bruyant pour les autres (les gardes à moins de ${KO_NOISE_RANGE} cases viennent voir). Seul le Guetteur neutralise et fouille un garde à terre. Un corps vu par un garde : le casse est raté.`,
+          `Dans le dos d’un garde, [E] l’**assomme** : ${STUN_TIME} s et sans bruit pour l’🗡 Assassin, ${STUN_TIME_ROUGH} s et bruyant pour les autres (les gardes à moins de ${KO_NOISE_RANGE} cases viennent voir). Seul l’Assassin neutralise et fouille un garde à terre. Un corps vu par un garde : le casse est raté.`,
           'Les touches se changent dans les **Options** (accueil ou menu pause), avec aussi des couleurs adaptées au daltonisme (caméras bleues, lasers ambre) et des effets allégés pour les petites machines.',
         ],
       },
@@ -229,7 +229,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         risk: true,
         items: [
           'Sur le terrain, on ne voit plus que ce qui est **autour de soi** : pendant ce temps, l’équipe perd vos yeux. Prévenez-la avant de sortir, et remontez vite.',
-          'Seul le 👁 Guetteur est déguisé : les autres sont repérés par les gardes et les caméras comme le Coureur.',
+          'Seul l’🗡 Assassin est déguisé : les autres sont repérés par les gardes et les caméras comme le Coureur.',
         ],
       },
     ],
@@ -798,9 +798,9 @@ export const TUTO_STAGES: TutoStage[] = [
     level: 'tuto_guetteur',
     scene: { title: 'L’Œil', chapters: ['Le guet', 'La clé', 'La sentinelle', 'Le corps', 'La sortie'] },
     intro: {
-      title: 'Vous êtes le Guetteur',
+      title: 'Vous êtes l’Assassin',
       body: [
-        'Le 👁 Guetteur est **les yeux de l’équipe sur les gardes**. Au van, il est le seul à les voir sur tout le plan : il annonce au 🏃 Coureur où ils sont, où ils regardent et quand passer.',
+        'L’🗡 Assassin est **les yeux de l’équipe sur les gardes**. Au van, il est le seul à les voir sur tout le plan : il annonce au 🏃 Coureur où ils sont, où ils regardent et quand passer.',
         'C’est aussi le seul à pouvoir **mettre un garde hors d’état de nuire**. Sur le terrain, il entre déguisé : les gardes et les caméras le laissent circuler tant qu’il reste crédible.',
       ],
       sections: [
@@ -854,8 +854,8 @@ export const TUTO_STAGES: TutoStage[] = [
       ],
     },
     outro: {
-      title: 'Guetteur : le bilan',
-      body: ['Vous savez tout faire en 👁 Guetteur. En vrai casse, tout l’enjeu est de choisir **quand rester au van et quand sortir**.'],
+      title: 'Assassin : le bilan',
+      body: ['Vous savez tout faire en 🗡 Assassin. En vrai casse, tout l’enjeu est de choisir **quand rester au van et quand sortir**.'],
       sections: [
         {
           title: 'Vos commandes',
@@ -1066,7 +1066,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             `**Pirater un terminal** : [E] maintenu devant lui. Son circuit (▲ ● ■) s’active ${TERMINAL_ACTIVE} s : selon le bâtiment, une grille s’ouvre, un laser ou une caméra s’éteint. En équipe, vous seul savez le faire.`,
-            '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Faites-vous guider par le 👁 Guetteur et le 🔧 Technicien.',
+            '**Vous n’êtes pas déguisé** : gardes, caméras et lasers vous repèrent comme n’importe qui. Faites-vous guider par l’🗡 Assassin et le 🔧 Technicien.',
           ],
         },
         talentSection('hacker'),
@@ -1090,7 +1090,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Votre casse, étape par étape',
           wiki: true,
           items: [
-            '**Au départ**, repérez depuis le van les caméras entre l’entrée et le local technique, puis descendez, guidé par le 👁 Guetteur.',
+            '**Au départ**, repérez depuis le van les caméras entre l’entrée et le local technique, puis descendez, guidé par l’🗡 Assassin.',
             `**L’alarme du coffre** : branchez-vous et coupez-la tout de suite (${ALARM_CUT} s). Sans elle, personne n’ouvre le coffre.`,
             '**Restez branché** : vous voyez ce que filment les caméras, gardes compris. Coupez-les au passage du 🏃 Coureur, et comptez à voix haute.',
             '**Les terminaux** : si l’un d’eux ouvre un passage utile, sortez le pirater au moment où le Coureur est prêt, puis revenez à la console.',
@@ -1101,7 +1101,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Travailler avec l’équipe',
           wiki: true,
           items: [
-            'Branché, vous voyez par les caméras : relayez le 👁 Guetteur quand il est sur le terrain. Mais une caméra coupée, c’est aussi un œil de moins pour vous.',
+            'Branché, vous voyez par les caméras : relayez l’🗡 Assassin quand il est sur le terrain. Mais une caméra coupée, c’est aussi un œil de moins pour vous.',
             'Prévenez avant de couper : « caméra du couloir coupée dans 3, 2, 1… ». Une coupure que personne n’utilise est perdue.',
             'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
           ],
@@ -1132,7 +1132,7 @@ export const TUTO_STAGES: TutoStage[] = [
         ],
         risk: [
           '**Vous n’êtes pas déguisé** : gardes et caméras vous repèrent comme n’importe qui. N’entrez pas dans le cône de la caméra.',
-          wiki('En vrai casse, faites-vous guider par le 👁 Guetteur (les gardes) et le 🔧 Technicien (les lasers).'),
+          wiki('En vrai casse, faites-vous guider par l’🗡 Assassin (les gardes) et le 🔧 Technicien (les lasers).'),
         ],
       },
       {
@@ -1217,7 +1217,7 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Votre tâche : le diamant',
           wiki: true,
           items: [
-            '**La clé du coffre** : si l’équipe a un 👁 Guetteur, un des gardes la porte. Le Guetteur la fait tomber ; vous seul pouvez la ramasser ([E] dessus). Elle ne prend pas les mains.',
+            '**La clé du coffre** : si l’équipe a un 🗡 Assassin, un des gardes la porte. L’Assassin la fait tomber ; vous seul pouvez la ramasser ([E] dessus). Elle ne prend pas les mains.',
             '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [E] pour valider. Au van, l’équipe lit les vibrations et vous dit quand valider.',
             `**La fuite** : dès que le coffre s’ouvre, la police est appelée et arrive dans ${ESCAPE_TIME} s. Prenez le diamant ([E]) et sortez : il est à l’abri dès que vous posez le pied dehors.`,
           ],
@@ -1229,7 +1229,7 @@ export const TUTO_STAGES: TutoStage[] = [
               `Dans le bâtiment, la caméra vous suit de près : les gardes à portée de vue (environ ${fr(VISION_NEAR)} cases), tant qu’aucun mur ne les cache, tout autour de vous ou, avec la lampe torche (réglage du salon), seulement devant vous. Le reste du plan reste dans l’ombre : [M] maintenu pour le déplier, sans bouger.`,
             ),
             wiki('**Jamais les caméras ni les lasers** : ils sont là quand même. Ne franchissez pas une zone sans l’accord du 📡 Hacker et du 🔧 Technicien.'),
-            wiki('Au van (en vrai casse, tout le monde part du van) : les échos des gardes, comme le 👁 Guetteur. Vous sortez quand l’équipe est prête.'),
+            wiki('Au van (en vrai casse, tout le monde part du van) : les échos des gardes, comme l’🗡 Assassin. Vous sortez quand l’équipe est prête.'),
             'À l’entraînement, Lulu est au van : elle voit la caméra et le laser pour vous, et les coupe. Quand elle dit « stop », arrêtez-vous.',
           ],
         },
@@ -1274,7 +1274,7 @@ export const TUTO_STAGES: TutoStage[] = [
           items: [
             '**Au départ**, attendez au van que le 🔧 Technicien ouvre la porte de service.',
             '**Les objets de valeur** : volez-les et sortez-les un par un, **avant d’ouvrir le coffre**.',
-            '**La clé** : ramassez-la là où le 👁 Guetteur l’a fait tomber.',
+            '**La clé** : ramassez-la là où l’🗡 Assassin l’a fait tomber.',
             '**Le coffre** : une fois l’alarme coupée par le 📡 Hacker, installez-vous au cadran et écoutez le 🔧 Technicien.',
             `**La fuite** : ${ESCAPE_TIME} s pour sortir le diamant, par le chemin préparé par l’équipe.`,
           ],
@@ -1286,7 +1286,7 @@ export const TUTO_STAGES: TutoStage[] = [
             'Caméras et lasers vous sont **invisibles** : n’avancez pas sans l’accord de vos opérateurs. Demandez : « la voie est libre ? ».',
             'Dites toujours où vous êtes et où vous allez : vos opérateurs vous suivent sur leur écran.',
             'Au départ, le 🔧 Technicien crochète la porte **sans rien sentir** : vous voyez la goupille monter au stéthoscope, criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » quand la ronde arrive.',
-            'Gardez le sifflet pour une sentinelle qui vous barre la route, et prévenez le 👁 Guetteur : il peut attendre les gardes attirés.',
+            'Gardez le sifflet pour une sentinelle qui vous barre la route, et prévenez l’🗡 Assassin : il peut attendre les gardes attirés.',
           ],
         },
         {
@@ -1309,7 +1309,7 @@ export const TUTO_STAGES: TutoStage[] = [
           'Restez loin du champ de vision des gardes en ronde.',
           'Placez-vous sur le badge et appuyez sur [E].',
         ],
-        why: [wiki('Les badges ouvrent les portes **de leur couleur**, pour toute l’équipe.'), wiki('En vrai casse, c’est aussi vous qui ramassez la clé du coffre, une fois que le 👁 Guetteur l’a fait tomber.')],
+        why: [wiki('Les badges ouvrent les portes **de leur couleur**, pour toute l’équipe.'), wiki('En vrai casse, c’est aussi vous qui ramassez la clé du coffre, une fois que l’🗡 Assassin l’a fait tomber.')],
         risk: [
           'Un garde vous repère s’il vous voit **devant lui** : sa jauge de soupçon monte, d’autant plus vite que vous êtes proche. Pleine : arrêté.',
           'Dans son dos, il ne vous sent que si vous le frôlez. Le **toucher**, c’est l’arrestation immédiate.',
@@ -1346,7 +1346,7 @@ export const TUTO_STAGES: TutoStage[] = [
         why: [
           `Les gardes à moins de ${WHISTLE_RANGE} cases **de marche** viennent voir d’où vient le bruit, à leur vitesse normale. Ils fouillent ${WHISTLE_WAIT} s, puis retournent à leur poste.`,
           'Sifflez **caché**, puis passez par un autre chemin pendant qu’ils viennent voir.',
-          wiki('Un garde attiré marche face au sifflet : le 👁 Guetteur peut l’attendre sur son chemin pour l’assommer par derrière.'),
+          wiki('Un garde attiré marche face au sifflet : l’🗡 Assassin peut l’attendre sur son chemin pour l’assommer par derrière.'),
         ],
         risk: [
           'En vrai casse, **un seul coup par casse**. Ici, il est illimité pour que vous puissiez réessayer.',

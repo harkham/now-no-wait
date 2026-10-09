@@ -413,7 +413,7 @@ function* techScene(s: Scene): Script {
   yield* s.walk([13.5, 16.5]);
 }
 
-// ── Guetteur : « L'Œil » ────────────────────────────────────
+// ── Assassin : « L'Œil » ────────────────────────────────────
 // Plan tuto_guetteur : entrée (13, 15) gardée par un garde qui la regarde (13, 12) ; salle de gauche, le garde
 // qui a la clé du coffre, face à sa porte (4, 6) ; salle de droite, le coffre et une sentinelle qui lui fait face,
 // dos à sa porte (23, 6) ; recoin en bas à droite du hall (24-26, 12-14), hors de vue de tous les gardes.
@@ -464,7 +464,7 @@ function* guardScene(s: Scene): Script {
   const key = () => h.items.find((i) => i.k === 'vaultkey');
   yield* s.until(() => !!key() || !h.todo.has('key'));
   if (h.todo.has('key')) {
-    // Pas sous le nez du garde : le Guetteur le retourne depuis le van, Lulu se glisse dans son dos.
+    // Pas sous le nez du garde : l'Assassin le retourne depuis le van, Lulu se glisse dans son dos.
     if (!h.dyn.ko[keyGuard]) {
       s.setGoal(
         1,
