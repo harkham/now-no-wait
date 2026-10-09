@@ -2,6 +2,7 @@
 // et diffuse des « patchs » que les clients appliquent tels quels.
 import { isSeason, levelSeason, type SeasonId } from './season';
 import { isWeather, levelWeather, type WeatherId } from './weather';
+import { isEveningPick, levelEvening, type EveningId, type EveningPick } from './evenings';
 import { BX0, BX1, BY0, BY1, COSTS, TILE } from './constants';
 import {
   cloneLevel,
@@ -34,7 +35,9 @@ export type EditOp =
   | { t: 'erase'; cells: [number, number][] }
   | { t: 'load'; level: Level }
   | { t: 'weather'; weather: WeatherId }
-  | { t: 'season'; season: SeasonId };
+  | { t: 'season'; season: SeasonId }
+  /** soirée du plan (`'normal'` : aucune) */
+  | { t: 'evening'; evening: EveningPick };
 
 export interface Patch {
   tiles?: [number, number, number][];
@@ -47,6 +50,8 @@ export interface Patch {
   weather?: WeatherId;
   /** saison du plan (shared/season.ts) */
   season?: SeasonId;
+  /** soirée du plan (shared/evenings.ts) ; `null` : plus de soirée */
+  evening?: EveningId | null;
 }
 
 export interface EditResult {
@@ -159,10 +164,12 @@ export function applyPatch(level: Level, p: Patch): void {
     level.nextId = c.nextId;
     level.weather = c.weather;
     level.season = c.season;
+    level.evening = c.evening;
     return;
   }
   if (p.weather) level.weather = p.weather;
   if (p.season) level.season = p.season;
+  if (p.evening !== undefined) setEvening(level, p.evening);
   if (p.tiles) for (const [x, y, t] of p.tiles) level.tiles[idx(x, y)] = t;
   if (p.paint) for (const [x, y, v] of p.paint) level.paint[idx(x, y)] = v;
   if (p.del) {
@@ -235,6 +242,7 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       level.nextId = c.nextId;
       level.weather = c.weather;
       level.season = c.season;
+      level.evening = c.evening;
       return { patch: { full: cloneLevel(c) } };
     }
     case 'weather': {
@@ -249,8 +257,21 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       level.season = op.season;
       return { patch: { season: op.season } };
     }
+    case 'evening': {
+      if (!isEveningPick(op.evening)) return { patch: null, error: 'Soirée inconnue' };
+      if (levelEvening(level) === op.evening) return { patch: null };
+      const evening = op.evening === 'normal' ? null : op.evening;
+      setEvening(level, evening);
+      return { patch: { evening } };
+    }
   }
   return { patch: null };
+}
+
+/** Soirée du plan ; sans soirée, la propriété disparaît (un plan sans soirée reste identique à lui-même). */
+function setEvening(level: Level, evening: EveningId | null): void {
+  if (evening) level.evening = evening;
+  else delete level.evening;
 }
 
 /** Étapes de ronde valides : sol intérieur, sans doublons consécutifs ni retour sur la case de départ. */

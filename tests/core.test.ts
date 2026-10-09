@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { moveCircle } from '../shared/collision';
 import { BX0, BY0, GRID_H, GRID_W, TILE } from '../shared/constants';
 import { applyEdit, applyPatch } from '../shared/edit';
+import { levelEvening } from '../shared/evenings';
 import { losClear, visibilityPolygon } from '../shared/geometry';
 import { cloneLevel, createBaseLevel, criticalIssue, DIRS4, idx, levelIssues } from '../shared/level';
 import { patrolPose } from '../shared/patrol';
@@ -104,7 +105,20 @@ test('édition : la météo du plan, annulable et transmise par le patch', () =>
   assert.notDeepEqual(showerWindows('autumn', 1200, 8), w, 'placées autrement à un autre tirage');
   assert.equal(rainingAt(w[0][0] + 1, w), true);
   assert.equal(rainingAt(w[0][1] + 1, w), false);
-  assert.equal(rainingAt(w[0][1] + 1, w, 'rain'), true, 'soirée pluvieuse : tout le temps');
+  // La soirée du plan, de même (sans soirée, la propriété disparaît : le plan reste identique à lui-même)
+  assert.equal(levelEvening(l), 'normal');
+  assert.equal(applyEdit(l, { t: 'evening', evening: 'normal' }, 100).patch, null, 'déjà sans soirée : rien à faire');
+  const re = applyEdit(l, { t: 'evening', evening: 'blackout' }, 100);
+  assert.equal(re.patch?.evening, 'blackout');
+  assert.equal(l.evening, 'blackout');
+  applyPatch(copy, re.patch!);
+  assert.equal(copy.evening, 'blackout');
+  assert.ok(applyEdit(l, { t: 'evening', evening: 'rain' as never }, 100).error, 'soirée inconnue refusée (la pluie n’en est plus une)');
+  const rn = applyEdit(l, { t: 'evening', evening: 'normal' }, 100);
+  assert.equal(rn.patch?.evening, null);
+  assert.ok(!('evening' in l), 'plus de propriété');
+  applyPatch(copy, rn.patch!);
+  assert.ok(!('evening' in copy));
   // Chargement d'un plan : sa météo vient avec
   const day = presetLevel('boutique');
   const full = applyEdit(l, { t: 'load', level: day }, 100).patch!;

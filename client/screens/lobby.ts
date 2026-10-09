@@ -6,7 +6,7 @@ import { START_LOOKS } from '../../shared/progress';
 import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { defaultGadget, gadgetsOf, missing, reqText, TALENTS, type TalentId } from '../../shared/talents';
-import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
+import { EVENING_PICKS, eveningLabel, EVENINGS, type EveningId, type EveningPick } from '../../shared/evenings';
 import { DEFAULT_SEASON, levelSeason, SEASON_IDS, SEASONS, type SeasonId } from '../../shared/season';
 import { DEFAULT_WEATHER, WEATHER_IDS, WEATHERS, type WeatherId } from '../../shared/weather';
 import { sound } from '../audio/sound';
@@ -27,11 +27,11 @@ import { logo } from './home';
 /** Icône de chaque gadget (shared/talents.ts). */
 export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', uniform: '👮', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
 
-/** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
-function weatherChip(c: { weather?: keyof typeof WEATHERS; season?: SeasonId }): string {
+/** « ☀️ Jour · 🌿 Été · 🔌 Panne de courant » : la météo, la saison et la soirée d'un bâtiment (la soirée seulement s'il en a une). */
+function weatherChip(c: { weather?: keyof typeof WEATHERS; season?: SeasonId; evening?: EveningId }): string {
   const w = WEATHERS[c.weather ?? DEFAULT_WEATHER];
   const s = SEASONS[c.season ?? DEFAULT_SEASON];
-  return `${w.icon} ${w.name} · ${s.icon} ${s.name}`;
+  return [`${w.icon} ${w.name}`, `${s.icon} ${s.name}`, c.evening ? `${EVENINGS[c.evening].icon} ${EVENINGS[c.evening].name}` : ''].filter(Boolean).join(' · ');
 }
 
 /** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
@@ -424,22 +424,7 @@ export class LobbyScreen implements Screen {
           s.board ? 'Tracés sur le plan pour toute l’équipe, pendant le casse' : 'Pas de tracés sur le plan',
           seg(SETTING_CHOICES.board.map((v) => ({ v, label: v ? 'Activé' : 'Désactivé' })), s.board, host ? set('board') : null),
         ),
-        room.levelKey === `preset:${INITIATION}`
-          ? setting('Soirée', 'Toujours normale pour l’initiation', h('b', null, 'Normale'))
-          : setting(
-              'Soirée',
-              s.evening === 1 ? 'Une soirée au hasard à chaque casse' : s.evening >= 2 ? EVENINGS[EVENING_IDS[s.evening - 2]].desc : 'Rien d’imprévu… à part la relève de la garde',
-              seg(
-                SETTING_CHOICES.evening.map((v) => ({
-                  v,
-                  label: v === 0 ? 'Normale' : v === 1 ? '🎲' : EVENINGS[EVENING_IDS[v - 2]].icon,
-                  tip: v === 0 ? 'Soirée normale' : v === 1 ? 'Surprise : une soirée au hasard' : EVENINGS[EVENING_IDS[v - 2]].name,
-                })),
-                s.evening,
-                host ? set('evening') : null,
-              ),
-            ),
-        // Mode développeur : l'hôte force la météo et la saison du plan, pour l'essayer autrement
+        // Mode développeur : l'hôte force la météo, la saison et la soirée du plan, pour l'essayer autrement
         ...(host && store.dev
           ? [
               setting(
@@ -458,6 +443,15 @@ export class LobbyScreen implements Screen {
                   [{ v: '', label: 'Plan' }, ...SEASON_IDS.map((id) => ({ v: id, label: `${SEASONS[id].icon} ${SEASONS[id].name}` }))],
                   room.override?.season ?? '',
                   (v) => net.send({ t: 'override', season: v ? (v as SeasonId) : null }),
+                ),
+              ),
+              setting(
+                'Soirée (dev)',
+                room.override?.evening ? `Forcée : ${eveningLabel(room.override.evening).desc}` : 'Celle du plan',
+                seg<string>(
+                  [{ v: '', label: 'Plan' }, ...EVENING_PICKS.map((id) => ({ v: id, label: eveningLabel(id).icon, tip: eveningLabel(id).name }))],
+                  room.override?.evening ?? '',
+                  (v) => net.send({ t: 'override', evening: v ? (v as EveningPick) : null }),
                 ),
               ),
             ]

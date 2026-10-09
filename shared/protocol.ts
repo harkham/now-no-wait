@@ -1,7 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
 import type { VehicleId } from './cosmetics';
-import type { EveningId } from './evenings';
+import type { EveningId, EveningPick } from './evenings';
 import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
 import type { GearId } from './gear';
@@ -29,8 +29,6 @@ export interface Settings {
   expert: number;
   /** 1 : tableau (tracés sur le plan pendant le casse), 0 : sans tableau */
   board: number;
-  /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts */
-  evening: number;
 }
 
 export interface PlayerInfo {
@@ -84,6 +82,8 @@ export interface CatalogEntry {
   weather?: WeatherId;
   /** saison du bâtiment (shared/season.ts) ; absente : l'été */
   season?: SeasonId;
+  /** soirée du bâtiment (shared/evenings.ts) ; absente : soirée normale */
+  evening?: EveningId;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
   /** campagne : pas encore débloqué par l'hôte (réussir le précédent l'ouvre) ; il ne se choisit pas */
@@ -113,8 +113,8 @@ export interface RoomState {
   van: string;
   /** véhicule de l'équipe (shared/cosmetics.ts) */
   vehicle: VehicleId;
-  /** mode développeur : météo et saison forcées par l'hôte pour le prochain casse (absentes : celles du plan) */
-  override?: { weather?: WeatherId; season?: SeasonId };
+  /** mode développeur : météo, saison et soirée forcées par l'hôte pour le prochain casse (absentes : celles du plan) */
+  override?: { weather?: WeatherId; season?: SeasonId; evening?: EveningPick };
   plan: PlanPub;
   catalog: CatalogEntry[];
   history: RoundResult[];
@@ -538,8 +538,8 @@ export type C2S =
   | { t: 'junction'; target: string }
   | { t: 'clone'; target: string }
   | { t: 'gadget'; id: TalentId | null }
-  /** mode développeur (hôte) : forcer la météo ou la saison du prochain casse (null : celle du plan) */
-  | { t: 'override'; weather?: WeatherId | null; season?: SeasonId | null }
+  /** mode développeur (hôte) : forcer la météo, la saison ou la soirée du prochain casse (null : celle du plan) */
+  | { t: 'override'; weather?: WeatherId | null; season?: SeasonId | null; evening?: EveningPick | null }
   /** matériel du marché noir à déclencher (fumigène, leurre sonore) */
   | { t: 'gear'; id: GearId }
   | { t: 'act'; target: string | null }

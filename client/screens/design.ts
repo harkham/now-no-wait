@@ -6,6 +6,7 @@ import type { HeistInfo } from '../../shared/protocol';
 import { fmtMoney } from '../../shared/scoring';
 import { levelSeason, SEASON_IDS, SEASONS } from '../../shared/season';
 import { levelWeather, WEATHER_IDS, WEATHERS } from '../../shared/weather';
+import { EVENING_PICKS, eveningLabel, levelEvening } from '../../shared/evenings';
 import type { LObj } from '../../shared/types';
 import { sound } from '../audio/sound';
 import { Editor, KIND_LABEL, TOOLS, type ToolId } from '../game/editor';
@@ -339,6 +340,8 @@ export class DesignScreen implements Screen {
     const ed = this.editor;
     const weather = levelWeather(ed.level);
     const season = levelSeason(ed.level);
+    const evening = levelEvening(ed.level);
+    const nextEvening = EVENING_PICKS[(EVENING_PICKS.indexOf(evening) + 1) % EVENING_PICKS.length];
     this.floatR.append(
       h(
         'button',
@@ -396,6 +399,19 @@ export class DesignScreen implements Screen {
           },
         },
         `${SEASONS[season].icon} ${SEASONS[season].name}`,
+      ),
+      // Soirée du plan : rien, ou un imprévu (panne de courant, garde zélé, relève de la garde) à chaque casse
+      h(
+        'button',
+        {
+          class: 'btn small',
+          'data-tip': `Soirée du bâtiment · ${eveningLabel(evening).desc} Clic : ${eveningLabel(nextEvening).name.toLowerCase()}.`,
+          onclick: () => {
+            ed.send({ t: 'evening', evening: nextEvening }, [{ t: 'evening', evening }]);
+            sound.click();
+          },
+        },
+        `${eveningLabel(evening).icon} ${evening === 'normal' ? 'Soirée' : eveningLabel(evening).name}`,
       ),
       h('button', { class: 'btn small icon', 'data-tip': 'Annuler <kbd>Ctrl</kbd>+<kbd>Z</kbd>', onclick: () => ed.undo() }, icon('undo')),
     );

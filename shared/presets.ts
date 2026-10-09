@@ -7,6 +7,7 @@ import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './types';
 import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
+import type { EveningId } from './evenings';
 
 /*
  Légende :
@@ -45,6 +46,8 @@ interface PresetSpec {
   weather?: WeatherId;
   /** saison du décor (shared/season.ts) ; absente : l'été */
   season?: SeasonId;
+  /** soirée du casse (shared/evenings.ts) ; absente : soirée normale */
+  evening?: EveningId;
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -1467,5 +1470,5 @@ export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
   const season = presetSeason(key);
-  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}), ...(season ? { season } : {}) };
+  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}), ...(season ? { season } : {}), ...(spec.evening ? { evening: spec.evening } : {}) };
 }

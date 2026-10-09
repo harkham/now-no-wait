@@ -1349,9 +1349,28 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 8px 22px 10px;
-  border-radius: 16px;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 14px;
+}
+
+/* Titre et étiquettes (jour, saison, soirée, alerte) sur une ligne, sous le rôle */
+.hud-timer .tl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+/* Quand le rôle est affiché, il tient lieu de titre */
+.hud-timer:has(.role-chip) .tl {
+  display: none;
+}
+
+/* …et la ligne des étiquettes disparaît quand il n'y en a aucune de visible */
+.hud-timer:has(.role-chip) .tl-tags:not(:has(> :not(.tl):not(.hidden))) {
+  display: none;
 }
 
 .hud-timer .tt {
@@ -1371,7 +1390,6 @@
 
 /* Soirée du casse (pluie, panne de courant, garde zélé), sous le chrono */
 .hud-timer .tl-evening {
-  margin-top: 3px;
   font-size: 11px;
   font-weight: 700;
   color: #9fc4ff;
@@ -1695,18 +1713,23 @@
   }
 }
 
-/* Badge du rôle, sous le chrono : le rôle du joueur doit sauter aux yeux. */
+/* Badge du rôle, en haut : une ligne, pour laisser la place au plan ; le rôle reste reconnaissable à sa couleur. */
 .hud.hud-timer:has(.role-chip) {
   border-color: color-mix(in srgb, var(--role, #fff) 60%, transparent);
 }
 
-.role-chip {
-  margin-top: 8px;
+.hud-timer .tl-role {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 7px 16px 7px 8px;
-  border-radius: 14px;
+  gap: 6px;
+}
+
+.role-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 4px;
+  border-radius: 999px;
   background: color-mix(in srgb, var(--role, #fff) 12%, rgba(0, 0, 0, 0.35));
   border: 1px solid color-mix(in srgb, var(--role, #fff) 45%, transparent);
   white-space: nowrap;
@@ -1733,35 +1756,27 @@
 .role-chip .rc-ico {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  font-size: 24px;
+  font-size: 14px;
   background: color-mix(in srgb, var(--role, #fff) 22%, rgba(0, 0, 0, 0.4));
-  border: 2px solid var(--role, #fff);
-}
-
-.role-chip .rc-kicker {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--muted);
+  border: 1.5px solid var(--role, #fff);
 }
 
 .role-chip .rc-name {
   font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 0.95;
+  font-size: 19px;
+  line-height: 1;
   letter-spacing: 0.04em;
   color: var(--role, #fff);
 }
 
 .role-chip .rc-sees {
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text);
-  opacity: 0.8;
+  opacity: 0.75;
 }
 
 /* Fuite après le perçage du coffre */
@@ -3396,16 +3411,20 @@ input[type='range'] {
   box-shadow: 0 0 0 2px #fff;
 }
 
-/* ── Fiche « Mon rôle » (Tab) ── */
+/* ── Fiche « Mon rôle » (Tab) : bouton ⓘ à côté du rôle ── */
 .hud-timer .role-help {
   pointer-events: auto;
-  margin-top: 6px;
-  padding: 3px 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 1px solid var(--line-2);
-  border-radius: 999px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.05);
   color: var(--muted);
-  font: 600 11.5px var(--font-ui);
+  font: 600 14px var(--font-ui);
+  line-height: 1;
   cursor: pointer;
 }
 

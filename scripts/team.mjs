@@ -61,7 +61,7 @@ await host.evaluate((k) => {
   const net = window.__ct.net;
   net.send({ t: 'pick', key: 'preset:' + k });
   // Le casse n'a pas de chrono : en dev (CT_DEBUG), une durée imposée le termine pour arriver aux résultats.
-  net.send({ t: 'settings', settings: { heistTime: 30, evening: 1 } });
+  net.send({ t: 'settings', settings: { heistTime: 30 } });
   net.send({ t: 'crew', name: 'Les Testeurs' });
 }, LEVEL);
 await sleep(600);
@@ -71,8 +71,7 @@ if (players.length !== N) await fail(`${players.length} joueurs au salon au lieu
 await host.screenshot({ path: `${OUT}/team-salon.png` });
 await host.click('.start-zone .btn.primary');
 await sleep(7600);
-const evening = await host.evaluate(() => window.__heist?.info.evening);
-console.log('Soirée :', evening);
+console.log('Soirée :', (await host.evaluate(() => window.__heist?.info.evening)) ?? 'normale (celle du plan)');
 // Le Coureur sort du van ; un opérateur pose un ordre, un autre lance le compte à rebours
 const roles = await Promise.all(pages.map((p) => p.evaluate(() => window.__ct.store.player?.post)));
 const runner = pages[roles.indexOf('runner')];

@@ -1,7 +1,8 @@
-// Soirées : la soirée choisie au salon (pluie, panne de courant, garde zélé, relève de la garde, ou la surprise).
-// En soirée normale, rien ne change : le bâtiment se joue tel qu'il a été conçu. Comme les talents, chaque soirée se
-// définit ici, à un seul endroit : le jeu ne la teste que par son nom, le salon et le wiki se construisent depuis cette
-// liste.
+// Soirées : panne de courant, garde zélé, relève de la garde. La soirée est une propriété du plan (`Level.evening`),
+// réglée dans l'Atelier (opération `evening`) ou par le `PresetSpec` d'un bâtiment de la campagne. Sans soirée, rien ne
+// change : le bâtiment se joue tel qu'il a été conçu. Comme les talents, chaque soirée se définit ici, à un seul
+// endroit : le jeu ne la teste que par son nom, l'éditeur, le salon et le wiki se construisent depuis cette liste.
+// (La pluie n'est pas une soirée : elle vient des averses de la saison, voir shared/season.ts.)
 import { rng } from './geometry';
 import { cloneLevel } from './level';
 import type { Level } from './types';
@@ -9,19 +10,17 @@ import type { Level } from './types';
 export interface EveningDef {
   icon: string;
   name: string;
-  /** ce qui change, pour l'annonce du casse et le wiki */
+  /** ce qui change, pour l'éditeur, l'annonce du casse et le wiki */
   desc: string;
   /** réglages */
   v: Record<string, number>;
 }
 
-const rain = { feel: 0.5 };
 const blackout = { time: 40 };
 const zeal = { speed: 1 };
 const shift = { time: 12, from: 0.35, to: 0.65 };
 
 export const EVENINGS = {
-  rain: { icon: '🌧', name: 'Soirée pluvieuse', v: rain, desc: `La pluie couvre vos pas : un garde qui vous tourne le dos ne vous sent plus qu’à moitié moins loin.` },
   blackout: {
     icon: '🔌',
     name: 'Panne de courant',
@@ -39,14 +38,31 @@ export const EVENINGS = {
 
 export type EveningId = keyof typeof EVENINGS;
 
-/** Choix du salon (réglage `evening`) : 0 normale, 1 surprise (une soirée au hasard à chaque casse), puis chaque soirée. */
 export const EVENING_IDS = Object.keys(EVENINGS) as EveningId[];
-export const EVENING_SETTING = [0, 1, ...EVENING_IDS.map((_, i) => i + 2)];
 
-/** Soirée du prochain casse d'après le réglage du salon (rien : soirée normale). */
-export function pickEvening(setting: number, rnd: () => number = Math.random): EveningId | undefined {
-  if (setting === 1) return EVENING_IDS[Math.floor(rnd() * EVENING_IDS.length)];
-  return EVENING_IDS[setting - 2];
+export function isEvening(e: unknown): e is EveningId {
+  return typeof e === 'string' && e in EVENINGS;
+}
+
+/** Soirée normale (le plan n'en fixe aucune), pour l'Atelier et le forçage en mode dev. */
+export const NORMAL_EVENING = { icon: '🌃', name: 'Soirée normale', desc: 'Rien d’imprévu : le bâtiment se joue exactement tel qu’il a été conçu.' };
+
+/** Choix d'une soirée : une des soirées, ou `'normal'` (aucune). */
+export type EveningPick = EveningId | 'normal';
+export const EVENING_PICKS: EveningPick[] = ['normal', ...EVENING_IDS];
+
+export function isEveningPick(e: unknown): e is EveningPick {
+  return e === 'normal' || isEvening(e);
+}
+
+/** Soirée d'un plan : la sienne, ou `'normal'`. */
+export function levelEvening(level: Pick<Level, 'evening'>): EveningPick {
+  return level.evening ?? 'normal';
+}
+
+/** Icône et nom d'un choix de soirée (pour l'Atelier, le salon et le wiki). */
+export function eveningLabel(pick: EveningPick): { icon: string; name: string; desc: string } {
+  return pick === 'normal' ? NORMAL_EVENING : EVENINGS[pick];
 }
 
 /**

@@ -211,7 +211,6 @@ export const DEFAULT_SETTINGS = {
   budget: 100,
   expert: 0,
   board: 1,
-  evening: 0,
 };
 
 export const SETTING_CHOICES = {
@@ -220,6 +219,4 @@ export const SETTING_CHOICES = {
   budget: [60, 100, 150],
   expert: [0, 1],
   board: [0, 1],
-  /** soirée : 0 normale, 1 surprise, puis chaque soirée de shared/evenings.ts (EVENING_SETTING) */
-  evening: [0, 1, 2, 3, 4, 5],
 };

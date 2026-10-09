@@ -2,6 +2,7 @@
 
 import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
+import type { EveningId } from './evenings';
 
 export type Ch = -1 | 0 | 1 | 2;
 
@@ -102,6 +103,8 @@ export interface Level {
   weather?: WeatherId;
   /** saison du décor (shared/season.ts) ; absente : l'été */
   season?: SeasonId;
+  /** soirée du casse (shared/evenings.ts) ; absente : soirée normale, le bâtiment se joue tel quel */
+  evening?: EveningId;
 }
 
 /** Règles avancées d'un bâtiment (voir shared/rules.ts). */

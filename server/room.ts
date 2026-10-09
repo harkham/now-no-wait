@@ -12,7 +12,7 @@ import { postLayers, POSTS, RUNNER, type Post } from '../shared/roles';
 import { TALENTS, type TalentId, canCarry, crewXp, defaultGadget, levelOf, levels, missing, reqText } from '../shared/talents';
 import { fmtMoney, scoreHeist, STAKES } from '../shared/scoring';
 import { TUTO_STAGES } from '../shared/tutorial';
-import { eveningLevel, EVENINGS, pickEvening } from '../shared/evenings';
+import { eveningLevel, EVENINGS, isEveningPick, type EveningId, type EveningPick } from '../shared/evenings';
 import { DEFAULT_WEATHER, isWeather, levelWeather, torchAllowed, type WeatherId } from '../shared/weather';
 import { isSeason, levelSeason, showerWindows, type SeasonId } from '../shared/season';
 import { DEFAULT_PAINT, DEFAULT_VEHICLE, ownedPaints, ownedVehicles, PAINTS_VAN, type PaintId, type VehicleId } from '../shared/cosmetics';
@@ -66,8 +66,8 @@ function freshPlan(): PlanState {
 /** Catalogue des niveaux jouables : la campagne dans l'ordre, les plans de l'Atelier, puis le casse d'initiation. */
 export function catalog(): CatalogEntry[] {
   return [
-    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key], intro: PRESET_SPECS[key].intro, weather: PRESET_SPECS[key].weather, season: presetSeason(key) })),
-    ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author, weather: p.level.weather, season: p.level.season })),
+    ...CAMPAIGN.map((key, i) => ({ key: `preset:${key}`, name: PRESET_SPECS[key].name, n: i + 1, req: REQUIREMENTS[key], stake: STAKES[key], intro: PRESET_SPECS[key].intro, weather: PRESET_SPECS[key].weather, season: presetSeason(key), evening: PRESET_SPECS[key].evening })),
+    ...listPlans().map((p) => ({ key: `plan:${p.id}`, name: p.name, author: p.author, weather: p.level.weather, season: p.level.season, evening: p.level.evening })),
     { key: `preset:${TESTBED}`, name: PRESET_SPECS[TESTBED].name, note: 'Banc d’essai · toutes les mécaniques', feats: levelFeats(presetLevel(TESTBED)) },
     { key: `preset:${INITIATION}`, name: PRESET_SPECS[INITIATION].name, note: 'Hors campagne · tuto à 4' },
   ];
@@ -113,8 +113,8 @@ export class Room {
   vanPaint: PaintId = DEFAULT_PAINT;
   /** véhicule de l'équipe (l'hôte, parmi les siens) */
   vehicle: VehicleId = DEFAULT_VEHICLE;
-  /** mode développeur : météo et saison forcées par l'hôte pour essayer un bâtiment autrement */
-  override: { weather?: WeatherId; season?: SeasonId } = {};
+  /** mode développeur : météo, saison et soirée forcées par l'hôte pour essayer un bâtiment autrement */
+  override: { weather?: WeatherId; season?: SeasonId; evening?: EveningPick } = {};
   emptySince = 0;
   /** Entraînement lancé depuis l'accueil : un seul joueur, un rôle après l'autre. */
   tutorial: boolean;
@@ -421,10 +421,11 @@ export class Room {
         this.broadcast({ t: 'cursor', id: p.id, x: +m.x || 0, y: +m.y || 0, tool: String(m.tool ?? '').slice(0, 16) }, p.id);
         return;
       case 'override': {
-        // Mode développeur seulement : l'hôte force la météo ou la saison du prochain casse (null : celle du plan).
+        // Mode développeur seulement : l'hôte force la météo, la saison ou la soirée du prochain casse (null : celle du plan).
         if (p.id !== this.hostId || !p.dev || this.phase !== 'lobby') return;
         if (m.weather !== undefined) this.override.weather = isWeather(m.weather) ? m.weather : undefined;
         if (m.season !== undefined) this.override.season = isSeason(m.season) ? m.season : undefined;
+        if (m.evening !== undefined) this.override.evening = isEveningPick(m.evening) ? m.evening : undefined;
         this.broadcastRoom();
         return;
       }
@@ -706,23 +707,23 @@ export class Room {
       host.gadget = undefined;
     }
     const lv = resolveLevel(this.levelKey) ?? resolveLevel(DEFAULT_LEVEL)!;
-    // Soirée choisie au salon (jamais à l'entraînement ni à l'initiation) ; en soirée normale, le bâtiment est joué
-    // tel qu'il a été conçu.
-    const preset = this.levelKey.startsWith('preset:') ? this.levelKey.slice(7) : '';
-    const evening = !this.tutorial && preset !== INITIATION ? pickEvening(this.settings.evening) : undefined;
-    lv.level = eveningLevel(lv.level, Math.floor(Math.random() * 1e9), evening);
-    // Mode développeur : l'hôte peut forcer la météo et la saison du plan, pour l'essayer autrement.
-    if (!this.tutorial && this.players.get(this.hostId)?.dev) {
+    // Soirée du plan (jamais à l'entraînement) ; sans soirée, le bâtiment est joué tel qu'il a été conçu.
+    // Mode développeur : l'hôte peut forcer la météo, la saison et la soirée du plan, pour l'essayer autrement.
+    const dev = !this.tutorial && !!this.players.get(this.hostId)?.dev;
+    let evening: EveningId | undefined = this.tutorial ? undefined : lv.level.evening;
+    if (dev) {
       if (this.override.weather) lv.level.weather = this.override.weather;
       if (this.override.season) lv.level.season = this.override.season;
+      if (this.override.evening) evening = this.override.evening === 'normal' ? undefined : this.override.evening;
     }
+    lv.level = eveningLevel(lv.level, Math.floor(Math.random() * 1e9), evening);
     // Météo du plan (l'entraînement se joue de nuit) : de jour, la lampe torche n'a pas lieu d'être.
     const weather = this.tutorial ? DEFAULT_WEATHER : levelWeather(lv.level);
     const startAt = Date.now() + START_DELAY_MS;
     // Pas de chrono (0) ; en dev, une durée imposée termine le casse (tests de bout en bout).
     const duration = this.settings.heistTime;
-    // Averses de la saison, à une heure tirée au sort (jamais à l'entraînement ; en soirée pluvieuse, il pleut tout le temps).
-    const showers = this.tutorial || evening === 'rain' ? [] : showerWindows(levelSeason(lv.level), duration > 0 ? duration : SHOWER_HORIZON, Math.floor(Math.random() * 1e9));
+    // Averses de la saison, à une heure tirée au sort (jamais à l'entraînement).
+    const showers = this.tutorial ? [] : showerWindows(levelSeason(lv.level), duration > 0 ? duration : SHOWER_HORIZON, Math.floor(Math.random() * 1e9));
     // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
     // (ou à l'entraînement), le Coureur entre d'office (à l'entraînement, on peut être seul au van).
     // À l'entraînement, même sans opérateur, le Coureur a sa vue du vrai casse.
@@ -910,15 +911,19 @@ export class Room {
       return;
     }
     const plan = this.plan;
+    // La soirée du plan se joue au test aussi, pour la voir à l'œuvre.
+    const evening = plan.level.evening;
     test = new HeistInstance({
       id: `t-${++this.hid}`,
       mode: 'test',
-      level: plan.level,
+      level: eveningLevel(plan.level, Math.floor(Math.random() * 1e9), evening),
       levelName: plan.name || 'Votre plan',
       startAt: Date.now() + TEST_COUNTDOWN_MS,
       duration: this.settings.heistTime,
       players: [{ id: p.id, name: p.name, look: p.look, color: p.color }],
       version: plan.version,
+      evening,
+      rushAt: evening === 'shift' ? Math.round(HEIST_PACE * (EVENINGS.shift.v.from + Math.random() * (EVENINGS.shift.v.to - EVENINGS.shift.v.from))) : undefined,
       send: (ids, msg) => this.sendMany(ids, msg),
       onEnd: (inst) => this.onHeistEnd(inst),
     });

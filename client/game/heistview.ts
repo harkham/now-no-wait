@@ -82,7 +82,7 @@ import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { hasTalent, SKILLS, TALENTS, type Skill, type TalentId } from '../../shared/talents';
 import { EVENINGS } from '../../shared/evenings';
-import { DEFAULT_SEASON, levelSeason, rainingAt, SEASONS } from '../../shared/season';
+import { DEFAULT_SEASON, levelSeason, RAIN_FEEL, rainingAt, SEASONS } from '../../shared/season';
 import { WEATHERS } from '../../shared/weather';
 import { GEAR, type GearId } from '../../shared/gear';
 import { TUTO_STAGES } from '../../shared/tutorial';
@@ -686,7 +686,8 @@ export class HeistView {
       this.roleChip.style.setProperty('--role', role.color);
       this.roleChip.append(
         h('span', { class: 'rc-ico' }, role.emoji),
-        h('div', null, h('div', { class: 'rc-kicker' }, 'Vous êtes'), h('div', { class: 'rc-name' }, role.name), h('div', { class: 'rc-sees' }, `Voit ${role.sees}`)),
+        h('div', { class: 'rc-name' }, role.name),
+        h('div', { class: 'rc-sees' }, `Voit ${role.sees}`),
       );
       if (changed) {
         this.roleChip.classList.remove('pop');
@@ -917,7 +918,9 @@ export class HeistView {
     this.showerEl = h('div', { class: 'tl-evening hidden', 'data-tip': `Averse : la pluie couvre vos pas, un garde qui vous tourne le dos ne vous sent plus qu’à moitié moins loin (${SEASONS[season].rain.for / 60} min toutes les ${SEASONS[season].rain.every / 60} min en ${SEASONS[season].name.toLowerCase()}).` }, '🌧 Averse');
     // Règles avancées : le palier d'alerte, sous le chrono.
     this.alertEl = this.info.level.rules?.tiers ? h('div', { class: 'tl-alert' }) : null;
-    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, wt ? h('div', { class: 'tl-evening', 'data-tip': wt.desc }, `${wt.icon} ${wt.name}`) : null, ss ? h('div', { class: 'tl-evening', 'data-tip': ss.desc }, `${ss.icon} ${ss.name}`) : null, this.showerEl, this.alertEl);
+    // Panneau du haut, compact : le rôle sur une ligne, puis le titre et les étiquettes (jour, saison, soirée, alerte) en ligne.
+    const tags = h('div', { class: 'tl-tags' }, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, wt ? h('div', { class: 'tl-evening', 'data-tip': wt.desc }, `${wt.icon} ${wt.name}`) : null, ss ? h('div', { class: 'tl-evening', 'data-tip': ss.desc }, `${ss.icon} ${ss.name}`) : null, this.showerEl, this.alertEl);
+    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, tags);
     const team = h('div', { class: 'hud hud-team panel' });
     const obj = h('div', { class: 'hud hud-obj panel' });
     const feed = h('div', { class: 'hud hud-feed' });
@@ -938,9 +941,9 @@ export class HeistView {
     this.el.append(this.escapeFlash, timerBox, team, obj, feed, bottom, prompt, banner, unseen, this.hint, this.escape, this.dialEl, this.sensorEl, this.consoleEl, this.lockEl, this.boardBar, this.planEl);
     const role = this.updateRoleChip();
     if (role && (this.isRobberInfo() || this.isOperator))
-      timerBox.append(
-        this.roleChip,
-        h('button', { class: 'role-help', onclick: () => this.showRole(), 'data-tip': this.info.swap ? undefined : 'Touche Tab' }, 'ⓘ Mon rôle et mes actions'),
+      timerBox.insertBefore(
+        h('div', { class: 'tl-role' }, this.roleChip, h('button', { class: 'role-help', onclick: () => this.showRole(), 'data-tip': 'Mon rôle et mes actions' + (this.info.swap ? '' : ' (Tab)'), 'aria-label': 'Mon rôle et mes actions' }, 'ⓘ')),
+        tags,
       );
     if (this.opts.onLeave) {
       const b = h(
@@ -2470,7 +2473,7 @@ export class HeistView {
 
   /** Pleut-il en ce moment ? Soirée pluvieuse, ou une averse de la saison (voir shared/season.ts). */
   private raining(t = this.t): boolean {
-    return rainingAt(t, this.info.showers, this.info.evening);
+    return rainingAt(t, this.info.showers);
   }
 
   /** Le joueur local tel que le casse le connaît (poste, niveau à ce poste), sur le terrain ou au van. */
@@ -2485,7 +2488,7 @@ export class HeistView {
 
   /** Distance à laquelle un garde vous sent, même de dos (Pas feutré : de plus près). */
   private feel(): number {
-    const rain = this.raining() ? EVENINGS.rain.v.feel : 1;
+    const rain = this.raining() ? RAIN_FEEL : 1;
     return (this.talent('soft') ? TALENTS.soft.v.feel : GUARD_FEEL) * rain;
   }
 

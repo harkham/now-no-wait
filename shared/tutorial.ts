@@ -43,6 +43,7 @@ import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
 import { PAINT_IDS, PAINTS_VAN, VEHICLE_IDS, VEHICLES } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
+import { RAIN_FEEL } from './season';
 import { SEASON_IDS, SEASONS } from './season';
 import { DEFAULT_WEATHER, WEATHER_IDS, WEATHERS } from './weather';
 import {
@@ -375,7 +376,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           wiki('Les chapitres de la scène sont listés à droite de l’écran, et un repère signale sur le plan où aller.'),
           'Le **carnet** ([H]) garde la fiche de chaque rôle joué : relisez-la quand vous voulez, le jeu se met en pause.',
-          wiki('Le bouton « ⓘ Mon rôle et mes actions », en haut de l’écran, affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
+          wiki('Le bouton ⓘ à côté de votre rôle, en haut de l’écran, affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
           'Arrêté ? Pas grave : vous repartez quelques secondes plus tard, un peu avant l’endroit où vous avez été pris.',
           'Ces fiches vont à l’essentiel : tout est détaillé dans le **Wiki**, depuis l’accueil ou le menu pause ([Échap]).',
         ],
@@ -420,7 +421,7 @@ export const WIKI_CARDS: TutoCard[] = [
           const spec = PRESET_SPECS[k];
           const req = reqText(k);
           const season = presetSeason(k);
-          const wt = `${season ? ` ${SEASONS[season].icon}` : ''}${spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : ''}`;
+          const wt = `${season ? ` ${SEASONS[season].icon}` : ''}${spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : ''}${spec.evening ? ` ${EVENINGS[spec.evening].icon}` : ''}`;
           return `${i + 1}. **${spec.name}**${wt}${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
         }),
       },
@@ -511,27 +512,25 @@ export const WIKI_CARDS: TutoCard[] = [
   {
     title: 'Les soirées',
     body: [
-      'En **soirée normale**, chaque bâtiment se joue exactement tel qu’il a été conçu : mêmes rondes, mêmes caméras, mêmes lasers, à la seconde près. L’hôte peut choisir au salon une soirée qui change la donne.',
+      'En **soirée normale**, chaque bâtiment se joue exactement tel qu’il a été conçu : mêmes rondes, mêmes caméras, mêmes lasers, à la seconde près. Un plan peut fixer une **soirée** qui change la donne : elle est écrite dans le plan (bouton « Soirée » de l’Atelier), s’affiche dans la liste des bâtiments du salon et en haut de l’écran pendant le casse.',
+      'La pluie n’est pas une soirée : elle vient des averses de la saison (voir « La météo et la saison »).',
     ],
     sections: [
       {
-        title: 'La soirée (réglage du salon)',
-        items: [
-          ...EVENING_IDS.map((id) => `${EVENINGS[id].icon} **${EVENINGS[id].name}** : ${EVENINGS[id].desc}`),
-          '🎲 **Surprise** : une de ces soirées au hasard, à chaque casse. Elle s’affiche en haut de l’écran.',
-        ],
+        title: 'Les soirées',
+        items: EVENING_IDS.map((id) => `${EVENINGS[id].icon} **${EVENINGS[id].name}** : ${EVENINGS[id].desc}`),
       },
       {
         title: '⚠ Attention',
         risk: true,
-        items: ['L’entraînement et le Casse d’initiation se jouent toujours en soirée normale.'],
+        items: ['L’entraînement se joue toujours en soirée normale. En mode dev, l’hôte peut forcer la soirée au salon (normale ou l’une des soirées), comme la météo et la saison.'],
       },
     ],
   },
   {
     title: 'La météo et la saison',
     body: [
-      'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et en haut de l’écran quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan.',
+      'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et en haut de l’écran quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan. En mode dev, l’hôte peut forcer au salon la météo, la saison et la soirée du prochain casse.',
       'Dans la campagne, les quatre premiers bâtiments se cambriolent en plein jour ; l’Horlogerie Kessler est le premier casse de nuit, à la lampe torche.',
     ],
     sections: [
@@ -550,7 +549,7 @@ export const WIKI_CARDS: TutoCard[] = [
             .join(', ')}, jamais en ${SEASON_IDS.filter((id) => SEASONS[id].rain.for <= 0)
             .map((id) => SEASONS[id].name.toLowerCase())
             .join(' ni en ')}. L’heure de la première averse est tirée au sort à chaque casse ; elle s’affiche en haut de l’écran.`,
-          `Pendant une averse, c’est comme en soirée pluvieuse : la pluie couvre vos pas, un garde qui vous tourne le dos ne vous sent plus qu’à ${fr(EVENINGS.rain.v.feel * 100)} % de la distance habituelle.`,
+          `Pendant une averse, la pluie couvre vos pas : un garde qui vous tourne le dos ne vous sent plus qu’à ${fr(RAIN_FEEL * 100)} % de la distance habituelle.`,
         ],
       },
       {
@@ -614,6 +613,7 @@ export const WIKI_CARDS: TutoCard[] = [
           '[Maj] + glisser : ligne droite. [R] : pivoter (caméra, laser, décor).',
           '[Ctrl] + [Z] : annuler. [Suppr] : supprimer la sélection.',
           '[Espace] : aperçu de nuit.',
+          'Boutons « Météo », « Saison » et « Soirée » : le moment du casse (nuit ou jour), le décor, et l’imprévu de la soirée (aucun, panne de courant, garde zélé, relève de la garde). Les trois sont enregistrés dans le plan.',
         ],
       },
       {

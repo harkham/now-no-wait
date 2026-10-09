@@ -5,6 +5,7 @@ import { GRID_H, GRID_W } from '../shared/constants';
 import { cloneLevel, criticalIssue } from '../shared/level';
 import { isSeason } from '../shared/season';
 import { isWeather } from '../shared/weather';
+import { isEvening } from '../shared/evenings';
 import type { Level } from '../shared/types';
 
 export interface SavedPlan {
@@ -25,7 +26,7 @@ function file(): string {
 
 function isLevel(l: unknown): l is Level {
   const v = l as Level;
-  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number' && (v.weather === undefined || isWeather(v.weather)) && (v.season === undefined || isSeason(v.season));
+  return !!v && Array.isArray(v.tiles) && v.tiles.length === GRID_W * GRID_H && Array.isArray(v.paint) && Array.isArray(v.objects) && typeof v.nextId === 'number' && (v.weather === undefined || isWeather(v.weather)) && (v.season === undefined || isSeason(v.season)) && (v.evening === undefined || isEvening(v.evening));
 }
 
 let cache: SavedPlan[] | null = null;

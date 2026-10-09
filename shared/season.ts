@@ -25,6 +25,8 @@ export type SeasonId = keyof typeof SEASONS;
 export const SEASON_IDS = Object.keys(SEASONS) as SeasonId[];
 /** Un plan sans saison se joue en été. */
 export const DEFAULT_SEASON: SeasonId = 'summer';
+/** Pendant une averse, la pluie couvre les pas : un garde qui vous tourne le dos ne vous sent plus qu'à cette fraction de la distance habituelle. */
+export const RAIN_FEEL = 0.5;
 
 export function isSeason(s: unknown): s is SeasonId {
   return typeof s === 'string' && s in SEASONS;
@@ -37,7 +39,7 @@ export function levelSeason(level: Pick<Level, 'season'>): SeasonId {
 
 /**
  * Les averses d'un casse : des fenêtres [début, fin] (s) selon la saison, `for` s de pluie toutes les `every` s, la
- * première à une heure tirée au sort (`seed`) ; pendant une averse, la pluie couvre les pas comme en soirée pluvieuse.
+ * première à une heure tirée au sort (`seed`) ; pendant une averse, la pluie couvre les pas (`RAIN_FEEL`).
  */
 export function showerWindows(season: SeasonId, duration: number, seed: number): [number, number][] {
   const { every, for: len } = SEASONS[season].rain;
@@ -48,7 +50,7 @@ export function showerWindows(season: SeasonId, duration: number, seed: number):
   return out;
 }
 
-/** Pleut-il à cet instant ? (soirée pluvieuse : tout le temps ; sinon, pendant les averses) */
-export function rainingAt(t: number, showers: [number, number][] | undefined, evening?: string): boolean {
-  return evening === 'rain' || !!showers?.some(([a, b]) => t >= a && t < b);
+/** Pleut-il à cet instant ? (pendant les averses de la saison) */
+export function rainingAt(t: number, showers: [number, number][] | undefined): boolean {
+  return !!showers?.some(([a, b]) => t >= a && t < b);
 }
