@@ -279,8 +279,8 @@ export interface HeistSnap {
   kill: number;
   /** lasers que le Technicien peut encore couper à la pince */
   pince: number;
-  /** coffre à cadran : nombres trouvés, position du cadran, vibration captée ; null sans cadran */
-  dial: { n: number; v: number; sig: number } | null;
+  /** coffre à cadran : nombres trouvés, position du cadran, quelqu'un devant le cadran, vibration captée ; null sans cadran */
+  dial: { n: number; v: number; at: boolean; sig: number } | null;
   /** gardes à terre (assommés ou neutralisés) */
   ko: string[];
   /** gardes assommés : garde → heure du réveil */

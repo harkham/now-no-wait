@@ -1308,8 +1308,8 @@ export class HeistView {
     // Tant que le coffre est sous alarme ou fermé à clé, personne n'est au cadran.
     const dialOn = !!dl && dl.n < DIAL_STEPS && !s?.vo && !this.ended && !s?.todo?.some((st) => st !== 'service');
     const showDial = dialOn && this.dialing;
-    // Entraînement : le capteur seulement quand le complice est installé au cadran.
-    const showSensor = dialOn && !this.dialing && this.isOperator && this.readsSensor() && (!this.tuto || !!s?.sc?.dial);
+    // Le capteur seulement quand quelqu'un est devant le cadran (entraînement : quand le complice y est installé).
+    const showSensor = dialOn && !this.dialing && this.isOperator && this.readsSensor() && (this.tuto ? !!s?.sc?.dial : dl.at);
     const selfSensor = showDial && this.readsSensor();
     // En scène : on guide le complice au cadran avec des boutons (et le clavier).
     const call = showSensor ? (s?.sc?.dial ?? '') : '';

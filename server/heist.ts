@@ -2440,7 +2440,7 @@ export class HeistInstance {
       lures: this.dyn.lures,
       kill: this.killsLeft(),
       pince: this.cutsLeft(),
-      dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
+      dial: this.combo ? { n: this.cracked, v: this.dialV, at: [...this.players.keys()].some((id) => this.atDial(id)), sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       ko: Object.keys(this.dyn.ko),
       stun: this.stuns,
       pk: this.searched.size ? [...this.searched] : undefined,
