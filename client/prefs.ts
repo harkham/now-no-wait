@@ -2,7 +2,7 @@
 // touches du casse. Les touches sont des positions physiques (event.code) ; leur nom à l'écran suit la disposition
 // du clavier du joueur quand le navigateur la donne (AZERTY : Z Q S D).
 
-export type Action = 'up' | 'down' | 'left' | 'right' | 'interact' | 'drop' | 'sprint' | 'ghost' | 'crawl' | 'whistle' | 'emp' | 'smoke' | 'decoy' | 'plan' | 'count';
+export type Action = 'up' | 'down' | 'left' | 'right' | 'interact' | 'drop' | 'sprint' | 'ghost' | 'crawl' | 'whistle' | 'emp' | 'smoke' | 'decoy' | 'plan' | 'count' | 'fold';
 
 /** Les actions réglables, dans l'ordre des options ; `letter` : touche par défaut d'après la lettre (selon le clavier). */
 export const ACTIONS: { id: Action; label: string; def: string; letter?: string }[] = [
@@ -21,6 +21,7 @@ export const ACTIONS: { id: Action; label: string; def: string; letter?: string 
   { id: 'decoy', label: 'Leurre sonore', def: 'KeyB', letter: 'b' },
   { id: 'plan', label: 'Plan du bâtiment', def: 'KeyM', letter: 'm' },
   { id: 'count', label: 'Compte à rebours', def: 'KeyT', letter: 't' },
+  { id: 'fold', label: 'Replier la barre des pouvoirs', def: 'KeyH', letter: 'h' },
 ];
 
 function load<T>(k: string, d: T): T {
@@ -43,6 +44,8 @@ class Prefs {
   lowFx = load<boolean>('ct.lowfx', false);
   /** couleurs adaptées au daltonisme : caméras bleues, lasers ambre */
   colorblind = load<boolean>('ct.colorblind', false);
+  /** barre des pouvoirs repliée (icônes seules), pour dégager la vue */
+  abFold = load<boolean>('ct.abfold', false);
   /** touches choisies par le joueur (les autres : par défaut) */
   private custom = load<Partial<Record<Action, string>>>('ct.keys', {});
   /** disposition du clavier : code → caractère (quand le navigateur la donne) */
@@ -113,6 +116,12 @@ class Prefs {
   setColorblind(on: boolean) {
     this.colorblind = on;
     save('ct.colorblind', on);
+    this.emit();
+  }
+
+  setAbFold(on: boolean) {
+    this.abFold = on;
+    save('ct.abfold', on);
     this.emit();
   }
 }

@@ -192,6 +192,7 @@ export const TUTO_WELCOME: TutoCard[] = [
           'Se déplacer : [Z][Q][S][D] (ou [W][A][S][D]) ou les flèches. Interagir : [E] ou [Espace] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
           `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
           '[M] maintenu : le **plan du bâtiment** déplié (la vue d’ensemble). Vous restez sur place le temps de le lire.',
+          'La **barre des pouvoirs**, en bas à droite, montre vos pouvoirs, gadgets et matériel avec leur touche et leur état. [H] la replie (les icônes seules) pour dégager la vue.',
           'Les touches se changent dans les **Options** (accueil ou menu pause), avec aussi des couleurs adaptées au daltonisme (caméras bleues, lasers ambre) et des effets allégés pour les petites machines.',
         ],
       },

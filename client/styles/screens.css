@@ -3567,41 +3567,57 @@ input[type='range'] {
   right: 14px;
   bottom: 58px;
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  max-width: calc(100% - 28px);
   pointer-events: auto;
 }
 
-.ab-slot {
-  width: 216px;
-  display: grid;
-  grid-template-columns: 30px 1fr auto;
-  grid-template-areas: 'icon name key' 'icon bar text';
-  align-items: center;
-  column-gap: 8px;
-  padding: 6px 10px 6px 8px;
-  border-radius: 12px;
+/* Les tuiles, côte à côte (elles défilent si la barre déborde) */
+.ab-row {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
   border: 1px solid var(--line-2);
-  background: rgba(8, 12, 22, 0.86);
+  background: rgba(8, 12, 22, 0.88);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ab-slot {
+  position: relative;
+  width: 100px;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'icon key' 'name name' 'bar bar' 'text text';
+  justify-items: center;
+  align-items: start;
+  row-gap: 3px;
+  padding: 7px 7px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
   transition: border-color 0.2s, opacity 0.2s;
 }
 
 .ab-icon {
   grid-area: icon;
-  font-size: 22px;
+  justify-self: start;
+  font-size: 24px;
   line-height: 1.1;
-  text-align: center;
 }
 
 .ab-name {
   grid-area: name;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.15;
-  white-space: nowrap;
+  text-align: center;
+  height: 2.3em;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .ab-key {
@@ -3613,8 +3629,9 @@ input[type='range'] {
 
 .ab-bar {
   grid-area: bar;
+  width: 100%;
   height: 4px;
-  margin: 4px 0 1px;
+  margin: 1px 0;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
@@ -3629,7 +3646,6 @@ input[type='range'] {
 
 .ab-text {
   grid-area: text;
-  justify-self: end;
   font: 600 11px var(--font-mono);
   color: var(--muted);
   white-space: nowrap;
@@ -3656,30 +3672,78 @@ input[type='range'] {
   background: var(--cyan);
 }
 
-/* Écran étroit (le plan prend toute la largeur) : tuiles carrées, le nom passe dans l'infobulle */
+/* Le bouton qui replie la barre */
+.ab-fold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 7px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: rgba(8, 12, 22, 0.88);
+  color: var(--muted);
+  font: 700 13px var(--font);
+  cursor: pointer;
+}
+
+.ab-fold:hover {
+  color: #fff;
+}
+
+.ab-fold kbd {
+  font-size: 9.5px;
+  padding: 0 4px;
+}
+
+/* Repliée : les icônes seules (le nom et l'état restent dans l'infobulle), la recharge en filet */
+.ability-bar.folded .ab-slot {
+  width: 46px;
+  grid-template-columns: 1fr;
+  grid-template-areas: 'icon' 'bar';
+  padding: 5px 4px 4px;
+}
+
+.ability-bar.folded .ab-icon {
+  justify-self: center;
+  font-size: 19px;
+}
+
+.ability-bar.folded .ab-name,
+.ability-bar.folded .ab-text {
+  display: none;
+}
+
+.ability-bar.folded .ab-key {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  font-size: 8px;
+  padding: 0 3px;
+}
+
+/* Écran étroit : comme repliée, sans le choix */
 @media (max-width: 1150px) {
   .ab-slot {
-    position: relative;
-    width: 60px;
+    width: 54px;
     grid-template-columns: 1fr;
     grid-template-areas: 'icon' 'bar' 'text';
-    row-gap: 3px;
-    padding: 6px 6px 4px;
+    padding: 6px 4px 4px;
   }
   .ab-icon {
-    justify-self: start;
+    justify-self: center;
     font-size: 20px;
+  }
+  .ab-key {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    font-size: 8px;
   }
   .ab-name {
     display: none;
   }
-  .ab-key {
-    position: absolute;
-    top: 4px;
-    right: 3px;
-  }
   .ab-text {
-    justify-self: center;
     font-size: 10px;
   }
 }
@@ -4117,10 +4181,11 @@ input[type='range'] {
   left: calc(var(--van-side) + 12px);
 }
 
-/* Au van, la colonne des pouvoirs reste à droite, au-dessus de l'établi. */
+/* Au van, la barre des pouvoirs reste dans la caisse, au-dessus de l'établi. */
 .van-mode .ability-bar {
   bottom: calc(var(--van-desk) + 14px);
   right: calc(var(--van-side) + 12px);
+  max-width: calc(100% - var(--van-side) * 2 - 24px);
 }
 
 /* Changement de poste : personne n'est Coureur */

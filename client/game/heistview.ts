@@ -263,8 +263,10 @@ export class HeistView {
   private roleChip = h('div', { class: 'role-chip' });
   private roleKey = '';
   private panelKey = '';
-  /** barre des pouvoirs, en bas au centre */
-  private abilityEl = h('div', { class: 'hud ability-bar' });
+  /** barre des pouvoirs, en bas à droite : les tuiles, et le bouton qui la replie (icônes seules) */
+  private abRow = h('div', { class: 'ab-row' });
+  private abFoldBtn = h('button', { class: 'ab-fold', onclick: () => this.toggleFold() });
+  private abilityEl = h('div', { class: 'hud ability-bar hidden' }, this.abRow, this.abFoldBtn);
   private hud!: {
     timer: HTMLElement;
     timerBox: HTMLElement;
@@ -432,6 +434,13 @@ export class HeistView {
     };
     window.addEventListener('keydown', onTab);
     this.offs.push(() => window.removeEventListener('keydown', onTab));
+    // H : replier ou déplier la barre des pouvoirs.
+    const onFold = (e: KeyboardEvent) => {
+      if (!prefs.is(e.code, 'fold') || e.repeat || isTyping(e) || document.querySelector('.modal-back')) return;
+      this.toggleFold();
+    };
+    window.addEventListener('keydown', onFold);
+    this.offs.push(() => window.removeEventListener('keydown', onFold));
     // T : compte à rebours partagé, pour toute l'équipe.
     const onCount = (e: KeyboardEvent) => {
       if (!prefs.is(e.code, 'count') || e.repeat || this.info.role === 'spectator' || this.ended || isTyping(e) || document.querySelector('.modal-back')) return;
@@ -1236,7 +1245,7 @@ export class HeistView {
     // colonne des pouvoirs (les plus anciens messages sont coupés) ; la consigne, sous l'équipe.
     const feedTop = obj.offsetTop + obj.offsetHeight + 10;
     this.hud.feed.style.top = `${feedTop}px`;
-    const floor = this.abilityEl.childElementCount ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
+    const floor = !this.abilityEl.classList.contains('hidden') ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
     this.hud.feed.style.maxHeight = `${Math.max(0, floor - feedTop - 10)}px`;
     this.hint.style.top = `${this.hud.team.offsetTop + this.hud.team.offsetHeight + 10}px`;
     // Les outils du tableau se rangent sous la consigne (ou sous l'équipe), jamais par-dessus.
@@ -1568,10 +1577,18 @@ export class HeistView {
   }
 
   /** Barre des pouvoirs : chaque capacité du joueur, sa touche et son état (recharge, charges, actif). */
+  /** Replier ou déplier la barre des pouvoirs (retenu d'un casse à l'autre). */
+  private toggleFold() {
+    prefs.setAbFold(!prefs.abFold);
+    sound.click();
+    this.updateAbilities();
+  }
+
   private updateAbilities() {
     const s = this.snap;
-    const el = this.abilityEl;
+    const el = this.abRow;
     clear(el);
+    this.abilityEl.classList.add('hidden');
     if (!s || this.ended || this.info.role === 'spectator' || s.t < 0) return;
     const t = s.t;
     type Slot = { icon: string; name: string; key?: string; tip: string; frac: number; text: string; state: 'ready' | 'cd' | 'used' | 'on' | 'off'; pick?: () => void; sel?: boolean };
@@ -1662,7 +1679,7 @@ export class HeistView {
       el.append(
         h(
           'div',
-          { class: `ab-slot ab-${sl.state}${sl.pick ? ' ab-pick' : ''}${sl.sel ? ' ab-sel' : ''}`, 'data-tip': `<b>${sl.name}</b><br>${sl.tip}`, onpointerdown: sl.pick },
+          { class: `ab-slot ab-${sl.state}${sl.pick ? ' ab-pick' : ''}${sl.sel ? ' ab-sel' : ''}`, 'data-tip': `<b>${sl.name}</b>${sl.key ? ` · <kbd>${sl.key}</kbd>` : ''}<br>${sl.tip}`, onpointerdown: sl.pick },
           h('div', { class: 'ab-icon' }, sl.icon),
           h('div', { class: 'ab-name' }, sl.name),
           sl.key ? h('kbd', { class: 'ab-key' }, sl.key) : null,
@@ -1670,6 +1687,13 @@ export class HeistView {
           h('div', { class: 'ab-text' }, sl.text),
         ),
       );
+    if (!slots.length) return;
+    const folded = prefs.abFold;
+    this.abilityEl.classList.remove('hidden');
+    this.abilityEl.classList.toggle('folded', folded);
+    clear(this.abFoldBtn);
+    this.abFoldBtn.append(h('span', null, folded ? '▴' : '▾'), h('kbd', null, prefs.label('fold')));
+    this.abFoldBtn.dataset.tip = folded ? 'Déplier la barre des pouvoirs' : 'Replier la barre des pouvoirs : les icônes seules, pour dégager la vue';
   }
 
   /** Opérateur : armer (ou désarmer) le pouvoir d'une sorte de dispositif ; ses cibles sont alors cerclées sur le plan. */
