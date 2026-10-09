@@ -26,7 +26,7 @@ import { logo } from './home';
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
 
 /** Icône de chaque gadget (shared/talents.ts). */
-export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
+export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', uniform: '👮', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
 
 /** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
 function weatherChip(c: { weather?: keyof typeof WEATHERS }): string {

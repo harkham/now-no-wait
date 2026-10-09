@@ -202,6 +202,8 @@ export interface PSnap {
   sk: [number, number, number];
   /** Leurre : crédibilité du déguisement (0 à 1), -1 sans déguisement */
   dg: number;
+  /** Uniforme volé : déguisé en garde */
+  un?: boolean;
   /** console du local technique à laquelle le joueur est branché ('' sinon) */
   pl: string;
   /** travail en cours à la console : couper l'alarme du coffre */
@@ -371,6 +373,7 @@ export type HeistEvent =
   | { k: 'junction'; id: string; ch: number; until: number }
   | { k: 'clone'; id: string; door: string }
   | { k: 'hole'; id: string; x: number; y: number; glass: boolean; guards: string[] }
+  | { k: 'uniform'; id: string; guard: string }
   /** matériel du marché noir : utilisé (là où est le joueur), le leurre qui sonne, l'effet du départ */
   | { k: 'gear'; id: string; g: GearId; x: number; y: number }
   | { k: 'decoy'; id: string; x: number; y: number; guards: string[] }

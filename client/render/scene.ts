@@ -67,6 +67,8 @@ export interface Actor {
   ghost?: boolean;
   /** Leurre : déguisement porté (index de DISGUISES), -1 ou absent sinon */
   disguise?: number;
+  /** Uniforme volé : dessiné en garde */
+  uniform?: boolean;
   /** rôle affiché à côté du nom (en équipe) */
   role?: { emoji: string; color: string };
   /** Leurre local : crédibilité (0..1), situation louche, crédibilité en train de baisser (vu en train de faire quelque chose de louche) */
@@ -1266,7 +1268,9 @@ export class Scene {
       }
       const co = { walk: a.walk, moving: a.moving, carry: a.carry, arrested: a.arrested, t, alpha: a.ghost ? 0.3 : a.offline ? 0.45 : 1 };
       const dg = a.disguise !== undefined && a.disguise >= 0 ? DISGUISES[a.disguise] : null;
-      if (dg) drawDisguised(ctx, a.x, a.y, a.a, a.disguise!, dg.dress, dg.hair, co);
+      // En uniforme : la blouse devient la vareuse bleu nuit du garde
+      if (a.uniform) drawDisguised(ctx, a.x, a.y, a.a, 1, '#2d4a7c', '#1c1c1c', co);
+      else if (dg) drawDisguised(ctx, a.x, a.y, a.a, a.disguise!, dg.dress, dg.hair, co);
       else drawRobber(ctx, a.x, a.y, a.a, col, a.look, co);
       if (a.act > 0 && !a.arrested) {
         ctx.strokeStyle = 'rgba(0,0,0,0.5)';

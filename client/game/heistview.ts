@@ -1630,6 +1630,8 @@ export class HeistView {
       };
       tool('glass', '🪟', prefs.label('interact'));
       tool('drill', '🔩', prefs.label('interact'));
+      if (mine?.un) slots.push({ icon: '👮', name: TALENTS.uniform.name, tip: 'Vous êtes en uniforme : rien de ce que vous faites ne paraît louche, même près du coffre. Perdu si l’on vous arrête.', frac: 1, text: 'Porté', state: 'on' });
+      else tool('uniform', '👮', prefs.label('interact'));
       if (this.plugged) tool('clone', '🪪', 'Clic', ' Cliquez sur la porte à badge voulue.');
       if (this.canWhistle()) {
         const n = this.whistleMax() - (s.wh ?? 0);
@@ -1638,11 +1640,10 @@ export class HeistView {
       if (this.neutralizeMax()) {
         // Guetteur : de face, le baratin (tant qu'il reste de la crédibilité) ; de dos, assommer (illimité) ou neutraliser.
         const dg = mine?.dg ?? 0;
-        const gab = this.talent('gab');
-        const cost = gab ? TALENTS.gab.v.cost : BARATIN_COST;
+        const cost = BARATIN_COST;
         const left = Math.min(BARATIN_MAX - (s.bz ?? 0), Math.ceil(dg / cost - 1e-9));
         const bar = dg <= 0 ? 'Démasqué' : left > 0 ? `×${left}` : 'Utilisé';
-        const time = Math.round(BARATIN_TIME * (gab ? TALENTS.gab.v.time : 1) * 10) / 10;
+        const time = BARATIN_TIME;
         slots.push({ icon: '🗣️', name: 'Baratiner', key: prefs.label('interact'), tip: `Face à un garde, tout près, maintenez ${prefs.label('interact')} ${String(time).replace('.', ',')} s : il s’arrête et ne regarde que vous ; mené au bout, vous lui faites les poches. ${BARATIN_MAX} fois par casse, ${Math.round(cost * 100)} % de crédibilité chacun.`, frac: left > 0 && dg > 0 ? 1 : 0, text: bar, state: left > 0 && dg > 0 ? 'ready' : 'used' });
         slots.push({ icon: '💫', name: 'Assommer', key: prefs.label('interact'), tip: `Dans le dos d’un garde, appuyez sur ${prefs.label('interact')} : il tombe et se relève ${STUN_TIME} s plus tard. Qu’aucun autre garde ne voie le corps !`, frac: 1, text: 'Illimité', state: 'ready' });
         const n = this.neutralizeMax() - (s.nz ?? 0);
@@ -2230,6 +2231,10 @@ export class HeistView {
       case 'clone':
         this.feed(`🪪 ${this.who(ev.id)} ${isMe ? 'clonez' : 'clone'} un badge : une porte déverrouillée pour toute l’équipe`, 'good');
         break;
+      case 'uniform':
+        sound.pickup();
+        this.feed(`👮 ${this.who(ev.id)} ${isMe ? 'passez' : 'passe'} en uniforme : un garde de plus dans le bâtiment`, 'good');
+        break;
       case 'hole': {
         if (ev.glass) sound.unlockDoor();
         else sound.drill(true);
@@ -2784,8 +2789,10 @@ export class HeistView {
       // Leurre déguisé : on le voit sans l'arrêter… tant qu'il ne fait rien de louche.
       const disg = this.disguised;
       const v = w.vault;
-      const restricted = Math.hypot(v.x + 1 - me.x, v.y + 1 - me.y) < RESTRICTED_RANGE;
-      const shady = disg && (!!me.carry || (!!this.hold && !w.guards.some((g) => g.o.id === this.hold)) || restricted);
+      // Uniforme volé : un garde de plus près du coffre n'étonne personne, et rien n'est louche.
+      const uni = !!this.mine?.un;
+      const restricted = !uni && Math.hypot(v.x + 1 - me.x, v.y + 1 - me.y) < RESTRICTED_RANGE;
+      const shady = disg && !uni && (!!me.carry || (!!this.hold && !w.guards.some((g) => g.o.id === this.hold)) || restricted);
       let seenShady = false;
       // Fumigène (marché noir) : ni les gardes ni les caméras ne voient qui est dedans.
       const smoked = this.dyn.smokes.some((sm) => t >= sm.t0 && t < sm.t1 && Math.hypot(sm.x - me.x, sm.y - me.y) < sm.r);
@@ -2991,6 +2998,11 @@ export class HeistView {
           cands.push({ id: gid, x: it.x, y: it.y, r: TAKEDOWN_RANGE, label: left ? `Garde assommé (R maintenu ${NEUTRALIZE_TIME} s : le neutraliser)` : 'Garde assommé : il va se relever', hold: false, strike: true });
           continue;
         }
+        // Uniforme volé : tant qu'il n'est pas pris, c'est ce que propose le corps (on le porte ensuite).
+        if (this.crew && this.myPost() === 'guard' && this.talent('uniform') && !s.once?.includes('uniform') && !me.carry && this.disguised) {
+          cands.push({ id: '@uniform:' + gid, x: it.x, y: it.y, r: INTERACT_RANGE, label: `Prendre son uniforme (${TALENTS.uniform.v.time} s)`, hold: true });
+          continue;
+        }
         cands.push({ id: it.id, x: it.x, y: it.y, r: INTERACT_RANGE, label: 'Porter le corps (G pour le déposer)', hold: false, deny: !!me.carry });
         continue;
       }
@@ -3169,14 +3181,14 @@ export class HeistView {
         const carry = item ? (item.k === 'diamond' ? 1 : item.k === 'drill' || item.k === 'charge' ? 10 + item.type : item.type + 2) : 0;
         if (this.me && p.id === store.me) {
           const me = this.me;
-          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, color: n.color, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
+          actors.push({ id: p.id, x: me.x, y: me.y, a: me.a, moving: me.moving, walk: me.walk, color: n.color, look: n.look, carry, arrested: me.st === 1 || !!me.pendingCaught, name: n.name, local: true, susp: me.susp, respawnIn: p.rt - t, act: p.act?.p ?? 0, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, uniform: !!p.un, role: roleOf(p.id), cred: this.disguised ? { v: this.cred, shady: this.shady, dropping: this.seenShady } : undefined });
           continue;
         }
         const r = this.remote.get(p.id);
         if (!r) continue;
         const pos = interp(r.buf, renderT);
         if (pos.m) r.walk += dt * 10;
-        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, color: n.color, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, role: roleOf(p.id) });
+        actors.push({ id: p.id, x: pos.x, y: pos.y, a: pos.a, moving: !!pos.m, walk: r.walk, color: n.color, look: n.look, carry, arrested: p.st === 1, name: p.on ? n.name : `${n.name} (hors ligne)`, local: false, susp: p.s, respawnIn: p.rt - t, act: p.act?.p ?? 0, offline: !p.on, ghost: t < p.sk[1], disguise: p.dg > 0 ? disguiseOf(p.id) : -1, uniform: !!p.un, role: roleOf(p.id) });
       }
     else if (this.me) {
       const n = this.names.get(store.me);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { BARATIN_COST, BARATIN_TIME, GUARD_FEEL, TILE } from '../shared/constants';
+import { GUARD_FEEL, RESTRICTED_RANGE, TILE } from '../shared/constants';
 import { idx } from '../shared/level';
 import { presetLevel } from '../shared/presets';
 import type { HeistEvent, S2C } from '../shared/protocol';
@@ -348,26 +348,6 @@ test('Somnifère : le garde dort sur place, ne voit plus rien, puis se réveille
     assert.equal(run.st, 1, 'réveillé, il voit de nouveau');
   }));
 
-test('Bagou : le baratin est plus court et coûte moins de crédibilité', () =>
-  withClock(() => {
-    for (const lvl of [1, TALENTS.gab.level]) {
-      const { h } = crew([{ id: 'gu', post: 'guard', lvl }]);
-      h.onSwitch('gu');
-      const p = h.players.get('gu')!;
-      const g = h.world.guards[0];
-      const pose = h.world.guardPose(g, h.t, h.dyn);
-      p.x = pose.x + Math.cos(pose.a) * 0.8;
-      p.y = pose.y + Math.sin(pose.a) * 0.8;
-      const dg = p.dg;
-      h.onAct('gu', g.o.id);
-      const stop = h.dyn.stops[g.o.id]?.at(-1);
-      assert.ok(stop, `niveau ${lvl} : baratin lancé`);
-      const gab = lvl >= TALENTS.gab.level;
-      assert.ok(Math.abs(stop![1] - stop![0] - BARATIN_TIME * (gab ? TALENTS.gab.v.time : 1)) < 0.01);
-      assert.ok(Math.abs(dg - p.dg - (gab ? TALENTS.gab.v.cost : BARATIN_COST)) < 0.001);
-    }
-  }));
-
 test('Faux appel radio : le garde le plus proche du point cliqué va le fouiller, une fois par casse', () =>
   withClock(() => {
     const { h, advance, events } = crew([{ id: 'gu', post: 'guard', lvl: TALENTS.dispatch.level }]);
@@ -536,4 +516,50 @@ test('Coupe-verre : une vitre découpée sans bruit, et le Passe-muraille sous l
     advance(TALENTS.crawl.v.time + 0.2);
     h.onCaught('run', laser);
     assert.equal(run.st, 1, 'debout, il vous arrête');
+  }));
+
+test('Uniforme volé : pris sur un garde à terre, le Guetteur passe même près du coffre ; perdu à l’arrestation', () =>
+  withClock(() => {
+    const mk = (gadget: TalentId) => {
+      const c = crew([{ id: 'gu', post: 'guard', lvl: TALENTS.uniform.level, gadget }], 'musee');
+      c.h.onSwitch('gu');
+      const p = c.h.players.get('gu')!;
+      // Un garde assommé par derrière
+      const g = c.h.world.guards[0];
+      const pose = c.h.world.guardPose(g, c.h.t, c.h.dyn);
+      p.x = pose.x - Math.cos(pose.a) * 0.9;
+      p.y = pose.y - Math.sin(pose.a) * 0.9;
+      c.h.onAct('gu', g.o.id);
+      assert.ok(c.h.dyn.ko[g.o.id], 'garde à terre');
+      return { ...c, p, g };
+    };
+    const { h, p, g, advance, events } = mk('uniform');
+    h.onAct('gu', '@uniform:' + g.o.id);
+    assert.equal(p.act?.target, '@uniform:' + g.o.id, 'on prend l’uniforme');
+    advance(TALENTS.uniform.v.time + 0.2);
+    assert.equal(p.uni, true);
+    assert.ok(events.some((e) => e.k === 'uniform'));
+    assert.equal(h.snapshot().p.find((q) => q.id === 'gu')?.un, true, 'transmis aux clients');
+    // Près du coffre, un autre garde le voit : rien
+    const v = h.world.vault;
+    p.x = v.x + 1;
+    p.y = v.y + 2;
+    p.immuneUntil = 0;
+    const other = h.world.guards[1].o.id;
+    h.onCaught('gu', other);
+    assert.equal(p.st, 0, 'en uniforme près du coffre : pas d’arrestation');
+    // Sans uniforme (gadget non emporté), même endroit : arrêté
+    const bare = mk('dispatch');
+    bare.h.onAct('gu', '@uniform:' + bare.g.o.id);
+    assert.equal(bare.p.act, null, 'gadget non emporté : refusé');
+    bare.p.x = v.x + 1;
+    bare.p.y = v.y + 2;
+    bare.p.immuneUntil = 0;
+    bare.h.onCaught('gu', bare.h.world.guards[1].o.id);
+    assert.equal(bare.p.st, 1, 'déguisé sans uniforme près du coffre : arrêté');
+    assert.ok(Math.hypot(v.x + 1 - bare.p.x, v.y + 1 - bare.p.y) < RESTRICTED_RANGE, 'bien dans la zone du coffre');
+    // Un laser arrête quand même, et l'uniforme est perdu
+    h.onCaught('gu', h.world.lasers[0].o.id);
+    assert.equal(p.st, 1, 'un laser, si');
+    assert.equal(p.uni, false, 'uniforme perdu');
   }));

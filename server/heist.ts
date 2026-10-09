@@ -125,6 +125,8 @@ interface HP {
   stats: PlayerStats;
   /** Leurre : crédibilité du déguisement (0 à 1), -1 sans déguisement */
   dg: number;
+  /** Uniforme volé : déguisé en garde (rien n'est louche, même près du coffre) */
+  uni: boolean;
   /** console du local technique où le joueur est branché ('' sinon) */
   plug: string;
   /** recharge des pouvoirs à la console */
@@ -511,6 +513,7 @@ export class HeistInstance {
       sk: [0, 0, 0],
       stats,
       dg: -1,
+      uni: false,
       plug: '',
       cd: 0,
       job: null,
@@ -1107,6 +1110,17 @@ export class HeistInstance {
       this.emit({ k: 'pick', id, item: item.id, kind: item.k });
       return;
     }
+    // Uniforme volé (Guetteur, déguisé) : sur un garde à terre, les mains vides.
+    if (target.startsWith('@uniform:')) {
+      const gid = target.slice(9);
+      if (!this.crew || !this.talent(p, 'uniform')) return this.deny(p, 'Il faut l’Uniforme volé du Guetteur');
+      if (this.once.has('uniform')) return this.deny(p, 'Uniforme volé : déjà pris dans ce casse');
+      if (!this.dyn.ko[gid]) return;
+      if (p.carry) return this.deny(p, 'Il faut les mains vides');
+      if (!(p.dg > 0)) return this.deny(p, 'Il faut être déguisé pour passer en uniforme');
+      p.act = { target, p: 0 };
+      return;
+    }
     // Perceuse de poche (Technicien) : un trou dans un mur intérieur ; Coupe-verre (Coureur) : une vitre découpée.
     if (target.startsWith('@hole:')) {
       const c = this.holeCell(target);
@@ -1203,10 +1217,9 @@ export class HeistInstance {
       if (this.tuto < 0) this.baratined++;
       p.act = { target, p: 0 };
       this.baratins[target] = p.info.id;
-      // Bagou : plus court, et il coûte moins de crédibilité.
-      const gab = this.talent(p, 'gab');
-      (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME * (gab ? TALENTS.gab.v.time : 1), p.x, p.y]);
-      p.dg = Math.max(0, p.dg - (gab ? TALENTS.gab.v.cost : BARATIN_COST));
+      (this.dyn.stops[target] ??= []).push([t, t + BARATIN_TIME, p.x, p.y]);
+      // En uniforme, un garde qui parle à un garde n'a rien d'étonnant : la crédibilité ne baisse pas.
+      if (!p.uni) p.dg = Math.max(0, p.dg - BARATIN_COST);
       this.emit({ k: 'baratin', id, guard: target });
       if (p.dg <= 0) this.unmask(p);
       return;
@@ -1570,7 +1583,8 @@ export class HeistInstance {
     // Déguisé, on ne se fait prendre que par un laser… ou par un garde ou une caméra près du coffre (marge pour le décalage réseau).
     // Le chef de la sécurité et le chien ne se laissent pas tromper par le déguisement.
     const v = this.world.vault;
-    const restricted = (kind === 'guard' || kind === 'camera') && Math.hypot(v.x + 1 - p.x, v.y + 1 - p.y) < RESTRICTED_RANGE + 1;
+    // Uniforme volé : même près du coffre, un garde de plus n'étonne personne.
+    const restricted = !p.uni && (kind === 'guard' || kind === 'camera') && Math.hypot(v.x + 1 - p.x, v.y + 1 - p.y) < RESTRICTED_RANGE + 1;
     if (p.dg > 0 && kind !== 'laser' && !restricted && role !== 'chief' && role !== 'dog') return;
     this.arrest(p, by);
   }
@@ -1590,6 +1604,7 @@ export class HeistInstance {
     }
     p.act = null;
     p.job = null;
+    p.uni = false;
     p.m = 0;
     p.s = 1;
     p.stats.arrests++;
@@ -1652,6 +1667,10 @@ export class HeistInstance {
     if (target.startsWith('@hole:')) {
       const c = this.holeCell(target);
       return c ? { x: c[0] + 0.5, y: c[1] + 0.5, r: INTERACT_RANGE + 0.3 } : null;
+    }
+    if (target.startsWith('@uniform:')) {
+      const body = this.items.find((i) => i.k === 'body' && i.id === 'body:' + target.slice(9));
+      return body ? { x: body.x, y: body.y, r: INTERACT_RANGE } : null;
     }
     const con = w.consoles.find((c) => c.id === target);
     if (con) return { x: con.x + 0.5, y: con.y + 0.5, r: INTERACT_RANGE + 0.2 };
@@ -1803,6 +1822,23 @@ export class HeistInstance {
             const v = this.world.vault;
             this.bomb = { x: v.x + 1, y: v.y + 2.2, at: t + CHARGE_DELAY, by: p.info.id };
             this.emit({ k: 'plant', id: p.info.id, at: this.bomb.at });
+          }
+          continue;
+        }
+        // Uniforme volé : au bout, le Guetteur est déguisé en garde.
+        if (tg.startsWith('@uniform:')) {
+          const gid = tg.slice(9);
+          if (p.carry || !this.dyn.ko[gid] || this.once.has('uniform') || !(p.dg > 0)) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / TALENTS.uniform.v.time;
+          if (p.act.p >= 1) {
+            p.act = null;
+            this.once.add('uniform');
+            p.uni = true;
+            p.stats.powers++;
+            this.emit({ k: 'uniform', id: p.info.id, guard: gid });
           }
           continue;
         }
@@ -2221,6 +2257,7 @@ export class HeistInstance {
         on: !this.offline.has(p.info.id),
         sk: p.sk,
         dg: Math.round(p.dg * 100) / 100,
+        un: p.uni || undefined,
         pl: p.plug,
         jb: p.job ? { k: p.job.k, p: Math.round(p.job.p * 1000) / 1000 } : null,
       })),

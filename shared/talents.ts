@@ -1,6 +1,6 @@
 // Talents : chaque mission rapporte de l'expérience (XP) au poste tenu ; l'XP d'un poste le fait monter de niveau
 // (1 à 5), et chaque niveau débloque un talent. Certains bâtiments exigent des spécialistes d'un niveau minimum.
-import { ALARM_CUT, BARATIN_COST, BARATIN_TIME, GUARD_FEEL } from './constants';
+import { ALARM_CUT, GUARD_FEEL } from './constants';
 import { POST_INFO, POSTS, POWER_TIME, type Post } from './roles';
 import type { Progress } from './progress';
 
@@ -44,7 +44,7 @@ const glass = { time: 3 };
 const crawl = { time: 2, mult: 0.5 };
 const ghost = { time: 5 };
 const divert = { bonus: 2 };
-const gab = { time: 0.7, cost: 0.12 };
+const uniform = { time: 3 };
 const dispatch = { range: 14, wait: 4 };
 const foresight = { time: 4 };
 const sleep = { time: 25 };
@@ -94,12 +94,13 @@ export const TALENTS = {
   },
   // 👁 Guetteur
   divert: { post: 'guard', level: 1, name: 'Diversion longue', v: divert, desc: `Au van : un garde retourné le reste ${POWER_TIME.guard + divert.bonus} s au lieu de ${POWER_TIME.guard}.` },
-  gab: {
+  uniform: {
     post: 'guard',
     level: 2,
-    name: 'Bagou',
-    v: gab,
-    desc: `Déguisé : le baratin dure ${fr(BARATIN_TIME * gab.time)} s au lieu de ${BARATIN_TIME} et ne coûte que ${Math.round(gab.cost * 100)} % de crédibilité (au lieu de ${Math.round(BARATIN_COST * 100)}).`,
+    name: 'Uniforme volé',
+    gadget: true,
+    v: uniform,
+    desc: `Déguisé, [E] maintenu ${uniform.time} s sur un garde à terre : vous prenez son uniforme. En garde, vous passez même près du coffre et rien de ce que vous faites ne paraît louche. Une fois par casse ; perdu si l’on vous arrête. Le chef de la sécurité et le chien ne s’y trompent pas.`,
   },
   dispatch: {
     post: 'guard',
