@@ -264,7 +264,7 @@ export class HeistView {
     h('span', { class: 'vb-txt' }, h('span', { class: 'vb-title' }, 'Sortir du van'), h('span', { class: 'vb-sub' }, 'Entrer dans le bâtiment')),
     h('kbd', null, 'E'),
   );
-  /** moins de 4 joueurs : changer de poste au van */
+  /** moins de 4 joueurs : changer de personnage (au van ou sur le terrain) */
   private postBar = h('div', { class: 'post-bar panel hidden' });
   private postKey = '';
   /** badge du rôle sous le chrono (le poste peut changer en cours de casse) */
@@ -436,7 +436,7 @@ export class HeistView {
     // Tab : changer de poste (moins de 4 joueurs), sinon relire son rôle à tout moment.
     const onTab = (e: KeyboardEvent) => {
       if (e.code !== 'Tab' || e.repeat || isTyping(e) || document.querySelector('.modal-back')) return;
-      // Tab ne sert qu'à changer de poste au van (la fiche du rôle a son bouton sous le chrono).
+      // Tab ne sert qu'à changer de personnage (la fiche du rôle a son bouton sous le chrono).
       if (!this.canSwap) return;
       e.preventDefault();
       this.nextPost();
@@ -651,15 +651,15 @@ export class HeistView {
     return this.isOperator && this.features.field && this.crew && this.t >= 0 && !this.ended;
   }
 
-  /** Moins de 4 joueurs, casse en cours, au van : on peut changer de poste. */
+  /** Moins de 4 joueurs, casse en cours : on peut changer de personnage, au van comme sur le terrain. */
   private get canSwap(): boolean {
-    return !!this.info.swap && this.isOperator && this.t >= 0 && !this.ended;
+    return !!this.info.swap && (this.isOperator || !!this.me) && this.t >= 0 && !this.ended;
   }
 
-  /** Poste tenu par soi, pris par un autre joueur, ou libre. */
+  /** Poste tenu par soi, pris par un autre joueur, ou libre (au van, ou son corps laissé sur le terrain). */
   private postState(post: Post): 'me' | 'off' | 'free' {
     const holder = [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.post === post);
-    return holder?.id === store.me ? 'me' : holder ? 'off' : 'free';
+    return holder?.id === store.me ? 'me' : holder && !holder.id.startsWith('park:') ? 'off' : 'free';
   }
 
   /** Tab : le poste libre suivant, dans l'ordre des boutons. */
@@ -705,7 +705,7 @@ export class HeistView {
     if (key === this.postKey) return;
     this.postKey = key;
     clear(this.postBar);
-    this.postBar.append(h('div', { class: 'kicker' }, 'Changer de poste', h('kbd', null, 'Tab')));
+    this.postBar.append(h('div', { class: 'kicker' }, 'Changer de personnage', h('kbd', null, 'Tab')));
     const all = [...this.info.players, ...(this.info.operators ?? [])];
     const row = h('div', { class: 'post-toks' });
     for (const post of POSTS) {
@@ -717,7 +717,8 @@ export class HeistView {
         {
           class: 'post-tok ' + st,
           disabled: st !== 'free',
-          'data-tip': st === 'me' ? `Vous êtes ${info.name}` : st === 'off' ? `${holder?.name} est ${info.name}` : `Devenir ${info.name}`,
+          'data-tip':
+            st === 'me' ? `Vous êtes ${info.name}` : st === 'off' ? `${holder?.name} est ${info.name}` : holder ? `Reprendre le ${info.name}, laissé sur place` : `Devenir ${info.name} au van`,
           onclick: () => {
             net.send({ t: 'post', post });
             sound.click();
@@ -1033,8 +1034,7 @@ export class HeistView {
       if (this.features.field) keys.push(line([k('E'), ' ou « Sortir du van »'], 'Rejoindre le bâtiment (vous perdez la vue du van)'));
       if (this.features.dial && this.readsSensor()) keys.push(line(['Capteur du coffre'], 'Guidez le Coureur jusqu’au pic de vibration'));
     }
-    if (this.canSwap) keys.push(line([k('Tab')], 'Changer de poste (le suivant libre)'));
-    if (this.info.swap && !this.canSwap) keys.push(line(['Au van'], 'Changer de poste (Tab ou boutons en bas à gauche)'));
+    if (this.canSwap) keys.push(line([k('Tab')], 'Changer de personnage (le suivant libre) : celui que vous quittez sur le terrain reste sur place'));
     let close = () => {};
     close = modal(
       h(
@@ -2984,9 +2984,9 @@ export class HeistView {
       }
     }
     this.renderPrompt();
-    // Envoi de position (20 Hz)
+    // Envoi de position (20 Hz), une fois calé sur le serveur (un corps repris sur le terrain n'est pas à l'entrée)
     const nowMs = performance.now();
-    if (nowMs - me.lastSend > 50 && (me.moving || nowMs - me.lastSend > 250)) {
+    if (this.synced && nowMs - me.lastSend > 50 && (me.moving || nowMs - me.lastSend > 250)) {
       me.lastSend = nowMs;
       net.send({ t: 'pos', x: me.x, y: me.y, a: me.a, m: me.moving ? 1 : 0, s: me.susp, ...(this.disguised ? { d: Math.round(this.cred * 1000) / 1000 } : {}) });
     }

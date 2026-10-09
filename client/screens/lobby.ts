@@ -355,7 +355,7 @@ export class LobbyScreen implements Screen {
       : h(
           'div',
           { class: 'post-note' },
-          `À moins de quatre, pas de poste à choisir : chacun change de poste au van pendant le casse (Tab). Vous partez ${POST_INFO[me?.post ?? 'runner'].emoji} ${POST_INFO[me?.post ?? 'runner'].name}.`,
+          `À moins de quatre, pas de poste à choisir : chacun change de personnage pendant le casse (Tab), au van comme sur le terrain. Vous partez ${POST_INFO[me?.post ?? 'runner'].emoji} ${POST_INFO[me?.post ?? 'runner'].name}.`,
         );
     // Le gadget emporté : un seul par casse, parmi ceux du poste débloqués à son niveau (le plus haut faute de choix).
     const post = me?.post ?? 'runner';

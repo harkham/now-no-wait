@@ -45,8 +45,10 @@ export class HeistScreen implements Screen {
     const target = spec ?? mine;
     if (!target) return;
     if (this.view?.info.id === target.id) {
-      // Même casse : nouvelle composition. Si l'on change soi-même de place (van ↔ terrain), nouvelle vue.
-      if (this.view.info.role === target.role) {
+      // Même casse : nouvelle composition. Si l'on change soi-même de place (van ↔ terrain) ou de corps sur le
+      // terrain (un autre personnage, ailleurs), nouvelle vue.
+      const post = (i: HeistInfo) => i.players.find((p) => p.id === store.me)?.post;
+      if (this.view.info.role === target.role && (target.role !== 'robber' || post(this.view.info) === post(target))) {
         if (target !== this.view.info) this.view.setInfo(target);
         return;
       }

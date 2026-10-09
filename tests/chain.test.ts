@@ -352,7 +352,7 @@ test('clé du coffre : un garde tiré au hasard ; les autres n’ont rien sur eu
     assert.ok(events.some((e) => e.k === 'takedown' && !e.key));
   }));
 
-test('changement de poste (moins de 4) : tous les postes ont leur étape, on prend au van un poste libre', () =>
+test('changement de poste (moins de 4) : tous les postes ont leur étape, on prend un personnage libre', () =>
   withClock(() => {
     const { h, at, advance, events } = heist(['guard'], true);
     assert.deepEqual([...h.todo], ['service', 'alarm', 'key'], 'étapes de tous les postes, même non tenus');
@@ -367,35 +367,44 @@ test('changement de poste (moins de 4) : tous les postes ont leur étape, on pre
     assert.equal(h.players.get('run')!.info.post, 'runner');
     h.onPost('gu', 'runner', 0);
     assert.equal(h.operators.get('gu')!.info.post, 'hacker');
-    // Dans le bâtiment : refusé, il faut remonter au van.
+    // Sur le terrain : le joueur devient Technicien au van, sans y remonter ; le Coureur reste sur place.
+    const body = h.players.get('run')!;
+    const [x, y] = [body.x, body.y];
     h.onPost('run', 'tech', 0);
-    assert.equal(h.players.get('run')!.info.post, 'runner');
-    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'));
-    // Au van : le Coureur devient Technicien, ressort et crochète la porte de service.
-    h.onSwitch('run');
-    h.onPost('run', 'tech', 0);
+    assert.equal(h.operators.get('run')!.info.post, 'tech');
+    assert.equal(h.players.get('park:runner'), body, 'le Coureur, laissé sur place');
+    assert.deepEqual([body.x, body.y], [x, y]);
+    // Le Technicien sort et crochète la porte de service.
     h.onSwitch('run');
     assert.equal(h.players.get('run')!.info.post, 'tech');
     at('run', '@service');
     pickService(h, 'run', advance);
     assert.equal(h.dyn.sealed, false);
-    // Plus de Coureur : l'opérateur, au van, peut le devenir.
+    // Le Coureur laissé : n'importe qui le reprend, là où il est (ici, l'opérateur au van).
     h.onPost('gu', 'runner', 0);
-    assert.equal(h.operators.get('gu')!.info.post, 'runner');
+    assert.equal(h.players.get('gu'), body);
+    assert.equal(body.info.post, 'runner');
+    assert.ok(!h.players.has('park:runner') && !h.operators.has('gu'));
+    // Du terrain au terrain : le Technicien reprend le Coureur ; le Technicien reste à la porte de service.
+    h.onPost('gu', 'hacker', 0);
+    h.onPost('run', 'runner', 0);
+    assert.equal(h.players.get('run'), body);
+    assert.equal(h.players.get('park:tech')!.info.post, 'tech');
   }));
 
-test('changement de poste : au van seulement ; le déguisement va avec le poste de Guetteur ; à 4, impossible', () =>
+test('changement de poste : le Guetteur laissé sur place garde son déguisement ; à 4, impossible', () =>
   withClock(() => {
     const { h, enter } = heist(['guard'], true);
-    assert.ok(enter('gu').dg > 0, 'déguisé');
+    const gu = enter('gu');
+    assert.ok(gu.dg > 0, 'déguisé');
     h.onPost('gu', 'hacker', 0);
-    assert.equal(h.players.get('gu')!.info.post, 'guard', 'dans le bâtiment : refusé');
-    h.onSwitch('gu');
-    h.onPost('gu', 'hacker', 0);
+    assert.equal(h.operators.get('gu')!.info.post, 'hacker', 'dans le bâtiment : Hacker au van');
+    assert.equal(h.players.get('park:guard'), gu);
+    assert.ok(gu.dg > 0, 'le Guetteur laissé reste déguisé');
     assert.equal(enter('gu').dg, -1, 'Hacker : pas de déguisement');
-    h.onSwitch('gu');
     h.onPost('gu', 'guard', 0);
-    assert.ok(enter('gu').dg > 0, 'redéguisé');
+    assert.equal(h.players.get('gu'), gu, 'le Guetteur repris');
+    assert.ok(gu.dg > 0, 'toujours déguisé');
     const four = heist().h;
     four.onPost('gu', 'hacker', 0);
     assert.equal(four.operators.get('gu')!.info.post, 'guard');
@@ -423,7 +432,7 @@ test('le Coureur remonte au van depuis le trottoir ; il y surveille les gardes',
     assert.ok(h.players.has('run'), 'ressorti');
   }));
 
-test('objets de valeur : seul le Coureur les vole ; les mains pleines, il ne peut pas changer de poste', () =>
+test('objets de valeur : seul le Coureur les vole ; laissé sur place, il garde l’objet en main', () =>
   withClock(() => {
     const { h, at, enter, events } = heist(['guard'], true);
     const v = h.items.find((i) => i.k === 'valuable')!;
@@ -436,9 +445,29 @@ test('objets de valeur : seul le Coureur les vole ; les mains pleines, il ne peu
     h.onAct('run', v.id);
     assert.equal(v.c, 'run', 'le Coureur le prend');
     h.onSwitch('run');
+    assert.ok(h.players.has('run'), 'pas de van les mains pleines');
     h.onPost('run', 'tech', 0);
-    assert.equal(h.players.get('run')!.info.post, 'runner', 'pas de van les mains pleines, donc pas de changement de poste');
-    assert.equal(v.c, 'run');
+    assert.equal(v.c, 'park:runner', 'le Coureur laissé garde l’objet');
+    h.onPost('run', 'runner', 0);
+    assert.equal(v.c, 'run', 'repris, avec l’objet');
+  }));
+
+test('changement de poste : un corps laissé sur place se fait arrêter (le serveur le surveille)', () =>
+  withClock(() => {
+    const { h, advance, events } = heist(['guard'], true);
+    h.onPost('run', 'guard', 0);
+    assert.ok(events.some((e) => e.k === 'deny' && e.id === 'run'), 'Guetteur tenu par un autre joueur');
+    h.onPost('run', 'tech', 0);
+    const body = h.players.get('park:runner')!;
+    advance(1);
+    assert.equal(body.st, 0, 'sur le trottoir, personne ne le voit');
+    const g = h.world.guards.find((x) => !x.o.role && !x.o.reserve)!;
+    const q = h.world.guardPose(g, h.t, h.dyn);
+    body.x = q.x;
+    body.y = q.y;
+    advance(0.1);
+    assert.equal(body.st, 1, 'un garde le touche : arrêté');
+    assert.ok(events.some((e) => e.k === 'arrest' && e.id === 'park:runner'));
   }));
 
 test('mode Expert : une arrestation fait rater le casse (en Normal, on repart du van)', () =>

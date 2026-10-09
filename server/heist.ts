@@ -1,6 +1,7 @@
 // Instance de casse côté serveur : arbitre l'état dynamique (objets, mécanismes, arrestations)
 // d'un groupe de cambrioleurs dans un bâtiment. Les dispositifs de sécurité sont déterministes
-// (fonctions du temps) et la détection est calculée par chaque client pour lui-même.
+// (fonctions du temps) et la détection est calculée par chaque client pour lui-même (sauf pour les corps
+// laissés sur le terrain, que le serveur surveille).
 import {
   ALARM_CUT,
   ALARM_DURATION,
@@ -33,6 +34,8 @@ import {
   ESCAPE_TIME,
   EMP_DURATION,
   GUARD_TOUCH,
+  PLAYER_R,
+  SUSP_DECAY,
   FREE_TIME,
   GRID_H,
   GRID_W,
@@ -85,7 +88,8 @@ import type { VehicleId } from '../shared/cosmetics';
 import { GEAR, type GearId } from '../shared/gear';
 import { TUTO_STAGES } from '../shared/tutorial';
 import { emptyDyn, type Dyn, type Level, type LevelRules } from '../shared/types';
-import { guardSeeRate, World, type GuardInfo } from '../shared/world';
+import { cameraSeeRate, guardSeeRate, laserTouches, World, type GuardInfo } from '../shared/world';
+import { losClear } from '../shared/geometry';
 import {
   ALERT_CALL,
   ALERT_POLICE,
@@ -93,6 +97,8 @@ import {
   BLAST_RADIUS,
   CHARGE_DELAY,
   CHARGE_PLANT,
+  DOG_SMELL,
+  DOG_SMELL_RATE,
   DOG_SNIFF,
   DRILL_NOISE,
   DRILL_TIME,
@@ -723,18 +729,93 @@ export class HeistInstance {
   }
 
   // ── Changer de poste ──────────────────────────────────────
-  /** Moins de 4 joueurs : au van seulement, on prend un poste qu'aucun autre joueur ne tient. */
+  /**
+   * Moins de 4 joueurs : on prend un personnage qu'aucun autre joueur ne tient, au van ou sur le terrain. Celui
+   * qu'on quitte sur le terrain y reste, immobile (`park:<poste>`) : les gardes peuvent l'arrêter, et n'importe
+   * qui peut le reprendre. Sans corps laissé à ce poste, on le prend au van.
+   */
   onPost(id: string, post: Post, lvl: number) {
     if (!this.swap || !this.running() || !POSTS.includes(post)) return;
     const op = this.operators.get(id);
-    if (!op) return this.players.has(id) ? this.deny(id, 'Remontez dans le van pour changer de poste') : undefined;
-    if (op.info.post === post) return;
-    if ([...this.players.values(), ...this.operators.values()].some((q) => q.info.id !== id && q.info.post === post)) return this.deny(id, `Un autre joueur est déjà ${POST_INFO[post].name}`);
-    op.info = { ...op.info, post, lvl, gadget: defaultGadget(post, lvl) };
+    const me = this.players.get(id);
+    if (!op && !me) return;
+    const from = (op ?? me)!;
+    if (!from.info.post || from.info.post === post) return;
+    const parkId = `park:${post}`;
+    const parked = this.players.get(parkId);
+    if (!parked && [...this.players.values(), ...this.operators.values()].some((q) => q.info.id !== id && q.info.post === post)) return this.deny(id, `Un autre joueur est déjà ${POST_INFO[post].name}`);
+    if (me && me.st !== 0) return this.deny(id, 'Attendez d’être relâché pour changer de personnage');
+    const info: HeistPlayerInfo = { ...from.info, post, lvl, gadget: defaultGadget(post, lvl) };
+    const stats = from.stats;
+    // Le personnage quitté : au van, on en descend ; sur le terrain, il reste où il est.
+    if (op) {
+      this.operators.delete(id);
+      this.opCd[id] = op.cd;
+    } else if (me) {
+      this.unplug(me);
+      me.act = null;
+      me.job = null;
+      me.m = 0;
+      const post0 = from.info.post;
+      this.moveBody(me, `park:${post0}`);
+      me.info.name = `${POST_INFO[post0].name} (laissé)`;
+      me.stats = newStats();
+    }
+    // Le personnage pris : un corps laissé sur le terrain, sinon le poste au van.
+    if (parked) {
+      this.moveBody(parked, id);
+      parked.info = info;
+      parked.stats = stats;
+    } else this.operators.set(id, { info, cd: this.opCd[id] ?? 0, stats });
     this.relayer();
     this.rev++;
     this.emit({ k: 'post', id, post });
     this.broadcastInfo();
+  }
+
+  /** Un corps change d'identifiant (laissé sur place, ou repris) : ce qu'il porte le suit. */
+  private moveBody(p: HP, to: string) {
+    const from = p.info.id;
+    this.players.delete(from);
+    p.info = { ...p.info, id: to };
+    this.players.set(to, p);
+    for (const it of this.items) if (it.c === from) it.c = to;
+    if (this.keyHolder === from) this.keyHolder = to;
+    if (!this.replayIds.includes(to)) this.replayIds.push(to);
+  }
+
+  /**
+   * Corps laissés sur le terrain : personne pour les jouer, le serveur les surveille comme le ferait un client (contact,
+   * gardes, chien, caméras, lasers ; le soupçon monte et retombe de même). onCaught et onSpot font le reste.
+   */
+  private watchParked(t: number, dt: number) {
+    const w = this.world;
+    for (const [id, p] of this.players) {
+      if (!id.startsWith('park:') || p.st !== 0 || t < p.immuneUntil) continue;
+      let rate = 0;
+      let by = '';
+      let hit = '';
+      for (const g of w.guards) {
+        if (this.down(g.o.id, t)) continue;
+        const q = w.guardPose(g, t, this.dyn);
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < GUARD_TOUCH) hit = g.o.id;
+        const r = g.o.role === 'dog' ? (d < DOG_SMELL && losClear(w.block, q.x, q.y, p.x, p.y) ? DOG_SMELL_RATE : 0) : guardSeeRate(q, p.x, p.y, w.block);
+        if (r > rate) [rate, by] = [r, g.o.id];
+      }
+      for (const c of w.cams) {
+        const cs = w.camState(c, t, this.dyn);
+        const r = cs.on ? cameraSeeRate(c, cs.a, p.x, p.y, w.block) : 0;
+        if (r > rate) [rate, by] = [r, c.o.id];
+      }
+      for (const l of w.lasers) if (w.laserState(l, t, this.dyn).on && laserTouches(l, p.x, p.y, p.x, p.y, PLAYER_R)) hit = l.o.id;
+      p.s = rate > 0 ? Math.min(1, p.s + rate * dt) : Math.max(0, p.s - SUSP_DECAY * dt);
+      if (hit) this.onCaught(id, hit);
+      else if (p.s >= 1) {
+        this.onCaught(id, by);
+        this.onSpot(id, by);
+      }
+    }
   }
 
   private plug(p: HP, consoleId: string) {
@@ -1777,6 +1858,7 @@ export class HeistInstance {
       this.updateChannels(t);
       this.updatePowers(t);
       this.lockStep(t, dt);
+      this.watchParked(t, dt);
       // Temps passé à chaque poste : l'XP de la mission se partage d'après lui.
       for (const p of [...this.players.values(), ...this.operators.values()]) {
         const post = p.info.post;

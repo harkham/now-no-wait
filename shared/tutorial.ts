@@ -1398,7 +1398,7 @@ export const TUTO_STAGES: TutoStage[] = [
     intro: {
       title: 'Plusieurs postes à la fois',
       body: [
-        'Un vrai casse se joue **de 2 à 4 joueurs**. À moins de quatre, il manque des postes : chacun **en change au van** pendant le casse, pour prendre celui qu’il faut au bon moment.',
+        'Un vrai casse se joue **de 2 à 4 joueurs**. À moins de quatre, il manque des postes : chacun **en change** pendant le casse, au van comme sur le terrain, pour prendre celui qu’il faut au bon moment.',
         'Chaque poste ne voit que sa couche : en 🔧 Technicien, pas de caméra ; en 📡 Hacker, pas de laser. On change, on agit, on rechange.',
       ],
       sections: [
@@ -1406,7 +1406,8 @@ export const TUTO_STAGES: TutoStage[] = [
           title: 'Changer de poste',
           items: [
             'Au van, [Tab] passe au poste libre suivant ; ou cliquez sur son jeton, en bas à gauche.',
-            wiki('Un poste tenu par un autre joueur est grisé : on ne peut pas le prendre. Sur le terrain, on remonte d’abord au van.'),
+            wiki('Un poste tenu par un autre joueur est grisé : on ne peut pas le prendre.'),
+            wiki('Sur le terrain aussi, [Tab] change de personnage, sans remonter au van : celui que vous quittez **reste sur place**, immobile, avec ce qu’il porte. Les gardes, les caméras et les lasers peuvent l’arrêter : laissez-le dans un recoin. N’importe quel joueur le reprend par son jeton.'),
             `**La recharge est commune** à tous vos postes : ${POWER_COOLDOWN} s entre deux pouvoirs, quel que soit le poste.`,
           ],
         },
