@@ -3,6 +3,8 @@
 // rendus avec la palette du moment (voir setAmbient dans exterior.ts et textures.ts) ; la scène y ajoute les lumières
 // vivantes (phares, néons, plafonniers) seulement la nuit.
 
+import type { SeasonId } from '../../shared/season';
+
 export interface Ambient {
   day: boolean;
   /** rue et quartier */
@@ -104,10 +106,17 @@ export const DAY: Ambient = {
 };
 
 let current: Ambient = NIGHT;
+let season: SeasonId = 'summer';
 
 /** Palette du moment pour les calques statiques (le rendu est synchrone : on la règle avant de dessiner). */
-export function setAmbient(day: boolean) {
+export function setAmbient(day: boolean, s: SeasonId = 'summer') {
   current = day ? DAY : NIGHT;
+  season = s;
+}
+
+/** Saison en cours de rendu. */
+export function ambientSeason(): SeasonId {
+  return season;
 }
 
 export function ambient(): Ambient {

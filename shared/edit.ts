@@ -1,5 +1,6 @@
 // Opérations d'édition collaboratives. Le serveur applique les opérations (validation incluse)
 // et diffuse des « patchs » que les clients appliquent tels quels.
+import { isSeason, levelSeason, type SeasonId } from './season';
 import { isWeather, levelWeather, type WeatherId } from './weather';
 import { BX0, BX1, BY0, BY1, COSTS, TILE } from './constants';
 import {
@@ -32,7 +33,8 @@ export type EditOp =
   | { t: 'remove'; id: string }
   | { t: 'erase'; cells: [number, number][] }
   | { t: 'load'; level: Level }
-  | { t: 'weather'; weather: WeatherId };
+  | { t: 'weather'; weather: WeatherId }
+  | { t: 'season'; season: SeasonId };
 
 export interface Patch {
   tiles?: [number, number, number][];
@@ -43,6 +45,8 @@ export interface Patch {
   full?: Level;
   /** météo du plan (shared/weather.ts) */
   weather?: WeatherId;
+  /** saison du plan (shared/season.ts) */
+  season?: SeasonId;
 }
 
 export interface EditResult {
@@ -154,9 +158,11 @@ export function applyPatch(level: Level, p: Patch): void {
     level.objects = c.objects;
     level.nextId = c.nextId;
     level.weather = c.weather;
+    level.season = c.season;
     return;
   }
   if (p.weather) level.weather = p.weather;
+  if (p.season) level.season = p.season;
   if (p.tiles) for (const [x, y, t] of p.tiles) level.tiles[idx(x, y)] = t;
   if (p.paint) for (const [x, y, v] of p.paint) level.paint[idx(x, y)] = v;
   if (p.del) {
@@ -228,6 +234,7 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       level.objects = c.objects;
       level.nextId = c.nextId;
       level.weather = c.weather;
+      level.season = c.season;
       return { patch: { full: cloneLevel(c) } };
     }
     case 'weather': {
@@ -235,6 +242,12 @@ export function applyEdit(level: Level, op: EditOp, budget: number): EditResult 
       if (levelWeather(level) === op.weather) return { patch: null };
       level.weather = op.weather;
       return { patch: { weather: op.weather } };
+    }
+    case 'season': {
+      if (!isSeason(op.season)) return { patch: null, error: 'Saison inconnue' };
+      if (levelSeason(level) === op.season) return { patch: null };
+      level.season = op.season;
+      return { patch: { season: op.season } };
     }
   }
   return { patch: null };

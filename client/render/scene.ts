@@ -44,6 +44,8 @@ import { makeCanvas, type Stage } from './stage';
 import { renderFog, renderLitStatic } from './textures';
 import { hexA, sec } from './theme';
 import { prefs } from '../prefs';
+import { drawSeasonFx } from './season';
+import type { SeasonId } from '../../shared/season';
 
 export interface Actor {
   id: string;
@@ -216,6 +218,8 @@ export class Scene {
     public vanColor: string,
     /** en plein jour (météo) : rue et quartier éclairés, enseigne et lampadaires éteints */
     public day = false,
+    /** saison du décor (shared/season.ts) */
+    public season: SeasonId = 'summer',
   ) {
     this.world = new World(level);
     this.doorK = this.world.doors.map(() => 0);
@@ -232,14 +236,14 @@ export class Scene {
     const s = this.res || this.stage.texScale;
     // L'extérieur (toit, quartier) ne se voit que de loin : il garde la résolution de la vue d'ensemble.
     const se = Math.min(s, 96);
-    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0, this.day);
+    this.litStatic = renderLitStatic(this.level, this.world, s, this.vanColor, this.getawayAt < 0 && this.arrivalAt < 0, this.day, this.season);
     this.fog = renderFog(this.level, s, this.stage.dpr);
     if (se !== this.extScale) {
       this.extScale = se;
-      const ext = renderExterior(this.level, se, this.day);
+      const ext = renderExterior(this.level, se, this.day, this.season);
       this.roof = ext.roof;
       this.entrance = ext.entrance;
-      this.city = renderCity(this.level, se, this.day);
+      this.city = renderCity(this.level, se, this.day, this.season);
     }
     this.streetDim = renderStreetDim(this.level, this.litStatic, se, this.day);
     this.roofCv = makeCanvas(this.stage.canvas.width, this.stage.canvas.height);
@@ -598,6 +602,8 @@ export class Scene {
     // 5. Post-traitement (écran) ; la pluie, vue de dehors
     stage.screen(ctx);
     if (st.rain && this.roofK > 0 && !st.tactical) this.drawRain(ctx, st);
+    // La saison : feuilles, flocons ou pétales qui tombent, vus de dehors
+    if (this.roofK > 0 && !st.tactical) drawSeasonFx(ctx, this.season, this.stage.w, this.stage.h, st.now / 1000, this.roofK, prefs.lowFx);
     if (st.postFx !== false) this.post(ctx, st);
     stage.ox -= shx;
     stage.oy -= shy;

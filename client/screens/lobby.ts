@@ -7,7 +7,8 @@ import { EXPERT_BONUS } from '../../shared/scoring';
 import { POST_INFO, POSTS, type Post } from '../../shared/roles';
 import { defaultGadget, gadgetsOf, missing, reqText, TALENTS, type TalentId } from '../../shared/talents';
 import { EVENING_IDS, EVENINGS } from '../../shared/evenings';
-import { DEFAULT_WEATHER, torchAllowed, WEATHERS } from '../../shared/weather';
+import { DEFAULT_SEASON, SEASON_IDS, SEASONS, type SeasonId } from '../../shared/season';
+import { DEFAULT_WEATHER, torchAllowed, WEATHER_IDS, WEATHERS, type WeatherId } from '../../shared/weather';
 import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
@@ -29,8 +30,9 @@ const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).
 export const GADGET_ICON: Partial<Record<TalentId, string>> = { sprint: '💨', glass: '🪟', crawl: '🐍', ghost: '👻', uniform: '👮', dispatch: '📻', sleep: '💤', tap: '🔌', clone: '🪪', blackout: '🌑', drill: '🔩', lockpick: '🗝', junction: '🔀', short: '⚡' };
 
 /** « ☀️ Jour » : la météo d'un bâtiment, quand ce n'est pas la nuit. */
-function weatherChip(c: { weather?: keyof typeof WEATHERS }): string {
-  return c.weather && c.weather !== DEFAULT_WEATHER ? `${WEATHERS[c.weather].icon} ${WEATHERS[c.weather].name}` : '';
+function weatherChip(c: { weather?: keyof typeof WEATHERS; season?: SeasonId }): string {
+  const parts = [c.weather && c.weather !== DEFAULT_WEATHER ? `${WEATHERS[c.weather].icon} ${WEATHERS[c.weather].name}` : '', c.season && c.season !== DEFAULT_SEASON ? `${SEASONS[c.season].icon} ${SEASONS[c.season].name}` : ''];
+  return parts.filter(Boolean).join(' · ');
 }
 
 /** « 🏃 3 · 👁 4 » : spécialistes exigés par un bâtiment. */
@@ -370,7 +372,7 @@ export class LobbyScreen implements Screen {
     const cur = room.catalog.find((e) => e.key === room.levelKey);
     const imposed = room.levelKey.startsWith('preset:') ? PRESET_SPECS[room.levelKey.slice(7)]?.time : undefined;
     // Météo du bâtiment choisi (fixée par son plan) : de jour, la lampe torche est sans objet.
-    const weather = room.catalog.find((c) => c.key === room.levelKey)?.weather ?? DEFAULT_WEATHER;
+    const weather = room.override?.weather ?? room.catalog.find((c) => c.key === room.levelKey)?.weather ?? DEFAULT_WEATHER;
     const miss = cur?.locked ? missing(cur.req, room.players) : [];
     c.append(
       h(
@@ -420,6 +422,29 @@ export class LobbyScreen implements Screen {
                 host ? set('evening') : null,
               ),
             ),
+        // Mode développeur : l'hôte force la météo et la saison du plan, pour l'essayer autrement
+        ...(host && store.dev
+          ? [
+              setting(
+                'Météo (dev)',
+                room.override?.weather ? `Forcée : ${WEATHERS[room.override.weather].desc}` : 'Celle du plan',
+                seg<string>(
+                  [{ v: '', label: 'Plan' }, ...WEATHER_IDS.map((id) => ({ v: id, label: `${WEATHERS[id].icon} ${WEATHERS[id].name}` }))],
+                  room.override?.weather ?? '',
+                  (v) => net.send({ t: 'override', weather: v ? (v as WeatherId) : null }),
+                ),
+              ),
+              setting(
+                'Saison (dev)',
+                room.override?.season ? `Forcée : ${SEASONS[room.override.season].desc}` : 'Celle du plan',
+                seg<string>(
+                  [{ v: '', label: 'Plan' }, ...SEASON_IDS.map((id) => ({ v: id, label: `${SEASONS[id].icon} ${SEASONS[id].name}` }))],
+                  room.override?.season ?? '',
+                  (v) => net.send({ t: 'override', season: v ? (v as SeasonId) : null }),
+                ),
+              ),
+            ]
+          : []),
         torchAllowed(weather)
           ? setting(
               'Lampe torche',

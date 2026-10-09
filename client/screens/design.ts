@@ -4,6 +4,7 @@ import { levelCost, levelIssues } from '../../shared/level';
 import { PRESETS } from '../../shared/presets';
 import type { HeistInfo } from '../../shared/protocol';
 import { fmtMoney } from '../../shared/scoring';
+import { levelSeason, SEASON_IDS, SEASONS } from '../../shared/season';
 import { levelWeather, WEATHER_IDS, WEATHERS } from '../../shared/weather';
 import type { LObj } from '../../shared/types';
 import { sound } from '../audio/sound';
@@ -337,6 +338,7 @@ export class DesignScreen implements Screen {
     clear(this.floatR);
     const ed = this.editor;
     const weather = levelWeather(ed.level);
+    const season = levelSeason(ed.level);
     this.floatR.append(
       h(
         'button',
@@ -380,6 +382,20 @@ export class DesignScreen implements Screen {
           },
         },
         `${WEATHERS[weather].icon} ${WEATHERS[weather].name}`,
+      ),
+      // Saison du plan : le décor (arbres, sols, toits, ce qui tombe du ciel), sans effet sur les règles
+      h(
+        'button',
+        {
+          class: 'btn small',
+          'data-tip': `Saison du bâtiment · ${SEASONS[season].desc} Clic : ${SEASONS[SEASON_IDS[(SEASON_IDS.indexOf(season) + 1) % SEASON_IDS.length]].name.toLowerCase()}.`,
+          onclick: () => {
+            const next = SEASON_IDS[(SEASON_IDS.indexOf(season) + 1) % SEASON_IDS.length];
+            ed.send({ t: 'season', season: next }, [{ t: 'season', season }]);
+            sound.click();
+          },
+        },
+        `${SEASONS[season].icon} ${SEASONS[season].name}`,
       ),
       h('button', { class: 'btn small icon', 'data-tip': 'Annuler <kbd>Ctrl</kbd>+<kbd>Z</kbd>', onclick: () => ed.undo() }, icon('undo')),
     );

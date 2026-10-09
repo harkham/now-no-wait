@@ -36,13 +36,14 @@ import {
   WHISTLE_WAIT,
 } from './constants';
 import { LOCK_PINS, PATROL_WARN } from './crew';
-import { CAMPAIGN, PRESET_SPECS, REQUIREMENTS } from './presets';
+import { CAMPAIGN, CAMPAIGN_SEASONS, PRESET_SPECS, presetSeason, REQUIREMENTS, SEASON_SPAN } from './presets';
 import { POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, type Post } from './roles';
 import { ARREST_FEE, fmtMoney, fmtNum, STAKE_BONUS, STAKES } from './scoring';
 import { BAG_MAX, GEAR, GEAR_IDS } from './gear';
 import { PAINT_IDS, PAINTS_VAN } from './cosmetics';
 import { MAX_TALENT, TALENT_XP, TALENTS, talentsOf, XP } from './talents';
 import { EVENING_IDS, EVENINGS } from './evenings';
+import { SEASON_IDS, SEASONS } from './season';
 import { DEFAULT_WEATHER, WEATHER_IDS, WEATHERS } from './weather';
 import {
   ALERT_CALL,
@@ -402,6 +403,7 @@ export const WIKI_CARDS: TutoCard[] = [
     body: [
       `${CAMPAIGN.length} bâtiments, du plus simple au plus gardé. Au départ, seul le premier est ouvert : chaque casse réussi débloque le suivant, pour toute l’équipe (dans une partie, ce sont les bâtiments de l’hôte qui comptent).`,
       'Chaque bâtiment ajoute une **mécanique** à celles d’avant, et se résout de plusieurs façons : un chemin par poste, des rondes qui se croisent, des recoins où attendre. Au salon, la liste des bâtiments montre le plan de chacun et dit ce qu’il apprend.',
+      `La campagne traverse l’année : ${SEASON_SPAN} bâtiments par saison, ${CAMPAIGN_SEASONS.map((s) => `${SEASONS[s].icon} ${SEASONS[s].name.toLowerCase()}`).join(', ')}. Les derniers casses se font sous la neige.`,
     ],
     sections: [
       {
@@ -409,7 +411,8 @@ export const WIKI_CARDS: TutoCard[] = [
         items: CAMPAIGN.map((k, i) => {
           const spec = PRESET_SPECS[k];
           const req = reqText(k);
-          const wt = spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : '';
+          const season = presetSeason(k);
+          const wt = `${season ? ` ${SEASONS[season].icon}` : ''}${spec.weather && spec.weather !== DEFAULT_WEATHER ? ` ${WEATHERS[spec.weather].icon}` : ''}`;
           return `${i + 1}. **${spec.name}**${wt}${spec.intro ? ` : ${spec.intro.replace(/^Nouveau : /, '')}` : ''}${req ? ` (exige ${req})` : ''}`;
         }),
       },
@@ -520,12 +523,30 @@ export const WIKI_CARDS: TutoCard[] = [
     ],
   },
   {
-    title: 'La météo',
+    title: 'La météo et la saison',
     body: [
       'Chaque bâtiment a sa **météo**, fixée par son plan : de nuit, ou en plein jour. Elle s’affiche dans la liste des bâtiments du salon et sous le chrono quand ce n’est pas la nuit. Dans l’Atelier, le bouton « Météo » règle celle de votre plan.',
       'Dans la campagne, les quatre premiers bâtiments se cambriolent en plein jour ; l’Horlogerie Kessler est le premier casse de nuit, à la lampe torche.',
     ],
     sections: [
+      {
+        title: 'La saison',
+        items: [
+          'Chaque bâtiment a aussi sa **saison**, fixée par son plan (bouton « Saison » de l’Atelier) : elle change le décor (feuillage des arbres, sols, toits, ce qui tombe du ciel), pas les règles.',
+          ...SEASON_IDS.map((id) => `${SEASONS[id].icon} **${SEASONS[id].name}** : ${SEASONS[id].desc}`),
+        ],
+      },
+      {
+        title: 'Les averses',
+        items: [
+          `Selon la saison, il pleut par moments : ${SEASON_IDS.filter((id) => SEASONS[id].rain.for > 0)
+            .map((id) => `**${SEASONS[id].name.toLowerCase()}** ${fr(SEASONS[id].rain.for / 60)} min toutes les ${fr(SEASONS[id].rain.every / 60)} min`)
+            .join(', ')}, jamais en ${SEASON_IDS.filter((id) => SEASONS[id].rain.for <= 0)
+            .map((id) => SEASONS[id].name.toLowerCase())
+            .join(' ni en ')}. L’heure de la première averse est tirée au sort à chaque casse ; elle s’affiche sous le chrono.`,
+          `Pendant une averse, c’est comme en soirée pluvieuse : la pluie couvre vos pas, un garde qui vous tourne le dos ne vous sent plus qu’à ${fr(EVENINGS.rain.v.feel * 100)} % de la distance habituelle.`,
+        ],
+      },
       {
         title: 'Les météos',
         items: WEATHER_IDS.map((id) => `${WEATHERS[id].icon} **${WEATHERS[id].name}** : ${WEATHERS[id].desc}`),

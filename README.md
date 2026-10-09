@@ -9,7 +9,7 @@ Le **Coureur** entre dans le bâtiment : il voit les gardes qui sont devant lui,
 - **Atelier** : dessinez vos propres bâtiments en solo, puis sauvegardez-les sur le serveur pour y jouer
 - Vision partagée façon *Monaco* : ce que votre équipe ne voit pas reste un plan d'architecte
 - Dans le bâtiment, la caméra suit de près (lampe torche en option, la nuit) : le plan d'ensemble, c'est l'affaire du van
-- Chaque bâtiment a sa météo : casse de nuit (lampadaires, enseignes, ombres courtes) ou en plein jour (lumière du ciel, tout est éteint), réglée dans l'Atelier pour vos propres plans
+- Chaque bâtiment a sa météo (casse de nuit, ou en plein jour) et sa saison (été, automne aux feuilles mortes, hiver sous la neige, printemps en fleurs), réglées dans l'Atelier pour vos propres plans ; selon la saison, des averses tombent par moments et couvrent les pas
 - Rediffusion de chaque casse et distinctions à la fin de la manche
 - Aucune image ni aucun son externe : tout est dessiné et synthétisé dans le code
 
@@ -118,7 +118,7 @@ La campagne compte 13 bâtiments, de la Boutique Souvenirs à la Forteresse Helv
 4. **Bijouterie Lumière** : le terminal ▲ (le Hacker ouvre la grille 12 s) et le levier ●, qui coupe le laser de l'atelier… et allume sa caméra.
 5. **Horlogerie Kessler** : les badges. Deux portes à badge ferment le coffre : le badge rouge est sur un bureau sous une caméra, le vert dans la poche du chef d'atelier.
 
-Les quatre premiers se cambriolent en plein jour (on voit tout autour de soi) ; l'Horlogerie est le premier casse de nuit, à la lampe torche. Dans ces bâtiments, une **consigne** s'affiche selon la pièce où se trouve le Coureur et selon son poste ; au salon, la liste des bâtiments dit ce que chacun apprend. Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
+Les quatre premiers se cambriolent en plein jour (on voit tout autour de soi) ; l'Horlogerie est le premier casse de nuit, à la lampe torche. La campagne traverse l'année : cinq bâtiments par saison, printemps, été, automne puis hiver pour les derniers casses. Dans ces bâtiments, une **consigne** s'affiche selon la pièce où se trouve le Coureur et selon son poste ; au salon, la liste des bâtiments dit ce que chacun apprend. Au départ, seul le premier est ouvert ; un casse réussi débloque le suivant pour **toute l'équipe**. Dans une partie, ce sont les bâtiments débloqués par l'hôte qui comptent. Les plans de l'Atelier sont toujours jouables.
 
 Toutes les dégaines sont disponibles dès le départ.
 
@@ -135,11 +135,11 @@ Toutes les dégaines sont disponibles dès le départ.
 
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
-**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, le marché noir est gratuit et la mise des gros coups n'est pas exigée pour partir, sans toucher à la progression enregistrée. Une partie se joue toujours à deux au moins : seul au salon, le bouton « Lancer à deux (dev) » ouvre un second onglet qui rejoint la partie au poste suivant, et le casse se lance dès qu'il est là (chaque onglet est un joueur ; pour tester une mécanique d'équipe, passez de l'un à l'autre). Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
+**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, le marché noir est gratuit et la mise des gros coups n'est pas exigée pour partir, et l'hôte peut forcer au salon la météo et la saison du prochain casse (pour essayer un bâtiment autrement), sans toucher à la progression enregistrée. Une partie se joue toujours à deux au moins : seul au salon, le bouton « Lancer à deux (dev) » ouvre un second onglet qui rejoint la partie au poste suivant, et le casse se lance dès qu'il est là (chaque onglet est un joueur ; pour tester une mécanique d'équipe, passez de l'un à l'autre). Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
 
 ### L'Atelier
 
-Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono, en solo. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. Le bouton « Météo » choisit si le bâtiment se cambriole de nuit ou en plein jour. « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
+Depuis l'accueil, « Atelier de plans » ouvre l'éditeur, sans chrono, en solo. L'entrée, le coffre et les 3 objets de valeur se déplacent avec l'outil Sélection ; ils doivent rester accessibles. Le bouton « Météo » choisit si le bâtiment se cambriole de nuit ou en plein jour, le bouton « Saison » son décor (été, automne, hiver, printemps : arbres, sols, toits et ce qui tombe du ciel, sans effet sur les règles). « Tester le plan » lance un casse de votre bâtiment : une fois réussi, le plan peut être **sauvegardé**. Il rejoint alors la liste des bâtiments de toutes les parties du serveur.
 
 Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la variable d'environnement `CT_DATA`). Sur un hébergeur sans disque persistant, ils disparaissent au redémarrage.
 
@@ -237,6 +237,7 @@ shared/     règles communes au client et au serveur
   cosmetics.ts   registre des peintures du van
   evenings.ts    registre des soirées
   weather.ts     registre des météos (nuit, jour)
+  season.ts      registre des saisons (été, automne, hiver, printemps : le décor)
   rules.ts       règles avancées d'un bâtiment (rôles de gardes, binômes, alerte, coffre, défis)
 server/     Node + ws : salles, phases, arbitrage des casses
 client/     TypeScript + Canvas 2D, sans framework

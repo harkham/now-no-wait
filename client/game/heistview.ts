@@ -82,6 +82,7 @@ import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
 import { emptyDyn, type Dyn } from '../../shared/types';
 import { hasTalent, SKILLS, TALENTS, type Skill, type TalentId } from '../../shared/talents';
 import { EVENINGS } from '../../shared/evenings';
+import { DEFAULT_SEASON, levelSeason, rainingAt, SEASONS } from '../../shared/season';
 import { WEATHERS } from '../../shared/weather';
 import { GEAR, type GearId } from '../../shared/gear';
 import { TUTO_STAGES } from '../../shared/tutorial';
@@ -188,6 +189,9 @@ export class HeistView {
   private ended = false;
   private lastCount = 99;
   private hudAcc = 1;
+  /** averse en cours (pastille sous le chrono, annonce dans le fil) */
+  private showerEl: HTMLElement | null = null;
+  private wasRaining = false;
   /** poste de commande du van : télémétrie qui défile, tour du scanner en cours */
   private ticker = h('div', { class: 'vc-ticker' });
   private tickerKey = '';
@@ -298,7 +302,7 @@ export class HeistView {
     this.stage = new Stage(canvasBox, { l: 290, r: 300, t: 70, b: 70 });
     // Effets allégés : pas d'écran haute densité pour la scène.
     if (prefs.lowFx) this.stage.maxDpr = 1;
-    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR, info.weather === 'day');
+    this.scene = new Scene(this.stage, info.level, info.van ?? VAN_COLOR, info.weather === 'day', levelSeason(info.level));
     this.world = this.scene.world;
     // Le coffre, cible du casse, figure toujours sur le plan ; avec les Repérages (marché noir), caméras et lasers aussi.
     this.scene.discovered.add(this.world.vault.id);
@@ -908,9 +912,12 @@ export class HeistView {
     // La soirée du casse (pluie, panne de courant, garde zélé) se lit sous le chrono.
     const ev = this.info.evening ? EVENINGS[this.info.evening] : null;
     const wt = this.info.weather ? WEATHERS[this.info.weather] : null;
+    const season = levelSeason(this.info.level);
+    const ss = season !== DEFAULT_SEASON ? SEASONS[season] : null;
+    this.showerEl = h('div', { class: 'tl-evening hidden', 'data-tip': `Averse : la pluie couvre vos pas, un garde qui vous tourne le dos ne vous sent plus qu’à moitié moins loin (${SEASONS[season].rain.for / 60} min toutes les ${SEASONS[season].rain.every / 60} min en ${SEASONS[season].name.toLowerCase()}).` }, '🌧 Averse');
     // Règles avancées : le palier d'alerte, sous le chrono.
     this.alertEl = this.info.level.rules?.tiers ? h('div', { class: 'tl-alert' }) : null;
-    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, wt ? h('div', { class: 'tl-evening', 'data-tip': wt.desc }, `${wt.icon} ${wt.name}`) : null, this.alertEl);
+    const timerBox = h('div', { class: 'hud hud-timer panel' }, timer, h('div', { class: 'tl' }, title), ev ? h('div', { class: 'tl-evening', 'data-tip': ev.desc }, `${ev.icon} ${ev.name}`) : null, wt ? h('div', { class: 'tl-evening', 'data-tip': wt.desc }, `${wt.icon} ${wt.name}`) : null, ss ? h('div', { class: 'tl-evening', 'data-tip': ss.desc }, `${ss.icon} ${ss.name}`) : null, this.showerEl, this.alertEl);
     const team = h('div', { class: 'hud hud-team panel' });
     const obj = h('div', { class: 'hud hud-obj panel' });
     const feed = h('div', { class: 'hud hud-feed' });
@@ -2460,6 +2467,11 @@ export class HeistView {
     return this.snap?.kit?.[store.me] ?? [];
   }
 
+  /** Pleut-il en ce moment ? Soirée pluvieuse, ou une averse de la saison (voir shared/season.ts). */
+  private raining(t = this.t): boolean {
+    return rainingAt(t, this.info.showers, this.info.evening);
+  }
+
   /** Le joueur local tel que le casse le connaît (poste, niveau à ce poste), sur le terrain ou au van. */
   private meInfo() {
     return [...this.info.players, ...(this.info.operators ?? [])].find((p) => p.id === store.me);
@@ -2472,7 +2484,7 @@ export class HeistView {
 
   /** Distance à laquelle un garde vous sent, même de dos (Pas feutré : de plus près). */
   private feel(): number {
-    const rain = this.info.evening === 'rain' ? EVENINGS.rain.v.feel : 1;
+    const rain = this.raining() ? EVENINGS.rain.v.feel : 1;
     return (this.talent('soft') ? TALENTS.soft.v.feel : GUARD_FEEL) * rain;
   }
 
@@ -2584,6 +2596,15 @@ export class HeistView {
       // Le van est garé : la musique reprend.
       if (this.arrivalHeard) sound.music('heist');
     }
+    // Averses de la saison : la pastille sous le chrono, et une ligne dans le fil quand ça commence ou cesse.
+    if (this.info.showers?.length && t >= 0 && !this.ended) {
+      const now = this.raining(t);
+      if (now !== this.wasRaining) {
+        this.wasRaining = now;
+        this.showerEl?.classList.toggle('hidden', !now);
+        this.feed(now ? '🌧 Il se met à pleuvoir : la pluie couvre vos pas' : '🌤 La pluie cesse : vos pas s’entendent de nouveau', 'info');
+      }
+    }
     this.hudAcc += dt;
     if (this.hudAcc > 0.2) {
       this.hudAcc = 0;
@@ -2602,7 +2623,7 @@ export class HeistView {
     this.updateCount();
     this.updateCam(dt);
     // Ambiance : la rue, le bâtiment (néons), le van ; le cœur qui bat quand un garde vous soupçonne.
-    sound.ambience(this.ended ? null : this.inside ? 'inside' : this.tactical ? 'van' : 'street', { rain: this.info.evening === 'rain', dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time, day: this.info.weather === 'day' });
+    sound.ambience(this.ended ? null : this.inside ? 'inside' : this.tactical ? 'van' : 'street', { rain: this.raining(), dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time, day: this.info.weather === 'day' });
     if (this.me && !this.ended) sound.heartbeat(this.me.st === 0 ? this.me.susp : 0);
     this.render(dt, t);
     this.placePrompt();
@@ -2641,7 +2662,7 @@ export class HeistView {
 
   /** Sol sous ce point, pour le bruit des pas : le revêtement de la pièce, ou la rue (une flaque s'il pleut). */
   private floorAt(x: number, y: number): Floor {
-    if (this.world.isOutside(x, y)) return this.info.evening === 'rain' ? 'puddle' : 'street';
+    if (this.world.isOutside(x, y)) return this.raining() ? 'puddle' : 'street';
     const paint = this.info.level.paint[Math.floor(y) * GRID_W + Math.floor(x)];
     return (['wood', 'marble', 'carpet', 'tile', 'concrete'] as const)[paint] ?? 'concrete';
   }
@@ -3294,7 +3315,7 @@ export class HeistView {
       edge: this.camK > 0.5,
       // Détecteur (un Technicien de ce niveau tient son poste) : le Coureur aperçoit les lasers tout proches.
       foresight: tactical && this.talent('foresight') ? TALENTS.foresight.v.time : undefined,
-      rain: this.info.evening === 'rain',
+      rain: this.raining(),
       decoys: s?.dco,
       bomb: s?.bomb,
       // Panne de courant : le bâtiment reste dans le noir jusqu'au groupe électrogène.

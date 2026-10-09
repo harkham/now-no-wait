@@ -8,7 +8,9 @@ import type { Level } from '../../shared/types';
 import { BP } from './bpicons';
 import { circle, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
-import { ambient, setAmbient } from './light';
+import { ambient, ambientSeason, setAmbient } from './light';
+import { drawGroundSeason, drawSeasonTree, drawSnowRoof, seasonTint } from './season';
+import type { SeasonId } from '../../shared/season';
 import { C, hexA, shade } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -91,8 +93,8 @@ const LADDER_COLOR = '#8fd8ff';
 // ── Toit et façades ─────────────────────────────────────────
 
 /** Toit vu de la rue : il couvre le bâtiment ; les façades sud se voient de face, avec la porte d'entrée. */
-export function renderExterior(level: Level, s: number, day = false): { roof: HTMLCanvasElement; entrance: Entrance } {
-  setAmbient(day);
+export function renderExterior(level: Level, s: number, day = false, season: SeasonId = 'summer'): { roof: HTMLCanvasElement; entrance: Entrance } {
+  setAmbient(day, season);
   const A = ambient();
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
@@ -134,6 +136,8 @@ export function renderExterior(level: Level, s: number, day = false): { roof: HT
     ellipse(ctx, BX0 + r() * (BX1 - BX0 + 1), BY0 + r() * (BY1 - BY0 + 1), 0.4 + r() * 0.9, 0.25 + r() * 0.5, r() * 3);
     ctx.fill();
   }
+  // L'hiver, une couche de neige sur le toit
+  if (season === 'winter') drawSnowRoof(ctx, BX0, BY0, BX1 - BX0 + 1, BY1 - BY0 + 1, 3, day);
   ctx.restore();
   for (let y = BY0; y <= BY1; y++)
     for (let x = BX0; x <= BX1; x++) {
@@ -1154,8 +1158,8 @@ const CAR_TONES = ['#3a4250', '#5a2a2a', '#2f4a3a', '#4a4a52', '#6a5a3a', '#2a3a
  * façades tournées vers la rue), des voitures garées, des arbres et des lampadaires ; il s'assombrit vers les bords.
  * Rendu sur un rectangle plus grand que le plan, à `rect` (en cases).
  */
-export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } } {
-  setAmbient(day);
+export function renderCity(level: Level, s: number, day = false, season: SeasonId = 'summer'): { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } } {
+  setAmbient(day, season);
   const A = ambient();
   const X0 = -CITY_EXT,
     Y0 = -CITY_EXT,
@@ -1188,6 +1192,7 @@ export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanv
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x, y, 1, 0.02);
       ctx.fillRect(x, y, 0.02, 1);
+      drawGroundSeason(ctx, season, x, y, day);
     }
   ctx.fillStyle = A.curb;
   for (let y = Y0; y < Y0 + H; y++)
@@ -1277,6 +1282,12 @@ export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanv
     ] as const)
       if (!crossing(y, GRID_H) && hash2(lx, Math.round(y * 10), 6) < 0.5) cars.push([lx + 0.5, y, a]);
   for (const [cx, cy, a] of cars) drawCar(ctx, cx, cy, a, CAR_TONES[Math.floor(hash2(Math.round(cx * 10), Math.round(cy * 10), 9) * CAR_TONES.length)]);
+  // La saison teinte légèrement le quartier
+  const tint = seasonTint(season);
+  if (tint) {
+    ctx.fillStyle = tint;
+    ctx.fillRect(X0, Y0, W, H);
+  }
   // Nuit : le quartier s'éteint vers les bords de l'écran ; jour : il se perd dans une brume claire
   if (!day) {
     ctx.fillStyle = NIGHT;
@@ -1318,6 +1329,7 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
   const d = faces ? h - FACADE_H : h;
   ctx.fillStyle = tone;
   ctx.fillRect(x, y, w, d);
+  if (ambientSeason() === 'winter') drawSnowRoof(ctx, x, y, w, d, Math.round(x * 31 + y * 7), A.day);
   ctx.fillStyle = 'rgba(255,255,255,0.06)';
   ctx.fillRect(x, y, w, 0.12);
   ctx.fillRect(x, y, 0.12, d);
@@ -1392,26 +1404,7 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
 
 function drawTree(ctx: Ctx, x: number, y: number, rr: number, s: number) {
   const A = ambient();
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
-  ctx.save();
-  ctx.shadowColor = `rgba(0,0,0,${A.shadowAlpha})`;
-  ctx.shadowBlur = 0.3 * s;
-  ctx.shadowOffsetX = A.shadowOffset[0] * 0.8 * s;
-  ctx.shadowOffsetY = A.shadowOffset[1] * 0.8 * s;
-  ctx.fillStyle = A.tree[0];
-  circle(ctx, x, y, rr);
-  ctx.fill();
-  ctx.restore();
-  for (let i = 0; i < 5; i++) {
-    const a = (i * TAU) / 5 + rr * 7;
-    ctx.fillStyle = i % 2 ? A.tree[1] : A.tree[2];
-    circle(ctx, x + Math.cos(a) * rr * 0.45, y + Math.sin(a) * rr * 0.45, rr * 0.5);
-    ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(140, 200, 150, 0.12)';
-  circle(ctx, x - rr * 0.3, y - rr * 0.3, rr * 0.45);
-  ctx.fill();
+  drawSeasonTree(ctx, x, y, rr, s, ambientSeason(), A.day, { alpha: A.shadowAlpha, ox: A.shadowOffset[0], oy: A.shadowOffset[1] });
 }
 
 function drawLamp(ctx: Ctx, x: number, y: number) {

@@ -184,6 +184,8 @@ export interface HeistOpts {
   evening?: EveningId;
   /** météo de ce casse (shared/weather.ts) ; absente : la nuit */
   weather?: WeatherId;
+  /** averses de ce casse (shared/season.ts) */
+  showers?: [number, number][];
   /** couleur du van de l'équipe */
   van?: string;
   /** soirée « Relève de la garde » : elle arrive à cet instant du casse (s) */
@@ -325,6 +327,7 @@ export class HeistInstance {
   private torch: boolean;
   private evening?: EveningId;
   private weather: WeatherId;
+  private showers: [number, number][];
   private van?: string;
   /** tableau : tracés sur le plan */
   board: Stroke[] = [];
@@ -391,6 +394,7 @@ export class HeistInstance {
     this.torch = !!o.torch;
     this.evening = o.evening;
     this.weather = o.weather ?? DEFAULT_WEATHER;
+    this.showers = o.showers ?? [];
     this.van = o.van;
     // Panne de courant : les caméras sont coupées le temps que le groupe électrogène démarre.
     if (o.evening === 'blackout') for (const c of this.world.cams) this.powers[c.o.id] = EVENINGS.blackout.v.time;
@@ -580,6 +584,7 @@ export class HeistInstance {
       torch: this.torch || undefined,
       evening: this.evening,
       weather: this.weather !== DEFAULT_WEATHER ? this.weather : undefined,
+      showers: this.showers.length ? this.showers : undefined,
       van: this.van,
     };
   }

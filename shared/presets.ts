@@ -5,6 +5,7 @@ import { NO_FEATURES, type Features } from './crew';
 import type { Post } from './roles';
 import type { Requirement } from './talents';
 import type { CameraObj, GuardObj, LaserObj, Level, LevelRules, LObj } from './types';
+import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
 
 /*
@@ -44,6 +45,8 @@ interface PresetSpec {
   rules?: LevelRules;
   /** météo du casse (shared/weather.ts) ; absente : la nuit */
   weather?: WeatherId;
+  /** saison du décor (shared/season.ts) ; absente : l'été */
+  season?: SeasonId;
 }
 
 const DECOR: Record<string, number> = { p: 0, b: 1, s: 2, u: 3, v: 4, e: 5 };
@@ -1315,6 +1318,7 @@ PRESET_SPECS.forteresse = {
 // un binôme, un chef, un chien, un employé de nuit, un opérateur vidéo et un renfort qui dort.
 PRESET_SPECS.valmont = {
   name: 'Hôtel des ventes Valmont',
+  season: 'autumn',
   rows: [
     '   #############K###########',
     '   #e...3.#..VV..c#.b.S#.s.#',
@@ -1408,6 +1412,18 @@ export const INITIATION = 'initiation';
 /** Banc d'essai des mécaniques avancées : proposé en fin de liste, hors campagne, sans exigence. */
 export const TESTBED = 'valmont';
 
+/**
+ * La campagne traverse l'année : cinq bâtiments par saison, du printemps à l'hiver (les derniers casses se font sous la
+ * neige). Un bâtiment de la campagne prend la saison de son rang, sauf s'il en fixe une lui-même.
+ */
+export const CAMPAIGN_SEASONS: SeasonId[] = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASON_SPAN = 5;
+
+/** Saison d'un bâtiment de la campagne d'après son rang (0 = premier). */
+export function campaignSeason(rank: number): SeasonId {
+  return CAMPAIGN_SEASONS[Math.min(CAMPAIGN_SEASONS.length - 1, Math.floor(rank / SEASON_SPAN))];
+}
+
 /** Ordre de la campagne : difficulté croissante (voir REQUIREMENTS pour les spécialistes exigés). */
 export const CAMPAIGN = ['boutique', 'pharmacie', 'poste', 'bijouterie', 'horlogerie', 'galerie', 'musee', 'labo', 'banque', 'casino', 'ambassade', 'reserve', 'forteresse'];
 
@@ -1447,8 +1463,17 @@ export function presetHints(key: string): [number, number, number, number, strin
   return PRESET_SPECS[key]?.hints?.map(([x0, y0, x1, y1, msg, post]) => [BX0 + x0, BY0 + y0, BX0 + x1, BY0 + y1, msg, post]);
 }
 
+/** Saison d'un plan tout prêt : celle qu'il fixe, sinon celle de son rang dans la campagne (hors campagne : l'été). */
+export function presetSeason(key: string): SeasonId | undefined {
+  const spec = PRESET_SPECS[key];
+  if (spec?.season) return spec.season;
+  const rank = CAMPAIGN.indexOf(key);
+  return rank >= 0 ? campaignSeason(rank) : undefined;
+}
+
 export function presetLevel(key: string): Level {
   const spec = PRESET_SPECS[key];
   if (!spec) return createBaseLevel();
-  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}) };
+  const season = presetSeason(key);
+  return { ...buildPreset(spec), theme: key, ...(spec.rules ? { rules: spec.rules } : {}), ...(spec.weather ? { weather: spec.weather } : {}), ...(season ? { season } : {}) };
 }

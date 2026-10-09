@@ -279,6 +279,25 @@ test('météo : fixée par le plan ; de jour, pas de lampe torche même activée
   assert.equal(c.ws.last('heist')?.info.torch, true);
 });
 
+test('mode développeur : l’hôte force la météo et la saison du prochain casse ; sinon, celles du plan', () => {
+  const room = new Room('OVRD');
+  const a = join(room, 'Alice');
+  join(room, 'Bob');
+  a.send({ t: 'pick', key: 'preset:horlogerie' });
+  a.send({ t: 'override', weather: 'day', season: 'winter' });
+  assert.equal(room.override.weather, undefined, 'hors mode dev : rien');
+  a.p.dev = true;
+  a.send({ t: 'override', weather: 'day', season: 'winter' });
+  assert.equal(room.override.weather, 'day');
+  assert.equal(room.override.season, 'winter');
+  a.send({ t: 'start' });
+  const info = a.ws.last('heist')?.info;
+  assert.equal(info?.weather, 'day', 'météo forcée');
+  assert.equal(info?.level.season, 'winter', 'saison forcée');
+  assert.equal(info?.torch, undefined, 'de jour, pas de lampe torche');
+  assert.equal(presetLevel('horlogerie').weather, undefined, 'le plan lui-même ne change pas');
+});
+
 test('un Coureur, des opérateurs : arrestation, retour au van, exigences du bâtiment suivant', () => {
   const room = new Room('ARRT');
   const a = join(room, 'Alice');

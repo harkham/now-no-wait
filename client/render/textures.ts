@@ -9,6 +9,8 @@ import { drawWallFaces } from './interior';
 import { circle, drawDecor, drawFloorCell, drawVan, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
 import { ambient, setAmbient } from './light';
+import { drawGroundSeason, seasonTint } from './season';
+import type { SeasonId } from '../../shared/season';
 import { C } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,8 +33,8 @@ function glassHoriz(l: Level, x: number, y: number) {
   return lr || !ud;
 }
 
-function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
-  setAmbient(day);
+function drawOutside(ctx: Ctx, level: Level, u: number, day = false, season: SeasonId = 'summer') {
+  setAmbient(day, season);
   const A = ambient();
   // Asphalte
   ctx.fillStyle = A.asphalt;
@@ -55,6 +57,7 @@ function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x, y, 1, 0.02);
       ctx.fillRect(x, y, 0.02, 1);
+      drawGroundSeason(ctx, season, x, y, day);
     }
   // Bordure du trottoir
   ctx.strokeStyle = A.curb;
@@ -153,15 +156,20 @@ function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
     ctx.fill();
     ctx.shadowBlur = 0;
   }
+  const tint = seasonTint(season);
+  if (tint) {
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, GRID_W, GRID_H);
+  }
   void level;
 }
 
 /** Scène éclairée statique : sols, murs ombrés, vitres, décor, rue et van. */
-export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true, day = false): HTMLCanvasElement {
+export function renderLitStatic(level: Level, world: World, s: number, vanColor: string, van = true, day = false, season: SeasonId = 'summer'): HTMLCanvasElement {
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
-  drawOutside(ctx, level, s, day);
+  drawOutside(ctx, level, s, day, season);
   // Sols
   for (let y = BY0; y <= BY1; y++)
     for (let x = BX0; x <= BX1; x++) {

@@ -6,10 +6,11 @@ import { applyEdit, applyPatch } from '../shared/edit';
 import { losClear, visibilityPolygon } from '../shared/geometry';
 import { cloneLevel, createBaseLevel, criticalIssue, DIRS4, idx, levelIssues } from '../shared/level';
 import { patrolPose } from '../shared/patrol';
-import { PRESET_SPECS, presetLevel } from '../shared/presets';
+import { CAMPAIGN, CAMPAIGN_SEASONS, PRESET_SPECS, presetLevel, SEASON_SPAN } from '../shared/presets';
 import { scoreHeist } from '../shared/scoring';
 import { emptyDyn } from '../shared/types';
 import { levelWeather } from '../shared/weather';
+import { levelSeason, rainingAt, SEASONS, showerWindows } from '../shared/season';
 import { World } from '../shared/world';
 
 test('niveau de base valide', () => {
@@ -84,6 +85,26 @@ test('édition : la météo du plan, annulable et transmise par le patch', () =>
   assert.equal(applyEdit(l, { t: 'weather', weather: 'day' }, 100).patch, null, 'déjà de jour : rien à faire');
   assert.ok(applyEdit(l, { t: 'weather', weather: 'fog' as never }, 100).error, 'météo inconnue refusée');
   assert.equal(applyEdit(l, { t: 'weather', weather: 'night' }, 100).patch?.weather, 'night');
+  // La saison, de même
+  assert.equal(levelSeason(l), 'summer');
+  assert.equal(applyEdit(l, { t: 'season', season: 'winter' }, 100).patch?.season, 'winter');
+  assert.ok(applyEdit(l, { t: 'season', season: 'monsoon' as never }, 100).error, 'saison inconnue refusée');
+  assert.equal(applyEdit(l, { t: 'season', season: 'winter' }, 100).patch, null, 'déjà l’hiver');
+  for (const k of Object.keys(PRESET_SPECS)) assert.ok(presetLevel(k).season === undefined || ['summer', 'autumn', 'winter', 'spring'].includes(presetLevel(k).season!), k);
+  // La campagne traverse l'année : cinq bâtiments par saison, du printemps à l'hiver
+  CAMPAIGN.forEach((k, i) => assert.equal(presetLevel(k).season, CAMPAIGN_SEASONS[Math.min(3, Math.floor(i / SEASON_SPAN))], k));
+  assert.equal(presetLevel('initiation').season, undefined, 'hors campagne : l’été');
+  // Les averses : des fenêtres régulières, placées au hasard, jamais en été
+  assert.deepEqual(showerWindows('summer', 1200, 7), []);
+  const w = showerWindows('autumn', 1200, 7);
+  assert.ok(w.length >= 2, 'au moins deux averses en vingt minutes');
+  for (const [a, b] of w) assert.ok(b - a <= SEASONS.autumn.rain.for && b - a > 0 && a >= 0 && b <= 1200, `${a}-${b}`);
+  for (let i = 1; i < w.length; i++) if (w[i - 1][0] > 0) assert.equal(w[i][0] - w[i - 1][0], SEASONS.autumn.rain.every, 'toutes les dix minutes');
+  assert.deepEqual(showerWindows('autumn', 1200, 7), w, 'déterministe pour un même tirage');
+  assert.notDeepEqual(showerWindows('autumn', 1200, 8), w, 'placées autrement à un autre tirage');
+  assert.equal(rainingAt(w[0][0] + 1, w), true);
+  assert.equal(rainingAt(w[0][1] + 1, w), false);
+  assert.equal(rainingAt(w[0][1] + 1, w, 'rain'), true, 'soirée pluvieuse : tout le temps');
   // Chargement d'un plan : sa météo vient avec
   const day = presetLevel('boutique');
   const full = applyEdit(l, { t: 'load', level: day }, 100).patch!;

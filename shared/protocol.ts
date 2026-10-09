@@ -1,6 +1,7 @@
 // Messages échangés entre clients et serveur (JSON sur WebSocket).
 import type { ContractPost, Features, StageKey } from './crew';
 import type { EveningId } from './evenings';
+import type { SeasonId } from './season';
 import type { WeatherId } from './weather';
 import type { GearId } from './gear';
 import type { AlertCause, AlertLevel, FeatId, VaultWay } from './rules';
@@ -81,6 +82,8 @@ export interface CatalogEntry {
   feats?: FeatId[];
   /** météo du bâtiment (shared/weather.ts) ; absente : la nuit */
   weather?: WeatherId;
+  /** saison du bâtiment (shared/season.ts) ; absente : l'été */
+  season?: SeasonId;
   /** exigences non remplies par l'équipe actuelle */
   locked?: boolean;
   /** plan de l'Atelier que ce joueur peut supprimer (son auteur, ou le mode développeur) */
@@ -106,6 +109,8 @@ export interface RoomState {
   crew: string;
   /** peinture du van de l'équipe (shared/cosmetics.ts) */
   van: string;
+  /** mode développeur : météo et saison forcées par l'hôte pour le prochain casse (absentes : celles du plan) */
+  override?: { weather?: WeatherId; season?: SeasonId };
   plan: PlanPub;
   catalog: CatalogEntry[];
   history: RoundResult[];
@@ -167,6 +172,8 @@ export interface HeistInfo {
   weather?: WeatherId;
   /** soirée de ce casse (pluie, panne de courant, garde zélé) */
   evening?: EveningId;
+  /** averses de ce casse, selon la saison : fenêtres [début, fin] en secondes (voir shared/season.ts) */
+  showers?: [number, number][];
   /** couleur du van de l'équipe */
   van?: string;
 }
@@ -523,6 +530,8 @@ export type C2S =
   | { t: 'junction'; target: string }
   | { t: 'clone'; target: string }
   | { t: 'gadget'; id: TalentId | null }
+  /** mode développeur (hôte) : forcer la météo ou la saison du prochain casse (null : celle du plan) */
+  | { t: 'override'; weather?: WeatherId | null; season?: SeasonId | null }
   /** matériel du marché noir à déclencher (fumigène, leurre sonore) */
   | { t: 'gear'; id: GearId }
   | { t: 'act'; target: string | null }
