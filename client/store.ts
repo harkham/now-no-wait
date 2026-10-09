@@ -74,6 +74,8 @@ class Store {
   color = load<number>('ct.color', 0);
   /** mode développeur : tous les bâtiments et toutes les dégaines */
   dev = load<boolean>('ct.dev', false);
+  /** mode développeur : pluie coupée en casse (décor, son et effet sur les pas, pour ce joueur) */
+  noRain = load<boolean>('ct.noRain', false);
   /** progression enregistrée sur le serveur (lue à l'accueil) */
   progress: Progress = emptyProgress();
   me = '';
@@ -120,6 +122,11 @@ class Store {
     this.dev = on;
     save('ct.dev', on);
     this.emit('profile');
+  }
+
+  setNoRain(on: boolean) {
+    this.noRain = on;
+    save('ct.noRain', on);
   }
 
   async loadProgress() {

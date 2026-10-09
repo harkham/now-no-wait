@@ -2472,6 +2472,7 @@ export class HeistView {
 
   /** Pleut-il en ce moment ? Soirée pluvieuse, ou une averse de la saison (voir shared/season.ts). */
   private raining(t = this.t): boolean {
+    if (store.dev && store.noRain) return false;
     return rainingAt(t, this.info.showers);
   }
 

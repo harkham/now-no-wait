@@ -5,6 +5,7 @@ import { allEntries, fillBrowser } from '../game/tutocoach';
 import { drawPortrait } from '../render/portrait';
 import { LOOKS } from '../render/theme';
 import { ACTIONS, prefs, type Action } from '../prefs';
+import { store } from '../store';
 import { h, modal, seg, svg } from './dom';
 import { FOX, ICONS } from './icons';
 
@@ -129,6 +130,23 @@ export function showOptions() {
   };
   render();
   const close = modal(body, { width: 'min(520px, 94vw)', onClose: () => window.removeEventListener('keydown', onKey, true) });
+}
+
+/** Panneau dev du casse (mode développeur, menu pause) : réglages de test, pour ce joueur seulement. */
+export function showDevPanel() {
+  const body = h('div', { class: 'col options' });
+  const toggle = (label: string, sub: string, on: boolean, set: (v: boolean) => void) =>
+    h('div', { class: 'opt-row' }, h('div', null, h('b', null, label), h('div', { class: 'muted small' }, sub)), seg([{ v: false, label: 'Non' }, { v: true, label: 'Oui' }], on, (v) => (set(v), sound.click(), render())));
+  const render = () => {
+    body.replaceChildren(
+      h('h2', null, 'Panneau dev'),
+      h('div', { class: 'kicker' }, 'Casse'),
+      toggle('Couper la pluie', 'Plus d’averse : ni décor, ni son, ni effet sur les pas (pour vous seul)', store.noRain, (v) => store.setNoRain(v)),
+      h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn primary', onclick: () => close() }, 'Fermer')),
+    );
+  };
+  render();
+  const close = modal(body, { width: 'min(520px, 94vw)' });
 }
 
 export function optionsButton(): HTMLElement {

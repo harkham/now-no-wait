@@ -7,7 +7,7 @@ import { net } from '../net';
 import { store } from '../store';
 import { h, modal } from '../ui/dom';
 import { isTyping } from '../game/input';
-import { icon, showOptions, showWiki } from '../ui/common';
+import { icon, showDevPanel, showOptions, showWiki } from '../ui/common';
 import { POST_INFO } from '../../shared/roles';
 import { TUTO_STAGES } from '../../shared/tutorial';
 
@@ -109,6 +109,7 @@ function showPause() {
             ),
           ),
         ),
+      store.dev && h('button', { class: 'btn', onclick: () => (sound.click(), showDevPanel()) }, icon('bolt'), 'Panneau dev'),
       h('button', { class: 'btn danger', onclick: () => (close(), quitGame()) }, icon('exit'), 'Quitter la partie'),
     ),
     { width: '360px', onClose: () => tuto && net.send({ t: 'tpause', on: false }) },
