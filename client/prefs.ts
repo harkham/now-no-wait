@@ -21,7 +21,7 @@ export const ACTIONS: { id: Action; label: string; def: string; letter?: string 
   { id: 'decoy', label: 'Leurre sonore', def: 'KeyB', letter: 'b' },
   { id: 'plan', label: 'Plan du bâtiment', def: 'KeyM', letter: 'm' },
   { id: 'count', label: 'Compte à rebours', def: 'KeyT', letter: 't' },
-  { id: 'fold', label: 'Replier la barre des pouvoirs', def: 'KeyH', letter: 'h' },
+  { id: 'fold', label: 'Replier la barre des pouvoirs', def: 'Space' },
 ];
 
 function load<T>(k: string, d: T): T {
@@ -81,7 +81,7 @@ class Prefs {
     return def.def;
   }
 
-  /** Cette touche déclenche-t-elle cette action ? (Maj : les deux ; flèches et Espace toujours en plus pour bouger et agir) */
+  /** Cette touche déclenche-t-elle cette action ? (Maj : les deux ; les flèches toujours en plus pour se déplacer) */
   is(code: string, a: Action): boolean {
     const k = this.key(a);
     if (code === k) return true;

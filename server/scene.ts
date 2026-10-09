@@ -374,7 +374,7 @@ function* techScene(s: Scene): Script {
   s.setGoal(
     4,
     'Guider Lulu au cadran',
-    'La courbe monte près du bon nombre. [Espace] : « Stop ! », [←] [→] : un cran, [Espace] : « Valide ! »',
+    'La courbe monte près du bon nombre. [E] : « Stop ! », [←] [→] : un cran, [E] : « Valide ! »',
     'Attends que la courbe touche le plafond, « C’est ici ! ». Là, tu me dis stop. Et un cran de trop, tu me le dis aussi.',
   );
   yield* s.say('Je tourne… Dis-moi stop quand ça vibre fort.');
@@ -731,7 +731,7 @@ function* runnerScene(s: Scene): Script {
   yield* s.say('T’es dans la salle du coffre. Personne ne t’a vu. La classe.');
 
   // Le cadran : le joueur tourne, Lulu lit les vibrations au van.
-  s.setGoal(4, 'Ouvrir le coffre au cadran', '[E] au coffre, ← → pour tourner, [Espace] pour valider quand Lulu le dit.', 'Tourne doucement et écoute-moi : plus je dis chaud, plus t’es près. Au « valide », Espace.', [w.vault.x + 1, w.vault.y + 1]);
+  s.setGoal(4, 'Ouvrir le coffre au cadran', '[E] au coffre, ← → pour tourner, [E] pour valider quand Lulu le dit.', 'Tourne doucement et écoute-moi : plus je dis chaud, plus t’es près. Au « valide », Espace.', [w.vault.x + 1, w.vault.y + 1]);
   s.line(NPC, 'Le cadran. Toi tu tournes, moi je lis les vibrations. Je te dis quand valider.');
   const WORDS = ['Froid…', 'Tiède…', 'Chaud !', 'Brûlant !', 'STOP ! Valide !'];
   let last = -1;
@@ -818,7 +818,7 @@ function* duoScene(s: Scene): Script {
   s.setGoal(
     2,
     'Guider Lulu au cadran',
-    'Restez Technicien : lui seul lit les vibrations. [Espace] « Stop ! », [←] [→] un cran, [Espace] « Valide ! »',
+    'Restez Technicien : lui seul lit les vibrations. [E] « Stop ! », [←] [→] un cran, [E] « Valide ! »',
     'Si le capteur a disparu, c’est que t’es plus Technicien : Tab. Au plafond de la courbe, stop.',
   );
   yield* s.say('Le cadran. Reste Technicien : c’est le seul qui voit les vibrations.');

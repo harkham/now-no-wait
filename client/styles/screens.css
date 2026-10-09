@@ -1534,9 +1534,12 @@
   color: #ffc2c8;
 }
 
+/* La légende des touches laisse la place à la barre des pouvoirs, au centre (sa largeur : --ab-w) : elle passe à la ligne */
 .keybar {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  max-width: calc(50vw - var(--ab-w, 0px) / 2 - 40px);
+  gap: 6px 16px;
   font-size: 12px;
   color: var(--muted);
   font-weight: 600;
@@ -3564,8 +3567,9 @@ input[type='range'] {
 /* ── Barre des pouvoirs : colonne compacte en bas à droite, au-dessus du bouton pause ──
    (le bas de l'écran, au centre, reste libre : la porte d'entrée et le van y sont toujours) */
 .ability-bar {
-  right: 14px;
-  bottom: 58px;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
   display: flex;
   align-items: flex-end;
   gap: 6px;
@@ -4181,10 +4185,13 @@ input[type='range'] {
   left: calc(var(--van-side) + 12px);
 }
 
+.van-mode .keybar {
+  max-width: calc(50vw - var(--ab-w, 0px) / 2 - var(--van-side) - 28px);
+}
+
 /* Au van, la barre des pouvoirs reste dans la caisse, au-dessus de l'établi. */
 .van-mode .ability-bar {
   bottom: calc(var(--van-desk) + 14px);
-  right: calc(var(--van-side) + 12px);
   max-width: calc(100% - var(--van-side) * 2 - 24px);
 }
 

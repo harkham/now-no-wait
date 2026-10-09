@@ -189,10 +189,10 @@ export const TUTO_WELCOME: TutoCard[] = [
         title: 'Les commandes',
         items: [
           'Descendre du van : [E] ou le bouton « Sortir du van ». Y remonter : [E] sur le trottoir, les mains vides.',
-          'Se déplacer : [Z][Q][S][D] (ou [W][A][S][D]) ou les flèches. Interagir : [E] ou [Espace] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
+          'Se déplacer : [Z][Q][S][D] (ou [W][A][S][D]) ou les flèches. Interagir : [E] (maintenir pour les actions longues). Lâcher ce qu’on porte : [G].',
           `Au van, un clic sur un dispositif de votre couche lance votre **pouvoir** (quelques secondes), puis ${POWER_COOLDOWN} s de recharge.`,
           '[M] maintenu : le **plan du bâtiment** déplié (la vue d’ensemble). Vous restez sur place le temps de le lire.',
-          'La **barre des pouvoirs**, en bas à droite, montre vos pouvoirs, gadgets et matériel avec leur touche et leur état. [H] la replie (les icônes seules) pour dégager la vue.',
+          'La **barre des pouvoirs**, en bas de l’écran, montre vos pouvoirs, gadgets et matériel avec leur touche et leur état. [Espace] la replie (les icônes seules) pour dégager la vue.',
           'Les touches se changent dans les **Options** (accueil ou menu pause), avec aussi des couleurs adaptées au daltonisme (caméras bleues, lasers ambre) et des effets allégés pour les petites machines.',
         ],
       },
@@ -360,7 +360,7 @@ export const TUTO_WELCOME: TutoCard[] = [
         items: [
           wiki('Les chapitres de la scène sont listés à droite de l’écran, et un repère signale sur le plan où aller.'),
           'Le **carnet** ([H]) garde la fiche de chaque rôle joué : relisez-la quand vous voulez, le jeu se met en pause.',
-          wiki('[Tab] affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
+          wiki('Le bouton « ⓘ Mon rôle et mes actions », sous le chrono, affiche la carte de votre rôle et toutes vos commandes. [Échap] ouvre le menu (pause, recommencer, quitter).'),
           'Arrêté ? Pas grave : vous repartez quelques secondes plus tard, un peu avant l’endroit où vous avez été pris.',
           'Ces fiches vont à l’essentiel : tout est détaillé dans le **Wiki**, depuis l’accueil ou le menu pause ([Échap]).',
         ],
@@ -1175,7 +1175,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             '**La clé du coffre** : si l’équipe a un 👁 Guetteur, un des gardes la porte. Le Guetteur la fait tomber ; vous seul pouvez la ramasser ([E] dessus). Elle ne prend pas les mains.',
-            '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [Espace] pour valider. Le 🔧 Technicien lit les vibrations au van et vous dit quand valider.',
+            '**Le coffre** : il ne s’ouvre qu’une fois la clé ramassée et, s’il y a un local technique, l’alarme coupée par le 📡 Hacker. [E] pour vous installer au cadran, ← → pour tourner, [E] pour valider. Le 🔧 Technicien lit les vibrations au van et vous dit quand valider.',
             `**La fuite** : dès que le coffre s’ouvre, la police est appelée et arrive dans ${ESCAPE_TIME} s. Prenez le diamant ([E]) et sortez : il est à l’abri dès que vous posez le pied dehors.`,
           ],
         },
@@ -1221,7 +1221,7 @@ export const TUTO_STAGES: TutoStage[] = [
           wiki: true,
           items: [
             '[Z][Q][S][D] ou les flèches pour vous déplacer, [E] pour ramasser, voler, ouvrir une porte ou vous installer au cadran, [G] pour lâcher.',
-            'Au cadran : ← → pour tourner, [Espace] pour valider, [E] pour vous relever. [C] pour siffler.',
+            'Au cadran : ← → pour tourner, [E] pour valider, [Échap] pour vous relever. [C] pour siffler.',
             '[M] maintenu : le plan du bâtiment, le temps de le lire (vous ne bougez plus).',
           ],
         },
@@ -1315,7 +1315,7 @@ export const TUTO_STAGES: TutoStage[] = [
           'La sentinelle arrive par le couloir du bas : **faites demi-tour tout de suite**, remontez par la gauche et filez par le couloir du haut, caché derrière le mur.',
           `Son poste est libre : entrez dans la salle du coffre. Elle ne fouille que ${WHISTLE_WAIT} s avant de revenir.`,
           'Au coffre, [E] pour vous installer au cadran. Tournez avec ← → (maintenez pour aller plus vite).',
-          'Regardez les **vibrations** : au pic, c’est le bon nombre. Validez avec [Espace]. Il y a trois nombres ; au troisième, le coffre s’ouvre. [E] pour vous relever.',
+          'Regardez les **vibrations** : au pic, c’est le bon nombre. Validez avec [E]. Il y a trois nombres ; au troisième, le coffre s’ouvre. [Échap] pour vous relever.',
         ],
         why: [
           'En équipe, **vous ne voyez pas les vibrations** : c’est le 🔧 Technicien qui les lit au van et vous guide à la voix (« encore à droite… stop, valide ! »). Seul, vous les voyez vous-même.',

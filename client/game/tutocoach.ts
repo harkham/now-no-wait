@@ -9,6 +9,7 @@ import { net } from '../net';
 import { clear, h, modal } from '../ui/dom';
 import { showIntro } from '../ui/intro';
 import { isTyping } from './input';
+import { prefs } from '../prefs';
 import { playOpening } from './opening';
 
 interface Entry {
@@ -230,7 +231,7 @@ export class TutoCoach {
         if (!this.back || this.back.dataset.mode === 'journal') return;
         e.stopPropagation();
         if (e.repeat) return;
-        if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || prefs.is(e.code, 'interact')) {
           e.preventDefault();
           this.step(1);
         } else if (e.code === 'ArrowLeft' || e.code === 'Backspace') this.step(-1);

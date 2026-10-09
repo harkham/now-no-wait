@@ -118,7 +118,7 @@ export function showOptions() {
           ),
         ),
       ),
-      h('div', { class: 'muted small' }, 'Les flèches marchent toujours pour se déplacer, et Espace pour interagir. Le wiki cite les touches par défaut.'),
+      h('div', { class: 'muted small' }, 'Les flèches marchent toujours pour se déplacer. Le wiki cite les touches par défaut.'),
       h(
         'div',
         { class: 'row', style: { justifyContent: 'space-between' } },

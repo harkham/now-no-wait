@@ -428,9 +428,10 @@ export class HeistView {
     // Tab : changer de poste (moins de 4 joueurs), sinon relire son rôle à tout moment.
     const onTab = (e: KeyboardEvent) => {
       if (e.code !== 'Tab' || e.repeat || isTyping(e) || document.querySelector('.modal-back')) return;
+      // Tab ne sert qu'à changer de poste au van (la fiche du rôle a son bouton sous le chrono).
+      if (!this.canSwap) return;
       e.preventDefault();
-      if (this.canSwap) this.nextPost();
-      else this.showRole();
+      this.nextPost();
     };
     window.addEventListener('keydown', onTab);
     this.offs.push(() => window.removeEventListener('keydown', onTab));
@@ -455,12 +456,12 @@ export class HeistView {
     };
     window.addEventListener('keydown', onExit);
     this.offs.push(() => window.removeEventListener('keydown', onExit));
-    // Entraînement en scène, au van : Espace « Stop ! » puis « Valide ! », flèches : un cran au cadran.
+    // Entraînement en scène, au van : E « Stop ! » puis « Valide ! », flèches : un cran au cadran.
     if (this.tuto) {
       const onCall = (e: KeyboardEvent) => {
         const dial = this.snap?.sc?.dial;
         if (!dial || !this.isOperator || this.sensorEl.classList.contains('hidden') || isTyping(e) || document.querySelector('.modal-back')) return;
-        if (e.code === 'Space' && !e.repeat) this.sceneCall(dial === 'sweep' ? 'stop' : 'ok');
+        if (prefs.is(e.code, 'interact') && !e.repeat) this.sceneCall(dial === 'sweep' ? 'stop' : 'ok');
         else if (dial === 'hold' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) this.sceneCall(e.code === 'ArrowLeft' ? 'left' : 'right');
         else return;
         e.preventDefault();
@@ -1001,7 +1002,7 @@ export class HeistView {
       keys.push(line([k('Z'), k('Q'), k('S'), k('D'), ' / flèches'], 'Se déplacer'));
       keys.push(line([k('E')], 'Interagir (maintenir pour percer, pirater…)'));
       keys.push(line([k('G')], 'Lâcher ce que vous portez (objet, corps)'));
-      if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, Espace valider'));
+      if (this.features.dial) keys.push(line([k('E'), ' au coffre'], 'S’installer au cadran : ← → tourner, E valider, Échap se relever'));
       if (this.canStrike()) {
         keys.push(line(['Dans le dos d’un garde, ', k('E')], `L’assommer (il se relève au bout de ${STUN_TIME} s)`));
         if (this.neutralizeMax()) keys.push(line(['Dans le dos d’un garde, ', k('R'), ` maintenu ${NEUTRALIZE_TIME} s`], 'Le neutraliser pour de bon (cachez le corps !)'));
@@ -1018,7 +1019,7 @@ export class HeistView {
       if (this.features.field) keys.push(line([k('E'), ' ou « Sortir du van »'], 'Rejoindre le bâtiment (vous perdez la vue du van)'));
       if (this.features.dial && this.readsSensor()) keys.push(line(['Capteur du coffre'], 'Guidez le Coureur jusqu’au pic de vibration'));
     }
-    keys.push(line([k('Tab')], this.canSwap ? 'Changer de poste (le suivant libre)' : 'Revoir cette fiche'));
+    if (this.canSwap) keys.push(line([k('Tab')], 'Changer de poste (le suivant libre)'));
     if (this.info.swap && !this.canSwap) keys.push(line(['Au van'], 'Changer de poste (Tab ou boutons en bas à gauche)'));
     let close = () => {};
     close = modal(
@@ -1220,7 +1221,7 @@ export class HeistView {
         h('span', null, h('kbd', null, prefs.label('interact')), 'Interagir'),
         h('span', { class: this.me.carry ? '' : 'off' }, h('kbd', null, prefs.label('drop')), 'Lâcher'),
         ...(this.dialing || this.plugged ? [] : [h('span', null, h('kbd', null, prefs.label('plan')), 'Plan')]),
-        ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, 'Espace'), 'Valider'), h('span', null, h('kbd', null, 'E'), 'Se relever')] : []),
+        ...(this.dialing ? [h('span', null, h('kbd', null, '←'), h('kbd', null, '→'), 'Tourner'), h('span', null, h('kbd', null, prefs.label('interact')), 'Valider'), h('span', null, h('kbd', null, 'Échap'), 'Se relever')] : []),
         ...(this.plugged
           ? [h('span', { class: this.powerReady ? '' : 'off' }, h('kbd', null, '1'), 'Couper'), h('span', { class: this.powerReady && (this.snap?.kill ?? 0) > 0 ? '' : 'off' }, h('kbd', null, '2'), 'Détruire')]
           : [h('span', null, 'Clic', ' Signaler')]),
@@ -1245,7 +1246,9 @@ export class HeistView {
     // colonne des pouvoirs (les plus anciens messages sont coupés) ; la consigne, sous l'équipe.
     const feedTop = obj.offsetTop + obj.offsetHeight + 10;
     this.hud.feed.style.top = `${feedTop}px`;
-    const floor = !this.abilityEl.classList.contains('hidden') ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
+    const abShown = !this.abilityEl.classList.contains('hidden');
+    this.el.style.setProperty('--ab-w', abShown ? `${this.abilityEl.offsetWidth}px` : '0px');
+    const floor = abShown ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
     this.hud.feed.style.maxHeight = `${Math.max(0, floor - feedTop - 10)}px`;
     this.hint.style.top = `${this.hud.team.offsetTop + this.hud.team.offsetHeight + 10}px`;
     // Les outils du tableau se rangent sous la consigne (ou sous l'équipe), jamais par-dessus.
@@ -1342,8 +1345,8 @@ export class HeistView {
           dots(),
           h('canvas', { class: 'sensor', width: 560, height: 150 }),
           h('div', { class: 'muted small' }, `${this.runnerName()} tourne le cadran sans rien sentir : le pic, c’est le bon nombre. Guidez-le… « STOP ! »`),
-          ...(call === 'sweep' ? [h('div', { class: 'scene-calls' }, btn('stop', '✋ « Stop ! »', 'Espace', true))] : []),
-          ...(call === 'hold' ? [h('div', { class: 'scene-calls' }, btn('left', '◀', '←'), btn('ok', '✅ « Valide ! »', 'Espace', true), btn('right', '▶', '→'))] : []),
+          ...(call === 'sweep' ? [h('div', { class: 'scene-calls' }, btn('stop', '✋ « Stop ! »', prefs.label('interact'), true))] : []),
+          ...(call === 'hold' ? [h('div', { class: 'scene-calls' }, btn('left', '◀', '←'), btn('ok', '✅ « Valide ! »', prefs.label('interact'), true), btn('right', '▶', '→'))] : []),
         );
       }
     }
@@ -2344,7 +2347,7 @@ export class HeistView {
   private onPress(code: string) {
     const me = this.me;
     if (!me || this.info.pz) return;
-    // Installé au cadran : les flèches tournent (voir updateLocal), Espace valide, E ou Échap pour se relever.
+    // Installé au cadran : les flèches tournent (voir updateLocal), E valide, Échap pour se relever.
     if (this.dialing) {
       // Un cran dès l'appui (même bref) ; le maintien fait tourner en continu (voir updateLocal).
       const dir = code === 'ArrowLeft' || prefs.is(code, 'left') ? -1 : code === 'ArrowRight' || prefs.is(code, 'right') ? 1 : 0;
@@ -2352,14 +2355,14 @@ export class HeistView {
         const now = performance.now();
         this.dialHold = { dir, since: now, last: now };
         this.stepDial(dir);
-      } else if (code === 'Space' || code === 'Enter') {
+      } else if (prefs.is(code, 'interact') || code === 'Enter') {
         net.send({ t: 'crack' });
         sound.click();
-      } else if (prefs.is(code, 'interact') || code === 'Escape') this.dialing = false;
+      } else if (code === 'Escape') this.dialing = false;
       return;
     }
     if (prefs.is(code, 'plan')) this.setPlan(true);
-    else if (prefs.is(code, 'interact') || code === 'Space' || code === 'Enter') {
+    else if (prefs.is(code, 'interact') || code === 'Enter') {
       if (me.st !== 0 || this.t < 0 || this.ended) return;
       const c = this.target;
       if (!c) return;
@@ -2494,7 +2497,7 @@ export class HeistView {
   }
 
   private onRelease(code: string) {
-    if ((prefs.is(code, 'interact') || prefs.is(code, 'ghost') || code === 'Space' || code === 'Enter') && this.hold) this.releaseHold();
+    if ((prefs.is(code, 'interact') || prefs.is(code, 'ghost') || code === 'Enter') && this.hold) this.releaseHold();
     if (prefs.is(code, 'plan')) this.setPlan(false);
   }
 

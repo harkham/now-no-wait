@@ -159,7 +159,8 @@ Les plans sont enregistrés dans `data/plans.json` (dossier modifiable avec la v
 | Casse | |
 |---|---|
 | `ZQSD` / `WASD` / flèches | se déplacer |
-| `E` ou `Espace` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
+| `E` (maintenir) | interagir : percer, pirater, libérer, ramasser… |
+| `Espace` | replier ou déplier la barre des pouvoirs, en bas de l'écran |
 | `G` | lâcher l'objet porté |
 | `M` (maintenir) | plan du bâtiment, la vue d'ensemble (on reste sur place) |
 | `T` | compte à rebours pour toute l'équipe : « 3, 2, 1… maintenant ! » |
