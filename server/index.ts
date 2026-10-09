@@ -1,4 +1,5 @@
 // Serveur du jeu : fichiers statiques (dist/) + WebSocket /ws.
+import { getPlan } from './plans';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -77,6 +78,14 @@ const server = http.createServer((req, res) => {
     const key = new URL(req.url ?? '/', 'http://x').searchParams.get('key') ?? '';
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(getStats(key.slice(0, 80))));
+    return;
+  }
+  // Plan d'un bâtiment de l'Atelier (vignette au salon) : ?id=…
+  if (pathname === '/api/plan') {
+    const id = new URL(req.url ?? '/', 'http://x').searchParams.get('id') ?? '';
+    const plan = getPlan(id.slice(0, 40));
+    res.writeHead(plan ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(plan ? plan.level : { error: 'Plan inconnu' }));
     return;
   }
   if (pathname === '/api/progress') {

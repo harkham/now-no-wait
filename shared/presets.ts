@@ -610,8 +610,8 @@ PRESET_SPECS.initiation = {
   keyColor: [0],
   hints: [
     // Dehors, devant le van
-    [0, 16, 27, 17, '🏃 La porte est verrouillée : le Technicien la crochète à l’aveugle. Vous voyez les goupilles (panneau en bas) : criez-lui « Maintenant ! » dans la zone verte, et « Stop ! » si une ronde arrive. Ensuite, ni caméras ni lasers pour vous : écoutez l’équipe avant chaque pas.', 'runner'],
-    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes à chaque passage du faisceau (points jaunes). Celui de la réserve (à droite du hall) a la clé du coffre 🔑 : sortez du van déguisé (« Sortir du van ») et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez au van pour guider le Coureur.', 'guard'],
+    [0, 16, 27, 17, '🏃 Porte verrouillée : le Technicien la crochète à l’aveugle. Vous voyez les goupilles : criez « Maintenant ! » dans la zone verte, « Stop ! » si une ronde arrive. Ensuite, ni caméras ni lasers pour vous : écoutez l’équipe.', 'runner'],
+    [0, 16, 27, 17, '👁 Au van, le scanner capte les gardes au passage du faisceau. Celui de la réserve (à droite du hall) a la clé 🔑 : sortez du van déguisé et baratinez-le (E) jusqu’au bout pour la lui prendre… ou restez guider le Coureur.', 'guard'],
     [0, 16, 27, 17, '📡 Dès que la porte s’ouvre, entrez : le local technique est à gauche du hall. Les caméras ne se coupent que depuis sa console.', 'hacker'],
     [0, 16, 27, 17, '🔧 Tout commence par vous : cliquez « Sortir du van », puis maintenez E devant la porte. Vous ne sentez rien : relâchez au « Maintenant ! » de l’équipe, et lâchez tout à leur « Stop ! ».', 'tech'],
     // Hall d'entrée
@@ -954,7 +954,7 @@ PRESET_SPECS.horlogerie = {
   lasers: [{ mode: 2, phase: 0 }],
   keyColor: [0, 1, 0],
   hints: [
-    [0, 16, 27, 17, '🏃 Deux portes à badge ferment le coffre : la rouge à gauche (le badge est sur le bureau du directeur, en haut à droite, sous une caméra), la verte à droite (le badge est dans la poche du chef d’atelier). Un badge ramassé sert à toute l’équipe.', 'runner'],
+    [0, 16, 27, 17, '🏃 Deux portes à badge ferment le coffre : la rouge à gauche (badge sur le bureau du directeur, en haut à droite, sous une caméra), la verte à droite (badge dans la poche du chef d’atelier). Un badge ramassé sert à toute l’équipe.', 'runner'],
     [0, 16, 27, 17, '👁 Le chef d’atelier (aile droite) a le badge vert 🪪 sur lui : baratin complet ou assommé, il tombe. Le gardien du bureau du directeur a la clé 🔑, dos à la porte. Le comptable (aile gauche) descend au couloir et remonte.', 'guard'],
     [0, 16, 27, 17, '📡 La console est dans l’aile gauche, près de l’entrée. Deux caméras : le coin du badge rouge dans le bureau du directeur, et l’atelier.', 'hacker'],
     [0, 16, 27, 17, '🔧 Un laser rapide barre l’aile gauche vers le couloir. Avec le Crochetage (talent), une porte à badge s’ouvre sans badge en 6 s.', 'tech'],

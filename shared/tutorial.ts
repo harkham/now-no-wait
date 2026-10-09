@@ -390,7 +390,7 @@ export const WIKI_CARDS: TutoCard[] = [
     title: 'La campagne',
     body: [
       `${CAMPAIGN.length} bâtiments, du plus simple au plus gardé. Au départ, seul le premier est ouvert : chaque casse réussi débloque le suivant, pour toute l’équipe (dans une partie, ce sont les bâtiments de l’hôte qui comptent).`,
-      'Chaque bâtiment ajoute une **mécanique** à celles d’avant, et se résout de plusieurs façons : un chemin par poste, des rondes qui se croisent, des recoins où attendre. Au salon, la liste des bâtiments dit ce que chacun apprend.',
+      'Chaque bâtiment ajoute une **mécanique** à celles d’avant, et se résout de plusieurs façons : un chemin par poste, des rondes qui se croisent, des recoins où attendre. Au salon, la liste des bâtiments montre le plan de chacun et dit ce qu’il apprend.',
     ],
     sections: [
       {

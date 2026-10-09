@@ -36,6 +36,7 @@ class Sound {
   private ambKey = '';
   private nextBeat = 0;
   private nextZap = 0;
+  private nextChirp = 0;
 
   /** À appeler lors d'un geste utilisateur. */
   unlock() {
@@ -206,10 +207,10 @@ class Sound {
    * Ambiance du casse, en fondu : la rue dehors (circulation lointaine, pluie), étouffée dans le bâtiment et au van ;
    * dans le bâtiment, le bourdonnement des néons (sauf panne de courant). `null` : silence.
    */
-  ambience(where: 'street' | 'inside' | 'van' | null, o: { rain?: boolean; dark?: boolean } = {}) {
+  ambience(where: 'street' | 'inside' | 'van' | null, o: { rain?: boolean; dark?: boolean; day?: boolean } = {}) {
     const c = this.ctx;
     if (!c) return;
-    const key = `${where}|${o.rain}|${o.dark}`;
+    const key = `${where}|${o.rain}|${o.dark}|${o.day}`;
     if (!this.amb) {
       const loop = (filter: BiquadFilterType, freq: number) => {
         const src = c.createBufferSource();
@@ -247,8 +248,14 @@ class Sound {
       hum.connect(this.sfx);
       this.amb = { street: street.g, streetLp: street.f, rain: rain.g, rainLp: rain.f, hum };
     }
-    // Des étincelles de néon fatigué, de temps en temps
+    // Des étincelles de néon fatigué, de temps en temps ; de jour, des oiseaux dans la rue
     const now = c.currentTime;
+    if (o.day && where === 'street' && !o.rain && now > this.nextChirp) {
+      this.nextChirp = now + 2.5 + Math.random() * 6;
+      const base = 2600 + Math.random() * 1400;
+      const n = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) this.tone(base * (1 + (Math.random() - 0.5) * 0.2), 0.07 + Math.random() * 0.05, { type: 'sine', gain: 0.018, to: base * 1.35, when: now + i * 0.11 });
+    }
     if (where === 'inside' && !o.dark && now > this.nextZap) {
       this.nextZap = now + 4 + Math.random() * 7;
       this.noise(0.05, { type: 'highpass', freq: 5000, gain: 0.015 });
@@ -259,8 +266,8 @@ class Sound {
     const a = this.amb;
     const out = where === 'street';
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, now, 0.4);
-    set(a.street.gain, where === null ? 0 : out ? 0.05 : 0.018);
-    set(a.streetLp.frequency, out ? 420 : 180);
+    set(a.street.gain, where === null ? 0 : out ? (o.day ? 0.06 : 0.05) : 0.018);
+    set(a.streetLp.frequency, out ? (o.day ? 900 : 420) : 180);
     set(a.rain.gain, where === null || !o.rain ? 0 : out ? 0.045 : 0.012);
     set(a.rainLp.frequency, out ? 3200 : 900);
     set(a.hum.gain, where === 'inside' && !o.dark ? 0.0035 : where === 'van' ? 0.002 : 0);

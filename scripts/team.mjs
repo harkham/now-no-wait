@@ -1,15 +1,16 @@
 // Partie en équipe, de bout en bout, avec N navigateurs (2 à 4) : salon (nom d'équipe, soirée surprise), casse
 // (van, Coureur dehors, ordres typés, compte à rebours), résultats, bilan et carte de la soirée. Échoue si une page
 // lève une erreur ou si une étape manque. Captures dans OUT.
-// Usage : CT_DEBUG=1 PORT=3100 npm start   puis   N=4 node scripts/team.mjs
+// Usage : CT_DEBUG=1 PORT=3100 npm start   puis   N=4 node scripts/team.mjs   (ou tout d'un coup : npm run smoke)
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { findChrome } from './chrome.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:3100';
 const OUT = process.env.OUT || 'shots';
 const N = Math.max(2, Math.min(4, Number(process.env.N || 2)));
 const LEVEL = process.env.LEVEL || 'boutique';
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = findChrome();
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
@@ -84,6 +85,12 @@ await sleep(1200);
 const got = await runner.evaluate(() => [...document.querySelectorAll('.feed-item, .hud-feed > *')].map((e) => e.textContent).join(' | '));
 if (!/Stop/.test(got)) await fail('l’ordre « Stop » n’est pas arrivé au Coureur');
 for (const [i, p] of pages.entries()) await p.screenshot({ path: `${OUT}/team-casse-${i}.png` });
+// Performance : durée moyenne d'une image, mesurée par le jeu (voir adaptQuality dans heistview.ts)
+await sleep(3500);
+for (const [i, p] of pages.entries()) {
+  const perf = await p.evaluate(() => window.__ct.perf);
+  if (perf) console.log(`Image moyenne (${NAMES[i]}) : ${perf.frameMs} ms${perf.frameMs > 20 ? '  ⚠ lent' : ''}`);
+}
 // Fin du chrono, résultats, puis bilan
 for (let i = 0; i < 60 && !(await host.evaluate(() => !!document.querySelector('.screen.results'))); i++) await sleep(1000);
 if (!(await host.evaluate(() => !!document.querySelector('.screen.results')))) await fail('pas d’écran de résultats');

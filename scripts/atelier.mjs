@@ -1,13 +1,14 @@
 // Atelier de bout en bout, en solo : accueil, Atelier, construction d'un plan (garde et sa ronde, caméra, mobilier),
 // plan non testé, test du plan (coffre percé, diamant ramené dehors), plan réussi, sauvegarde, plan au catalogue, suppression.
 // Échoue si la page lève une erreur ou si une étape manque. Captures dans OUT. Le plan sauvegardé est supprimé à la fin.
-// Usage : CT_DEBUG=1 PORT=3100 npm start   puis   node scripts/atelier.mjs
+// Usage : CT_DEBUG=1 PORT=3100 npm start   puis   node scripts/atelier.mjs   (ou tout d'un coup : npm run smoke)
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { findChrome } from './chrome.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:3100';
 const OUT = process.env.OUT || 'shots';
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = findChrome();
 const W = Number(process.env.W || 1600),
   H = Number(process.env.H || 900);
 const PLAN = 'Plan du smoke';

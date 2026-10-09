@@ -8,6 +8,7 @@ import type { Level } from '../../shared/types';
 import { BP } from './bpicons';
 import { circle, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
+import { ambient, setAmbient } from './light';
 import { C, hexA, shade } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -90,7 +91,9 @@ const LADDER_COLOR = '#8fd8ff';
 // ── Toit et façades ─────────────────────────────────────────
 
 /** Toit vu de la rue : il couvre le bâtiment ; les façades sud se voient de face, avec la porte d'entrée. */
-export function renderExterior(level: Level, s: number): { roof: HTMLCanvasElement; entrance: Entrance } {
+export function renderExterior(level: Level, s: number, day = false): { roof: HTMLCanvasElement; entrance: Entrance } {
+  setAmbient(day);
+  const A = ambient();
   const cv = makeCanvas(GRID_W * s, GRID_H * s);
   const ctx = cv.getContext('2d')!;
   ctx.scale(s, s);
@@ -107,11 +110,11 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
   };
   // Dalle de bitume, ombre portée sur la rue
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.7)';
-  ctx.shadowBlur = 0.5 * s;
-  ctx.shadowOffsetX = 0.15 * s;
-  ctx.shadowOffsetY = 0.25 * s;
-  ctx.fillStyle = '#2b2f38';
+  ctx.shadowColor = `rgba(0,0,0,${A.shadowAlpha})`;
+  ctx.shadowBlur = A.shadowBlur * s;
+  ctx.shadowOffsetX = A.shadowOffset[0] * s;
+  ctx.shadowOffsetY = A.shadowOffset[1] * s;
+  ctx.fillStyle = A.roof;
   slab();
   ctx.fill();
   ctx.restore();
@@ -158,7 +161,7 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
       ];
       for (const [edge, dx, dy, rx, ry, rw, rh] of strips) {
         if (!edge) continue;
-        ctx.fillStyle = '#4a5162';
+        ctx.fillStyle = A.parapet;
         ctx.fillRect(rx, ry, rw, rh);
         ctx.fillStyle = dy < 0 || dx < 0 ? C.wallEdge : C.wallDark;
         ctx.fillRect(dx > 0 ? rx + rw - 0.04 : rx, dy > 0 ? ry + rh - 0.04 : ry, dx ? 0.04 : rw, dy ? 0.04 : rh);
@@ -239,10 +242,10 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
         ctx.stroke();
       }
     });
-  // Verrières : la plupart éclairées de l'intérieur
+  // Verrières : la plupart éclairées de l'intérieur (la nuit) ; de jour, elles reflètent le ciel
   for (let n = 0; n < 2; n++)
     place(2, 2, (x, y) => {
-      const lit = r() < 0.75;
+      const lit = r() < A.litRoofGlass;
       ctx.save();
       shadow();
       ctx.fillStyle = '#3a404d';
@@ -254,8 +257,8 @@ export function renderExterior(level: Level, s: number): { roof: HTMLCanvasEleme
         ctx.shadowBlur = 0.5 * s;
       }
       const g = ctx.createLinearGradient(x + 0.3, y + 0.3, x + 1.7, y + 1.7);
-      g.addColorStop(0, lit ? 'rgba(255, 214, 150, 0.7)' : 'rgba(110, 160, 210, 0.3)');
-      g.addColorStop(1, lit ? 'rgba(255, 170, 90, 0.45)' : 'rgba(60, 90, 130, 0.3)');
+      g.addColorStop(0, lit ? 'rgba(255, 214, 150, 0.7)' : A.glassA);
+      g.addColorStop(1, lit ? 'rgba(255, 170, 90, 0.45)' : A.glassB);
       ctx.fillStyle = g;
       ctx.fillRect(x + 0.3, y + 0.3, 1.4, 1.4);
       ctx.restore();
@@ -354,11 +357,13 @@ function drawFireLadder(ctx: Ctx, x: number, y: number, wx: number, wy: number, 
   ctx.translate(x + 0.5, y + 0.5);
   // Repère local : le mur du côté des y négatifs, la rue du côté des y positifs.
   ctx.rotate(Math.atan2(-wy, -wx) - Math.PI / 2);
-  const pool = ctx.createRadialGradient(0, 0.2, 0, 0, 0.2, 1.4);
-  pool.addColorStop(0, hexA(LADDER_COLOR, 0.3));
-  pool.addColorStop(1, hexA(LADDER_COLOR, 0));
-  ctx.fillStyle = pool;
-  ctx.fillRect(-1.5, -0.5, 3, 1.9);
+  if (ambient().lamps) {
+    const pool = ctx.createRadialGradient(0, 0.2, 0, 0, 0.2, 1.4);
+    pool.addColorStop(0, hexA(LADDER_COLOR, 0.3));
+    pool.addColorStop(1, hexA(LADDER_COLOR, 0));
+    ctx.fillStyle = pool;
+    ctx.fillRect(-1.5, -0.5, 3, 1.9);
+  }
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.7)';
   ctx.shadowBlur = 0.15 * s;
@@ -389,10 +394,10 @@ function drawFireLadder(ctx: Ctx, x: number, y: number, wx: number, wy: number, 
     ctx.quadraticCurveTo(rx, -0.95, rx * 0.4, -0.95);
   }
   ctx.stroke();
-  // Applique bleutée sur le mur, au-dessus de l'échelle
+  // Applique bleutée sur le mur, au-dessus de l'échelle (éteinte de jour)
   ctx.shadowColor = LADDER_COLOR;
-  ctx.shadowBlur = 0.4 * s;
-  ctx.fillStyle = '#e6f6ff';
+  ctx.shadowBlur = ambient().lamps ? 0.4 * s : 0;
+  ctx.fillStyle = ambient().lamps ? '#e6f6ff' : '#9aa3b0';
   circle(ctx, 0.42, -0.42, 0.06);
   ctx.fill();
   ctx.restore();
@@ -421,10 +426,11 @@ function drawFacadeCell(
     const off = (k % 2) * 0.25 + hash2(x, k, 7) * 0.1;
     for (let jx = off; jx < 1; jx += 0.5) ctx.fillRect(x + jx, yy - 0.16, 0.012, 0.16);
   }
-  // La nuit, l'éclairage vient de la rue : le haut de la façade reste dans l'ombre
+  // La nuit, l'éclairage vient de la rue : le haut de la façade reste dans l'ombre ; de jour, c'est le ciel qui l'éclaire
+  const A = ambient();
   const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, 'rgba(0,0,0,0.42)');
-  g.addColorStop(1, 'rgba(0,0,0,0.05)');
+  g.addColorStop(0, A.facadeTop);
+  g.addColorStop(1, A.facadeBottom);
   ctx.fillStyle = g;
   ctx.fillRect(x, y0, 1.002, FACADE_H);
   ctx.fillStyle = th.trim;
@@ -470,9 +476,10 @@ function drawWindow(ctx: Ctx, th: Theme, x: number, y0: number, h: number) {
     wy = y0 + 0.2,
     ww = 0.46,
     wh = 0.3;
+  const A = ambient();
   ctx.fillStyle = shade(th.trim, -0.35);
   ctx.fillRect(wx - 0.035, wy - 0.035, ww + 0.07, wh + 0.07);
-  if (h < 0.3) {
+  if (h < A.litWindows) {
     // Allumée
     const g = ctx.createLinearGradient(0, wy, 0, wy + wh);
     g.addColorStop(0, 'rgba(255, 214, 150, 0.9)');
@@ -480,9 +487,9 @@ function drawWindow(ctx: Ctx, th: Theme, x: number, y0: number, h: number) {
     ctx.fillStyle = g;
     ctx.fillRect(wx, wy, ww, wh);
   } else if (h < 0.72) {
-    ctx.fillStyle = '#141a24';
+    ctx.fillStyle = A.pane;
     ctx.fillRect(wx, wy, ww, wh);
-    ctx.strokeStyle = 'rgba(180, 210, 255, 0.18)';
+    ctx.strokeStyle = A.paneReflect;
     ctx.lineWidth = 0.02;
     ctx.beginPath();
     ctx.moveTo(wx + 0.06, wy + wh - 0.04);
@@ -502,11 +509,14 @@ function drawWindow(ctx: Ctx, th: Theme, x: number, y0: number, h: number) {
 }
 
 function drawShopWindow(ctx: Ctx, x: number, y0: number, y1: number, warm: boolean) {
+  const A = ambient();
+  // De jour, aucune vitrine n'est allumée : elles reflètent le ciel.
+  warm &&= A.litShops > 0;
   ctx.fillStyle = '#16191f';
   ctx.fillRect(x + 0.04, y0 + 0.14, 0.92, y1 - y0 - 0.24);
   const g = ctx.createLinearGradient(0, y0 + 0.16, 0, y1 - 0.12);
-  g.addColorStop(0, warm ? 'rgba(255, 220, 160, 0.85)' : 'rgba(180, 225, 255, 0.7)');
-  g.addColorStop(1, warm ? 'rgba(200, 130, 70, 0.6)' : 'rgba(70, 120, 170, 0.55)');
+  g.addColorStop(0, warm ? 'rgba(255, 220, 160, 0.85)' : A.shopA);
+  g.addColorStop(1, warm ? 'rgba(200, 130, 70, 0.6)' : A.shopB);
   ctx.fillStyle = g;
   ctx.fillRect(x + 0.08, y0 + 0.17, 0.84, y1 - y0 - 0.3);
   // Objets en vitrine, en ombres chinoises
@@ -526,18 +536,21 @@ function drawFrontDoor(ctx: Ctx, th: Theme, e: EntryInfo, s: number) {
   const x = e.x,
     y0 = e.y + 1 - FACADE_H,
     y1 = e.y + 1;
+  const A = ambient();
   ctx.save();
-  // Lumière de l'applique : sur le trottoir, et sur la façade autour de la porte
-  const pool = ctx.createRadialGradient(x + 0.5, y1 + 0.3, 0, x + 0.5, y1 + 0.3, 1.5);
-  pool.addColorStop(0, 'rgba(255, 214, 150, 0.34)');
-  pool.addColorStop(1, 'rgba(255, 214, 150, 0)');
-  ctx.fillStyle = pool;
-  ctx.fillRect(x - 1.1, y1, 3.2, 1.8);
-  const wash = ctx.createRadialGradient(x + 0.5, y0 + 0.4, 0, x + 0.5, y0 + 0.4, 1.1);
-  wash.addColorStop(0, 'rgba(255, 210, 140, 0.3)');
-  wash.addColorStop(1, 'rgba(255, 210, 140, 0)');
-  ctx.fillStyle = wash;
-  ctx.fillRect(x - 0.7, y0, 2.4, FACADE_H);
+  // Lumière de l'applique (la nuit) : sur le trottoir, et sur la façade autour de la porte
+  if (A.lamps) {
+    const pool = ctx.createRadialGradient(x + 0.5, y1 + 0.3, 0, x + 0.5, y1 + 0.3, 1.5);
+    pool.addColorStop(0, 'rgba(255, 214, 150, 0.34)');
+    pool.addColorStop(1, 'rgba(255, 214, 150, 0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(x - 1.1, y1, 3.2, 1.8);
+    const wash = ctx.createRadialGradient(x + 0.5, y0 + 0.4, 0, x + 0.5, y0 + 0.4, 1.1);
+    wash.addColorStop(0, 'rgba(255, 210, 140, 0.3)');
+    wash.addColorStop(1, 'rgba(255, 210, 140, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(x - 0.7, y0, 2.4, FACADE_H);
+  }
   // Encadrement et battants
   ctx.fillStyle = th.trim;
   ctx.fillRect(x + 0.12, y0 + 0.16, 0.76, y1 - y0 - 0.16);
@@ -546,14 +559,14 @@ function drawFrontDoor(ctx: Ctx, th: Theme, e: EntryInfo, s: number) {
   for (const lx of [x + 0.2, x + 0.51]) {
     if (th.glass) {
       const g = ctx.createLinearGradient(0, y0 + 0.24, 0, y1);
-      g.addColorStop(0, 'rgba(255, 225, 170, 0.95)');
-      g.addColorStop(1, 'rgba(220, 150, 80, 0.75)');
+      g.addColorStop(0, A.lamps ? 'rgba(255, 225, 170, 0.95)' : A.shopA);
+      g.addColorStop(1, A.lamps ? 'rgba(220, 150, 80, 0.75)' : A.shopB);
       ctx.fillStyle = g;
       ctx.fillRect(lx + 0.03, y0 + 0.26, 0.23, y1 - y0 - 0.32);
     } else {
       ctx.fillStyle = shade(th.wall, -0.3);
       ctx.fillRect(lx, y0 + 0.24, 0.29, y1 - y0 - 0.25);
-      ctx.fillStyle = 'rgba(255, 220, 160, 0.75)';
+      ctx.fillStyle = A.lamps ? 'rgba(255, 220, 160, 0.75)' : A.pane;
       ctx.fillRect(lx + 0.08, y0 + 0.3, 0.13, 0.1);
     }
   }
@@ -597,10 +610,10 @@ function drawFrontDoor(ctx: Ctx, th: Theme, e: EntryInfo, s: number) {
   }
   ctx.fillStyle = BP.entry;
   ctx.fillRect(x - 0.12, y0 + 0.33, 1.24, 0.035);
-  // Applique sous l'auvent
+  // Applique sous l'auvent (éteinte de jour)
   ctx.shadowColor = '#ffd27a';
-  ctx.shadowBlur = 0.4 * s;
-  ctx.fillStyle = '#fff0c8';
+  ctx.shadowBlur = A.lamps ? 0.4 * s : 0;
+  ctx.fillStyle = A.lamps ? '#fff0c8' : '#9aa3b0';
   circle(ctx, x + 0.5, y0 + 0.47, 0.045);
   ctx.fill();
   ctx.restore();
@@ -620,13 +633,16 @@ function drawTopDoor(ctx: Ctx, x: number, y: number, nx: number, ny: number, th:
   // Repère local : la façade suit l'axe x, le trottoir est du côté des y positifs.
   ctx.translate(x + 0.5 + nx * 0.5, y + 0.5 + ny * 0.5);
   ctx.rotate(Math.atan2(ny, nx) - Math.PI / 2);
-  // Flaque de lumière : chaude à la porte d'entrée, à la couleur du badge pour une entrée à badge
+  // Flaque de lumière (la nuit) : chaude à la porte d'entrée, à la couleur du badge pour une entrée à badge
+  const A = ambient();
   const r0 = badge ? 1.9 : 1.5;
-  const g = ctx.createRadialGradient(0, 0.45, 0, 0, 0.45, r0);
-  g.addColorStop(0, badge ? hexA(accent, 0.42) : 'rgba(255, 214, 150, 0.34)');
-  g.addColorStop(1, badge ? hexA(accent, 0) : 'rgba(255, 214, 150, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(-r0 - 0.1, 0, r0 * 2 + 0.2, r0 + 0.4);
+  if (A.lamps) {
+    const g = ctx.createRadialGradient(0, 0.45, 0, 0, 0.45, r0);
+    g.addColorStop(0, badge ? hexA(accent, 0.42) : 'rgba(255, 214, 150, 0.34)');
+    g.addColorStop(1, badge ? hexA(accent, 0) : 'rgba(255, 214, 150, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-r0 - 0.1, 0, r0 * 2 + 0.2, r0 + 0.4);
+  }
   ctx.fillStyle = '#15181f';
   ctx.fillRect(-0.45, -0.26, 0.9, 0.26);
   ctx.save();
@@ -654,8 +670,8 @@ function drawTopDoor(ctx: Ctx, x: number, y: number, nx: number, ny: number, th:
   }
   ctx.save();
   ctx.shadowColor = badge ? accent : '#ffd27a';
-  ctx.shadowBlur = (badge ? 0.6 : 0.4) * s;
-  ctx.fillStyle = badge ? '#eaffef' : '#ffe6b0';
+  ctx.shadowBlur = A.lamps ? (badge ? 0.6 : 0.4) * s : 0;
+  ctx.fillStyle = A.lamps ? (badge ? '#eaffef' : '#ffe6b0') : '#9aa3b0';
   circle(ctx, 0, 0.56, badge ? 0.08 : 0.06);
   ctx.fill();
   ctx.restore();
@@ -1131,8 +1147,6 @@ export function renderStreetDim(level: Level, lit: HTMLCanvasElement, s: number,
   return cv;
 }
 
-const ROOF_TONES = ['#262a32', '#2d2a29', '#23292b', '#2b2d35', '#2f2b26', '#28262e'];
-const WALL_TONES = ['#4c4a48', '#55504a', '#46505a', '#5a4a40', '#4a4e56', '#504846'];
 const CAR_TONES = ['#3a4250', '#5a2a2a', '#2f4a3a', '#4a4a52', '#6a5a3a', '#2a3a5a', '#5e5e66'];
 
 /**
@@ -1141,6 +1155,8 @@ const CAR_TONES = ['#3a4250', '#5a2a2a', '#2f4a3a', '#4a4a52', '#6a5a3a', '#2a3a
  * Rendu sur un rectangle plus grand que le plan, à `rect` (en cases).
  */
 export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanvasElement; rect: { x: number; y: number; w: number; h: number } } {
+  setAmbient(day);
+  const A = ambient();
   const X0 = -CITY_EXT,
     Y0 = -CITY_EXT,
     W = GRID_W + 2 * CITY_EXT,
@@ -1156,10 +1172,10 @@ export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanv
   const lane = (x: number, y: number) => x === -1 || x === 0 || x === GRID_W - 1 || x === GRID_W || y === -1 || y === 0 || y === GRID_H - 1 || y === GRID_H;
   const walk = (x: number, y: number) => !lane(x, y) && (x === -2 || x === 1 || x === GRID_W - 2 || x === GRID_W + 1 || y === -2 || y === 1 || y === GRID_H - 2 || y === GRID_H + 1);
   // Asphalte
-  ctx.fillStyle = C.asphalt;
+  ctx.fillStyle = A.asphalt;
   ctx.fillRect(X0, Y0, W, H);
   for (let i = 0; i < 2600; i++) {
-    ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.22)';
+    ctx.fillStyle = r() < 0.5 ? A.speck : 'rgba(0,0,0,0.22)';
     ctx.fillRect(X0 + r() * W, Y0 + r() * H, 0.04, 0.03);
   }
   // Trottoirs et bordures
@@ -1167,13 +1183,13 @@ export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanv
     for (let x = X0; x < X0 + W; x++) {
       if (inGrid(x, y) || !walk(x, y)) continue;
       const v = hash2(x, y, 3) * 8;
-      ctx.fillStyle = `rgb(${(56 + v) | 0}, ${(60 + v) | 0}, ${(68 + v) | 0})`;
+      ctx.fillStyle = A.sidewalk(v);
       ctx.fillRect(x, y, 1.002, 1.002);
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x, y, 1, 0.02);
       ctx.fillRect(x, y, 0.02, 1);
     }
-  ctx.fillStyle = '#6b717c';
+  ctx.fillStyle = A.curb;
   for (let y = Y0; y < Y0 + H; y++)
     for (let x = X0; x < X0 + W; x++) {
       if (inGrid(x, y) || !walk(x, y)) continue;
@@ -1183,7 +1199,7 @@ export function renderCity(level: Level, s: number, day = false): { cv: HTMLCanv
       if (lane(x + 1, y)) ctx.fillRect(x + 0.965, y, 0.07, 1);
     }
   // Marquage : les lignes de la rue du plan continuent
-  ctx.strokeStyle = 'rgba(230, 215, 150, 0.35)';
+  ctx.strokeStyle = A.marking;
   ctx.lineWidth = 0.06;
   ctx.setLineDash([0.5, 0.5]);
   ctx.beginPath();
@@ -1296,8 +1312,9 @@ export function drawCrosswalks(ctx: Ctx) {
 
 /** Immeuble voisin : toit, rebord, équipements, et sa façade sud s'il donne sur la rue. */
 function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, faces: boolean, r: () => number, s: number) {
-  const tone = ROOF_TONES[Math.floor(r() * ROOF_TONES.length)];
-  const wall = WALL_TONES[Math.floor(r() * WALL_TONES.length)];
+  const A = ambient();
+  const tone = A.roofTones[Math.floor(r() * A.roofTones.length)];
+  const wall = A.wallTones[Math.floor(r() * A.wallTones.length)];
   const d = faces ? h - FACADE_H : h;
   ctx.fillStyle = tone;
   ctx.fillRect(x, y, w, d);
@@ -1325,9 +1342,11 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
       circle(ctx, ex + 0.3, ey + 0.3, 0.22);
       ctx.fill();
     } else {
-      ctx.shadowColor = 'rgba(255, 196, 120, 0.6)';
+      // Verrière de l'immeuble : allumée la nuit (une fois sur deux), reflet du ciel de jour
+      const lit = r() < 0.5 && A.litRoofGlass > 0;
+      ctx.shadowColor = lit ? 'rgba(255, 196, 120, 0.6)' : 'rgba(0,0,0,0.4)';
       ctx.shadowBlur = 0.3 * s;
-      ctx.fillStyle = r() < 0.5 ? 'rgba(255, 200, 130, 0.5)' : 'rgba(90, 120, 160, 0.3)';
+      ctx.fillStyle = lit ? 'rgba(255, 200, 130, 0.5)' : A.glassA;
       ctx.fillRect(ex, ey, 0.8, 0.8);
     }
     ctx.restore();
@@ -1338,8 +1357,8 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
   ctx.fillStyle = wall;
   ctx.fillRect(x, y0, w, FACADE_H);
   const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, 'rgba(0,0,0,0.45)');
-  g.addColorStop(1, 'rgba(0,0,0,0.08)');
+  g.addColorStop(0, A.facadeTop);
+  g.addColorStop(1, A.facadeBottom);
   ctx.fillStyle = g;
   ctx.fillRect(x, y0, w, FACADE_H);
   ctx.fillStyle = 'rgba(255,255,255,0.1)';
@@ -1360,8 +1379,8 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
       ctx.fillStyle = '#15171c';
       ctx.fillRect(cx + 0.3, y0 + 0.24, 0.4, FACADE_H - 0.24);
     } else {
-      const lit = r() < 0.3;
-      ctx.fillStyle = lit ? 'rgba(255, 205, 140, 0.8)' : '#141a24';
+      const lit = r() < A.litWindows;
+      ctx.fillStyle = lit ? 'rgba(255, 205, 140, 0.8)' : A.pane;
       ctx.fillRect(cx + 0.28, y0 + 0.22, 0.44, 0.28);
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.fillRect(cx + 0.49, y0 + 0.22, 0.02, 0.28);
@@ -1372,20 +1391,21 @@ function drawNeighbor(ctx: Ctx, x: number, y: number, w: number, h: number, face
 }
 
 function drawTree(ctx: Ctx, x: number, y: number, rr: number, s: number) {
+  const A = ambient();
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowColor = `rgba(0,0,0,${A.shadowAlpha})`;
   ctx.shadowBlur = 0.3 * s;
-  ctx.shadowOffsetX = 0.12 * s;
-  ctx.shadowOffsetY = 0.2 * s;
-  ctx.fillStyle = '#1d3326';
+  ctx.shadowOffsetX = A.shadowOffset[0] * 0.8 * s;
+  ctx.shadowOffsetY = A.shadowOffset[1] * 0.8 * s;
+  ctx.fillStyle = A.tree[0];
   circle(ctx, x, y, rr);
   ctx.fill();
   ctx.restore();
   for (let i = 0; i < 5; i++) {
     const a = (i * TAU) / 5 + rr * 7;
-    ctx.fillStyle = i % 2 ? '#244232' : '#1a2e22';
+    ctx.fillStyle = i % 2 ? A.tree[1] : A.tree[2];
     circle(ctx, x + Math.cos(a) * rr * 0.45, y + Math.sin(a) * rr * 0.45, rr * 0.5);
     ctx.fill();
   }
@@ -1395,15 +1415,18 @@ function drawTree(ctx: Ctx, x: number, y: number, rr: number, s: number) {
 }
 
 function drawLamp(ctx: Ctx, x: number, y: number) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 2.4);
-  g.addColorStop(0, 'rgba(255, 196, 110, 0.26)');
-  g.addColorStop(1, 'rgba(255, 196, 110, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - 2.4, y - 2.4, 4.8, 4.8);
+  const A = ambient();
+  if (A.lamps) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 2.4);
+    g.addColorStop(0, 'rgba(255, 196, 110, 0.26)');
+    g.addColorStop(1, 'rgba(255, 196, 110, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 2.4, y - 2.4, 4.8, 4.8);
+  }
   ctx.fillStyle = '#1a1c21';
   circle(ctx, x, y, 0.1);
   ctx.fill();
-  ctx.fillStyle = '#ffd59a';
+  ctx.fillStyle = A.lamps ? '#ffd59a' : '#9aa3b0';
   circle(ctx, x, y, 0.05);
   ctx.fill();
 }
@@ -1430,7 +1453,7 @@ function drawCar(ctx: Ctx, x: number, y: number, angle: number, color: string) {
   ctx.fillStyle = shade(color, -0.15);
   rrect(ctx, -0.44, -0.29, 0.66, 0.58, 0.08);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillStyle = ambient().carGloss;
   ctx.fillRect(0.26, -0.24, 0.05, 0.2);
   ctx.fillStyle = '#5a1c22';
   ctx.fillRect(-0.86, -0.28, 0.04, 0.12);

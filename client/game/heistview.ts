@@ -1222,6 +1222,9 @@ export class HeistView {
     const floor = this.abilityEl.childElementCount ? this.abilityEl.offsetTop : this.el.clientHeight - 58;
     this.hud.feed.style.maxHeight = `${Math.max(0, floor - feedTop - 10)}px`;
     this.hint.style.top = `${this.hud.team.offsetTop + this.hud.team.offsetHeight + 10}px`;
+    // Les outils du tableau se rangent sous la consigne (ou sous l'équipe), jamais par-dessus.
+    const under = this.hint.classList.contains('hidden') ? this.hud.team : this.hint;
+    this.boardBar.style.top = `${under.offsetTop + under.offsetHeight + 10}px`;
     this.updatePanels();
     // Serrure écoutée depuis le van : en haut, sous le chrono, loin de la porte et de la ronde (en bas, sauf porte au nord).
     const up = this.lockEl.classList.contains('center') && this.world.entry.side !== 'N';
@@ -1328,7 +1331,8 @@ export class HeistView {
     const l = s?.lock;
     const tech = this.myPost() === 'tech';
     const atDoor = this.target?.id === '@service' || this.mine?.act?.target === '@service';
-    const mode = !l || this.ended || this.info.role === 'spectator' ? '' : tech ? (atDoor ? 'pick' : '') : 'listen';
+    // Au stéthoscope, le panneau n'apparaît que pendant le crochetage (ou quand une ronde arrive) : avant, l'objectif suffit.
+    const mode = !l || this.ended || this.info.role === 'spectator' ? '' : tech ? (atDoor ? 'pick' : '') : l.on || l.pat ? 'listen' : '';
     // Au van, au centre (en haut, voir updateHud) ; sur le terrain, à gauche (l'invite de la porte est au centre, en bas).
     const center = mode === 'listen' && !!s?.van.includes(store.me);
     const key = [mode, l?.n, l?.pat, l?.on, center].join('|');
@@ -1687,7 +1691,7 @@ export class HeistView {
   private feed(text: string, kind: 'good' | 'bad' | 'info' | 'other' = 'info') {
     const el = h('div', { class: 'feed-item ' + kind }, text);
     this.hud.feed.prepend(el);
-    while (this.hud.feed.children.length > 5) this.hud.feed.lastChild!.remove();
+    while (this.hud.feed.children.length > 3) this.hud.feed.lastChild!.remove();
     setTimeout(() => {
       el.style.transition = 'opacity .6s';
       el.style.opacity = '0';
@@ -2488,7 +2492,7 @@ export class HeistView {
     this.updateCount();
     this.updateCam(dt);
     // Ambiance : la rue, le bâtiment (néons), le van ; le cœur qui bat quand un garde vous soupçonne.
-    sound.ambience(this.ended ? null : this.inside ? 'inside' : this.tactical ? 'van' : 'street', { rain: this.info.evening === 'rain', dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time });
+    sound.ambience(this.ended ? null : this.inside ? 'inside' : this.tactical ? 'van' : 'street', { rain: this.info.evening === 'rain', dark: this.info.evening === 'blackout' && t < EVENINGS.blackout.v.time, day: this.info.weather === 'day' });
     if (this.me && !this.ended) sound.heartbeat(this.me.st === 0 ? this.me.susp : 0);
     this.render(dt, t);
     this.placePrompt();
@@ -2638,6 +2642,9 @@ export class HeistView {
     if (this.perf.acc < 3000) return;
     const avg = this.perf.acc / this.perf.n;
     this.perf = { acc: 0, n: 0 };
+    // Mesure exposée aux scripts de bout en bout (voir scripts/team.mjs) : durée moyenne d'une image (ms).
+    const dbg = (window as unknown as { __ct?: { perf?: { frameMs: number; samples: number } } }).__ct;
+    if (dbg) dbg.perf = { frameMs: Math.round(avg * 10) / 10, samples: (dbg.perf?.samples ?? 0) + 1 };
     const st = this.stage;
     const dpr = Math.min(st.maxDpr, window.devicePixelRatio || 1);
     if (avg > 24 && dpr > 1) {
@@ -3251,7 +3258,7 @@ const CAUSES: Record<string, string> = { guard: 'un garde', camera: 'une caméra
 /** Mode Expert : faute qui a fait rater le casse, titre et sous-titre de la bannière de fin. */
 const FAIL: Record<NonNullable<HeistResult['cause']>, [string, string]> = {
   arrest: ['ARRÊTÉ', 'Une seule arrestation suffit : le casse est fichu.'],
-  unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu le Leurre : le casse est fichu.'],
+  unmask: ['DÉMASQUÉ', 'Les gardes ont reconnu le Guetteur sous son déguisement : le casse est fichu.'],
 };
 const POWER_TEXT: Record<string, string> = { guard: 'détourne un garde', camera: 'coupe une caméra', laser: 'coupe un laser', gate: 'ouvre une grille' };
 const ARM_HINT: Record<string, string> = {

@@ -8,6 +8,7 @@ import { drawCrosswalks } from './exterior';
 import { drawWallFaces } from './interior';
 import { circle, drawDecor, drawFloorCell, drawVan, ellipse, rrect } from './sprites';
 import { makeCanvas } from './stage';
+import { ambient, setAmbient } from './light';
 import { C } from './theme';
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,15 +32,17 @@ function glassHoriz(l: Level, x: number, y: number) {
 }
 
 function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
+  setAmbient(day);
+  const A = ambient();
   // Asphalte
-  ctx.fillStyle = C.asphalt;
+  ctx.fillStyle = A.asphalt;
   ctx.fillRect(0, 0, GRID_W, GRID_H);
   const r = rng(12345);
   for (let i = 0; i < 1600; i++) {
     const x = r() * GRID_W,
       y = r() * GRID_H;
     if (ring(Math.floor(x), Math.floor(y)) === 0) continue;
-    ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.25)';
+    ctx.fillStyle = r() < 0.5 ? A.speck : 'rgba(0,0,0,0.25)';
     ctx.fillRect(x, y, 0.03 + r() * 0.03, 0.03);
   }
   // Trottoir (premier anneau)
@@ -47,18 +50,18 @@ function drawOutside(ctx: Ctx, level: Level, u: number, day = false) {
     for (let x = 0; x < GRID_W; x++) {
       if (ring(x, y) !== 1) continue;
       const v = hash2(x, y, 3) * 8;
-      ctx.fillStyle = `rgb(${(56 + v) | 0}, ${(60 + v) | 0}, ${(68 + v) | 0})`;
+      ctx.fillStyle = A.sidewalk(v);
       ctx.fillRect(x, y, 1, 1);
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(x, y, 1, 0.02);
       ctx.fillRect(x, y, 0.02, 1);
     }
   // Bordure du trottoir
-  ctx.strokeStyle = '#6b717c';
+  ctx.strokeStyle = A.curb;
   ctx.lineWidth = 0.07;
   ctx.strokeRect(BX0 - 1, BY0 - 1, BX1 - BX0 + 3, BY1 - BY0 + 3);
   // Marquage au sol
-  ctx.strokeStyle = 'rgba(230, 215, 150, 0.35)';
+  ctx.strokeStyle = A.marking;
   ctx.lineWidth = 0.06;
   ctx.setLineDash([0.5, 0.5]);
   ctx.strokeRect(BX0 - 1.5, BY0 - 1.5, BX1 - BX0 + 4, BY1 - BY0 + 4);
@@ -165,6 +168,10 @@ export function renderLitStatic(level: Level, world: World, s: number, vanColor:
       const t = level.tiles[idx(x, y)];
       if (t === TILE.WALL && !isInterior(x, y)) continue;
       drawFloorCell(ctx, x, y, isInterior(x, y) && t !== TILE.OUT ? level.paint[idx(x, y)] : 4);
+      if (day && isInterior(x, y) && t !== TILE.OUT) {
+        ctx.fillStyle = 'rgba(225, 235, 250, 0.1)';
+        ctx.fillRect(x, y, 1, 1);
+      }
     }
   // Occlusion ambiante le long des murs
   for (let y = BY0; y <= BY1; y++)

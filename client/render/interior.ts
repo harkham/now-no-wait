@@ -289,9 +289,9 @@ function buzz(t: number, seed: number): number {
 }
 
 /** Plafonniers (lumière additive) ; reflets sur les sols brillants. */
-export function drawCeilingLights(ctx: Ctx, lights: CeilLight[], t: number) {
+export function drawCeilingLights(ctx: Ctx, lights: CeilLight[], t: number, strength = 1) {
   for (const l of lights) {
-    const k = l.flicker ? buzz(t, l.x * 7 + l.y) : 1;
+    const k = (l.flicker ? buzz(t, l.x * 7 + l.y) : 1) * strength;
     const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 2.5);
     const c = l.cool ? '190, 220, 255' : '255, 214, 160';
     g.addColorStop(0, `rgba(${c}, ${0.16 * k})`);

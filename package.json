@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "level": "tsx scripts/level.ts",
     "test": "tsx --test tests/*.test.ts",
-    "smoke": "node scripts/smoke.mjs",
+    "smoke": "node scripts/smoke-all.mjs",
+    "smoke:round": "node scripts/smoke.mjs",
     "smoke:atelier": "node scripts/atelier.mjs",
     "smoke:team": "node scripts/team.mjs",
     "share": "node scripts/share.mjs"

@@ -232,7 +232,7 @@ export class Scene {
     this.fog = renderFog(this.level, s, this.stage.dpr);
     if (se !== this.extScale) {
       this.extScale = se;
-      const ext = renderExterior(this.level, se);
+      const ext = renderExterior(this.level, se, this.day);
       this.roof = ext.roof;
       this.entrance = ext.entrance;
       this.city = renderCity(this.level, se, this.day);
@@ -589,13 +589,6 @@ export class Scene {
 
     // 5. Post-traitement (écran) ; la pluie, vue de dehors
     stage.screen(ctx);
-    // Plein jour : la lumière du ciel éclaircit tout ce qui est à l'écran (pas l'écran du scanner).
-    if (this.day && !st.tactical) {
-      ctx.globalCompositeOperation = 'screen';
-      ctx.fillStyle = 'rgba(150, 168, 190, 0.3)';
-      ctx.fillRect(0, 0, stage.w, stage.h);
-      ctx.globalCompositeOperation = 'source-over';
-    }
     if (st.rain && this.roofK > 0 && !st.tactical) this.drawRain(ctx, st);
     if (st.postFx !== false) this.post(ctx, st);
     stage.ox -= shx;
@@ -648,7 +641,8 @@ export class Scene {
     const now = st.now / 1000;
     l.save();
     l.globalCompositeOperation = 'lighter';
-    if (!st.dark) drawCeilingLights(l, this.ceil, now);
+    // De jour, les plafonniers comptent moins : la lumière vient d'en haut.
+    if (!st.dark) drawCeilingLights(l, this.ceil, now, this.day ? 0.45 : 1);
     this.world.doors.forEach((d, k) => {
       if (!d.entry && this.doorK[k] < 0.35) drawDoorGlow(l, d.x, d.y, d.horiz);
     });
@@ -706,17 +700,20 @@ export class Scene {
       ctx.save();
       ctx.translate(x, lane);
       if (dir < 0) ctx.rotate(Math.PI);
-      const g = ctx.createRadialGradient(1.1, 0, 0, 1.1, 0, 2.6);
-      g.addColorStop(0, 'rgba(255, 240, 200, 0.3)');
-      g.addColorStop(1, 'rgba(255, 240, 200, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(0.9, -0.25);
-      ctx.lineTo(3.4, -1);
-      ctx.lineTo(3.4, 1);
-      ctx.lineTo(0.9, 0.25);
-      ctx.fill();
-      ctx.fillStyle = '#2c3340';
+      // Phares (la nuit)
+      if (!this.day) {
+        const g = ctx.createRadialGradient(1.1, 0, 0, 1.1, 0, 2.6);
+        g.addColorStop(0, 'rgba(255, 240, 200, 0.3)');
+        g.addColorStop(1, 'rgba(255, 240, 200, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0.9, -0.25);
+        ctx.lineTo(3.4, -1);
+        ctx.lineTo(3.4, 1);
+        ctx.lineTo(0.9, 0.25);
+        ctx.fill();
+      }
+      ctx.fillStyle = this.day ? '#5a6474' : '#2c3340';
       ctx.beginPath();
       ctx.roundRect(-0.85, -0.36, 1.7, 0.72, 0.22);
       ctx.fill();
@@ -1037,7 +1034,8 @@ export class Scene {
       ctx.save();
       clipPoly(ctx, poly);
       const grad = ctx.createRadialGradient(p.x, p.y, 0.2, p.x, p.y, GUARD_RANGE);
-      const a0 = 0.26 + seen * 0.3;
+      // De jour, pas de lampe torche : le champ de vision du garde se devine, sans faisceau.
+      const a0 = (this.day ? 0.14 : 0.26) + seen * 0.3;
       grad.addColorStop(0, `rgba(255, 232, 160, ${a0})`);
       grad.addColorStop(0.55, `rgba(255, 214, 130, ${a0 * 0.5})`);
       grad.addColorStop(1, 'rgba(255, 200, 110, 0)');

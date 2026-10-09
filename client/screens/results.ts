@@ -1,5 +1,7 @@
 // Résultats d'une manche : butin détaillé, rediffusions, distinctions, suite.
 import type { RoundResult } from '../../shared/protocol';
+import { EVENINGS } from '../../shared/evenings';
+import { DEFAULT_WEATHER, levelWeather, WEATHERS } from '../../shared/weather';
 import { ALL_LAYERS, POST_INFO, roleInfo } from '../../shared/roles';
 import { levelOf } from '../../shared/talents';
 import { fmtMoney, fmtTime } from '../../shared/scoring';
@@ -115,7 +117,10 @@ export class ResultsScreen implements Screen {
     // Rediffusion
     if (r.level) {
       this.replay = new ReplayPlayer(r.level, hst, r.names);
-      replayBox.append(h('div', { class: 'kicker' }, 'Rediffusion'), this.replay.el);
+      // La rediffusion est un plan d'architecte : la météo et la soirée du casse se lisent dans son titre.
+      const wt = levelWeather(r.level);
+      const ctx = [wt !== DEFAULT_WEATHER ? `${WEATHERS[wt].icon} ${WEATHERS[wt].name}` : '', hst.evening ? `${EVENINGS[hst.evening].icon} ${EVENINGS[hst.evening].name}` : ''].filter(Boolean);
+      replayBox.append(h('div', { class: 'kicker' }, ['Rediffusion', ...ctx].join(' · ')), this.replay.el);
     }
     // Butin cumulé
     this.body.append(

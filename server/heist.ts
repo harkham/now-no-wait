@@ -2168,6 +2168,7 @@ export class HeistInstance {
       arrests: Object.values(stats).reduce((a, s) => a + s.arrests, 0),
       stats,
       replay: { dt: REPLAY_DT, ids: this.replayIds, frames: this.replayFrames, events: this.replayEvents },
+      evening: this.evening,
     };
   }
 }

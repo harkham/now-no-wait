@@ -2,10 +2,11 @@
 // Usage : CT_DEBUG=1 PORT=3100 npm start   puis   node scripts/smoke.mjs
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { findChrome } from './chrome.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:3100';
 const OUT = process.env.OUT || 'shots';
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = findChrome();
 const W = Number(process.env.W || 1600), H = Number(process.env.H || 900);
 const STEPS = (process.env.STEPS || 'all').split(',');
 fs.mkdirSync(OUT, { recursive: true });

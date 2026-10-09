@@ -93,7 +93,7 @@ export const ALERT_CALL = 12;
 export const ALERT_CAUSES = {
   arrest: { lvl: 1, text: 'un cambrioleur arrêté' },
   dial: { lvl: 1, text: 'un mauvais nombre au cadran' },
-  unmask: { lvl: 1, text: 'le Leurre démasqué' },
+  unmask: { lvl: 1, text: 'le Guetteur démasqué' },
   bark: { lvl: 1, text: 'le chien aboie' },
   drill: { lvl: 1, text: 'le bruit de la perceuse' },
   body: { lvl: 2, text: 'un corps découvert' },

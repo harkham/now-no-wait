@@ -102,6 +102,8 @@ test('entraînement : les quatre rôles dans l’ordre, puis tous à la fois ; c
     assert.ok(st.missions.length > 0);
   }
   assert.deepEqual([...TUTO_LEVELS].sort(), TUTO_STAGES.map((st) => st.level).sort(), 'les plans de l’entraînement (TUTO_LEVELS) sont ceux des rôles');
+  // Les consignes tiennent dans leur encart pendant le casse.
+  for (const [k, spec] of Object.entries(PRESET_SPECS)) for (const hint of spec.hints ?? []) assert.ok(hint[4].length <= 240, `${k} : consigne de ${hint[4].length} caractères (240 au plus) : ${hint[4].slice(0, 40)}…`);
 });
 
 test('entraînement du Guetteur en scène : Lulu passe le garde retourné, la clé, la sentinelle assommée puis neutralisée, le corps caché', () =>

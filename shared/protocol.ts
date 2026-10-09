@@ -432,6 +432,8 @@ export interface HeistResult {
   arrests: number;
   stats: Record<string, PlayerStats>;
   replay: Replay;
+  /** soirée de ce casse (shared/evenings.ts), pour la rediffusion */
+  evening?: EveningId;
 }
 
 export interface ScoreLine {

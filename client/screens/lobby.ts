@@ -17,6 +17,7 @@ import { clear, h, modal, seg, toast } from '../ui/dom';
 import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { showStats } from '../ui/stats';
+import { levelThumb } from '../ui/thumbs';
 import { savedPaint, showShop } from '../ui/shop';
 import { fmtMoney } from '../../shared/scoring';
 import { FEAT_BONUS, FEATS, type FeatId } from '../../shared/rules';
@@ -55,7 +56,8 @@ export function levelList(): HTMLElement {
             net.send({ t: 'pick', key: c.key });
           },
         },
-        h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
+        // La vignette du plan ; un cadenas par-dessus si l'équipe ne remplit pas les exigences
+        h('span', { class: 'lc-ic' }, levelThumb(c.key), c.locked ? h('span', { class: 'lc-lock' }, icon('lock')) : null),
         h('span', { class: 'lc-name' }, c.name),
         h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, [weatherChip(c), c.author ? `par ${c.author}` : c.n ? [c.intro, reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
@@ -259,6 +261,12 @@ export class LobbyScreen implements Screen {
       h('div', { class: 'muted', style: { fontSize: '12.5px' } }, store.isHost ? 'Choisissez la cible. Les plans de l’Atelier apparaissent ici.' : `Choisi par l’hôte : ${room.levelName}`),
       levelList(),
     );
+    // Première partie : par où commencer
+    if (store.isHost && Object.values(store.progress.xp).every((v) => !v))
+      col.insertBefore(
+        h('div', { class: 'first-heist' }, '🦊 Première partie ? Le ', h('b', null, 'Casse d’initiation'), ' (en fin de liste) apprend les quatre postes en douceur. Sinon, la ', h('b', null, 'Boutique Souvenirs'), ' est le premier casse de la campagne : trois chemins vers le coffre, un par poste.'),
+        col.lastElementChild,
+      );
   }
 
   private renderCenter() {
