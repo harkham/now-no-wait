@@ -126,7 +126,7 @@ Toutes les dégaines sont disponibles dès le départ.
 
 La progression est enregistrée sur le serveur dans `data/progress.json`, sans compte : elle est liée à l'identifiant anonyme du navigateur. Changer de navigateur ou effacer ses données repart de zéro.
 
-**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, le marché noir est gratuit et la mise des gros coups n'est pas exigée pour partir, sans toucher à la progression enregistrée. Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
+**Mode dev** (bouton en haut à droite de l'accueil) : tous les bâtiments sont débloqués, le marché noir est gratuit et la mise des gros coups n'est pas exigée pour partir, sans toucher à la progression enregistrée. Une partie se joue toujours à deux au moins : seul au salon, le bouton « Lancer à deux (dev) » ouvre un second onglet qui rejoint la partie au poste suivant, et le casse se lance dès qu'il est là (chaque onglet est un joueur ; pour tester une mécanique d'équipe, passez de l'un à l'autre). Il est mémorisé dans le navigateur et signalé par un badge « DEV » dans le salon.
 
 ### L'Atelier
 
@@ -196,7 +196,8 @@ Tests de bout en bout dans un vrai navigateur (Chrome installé), avec captures 
 ```bash
 CT_DEBUG=1 PORT=3100 npm start         # CT_DEBUG autorise des durées très courtes
 node scripts/smoke.mjs                 # 2 joueurs : salon → conception → test → casse → résultats
-node scripts/solo.mjs                  # casse complet en solo, en mode développeur (coffre, diamant, van)
+node scripts/atelier.mjs               # Atelier : plan construit, testé (coffre, diamant), sauvegardé puis supprimé
+N=4 node scripts/team.mjs              # casse complet à 2, 3 ou 4 navigateurs
 ```
 
 ### Architecture

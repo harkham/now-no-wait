@@ -1,6 +1,7 @@
 // Règles avancées d'un bâtiment (Level.rules) : rôles de gardes, binômes à la radio, paliers d'alerte, verrière,
 // façons d'ouvrir le coffre, défis. Elles ne s'appliquent qu'aux bâtiments qui les demandent ; tous les autres se
 // jouent comme toujours. Chaque réglage et chaque défi se définit ici, à un seul endroit.
+import { VALUABLE_COUNT } from './constants';
 import type { GuardObj, GuardRole, Level } from './types';
 
 // ── Rôles des gardes ────────────────────────────────────────
@@ -142,20 +143,86 @@ export interface FeatDef {
   icon: string;
   name: string;
   desc: string;
+  /** comment le réussir (infobulle du casse, wiki) */
+  how: string;
+  /** ce qui le fait perdre (infobulle du casse, wiki) */
+  lose: string;
   test: (f: FeatFacts) => boolean;
 }
 
 /** Prime d'un défi réussi, à chaque casse. */
 export const FEAT_BONUS = 50_000;
+/** Défi « Éclair » : le diamant au van avant ce temps de casse (s). */
+export const FEAT_FAST = 150;
+
+/** « 2 min 30 », « 45 s » */
+function fmtTime(s: number): string {
+  const m = Math.floor(s / 60),
+    r = s % 60;
+  return m ? `${m} min${r ? ` ${String(r).padStart(2, '0')}` : ''}` : `${r} s`;
+}
+const num = (v: number) => String(v).replace('.', ',');
+const WARY_CAUSES = Object.values(ALERT_CAUSES)
+  .map((c) => c.text)
+  .join(', ');
 
 export const FEATS = {
-  ghost: { icon: '👻', name: 'Fantômes', desc: 'Réussir sans méfiance, sans alerte et sans arrestation', test: (f) => f.success && f.alert === 0 && f.arrests === 0 },
-  pacifist: { icon: '🕊', name: 'Sans violence', desc: 'Réussir sans assommer ni neutraliser personne', test: (f) => f.success && f.takedowns === 0 },
-  roof: { icon: '🪢', name: 'Par le toit', desc: 'Réussir en étant entré par la verrière', test: (f) => f.success && f.roof },
-  key: { icon: '🗝', name: 'La clé du chef', desc: 'Réussir en ouvrant le coffre avec la clé du chef', test: (f) => f.success && f.vault === 'key' },
-  boom: { icon: '💥', name: 'Feu d’artifice', desc: 'Réussir en faisant sauter le coffre', test: (f) => f.success && f.vault === 'boom' },
-  fast: { icon: '⏱', name: 'Éclair', desc: 'Réussir en moins de 2 min 30', test: (f) => f.success && f.time < 150 },
-  sweep: { icon: '🖼', name: 'Rafle', desc: 'Réussir avec les 3 objets de valeur', test: (f) => f.success && f.valuables >= 3 },
+  ghost: {
+    icon: '👻',
+    name: 'Fantômes',
+    desc: 'Réussir sans méfiance, sans alerte et sans arrestation',
+    how: 'Passez sans vous faire remarquer : contournez les gardes, évitez ou coupez les caméras, éloignez le chien. Mettre un garde à terre est permis, tant que personne ne s’en aperçoit (corps caché, binôme qui ne l’appelle pas à la radio).',
+    lose: `Une seule arrestation, ou la moindre méfiance : ${WARY_CAUSES}.`,
+    test: (f) => f.success && f.alert === 0 && f.arrests === 0,
+  },
+  pacifist: {
+    icon: '🕊',
+    name: 'Sans violence',
+    desc: 'Réussir sans assommer ni neutraliser personne',
+    how: 'Baratin, sifflet, somnifère, pot-de-vin et fumigène sont permis : ils ne font de mal à personne.',
+    lose: 'Un seul garde assommé ou neutralisé, quel qu’il soit (le chef, l’employé de nuit et l’opérateur vidéo comptent aussi).',
+    test: (f) => f.success && f.takedowns === 0,
+  },
+  roof: {
+    icon: '🪢',
+    name: 'Par le toit',
+    desc: 'Réussir en étant entré par la verrière',
+    how: `Un membre de l’équipe au moins entre par la verrière : au pied de l’échelle de secours, dehors contre le mur, E maintenu ${num(ROPE_TIME)} s, les mains vides, pour monter sur le toit et descendre à la corde.`,
+    lose: 'Personne n’est descendu par la verrière avant la fin du casse.',
+    test: (f) => f.success && f.roof,
+  },
+  key: {
+    icon: '🗝',
+    name: 'La clé du chef',
+    desc: 'Réussir en ouvrant le coffre avec la clé du chef',
+    how: 'Le chef de la sécurité ⭐ a la clé du coffre. Le Guetteur le maîtrise par derrière, un coéquipier dans son dos ; la clé tombe, le Coureur la ramasse et ouvre le coffre avec, sans bruit. (On ne réussit pas en même temps « Sans violence ».)',
+    lose: 'Le coffre ouvert autrement : au cadran, à la perceuse ou à l’explosif.',
+    test: (f) => f.success && f.vault === 'key',
+  },
+  boom: {
+    icon: '💥',
+    name: 'Feu d’artifice',
+    desc: 'Réussir en faisant sauter le coffre',
+    how: `Trouvez la charge explosive 🧨 dans le bâtiment, posez-la contre le coffre (E maintenu ${num(CHARGE_PLANT)} s) et éloignez-vous à plus de ${BLAST_RADIUS} cases : elle saute ${CHARGE_DELAY} s plus tard. L’explosion donne l’alerte. (On ne réussit pas en même temps « Fantômes ».)`,
+    lose: 'Le coffre ouvert autrement : au cadran, avec la clé du chef ou à la perceuse.',
+    test: (f) => f.success && f.vault === 'boom',
+  },
+  fast: {
+    icon: '⏱',
+    name: 'Éclair',
+    desc: `Réussir en moins de ${fmtTime(FEAT_FAST)}`,
+    how: `Le diamant doit arriver au van avant ${fmtTime(FEAT_FAST)} de casse : partagez-vous les tâches dès le départ.`,
+    lose: `Plus de ${fmtTime(FEAT_FAST)} de casse écoulées.`,
+    test: (f) => f.success && f.time < FEAT_FAST,
+  },
+  sweep: {
+    icon: '🖼',
+    name: 'Rafle',
+    desc: `Réussir avec les ${VALUABLE_COUNT} objets de valeur`,
+    how: `Le Coureur ramène les ${VALUABLE_COUNT} objets de valeur au van avant le diamant : le casse s’arrête dès que le diamant y arrive.`,
+    lose: `Le diamant arrive au van avant les ${VALUABLE_COUNT} objets de valeur.`,
+    test: (f) => f.success && f.valuables >= VALUABLE_COUNT,
+  },
 } satisfies Record<string, FeatDef>;
 export type FeatId = keyof typeof FEATS;
 

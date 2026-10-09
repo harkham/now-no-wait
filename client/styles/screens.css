@@ -778,6 +778,13 @@
   color: var(--gold);
 }
 
+/* Mode dev : lancer à deux avec un second onglet */
+.start-zone .dev-duo {
+  align-self: center;
+  color: var(--amber);
+  border-style: dashed;
+}
+
 /* ═════════════════════════════════════════════════════════════
    CONCEPTION
    ═════════════════════════════════════════════════════════════ */
@@ -4770,10 +4777,42 @@ input[type='range'] {
   background: rgba(255, 204, 77, 0.14);
   border: 1px solid rgba(255, 204, 77, 0.4);
   font-size: 15px;
+  /* le panneau des objectifs laisse passer la souris : les défis, eux, ont leur infobulle */
+  pointer-events: auto;
+  cursor: help;
 }
 
 .feat-chip.lost {
   filter: grayscale(1);
   opacity: 0.35;
   border-color: transparent;
+}
+
+.feat-chip.done {
+  background: rgba(61, 220, 151, 0.16);
+  border-color: var(--green);
+}
+
+/* Infobulle d'un défi : plus large, une section par ligne */
+.tooltip:has(.ft) {
+  max-width: 340px;
+}
+
+.ft-sec {
+  margin-top: 6px;
+}
+
+.ft-lost {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.ft-done {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.ft-open {
+  color: var(--gold);
+  font-weight: 700;
 }

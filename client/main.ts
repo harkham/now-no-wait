@@ -248,6 +248,8 @@ document.addEventListener('contextmenu', (e) => {
   if ((e.target as HTMLElement).tagName === 'CANVAS') e.preventDefault();
 });
 
+// Second onglet du mode dev : l'adresse perd son marqueur, pour qu'un rechargement garde la même place.
+if (location.search) history.replaceState(null, '', location.pathname + location.hash);
 const hashCode = location.hash.replace('#', '').toUpperCase();
 if (/^[A-Z]{4}$/.test(hashCode) && store.name) {
   joinRoom({ code: hashCode });

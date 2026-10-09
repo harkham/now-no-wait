@@ -535,8 +535,8 @@ export class Room {
 
   /** Raison qui empêche de lancer le casse choisi, ou null. */
   private blocker(): string | null {
-    // L'entraînement se joue seul ; le mode développeur peut lancer un casse en solo.
-    if (!this.tutorial && !this.players.get(this.hostId)?.dev && this.players.size < MIN_PLAYERS) return `Il faut au moins ${MIN_PLAYERS} joueurs`;
+    // L'entraînement se joue seul ; une partie, jamais (même en mode développeur : deux onglets font deux joueurs).
+    if (!this.tutorial && this.players.size < MIN_PLAYERS) return `Il faut au moins ${MIN_PLAYERS} joueurs`;
     if (![...this.players.values()].some((p) => p.post === 'runner')) return 'Il faut un Coureur : qu’un joueur prenne ce poste';
     const miss = this.missingFor(this.levelKey);
     if (miss.length) return `Il manque : ${reqText(miss)}`;
@@ -641,10 +641,10 @@ export class Room {
     const startAt = Date.now() + START_DELAY_MS;
     const duration = (this.levelKey.startsWith('preset:') && PRESET_SPECS[this.levelKey.slice(7)]?.time) || this.settings.heistTime;
     // Tout le monde part du van, chacun à son poste ; le Coureur en sort quand il veut. Sans « van ou terrain »
-    // (ou seul, ou à l'entraînement), le Coureur entre d'office (à l'entraînement, on peut être seul au van).
+    // (ou à l'entraînement), le Coureur entre d'office (à l'entraînement, on peut être seul au van).
     // À l'entraînement, même sans opérateur, le Coureur a sa vue du vrai casse.
     const features = levelFeatures(this.levelKey, lv.level);
-    const inVan = features.field && !this.tutorial && all.length > 1;
+    const inVan = features.field && !this.tutorial;
     const runner = inVan ? undefined : all.find((p) => p.post === 'runner');
     const operators = all.filter((p) => p !== runner);
     const layers = postLayers(operators);

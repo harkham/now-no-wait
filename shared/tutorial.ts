@@ -445,8 +445,8 @@ export const WIKI_CARDS: TutoCard[] = [
   },
   {
     title: 'Les défis',
-    body: [`Certains bâtiments ont des **défis** : chacun rapporte **${fmtMoney(FEAT_BONUS)}** de plus à chaque casse où on le réussit, et reste acquis (🏅 dans la liste des bâtiments du salon). Pendant le casse, ceux qui sont déjà perdus s’affichent en gris sous les objectifs.`],
-    sections: [{ title: 'Les défis du banc d’essai', items: (Object.keys(FEATS) as (keyof typeof FEATS)[]).map((f) => `${FEATS[f].icon} **${FEATS[f].name}** : ${FEATS[f].desc}.`) }],
+    body: [`Certains bâtiments ont des **défis** : chacun rapporte **${fmtMoney(FEAT_BONUS)}** de plus à chaque casse où on le réussit, et reste acquis (🏅 dans la liste des bâtiments du salon). Pendant le casse, ils s’affichent sous les objectifs : en gris ceux qui sont déjà perdus, en vert ceux qui sont déjà faits (il reste à réussir le casse). Survolez-en un : il dit comment le réussir, ce qui le fait perdre et où vous en êtes.`],
+    sections: [{ title: 'Les défis du banc d’essai', items: (Object.keys(FEATS) as (keyof typeof FEATS)[]).map((f) => `${FEATS[f].icon} **${FEATS[f].name}** : ${FEATS[f].desc}. ${FEATS[f].how} Perdu si : ${FEATS[f].lose[0].toLowerCase()}${FEATS[f].lose.slice(1)}`) }],
   },
   {
     title: 'Les soirées',

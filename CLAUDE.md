@@ -9,8 +9,9 @@ Jeu de braquage coopératif en navigateur (2 à 4 joueurs, en vocal). Voir READM
 - `npm run typecheck` : vérification des types
 - `npm test` : tests (`tests/*.test.ts`)
 - `npm run dev` : serveur + client Vite (http://localhost:5173)
-- `npm run smoke:solo` : partie de bout en bout, en solo
+- `npm run smoke:atelier` : Atelier de bout en bout, en solo (plan construit, testé, sauvegardé puis supprimé)
 - `N=4 npm run smoke:team` : partie de bout en bout à 2, 3 ou 4 navigateurs (serveur lancé avec `CT_DEBUG=1 PORT=3100 npm start`)
+- Pas de partie en solo, même en mode dev (les mécaniques d'équipe n'y sont pas jouables) : au salon, « Lancer à deux (dev) » ouvre un second onglet qui rejoint la partie et lance le casse. Seuls l'entraînement et le test d'un plan de l'Atelier se jouent seul.
 
 ## Architecture
 

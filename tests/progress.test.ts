@@ -140,7 +140,10 @@ test('salle : postes au choix, un seul Coureur, exigences du bâtiment, sauf en 
   assert.equal(dev.state().catalog.some((c) => c.locked), false);
   dev.handle(d, { t: 'pick', key: 'preset:forteresse' });
   dev.handle(d, { t: 'start' });
-  assert.equal(dev.phase, 'heist');
+  assert.equal(dev.phase, 'lobby', 'pas de partie seul, même en mode développeur');
+  dev.join('s-lock-d2', 'Dev 2', 0, new FakeWS() as never, true, 's-lock-d');
+  dev.handle(d, { t: 'start' });
+  assert.equal(dev.phase, 'heist', 'deux onglets font deux joueurs');
 });
 
 test('fin de manche : chacun empoche le butin et l’XP de son poste, et c’est enregistré', () => {

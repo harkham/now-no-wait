@@ -25,9 +25,24 @@ function newId(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
+/** Paramètre d'adresse du second onglet ouvert par « Lancer à deux » (mode dev, salon). */
+export const DEV_DUO = 'duo';
+
+/** Second onglet du mode dev : il rejoint la partie tout seul, sous un autre nom (retenu le temps de l'onglet). */
+function duoTab(): boolean {
+  try {
+    if (new URLSearchParams(location.search).has(DEV_DUO)) sessionStorage.setItem('ct.duo', '1');
+    return sessionStorage.getItem('ct.duo') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** Un joueur par onglet : il garde sa place en rechargeant la page, un second onglet est un autre joueur. */
 function sessionId(): string {
   try {
+    // Ouvert par un autre onglet, le navigateur lui a copié sa session : le second onglet du mode dev en prend une neuve.
+    if (new URLSearchParams(location.search).has(DEV_DUO)) sessionStorage.removeItem('ct.session');
     let s = sessionStorage.getItem('ct.session');
     if (!s) {
       s = newId();
@@ -51,7 +66,9 @@ function profileId(): string {
 class Store {
   session = sessionId();
   profile = profileId();
-  name = load<string>('ct.name', '');
+  /** second onglet ouvert par « Lancer à deux » (mode dev) */
+  duo = duoTab();
+  name = this.duo ? 'Complice' : load<string>('ct.name', '');
   look = load<number>('ct.look', 0);
   /** couleur préférée (indice dans PLAYER_COLORS) : le serveur en donne une autre si elle est prise */
   color = load<number>('ct.color', 0);

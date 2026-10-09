@@ -11,14 +11,14 @@ import { sound } from '../audio/sound';
 import { quitGame, type Screen } from '../main';
 import { net } from '../net';
 import { LOOKS } from '../render/theme';
-import { store } from '../store';
+import { DEV_DUO, store } from '../store';
 import { clear, h, modal, seg, toast } from '../ui/dom';
 import { avatar, emblem, icon, soundButton } from '../ui/common';
 import { showTalents } from '../ui/talents';
 import { showStats } from '../ui/stats';
 import { savedPaint, showShop } from '../ui/shop';
 import { fmtMoney } from '../../shared/scoring';
-import type { FeatId } from '../../shared/rules';
+import { FEAT_BONUS, FEATS, type FeatId } from '../../shared/rules';
 import { logo } from './home';
 
 const fmtMin = (s: number) => (s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} min`);
@@ -51,7 +51,7 @@ export function levelList(): HTMLElement {
         },
         h('span', { class: 'lc-ic' }, icon(c.locked ? 'lock' : c.key.startsWith('plan:') ? 'save' : 'map')),
         h('span', { class: 'lc-name' }, c.name),
-        h('span', { class: 'lc-by' }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
+        h('span', { class: 'lc-by', 'data-tip': c.feats?.length ? featsTip(c.feats as FeatId[], store.progress.feats?.[c.key] ?? []) : undefined }, c.author ? `par ${c.author}` : c.n ? [reqChips(c.req), c.stake ? `💰 mise ${fmtMoney(c.stake)}` : ''].filter(Boolean).join(' · ') : [c.note ?? 'Hors campagne', c.feats?.length ? `🏅 ${(store.progress.feats?.[c.key] ?? []).filter((f) => c.feats!.includes(f as FeatId)).length}/${c.feats.length} défis` : ''].filter(Boolean).join(' · ')),
         // Mode développeur : les statistiques du bâtiment (carte des arrestations)
         store.dev && c.key.startsWith('preset:')
           ? h(
@@ -71,6 +71,12 @@ export function levelList(): HTMLElement {
       ),
     ),
   );
+}
+
+/** Infobulle des défis d'un bâtiment : lesquels, et ceux déjà réussis. */
+function featsTip(feats: FeatId[], won: string[]): string {
+  const rows = feats.map((f) => `${won.includes(f) ? '✔' : '○'} ${FEATS[f].icon} <b>${FEATS[f].name}</b> : ${FEATS[f].desc}`);
+  return `<div class="ft"><b>🏅 Défis</b> · +${fmtMoney(FEAT_BONUS)} chacun, à chaque casse où on le réussit<div class="ft-sec">${rows.join('<br>')}</div><div class="ft-sec">Pendant le casse, survolez un défi : il dit comment le réussir.</div></div>`;
 }
 
 /** Ce que fait chaque poste, au van et dans le bâtiment (casse en chaîne des bâtiments de la campagne). */
@@ -103,6 +109,8 @@ export class LobbyScreen implements Screen {
   private center: HTMLElement;
   private unsub: (() => void)[] = [];
   private nameInput: HTMLInputElement;
+  /** mode dev, « Lancer à deux » : le casse part dès que le second onglet a rejoint la salle */
+  private duoPending = false;
 
   constructor() {
     const code = store.room!.code;
@@ -188,6 +196,7 @@ export class LobbyScreen implements Screen {
 
   private render() {
     if (!store.room) return;
+    this.checkDuo();
     this.renderCrew();
     this.renderLevels();
     this.renderCenter();
@@ -381,6 +390,15 @@ export class LobbyScreen implements Screen {
               'Lancer le casse',
             )
           : h('button', { class: 'btn big', disabled: true }, h('div', { class: 'spinner' }), 'En attente de l’hôte…'),
+        // Mode dev, seul au salon : un second onglet rejoint la partie et le casse part tout seul.
+        host && store.dev && n < MIN_PLAYERS
+          ? h(
+              'button',
+              { class: 'btn small dev-duo', 'data-tip': 'Mode dev : un second onglet rejoint la partie au poste suivant, puis le casse se lance à deux', onclick: () => this.devDuo() },
+              icon('bolt'),
+              this.duoPending ? 'Ouverture du second onglet…' : 'Lancer à deux (dev)',
+            )
+          : null,
         h(
           'div',
           { class: 'hint' + (n < MIN_PLAYERS || miss.length ? ' warn' : '') },
@@ -393,6 +411,22 @@ export class LobbyScreen implements Screen {
       ),
     );
     if (focused) this.nameInput.focus();
+  }
+
+  /** Mode dev : ouvrir le second onglet (il rejoint la salle tout seul) et lancer dès qu'il est là. */
+  private devDuo() {
+    sound.click();
+    const room = store.room!;
+    this.duoPending = true;
+    window.open(`${location.origin}${location.pathname}?${DEV_DUO}#${room.code}`, '_blank');
+    this.render();
+  }
+
+  private checkDuo() {
+    const room = store.room;
+    if (!this.duoPending || !room || room.phase !== 'lobby' || room.players.filter((p) => p.online).length < MIN_PLAYERS) return;
+    this.duoPending = false;
+    net.send({ t: 'start' });
   }
 
   destroy() {

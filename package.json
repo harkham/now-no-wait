@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:solo": "node scripts/solo.mjs",
+    "smoke:atelier": "node scripts/atelier.mjs",
     "smoke:team": "node scripts/team.mjs",
     "share": "node scripts/share.mjs"
   },

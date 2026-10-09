@@ -68,7 +68,7 @@ import {
   type StageKey,
 } from '../../shared/crew';
 import { distToSegment, lerpAngle, losClear } from '../../shared/geometry';
-import { ALERT_CAUSES, ALERT_NAMES, arrests, CHARGE_DELAY, DOG_SMELL, DOG_SMELL_RATE, FEATS, GUARD_ROLES, levelFeats, strikable, talkable, TOOLS } from '../../shared/rules';
+import { ALERT_CAUSES, ALERT_NAMES, arrests, CHARGE_DELAY, DOG_SMELL, DOG_SMELL_RATE, FEAT_BONUS, FEAT_FAST, FEATS, GUARD_ROLES, levelFeats, strikable, talkable, TOOLS, type AlertLevel, type FeatId, type VaultWay } from '../../shared/rules';
 import type { DrawOp, HeistEvent, HeistInfo, HeistResult, HeistSnap, PingKind, PSnap, SceneCall, Stroke } from '../../shared/protocol';
 import { ALL_LAYERS, blindTo, deviceLayer, LAYER, POST_INFO, POSTS, POWER_COOLDOWN, POWER_TIME, roleInfo, type Post } from '../../shared/roles';
 import { ARREST_FEE, fmtMoney, fmtTime } from '../../shared/scoring';
@@ -1154,12 +1154,15 @@ export class HeistView {
       const feats = levelFeats(this.info.level);
       if (feats.length) {
         obj.append(h('div', { class: 'divider' }), h('div', { class: 'kicker' }, 'Défis'));
-        const lost = this.lostFeats(s, t);
+        const state = this.featState(s, t);
         obj.append(
           h(
             'div',
             { class: 'feat-row' },
-            ...feats.map((f) => h('span', { class: 'feat-chip' + (lost.has(f) ? ' lost' : ''), 'data-tip': `${FEATS[f].name} : ${FEATS[f].desc}` }, FEATS[f].icon)),
+            ...feats.map((f) => {
+              const st = state.get(f);
+              return h('span', { class: 'feat-chip' + (st?.lost ? ' lost' : st?.done ? ' done' : ''), 'data-tip': featTip(f, st) }, FEATS[f].icon);
+            }),
           ),
         );
       }
@@ -1224,19 +1227,24 @@ export class HeistView {
     this.lockEl.style.bottom = up ? 'auto' : '';
   }
 
-  /** Défis déjà impossibles pendant ce casse (d'après ce que le client sait). */
-  private lostFeats(s: HeistSnap | null, t: number): Set<string> {
-    const out = new Set<string>();
-    const al = s?.al?.[0] ?? 0;
-    if (al > 0 || this.everAlert || (s?.p ?? []).some((p) => p.st === 1)) out.add('ghost');
-    if (al > 0) this.everAlert = true;
-    if (this.tookDown) out.add('pacifist');
-    if (s?.vo && this.openedHow !== 'key') out.add('key');
-    if (s?.vo && this.openedHow !== 'boom') out.add('boom');
-    if (t >= 150) out.add('fast');
+  /** Où en est chaque défi pendant ce casse (d'après ce que le client sait) : perdu (et pourquoi), ou déjà fait. */
+  private featState(s: HeistSnap | null, t: number): Map<FeatId, FeatState> {
+    const out = new Map<FeatId, FeatState>();
+    const al = (s?.al?.[0] ?? 0) as AlertLevel;
+    if (al > 0) this.ghostWhy ||= ALERT_NAMES[al].toLowerCase();
+    if ((s?.p ?? []).some((p) => p.st === 1)) this.ghostWhy ||= 'un cambrioleur arrêté';
+    if (this.ghostWhy) out.set('ghost', { lost: this.ghostWhy });
+    if (this.tookDown) out.set('pacifist', { lost: 'un garde mis à terre' });
+    if (this.roofDone) out.set('roof', { done: true });
+    const how = VAULT_HOW[this.openedHow as VaultWay] ?? '';
+    if (s?.vo) for (const f of ['key', 'boom'] as const) out.set(f, this.openedHow === f ? { done: true } : { lost: `coffre ouvert ${how || 'autrement'}` });
+    if (t >= FEAT_FAST) out.set('fast', { lost: 'temps dépassé' });
+    if ((s?.loot.v ?? 0) >= VALUABLE_COUNT) out.set('sweep', { done: true });
     return out;
   }
-  private everAlert = false;
+  /** Défi « Fantômes » : la première méfiance ou arrestation qui l'a fait perdre */
+  private ghostWhy = '';
+  private roofDone = false;
   private openedHow = '';
 
   // ── Panneaux des mécaniques d'équipe ─────────────────────
@@ -1818,7 +1826,7 @@ export class HeistView {
     switch (ev.k) {
       case 'arrest': {
         // Défi « Fantômes » : une arrestation suffit à le perdre.
-        this.everAlert = true;
+        this.ghostWhy ||= 'un cambrioleur arrêté';
         sound.caught();
         this.alarmSound();
         this.scene.fx.shake = Math.max(this.scene.fx.shake, 0.6);
@@ -1891,7 +1899,7 @@ export class HeistView {
         const v = this.world.vault;
         this.scene.fx.spark(v.x + 1, v.y + 1, 30, '#ffd27a');
         this.scene.fx.ring(v.x + 1, v.y + 1, '#ffcc4d', 2.5);
-        const how = { dial: 'au cadran', key: 'avec la clé du chef', drill: 'à la perceuse', boom: 'à l’explosif', plain: '' }[ev.how ?? 'plain'];
+        const how = VAULT_HOW[ev.how ?? 'plain'];
         this.openedHow = ev.how ?? '';
         // Règles avancées : au cadran ou à la clé, le coffre s'ouvre sans bruit.
         if (ev.silent) this.banner('COFFRE OUVERT', 'Sans un bruit : prenez le diamant', '#3ddc97', 2000);
@@ -1904,6 +1912,7 @@ export class HeistView {
       }
       case 'alert': {
         const cause = ev.cause ? ALERT_CAUSES[ev.cause].text : '';
+        if (ev.lvl > 0) this.ghostWhy ||= cause || ALERT_NAMES[ev.lvl].toLowerCase();
         if (ev.lvl === 2) {
           this.alarmSound();
           this.banner('ALERTE !', `${cause ? cause[0].toUpperCase() + cause.slice(1) : 'Alerte'} : la police arrive, les renforts se lèvent`, '#ff4d5e', 2600);
@@ -1933,6 +1942,7 @@ export class HeistView {
       }
       case 'rope':
         sound.whoosh();
+        if (ev.down) this.roofDone = true;
         if (isMe && me) {
           me.x = ev.x;
           me.y = ev.y;
@@ -3255,6 +3265,26 @@ const ARM_HINT: Record<string, string> = {
 function plain(text: string): string {
   return text.replace(/\[([^\]]+)\]/g, '$1').replace(/\*\*/g, '');
 }
+/** Comment le coffre a été ouvert, pour le fil et les défis. */
+const VAULT_HOW: Record<VaultWay, string> = { dial: 'au cadran', key: 'avec la clé du chef', drill: 'à la perceuse', boom: 'à l’explosif', plain: '' };
+
+/** Un défi pendant le casse : perdu (et pourquoi), ou déjà fait (il reste à réussir le casse). */
+interface FeatState {
+  lost?: string;
+  done?: boolean;
+}
+
+/** Infobulle d'un défi : ce qu'il faut faire, ce qui le fait perdre, où il en est. */
+function featTip(f: FeatId, st?: FeatState): string {
+  const d = FEATS[f];
+  const where = st?.lost
+    ? `<span class="ft-lost">✖ Perdu : ${st.lost}</span>`
+    : st?.done
+      ? '<span class="ft-done">✔ Fait : il reste à réussir le casse</span>'
+      : '<span class="ft-open">● Encore possible</span>';
+  return `<div class="ft"><b>${d.icon} ${d.name}</b> · +${fmtMoney(FEAT_BONUS)} · ${d.desc}.<div class="ft-sec"><b>Comment :</b> ${d.how}</div><div class="ft-sec"><b>Perdu si :</b> ${d.lose}</div><div class="ft-sec">${where}</div></div>`;
+}
+
 const POWER_DONE: Record<string, string> = { guard: 'Garde détourné', camera: 'Caméra coupée', laser: 'Laser coupé', gate: 'Grille ouverte' };
 
 function interp(buf: Remote['buf'], t: number) {
