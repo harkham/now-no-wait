@@ -272,6 +272,10 @@ export interface HeistSnap {
   ko: string[];
   /** gardes assommés : garde → heure du réveil */
   stun: Record<string, number>;
+  /** gardes dont les poches sont vides (fouillés, baratinés jusqu'au bout, ou assommés par le Guetteur) */
+  pk?: string[];
+  /** heure du dernier assommage de chaque garde à terre (le coup à deux : neutraliser vite) */
+  sa?: Record<string, number>;
   /** gardes neutralisés pour de bon par le Guetteur */
   nz: number;
   /** baratins lancés par le Guetteur */
@@ -334,7 +338,7 @@ export type HeistEvent =
   | { k: 'wedge'; id: string; gate: string }
   | { k: 'destroy'; id: string; target: string }
   | { k: 'crack'; id: string; ok: boolean; done: boolean }
-  | { k: 'takedown'; id: string; guard: string; key: boolean; kill: boolean; card?: number }
+  | { k: 'takedown'; id: string; guard: string; key: boolean; kill: boolean; card?: number; guards?: string[] }
   | { k: 'wake'; guard: string }
   | { k: 'body'; guard: string; body: string }
   | { k: 'stage'; id: string; stage: StageKey }
@@ -345,6 +349,7 @@ export type HeistEvent =
   /** le Technicien a été vu à la serrure par la ronde : toutes les goupilles retombent */
   | { k: 'spotted'; id: string }
   | { k: 'pocket'; id: string; guard: string; key: boolean; card?: number }
+  /** fouille d'un garde à terre par le Guetteur (même forme que les poches faites au baratin) */
   /** règles avancées : palier d'alerte franchi (0 : retour au calme) et sa cause */
   | { k: 'alert'; lvl: AlertLevel; cause?: AlertCause }
   /** un garde du binôme ne répond plus à la radio : son partenaire part voir */

@@ -112,6 +112,16 @@ export const BODY_SPOT_TIME = 0.4;
 export const STUN_TIME = 20;
 export const NEUTRALIZE = 1;
 export const NEUTRALIZE_TIME = 5;
+/**
+ * Assommé par un autre que le Guetteur (un coup moins propre) : le garde se relève plus vite (s), et le bruit attire
+ * les gardes à cette distance à pied (cases). Seul le Guetteur fouille un garde à terre (s : clé, badge) ; neutraliser
+ * un garde assommé depuis moins de NEUTRALIZE_FRESH s ne prend que NEUTRALIZE_TIME_FRESH s (le coup à deux).
+ */
+export const STUN_TIME_ROUGH = 12;
+export const KO_NOISE_RANGE = 5;
+export const SEARCH_TIME = 2;
+export const NEUTRALIZE_FRESH = 6;
+export const NEUTRALIZE_TIME_FRESH = 2;
 /** Sifflet du Coureur : coups de sifflet par casse, portée (cases à pied) et temps passé à fouiller sur place (s). */
 export const WHISTLE = 1;
 export const WHISTLE_RANGE = 9;

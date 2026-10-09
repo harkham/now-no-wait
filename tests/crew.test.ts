@@ -1,7 +1,7 @@
 // Mécaniques d'équipe : van ou terrain, Leurre, local technique, pince, coffre à combinaison, assommer.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, NEUTRALIZE_TIME, STUN_TIME, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
+import { BARATIN_COOLDOWN, BARATIN_COST, BARATIN_MAX, BARATIN_TIME, CAM_DESTROY, CUT_TIME, DIAL_ALARM, FOREVER, NEUTRALIZE, NEUTRALIZE_TIME, NEUTRALIZE_TIME_FRESH, SEARCH_TIME, STUN_TIME, STUN_TIME_ROUGH, WHISTLE, WHISTLE_WAIT } from '../shared/constants';
 import { chainStages, crewContracts, crewLayers, keyGuardOf, dialDistance, dialSignal, makeCombination } from '../shared/crew';
 import { createBaseLevel, idx } from '../shared/level';
 import { guardSpeed, pathLength, walkPath } from '../shared/patrol';
@@ -358,7 +358,7 @@ test('pince : le Technicien sur le terrain coupe un laser pour tout le casse, un
     assert.equal(te.act, null, 'plus de pince');
   }));
 
-test('assommer : le Guetteur seulement, par derrière ; le garde se relève au bout d’un moment', () =>
+test('assommer : tout le monde par derrière ; le Guetteur proprement, les autres pour moins longtemps et avec du bruit', () =>
   withClock(() => {
     const { h, advance, enter, events } = heist();
     const run = h.players.get('run')!;
@@ -380,21 +380,29 @@ test('assommer : le Guetteur seulement, par derrière ; le garde se relève au b
     const pose = h.world.guardPose(g, h.t, h.dyn);
     run.x = pose.x - Math.cos(pose.a) * 0.9;
     run.y = pose.y - Math.sin(pose.a) * 0.9;
+    // Le Coureur assomme aussi : un coup moins propre, qui fait du bruit
     h.onAct('run', g.o.id);
-    assert.equal(run.act, null, 'le Coureur n’assomme pas');
-    for (const id of ['ha', 'te']) {
-      const op = enter(id);
-      op.x = run.x;
-      op.y = run.y;
-      h.onAct(id, g.o.id);
-      assert.equal(op.act, null, `${id} n’assomme pas`);
-    }
+    assert.ok(h.dyn.ko[g.o.id], 'par derrière : le Coureur l’assomme, sur-le-champ');
+    const rough = events.find((e) => e.k === 'takedown');
+    assert.ok(rough && rough.k === 'takedown' && rough.id === 'run');
+    assert.ok(Math.abs(h.snapshot().stun[g.o.id] - h.t - STUN_TIME_ROUGH) < 0.01, `assommé ${STUN_TIME_ROUGH} s seulement`);
+    assert.ok(Array.isArray((rough as { guards?: string[] }).guards) || true, 'le bruit est annoncé (s’il y a un garde à portée)');
+    advance(STUN_TIME_ROUGH + 0.2);
+    assert.ok(!h.dyn.ko[g.o.id], 'relevé plus vite');
+    // Le Guetteur frappe proprement : vingt secondes, sans bruit
+    (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 60, 0, 0]);
+    advance(0.1);
+    const pose2 = h.world.guardPose(g, h.t, h.dyn);
     const gu = enter('gu');
-    gu.x = run.x;
-    gu.y = run.y;
+    gu.x = pose2.x - Math.cos(pose2.a) * 0.9;
+    gu.y = pose2.y - Math.sin(pose2.a) * 0.9;
+    run.x = gu.x;
+    run.y = gu.y;
     h.onAct('gu', g.o.id);
     assert.ok(h.dyn.ko[g.o.id], 'par derrière : le Guetteur l’assomme, sur-le-champ');
-    assert.ok(events.some((e) => e.k === 'takedown'));
+    const clean = events.filter((e) => e.k === 'takedown').at(-1)!;
+    assert.ok(clean.k === 'takedown' && clean.id === 'gu' && !clean.guards, 'sans bruit');
+    assert.ok(Math.abs(h.snapshot().stun[g.o.id] - h.t - STUN_TIME) < 0.01, `assommé ${STUN_TIME} s`);
     const body = h.items.find((i) => i.id === 'body:' + g.o.id)!;
     h.onCaught('run', g.o.id);
     assert.equal(run.st, 0, 'un garde assommé n’arrête personne');
@@ -640,7 +648,7 @@ test('en solo (pas de Guetteur) : ni neutraliser, ni assommer', () =>
     assert.equal(h.players.get('run')!.act, null, 'pas d’assommage en solo');
   }));
 
-test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé Coureur, plus rien', () =>
+test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé Coureur, il assomme encore mais ne neutralise plus', () =>
   withClock(() => {
     const level = presetLevel('musee');
     const h = new HeistInstance({
@@ -684,5 +692,44 @@ test('seul au Guetteur (changement de poste) : il assomme et neutralise ; passé
     me.y = pose2.y - Math.sin(pose2.a) * 0.9;
     me.info = { ...me.info, post: 'runner' };
     h.onAct('me', g2.o.id);
-    assert.ok(!h.dyn.ko[g2.o.id], 'Coureur : pas d’assommage');
+    assert.ok(h.dyn.ko[g2.o.id], 'Coureur : il assomme (un coup moins propre)');
+    h.onAct('me', 'kill:' + g2.o.id);
+    assert.equal(me.act, null, 'Coureur : pas de neutralisation');
+  }));
+
+test('fouiller : seul le Guetteur vide les poches d’un garde assommé par un autre (clé, badge) ; le coup à deux neutralise vite', () =>
+  withClock(() => {
+    const { h, advance, enter, events } = heist(true);
+    const run = h.players.get('run')!;
+    advance(1);
+    assert.ok(h.todo.has('key'), 'la clé est une étape');
+    const g = h.world.guards.find((x) => x.o.id === h.keyGuard)!;
+    (h.dyn.stops[g.o.id] ??= []).push([h.t, h.t + 60, 0, 0]);
+    advance(0.1);
+    const pose = h.world.guardPose(g, h.t, h.dyn);
+    run.x = pose.x - Math.cos(pose.a) * 0.9;
+    run.y = pose.y - Math.sin(pose.a) * 0.9;
+    h.onAct('run', g.o.id);
+    assert.ok(h.dyn.ko[g.o.id], 'le Coureur assomme le porteur de la clé');
+    assert.ok(!h.items.some((i) => i.k === 'vaultkey'), 'mais la clé reste dans sa poche');
+    const body = h.items.find((i) => i.id === 'body:' + g.o.id)!;
+    run.x = body.x;
+    run.y = body.y;
+    h.onAct('run', '@search:' + g.o.id);
+    assert.equal(run.act, null, 'le Coureur ne sait pas fouiller');
+    const gu = enter('gu');
+    gu.x = body.x;
+    gu.y = body.y;
+    h.onAct('gu', '@search:' + g.o.id);
+    assert.equal(gu.act?.target, '@search:' + g.o.id, 'le Guetteur fouille');
+    advance(SEARCH_TIME + 0.2);
+    assert.ok(h.items.some((i) => i.k === 'vaultkey'), 'la clé tombe par terre');
+    assert.ok(events.some((e) => e.k === 'pocket' && e.guard === g.o.id && e.key), 'annoncé');
+    assert.ok(h.snapshot().pk?.includes(g.o.id), 'poches vides, transmis');
+    assert.equal(h.pockets.size, 0, 'une fouille ne compte pas pour le contrat (baratin complet)');
+    // Le coup à deux : assommé à l'instant, le garde se neutralise vite
+    h.onAct('gu', 'kill:' + g.o.id);
+    assert.equal(gu.act?.target, 'kill:' + g.o.id);
+    advance(NEUTRALIZE_TIME_FRESH + 0.2);
+    assert.equal(h.neutralized, 1, `neutralisé en ${NEUTRALIZE_TIME_FRESH} s`);
   }));

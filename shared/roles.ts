@@ -3,6 +3,8 @@
 // opérateurs : chacun voit une partie de la sécurité sur l'écran du scanner, guide le Coureur à la voix et
 // dispose d'un pouvoir sur les dispositifs de sa couche.
 
+import { STUN_TIME, STUN_TIME_ROUGH } from './constants';
+
 /** Couches de sécurité (masque de bits). */
 export const LAYER = { GUARDS: 1, CAMERAS: 2, LASERS: 4 } as const;
 export const ALL_LAYERS = LAYER.GUARDS | LAYER.CAMERAS | LAYER.LASERS;
@@ -35,10 +37,10 @@ export const RUNNER_INFO: RoleInfo = {
 
 /** Ce que fait un opérateur entré dans le bâtiment. */
 const FIELD_PERK: Record<Post, string> = {
-  runner: RUNNER_INFO.perk,
-  guard: 'Déguisé : maintenez E face à un garde pour le baratiner, E dans son dos pour l’assommer, R maintenu pour le neutraliser.',
-  hacker: 'Branchez-vous à la console du local technique pour piloter les caméras.',
-  tech: 'Maintenez E près d’un laser pour le couper à la pince.',
+  runner: `${RUNNER_INFO.perk} Dans le dos d’un garde, E l’assomme (${STUN_TIME_ROUGH} s, bruyant).`,
+  guard: `Déguisé : maintenez E face à un garde pour le baratiner, E dans son dos pour l’assommer (${STUN_TIME} s, sans bruit), R maintenu pour le neutraliser ; E sur un garde à terre pour le fouiller.`,
+  hacker: `Branchez-vous à la console du local technique pour piloter les caméras. Dans le dos d’un garde, E l’assomme (${STUN_TIME_ROUGH} s, bruyant).`,
+  tech: `Maintenez E près d’un laser pour le couper à la pince. Dans le dos d’un garde, E l’assomme (${STUN_TIME_ROUGH} s, bruyant).`,
 };
 
 const ROLE_INFO: Record<number, RoleInfo> = {

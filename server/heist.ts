@@ -22,6 +22,11 @@ import {
   DIAL_ALARM,
   NEUTRALIZE,
   NEUTRALIZE_TIME,
+  STUN_TIME_ROUGH,
+  SEARCH_TIME,
+  NEUTRALIZE_TIME_FRESH,
+  NEUTRALIZE_FRESH,
+  KO_NOISE_RANGE,
   STUN_TIME,
   TAKEDOWN_RANGE,
   WEDGE_TIME,
@@ -299,6 +304,10 @@ export class HeistInstance {
   contracts: Partial<Record<ContractPost, number>> = {};
   contractsDone = new Set<ContractPost>();
   pockets = new Set<string>();
+  /** gardes dont les poches sont vides : fouillés, baratinés jusqu'au bout, ou assommés par le Guetteur (qui sait chercher) */
+  private searched = new Set<string>();
+  /** heure du dernier assommage de chaque garde (le coup à deux : neutraliser vite après) */
+  private stunAt: Record<string, number> = {};
   techCuts = 0;
   /** gardes assommés (garde → réveil) et gardes neutralisés pour de bon par le Guetteur */
   private stuns: Record<string, number> = {};
@@ -1023,6 +1032,7 @@ export class HeistInstance {
   private pickpocket(p: HP, gid: string) {
     if (!this.features.chain || !this.crew || this.pockets.has(gid)) return;
     this.pockets.add(gid);
+    this.searched.add(gid);
     const key = gid === this.keyGuard && this.todo.has('key');
     const card = this.dropCard(gid, p.x, p.y);
     this.emit({ k: 'pocket', id: p.info.id, guard: gid, key, card });
@@ -1110,6 +1120,15 @@ export class HeistInstance {
       this.emit({ k: 'pick', id, item: item.id, kind: item.k });
       return;
     }
+    // Fouiller un garde à terre (Guetteur) : la clé du coffre ou son badge tombent par terre.
+    if (target.startsWith('@search:')) {
+      const gid = target.slice(8);
+      if (!this.crew || p.info.post !== 'guard') return this.deny(p, 'Seul le Guetteur sait faire les poches d’un garde');
+      if (!this.dyn.ko[gid]) return;
+      if (this.searched.has(gid)) return this.deny(p, 'Ses poches sont déjà vides');
+      p.act = { target, p: 0 };
+      return;
+    }
     // Uniforme volé (Guetteur, déguisé) : sur un garde à terre, les mains vides.
     if (target.startsWith('@uniform:')) {
       const gid = target.slice(9);
@@ -1194,13 +1213,14 @@ export class HeistInstance {
     if (guard) {
       if (this.dyn.ko[target]) return;
       if (this.asleep(target) && !behindGuard(this.world.guardPose(guard, t, this.dyn), p.x, p.y) && p.dg > 0) return this.deny(p, 'Il dort : inutile de le baratiner');
-      // Par derrière : le Guetteur l'assomme (lui seul, et jamais en solo). De face : seul le Leurre peut l'approcher… pour le baratiner.
+      // Par derrière : on l'assomme (tout le monde en équipe, jamais en solo ; le Guetteur proprement, les autres pour moins
+      // longtemps et avec du bruit). De face : seul le Guetteur déguisé peut l'approcher… pour le baratiner.
       const pose = this.world.guardPose(guard, t, this.dyn);
-      const striker = this.crew && p.info.post === 'guard';
+      const striker = this.crew;
       // Endormi, on l'approche de tous côtés.
       const back = (behindGuard(pose, p.x, p.y) || this.asleep(target, t)) && !this.baratins[target];
       if (back) {
-        if (!striker) return this.deny(p, 'Seul le Guetteur peut assommer un garde');
+        if (!striker) return this.deny(p, 'En solo, on n’assomme personne');
         if (!strikable(guard.o)) return this.deny(p, DOG_DENY);
         if (Math.hypot(pose.x - p.x, pose.y - p.y) > TAKEDOWN_RANGE + 0.45) return;
         // Le chef est trop costaud pour un seul : un coéquipier doit être dans son dos, tout près.
@@ -1208,7 +1228,7 @@ export class HeistInstance {
         this.takedown(target, pose.x, pose.y, id, false);
         return;
       }
-      if (!(p.dg > 0)) return this.deny(p, striker ? 'Il vous voit ! Passez dans son dos pour l’assommer' : 'Seul le Guetteur peut assommer un garde');
+      if (!(p.dg > 0)) return this.deny(p, striker ? 'Il vous voit ! Passez dans son dos pour l’assommer' : 'En solo, on n’assomme personne');
       if (!talkable(guard.o)) return this.deny(p, guard.o.role === 'dog' ? 'On ne baratine pas un chien' : 'Le chef de la sécurité ne se laisse pas baratiner');
       if (this.baratins[target]) return;
       if (this.lureHome(target)) return this.deny(p, 'Il a entendu quelque chose : il ne vous écoute pas');
@@ -1668,8 +1688,8 @@ export class HeistInstance {
       const c = this.holeCell(target);
       return c ? { x: c[0] + 0.5, y: c[1] + 0.5, r: INTERACT_RANGE + 0.3 } : null;
     }
-    if (target.startsWith('@uniform:')) {
-      const body = this.items.find((i) => i.k === 'body' && i.id === 'body:' + target.slice(9));
+    if (target.startsWith('@uniform:') || target.startsWith('@search:')) {
+      const body = this.items.find((i) => i.k === 'body' && i.id === 'body:' + target.slice(target.indexOf(':') + 1));
       return body ? { x: body.x, y: body.y, r: INTERACT_RANGE } : null;
     }
     const con = w.consoles.find((c) => c.id === target);
@@ -1825,6 +1845,20 @@ export class HeistInstance {
           }
           continue;
         }
+        // Fouille d'un garde à terre : au bout, ses poches sont vides (clé du coffre, badge au sol).
+        if (tg.startsWith('@search:')) {
+          const gid = tg.slice(8);
+          if (!this.dyn.ko[gid] || this.searched.has(gid)) {
+            p.act = null;
+            continue;
+          }
+          p.act.p += dt / SEARCH_TIME;
+          if (p.act.p >= 1) {
+            p.act = null;
+            this.searchBody(p, gid);
+          }
+          continue;
+        }
         // Uniforme volé : au bout, le Guetteur est déguisé en garde.
         if (tg.startsWith('@uniform:')) {
           const gid = tg.slice(9);
@@ -1880,7 +1914,9 @@ export class HeistInstance {
             p.act = null;
             continue;
           }
-          p.act.p += dt / NEUTRALIZE_TIME;
+          // Le coup à deux : un garde assommé à l'instant se neutralise bien plus vite.
+          const fresh = !!this.stuns[gid] && t - (this.stunAt[gid] ?? -1e9) < NEUTRALIZE_FRESH;
+          p.act.p += dt / (fresh ? NEUTRALIZE_TIME_FRESH : NEUTRALIZE_TIME);
           if (p.act.p >= 1) {
             p.act = null;
             delete this.grips[gid];
@@ -2058,13 +2094,19 @@ export class HeistInstance {
     delete this.stuns[gid];
     this.dyn.ko[gid] = true;
     delete this.baratins[gid];
-    // Le porteur de la clé du coffre : elle tombe par terre, à ramasser (règles avancées : la clé du chef).
+    // Le Guetteur frappe proprement et sait chercher : le porteur de la clé du coffre la laisse tomber (règles avancées :
+    // la clé du chef), le badge aussi. Un autre poste assomme moins longtemps, avec du bruit, et laisse les poches au Guetteur.
+    const who = this.players.get(by)?.info ?? this.operators.get(by)?.info;
+    const pro = kill || !who || who.post === 'guard';
     const g0 = this.world.guards.find((x) => x.o.id === gid)!;
     const chief = !down && !!this.rules.vaultWays && g0.o.role === 'chief' && !this.chiefKey;
     if (chief) this.chiefKey = true;
-    const key = !down && ((gid === this.keyGuard && this.todo.has('key')) || chief);
+    const key = pro && !down && !this.searched.has(gid) && ((gid === this.keyGuard && this.todo.has('key')) || chief);
     if (key) this.dropKey(x, y);
-    const card = down ? undefined : this.dropCard(gid, x, y);
+    const card = pro && !down && !this.searched.has(gid) ? this.dropCard(gid, x, y) : undefined;
+    if (pro) this.searched.add(gid);
+    const stun = pro ? STUN_TIME : STUN_TIME_ROUGH;
+    if (!kill) this.stunAt[gid] = t;
     this.takedowns++;
     const home = this.lureHome(gid);
     if (kill) this.neutralized++;
@@ -2073,7 +2115,7 @@ export class HeistInstance {
       this.cutLures(gid, t);
       const g = this.world.guards.find((x) => x.o.id === gid)!;
       const back = walkPath(this.world.walk, x, y, home[0], home[1]) ?? [x, y, home[0], home[1]];
-      const up = t + STUN_TIME;
+      const up = t + stun;
       this.dyn.lures[gid].push([t, up, x, y], [up, up + pathLength(back) / guardSpeed(g.o), ...back]);
       this.stuns[gid] = up;
     } else {
@@ -2082,12 +2124,30 @@ export class HeistInstance {
       const stops = (this.dyn.stops[gid] ??= []);
       if (!stops.some((st) => st[1] >= FOREVER)) {
         for (const st of stops) st[1] = Math.min(st[1], t);
-        stops.push([t, t + STUN_TIME, x, y]);
+        stops.push([t, t + stun, x, y]);
       }
-      this.stuns[gid] = t + STUN_TIME;
+      this.stuns[gid] = t + stun;
     }
     if (!down) this.items.push({ id: 'body:' + gid, k: 'body', type: 0, x, y, c: null, sec: false, home: [x, y] });
-    this.emit({ k: 'takedown', id: by, guard: gid, key, kill, card });
+    // Le coup moins propre fait du bruit : les gardes tout près viennent voir.
+    const guards = !pro && !down ? this.lureGuards(x, y, KO_NOISE_RANGE) : [];
+    this.emit({ k: 'takedown', id: by, guard: gid, key, kill, card, guards: guards.length ? guards : undefined });
+  }
+
+  /** Le Guetteur fouille un garde à terre : la clé du coffre ou son badge tombent par terre (pas de contrat pour ça). */
+  private searchBody(p: HP, gid: string) {
+    if (this.searched.has(gid)) return;
+    this.searched.add(gid);
+    const body = this.items.find((i) => i.id === 'body:' + gid);
+    const x = body?.x ?? p.x,
+      y = body?.y ?? p.y;
+    const g0 = this.world.guards.find((g) => g.o.id === gid);
+    const chief = !!g0 && !!this.rules.vaultWays && g0.o.role === 'chief' && !this.chiefKey;
+    if (chief) this.chiefKey = true;
+    const key = (gid === this.keyGuard && this.todo.has('key')) || chief;
+    if (key) this.dropKey(x, y);
+    const card = this.dropCard(gid, x, y);
+    this.emit({ k: 'pocket', id: p.info.id, guard: gid, key, card });
   }
 
   /** Garde assommé qui se relève : il reprend sa ronde. */
@@ -2286,6 +2346,8 @@ export class HeistInstance {
       dial: this.combo ? { n: this.cracked, v: this.dialV, sig: this.cracked < DIAL_STEPS ? Math.round(dialSignal(this.dialV, this.combo[this.cracked]) * 1000) / 1000 : 0 } : null,
       ko: Object.keys(this.dyn.ko),
       stun: this.stuns,
+      pk: this.searched.size ? [...this.searched] : undefined,
+      sa: Object.keys(this.stunAt).length ? this.stunAt : undefined,
       nz: this.neutralized,
       bz: this.baratined,
       wh: this.whistled,
